@@ -74,7 +74,7 @@ struct TigerDuckApp: App {
     ) -> AfterFirstUnlock<Built> {
         AfterFirstUnlock(hasUnlocked: hasUnlocked, endProcess: endProcess, center: center) {
             let app = AppEnvironment()
-            let watchSync = WatchSyncCoordinator()
+            let watchSync = app.watchSync
             #if DEBUG
             MainThreadWatchdog.start()
             DebugClockController.shared.bootstrap()

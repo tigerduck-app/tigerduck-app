@@ -1,6 +1,5 @@
 #if os(iOS)
 import SwiftUI
-import WatchConnectivity
 
 extension WhatsNewPage {
     static let moodleInCourseDetail = WhatsNewPage.feature(
@@ -33,7 +32,7 @@ extension WhatsNewPage {
         ),
         // An upgrade launch can ask before the session activates and skip the page for a paired
         // Watch too; the Settings replay shows it.
-        isApplicable: { _ in WCSession.hasPairedWatch }
+        isApplicable: { $0.watchSync.hasPairedWatch }
     )
 }
 

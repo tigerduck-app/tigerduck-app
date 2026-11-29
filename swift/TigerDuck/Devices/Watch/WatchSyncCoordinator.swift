@@ -2,10 +2,12 @@ import Foundation
 import UIKit
 import WatchConnectivity
 import Combine
+import Observation
 import os
 import TigerDuckCore
 
 protocol WatchSessionPushing: AnyObject {
+    var activationState: WCSessionActivationState { get }
     var isPaired: Bool { get }
     var isWatchAppInstalled: Bool { get }
     var isReachable: Bool { get }
@@ -17,14 +19,10 @@ protocol WatchSessionPushing: AnyObject {
                      errorHandler: ((Error) -> Void)?)
 }
 
-extension WCSession: WatchSessionPushing {
-    /// Reads false until the session `WatchSyncCoordinator` starts at launch activates.
-    static var hasPairedWatch: Bool {
-        isSupported() && WCSession.default.activationState == .activated && WCSession.default.isPaired
-    }
-}
+extension WCSession: WatchSessionPushing {}
 
 @MainActor
+@Observable
 final class WatchSyncCoordinator: NSObject {
 
     struct Payload {
@@ -62,11 +60,12 @@ final class WatchSyncCoordinator: NSObject {
     private var pending = Pending()
     private var payloadSource: (@MainActor () -> Payload)?
     private var isActivated = false
-    private let debounceInterval: Duration = .milliseconds(500)
+    private static let debounceInterval: Duration = .milliseconds(500)
     private let deps: Dependencies
     private var owed = OwedAfterUnlock()
     private let notificationCenter: NotificationCenter
-    private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    private(set) var hasPairedWatch = false
 
     init(
         session: WatchSessionPushing = WCSession.default,
@@ -182,6 +181,10 @@ final class WatchSyncCoordinator: NSObject {
         }
     }
 
+    private func refreshPairing() {
+        hasPairedWatch = session.activationState == .activated && session.isPaired
+    }
+
     private func flushPendingIfReady() {
         guard let snapshot = pending.snapshot else { return }
         deliverOrHold(snapshot)
@@ -192,7 +195,7 @@ final class WatchSyncCoordinator: NSObject {
         pending.force = pending.force || force
         debounceTask?.cancel()
         let sleep = deps.sleep
-        let interval = debounceInterval
+        let interval = Self.debounceInterval
         debounceTask = Task { [weak self] in
             await sleep(interval)
             guard !Task.isCancelled, let self, let p = self.pending.payload else { return }
@@ -215,8 +218,9 @@ extension WatchSyncCoordinator: WCSessionDelegate {
         if let error {
             AppLogger.network.error("phone WC activation: \(error.localizedDescription)")
         }
-        if state == .activated {
-            Task { @MainActor in self.flushPendingIfReady() }
+        Task { @MainActor in
+            self.refreshPairing()
+            if state == .activated { self.flushPendingIfReady() }
         }
     }
 
@@ -226,7 +230,10 @@ extension WatchSyncCoordinator: WCSessionDelegate {
         session.activate()
     }
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
-        Task { @MainActor in self.flushPendingIfReady() }
+        Task { @MainActor in
+            self.refreshPairing()
+            self.flushPendingIfReady()
+        }
     }
 
     nonisolated func session(_ session: WCSession,

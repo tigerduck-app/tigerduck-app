@@ -26,9 +26,8 @@ nonisolated enum PageSettings: CaseIterable, Identifiable {
         rows.contains { $0.isShown(in: state) }
     }
 
-    /// The library's ⋯ also holds its sign-out, which is not a setting.
     func hasMenu(in state: SettingsState) -> Bool {
-        (self == .library && state.library.isSignedIn)
-            || rows.contains { $0.isShown(in: state) && $0.closedReason(in: state) == nil }
+        let offersLibrarySignOut = self == .library && state.library.isSignedIn
+        return offersLibrarySignOut || rows.contains { $0.isShown(in: state) && $0.closedReason(in: state) == nil }
     }
 }
