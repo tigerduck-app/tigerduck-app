@@ -11,7 +11,7 @@ enum SettingsSearch {
         return SettingsRow.allCases.flatMap { row -> [SettingsSearchResult] in
             guard row.isShown(in: state) else { return [] }
             let path = path(of: row)
-            let found = holds(path, words) ? [SettingsSearchResult(row: row, path: path, route: row.route, mark: .row(row))] : []
+            let found = path.containSearchWords(words) ? [SettingsSearchResult(row: row, path: path, route: row.route, mark: .row(row))] : []
             guard row.closedReason(in: state) == nil, let screen = row.itemsOn else { return found }
             let route = row.route.last == screen ? row.route : row.route + [screen]
             return found + itemResults(on: screen, of: row, after: path, route: route, words: words, state: state)
@@ -35,8 +35,8 @@ enum SettingsSearch {
         screen.items(in: state).flatMap { item -> [SettingsSearchResult] in
             let own = [item.section, item.title].compactMap { $0 }
             let itemPath = said(path + own)
-            let narrows = words.contains { !holds(path, [$0]) && holds(own, [$0]) }
-            let isFound = itemPath.count > path.count && (holds(own, words) || (holds(itemPath, words) && narrows))
+            let narrows = words.contains { !path.containSearchWords([$0]) && own.containSearchWords([$0]) }
+            let isFound = itemPath.count > path.count && (own.containSearchWords(words) || (itemPath.containSearchWords(words) && narrows))
             let found = isFound ? [SettingsSearchResult(row: row, path: itemPath, route: route, mark: item.mark(on: screen))] : []
             guard let next = item.opens else { return found }
             return found + itemResults(on: next, of: row, after: itemPath, route: route + [next], words: words, state: state)
@@ -47,9 +47,5 @@ enum SettingsSearch {
         names.reduce(into: []) { said, name in
             if said.last != name { said.append(name) }
         }
-    }
-
-    private static func holds(_ names: [String], _ words: [Substring]) -> Bool {
-        words.allSatisfy { word in names.contains { $0.containsSearchWord(word) } }
     }
 }
