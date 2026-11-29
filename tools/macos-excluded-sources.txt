@@ -234,6 +234,9 @@ SettingsAppearanceSection.swift
 SettingsNotificationsSection.swift
 SettingsEnvironment.swift
 PageSettings+View.swift
+SettingsDestination+View.swift
+SettingsItems.swift  # what the iOS screens hold, for search
+SettingsSearch.swift
 HomePageSettingsView.swift
 ClassTablePageSettingsView.swift
 AccentGradientPageSettingsView.swift

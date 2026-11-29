@@ -8,8 +8,9 @@ struct BrowserPageSettingsView: View {
         List {
             Section(SettingsRow.addressBar.label) {
                 BrowserAddressBarPicker(selection: $addressBar)
+                    .settingsRow(.addressBar)
             }
-            StorageKindSection(kinds: [.browserDownloads, .websiteData])
+            StorageKindSection(row: .websiteData)
         }
     }
 }

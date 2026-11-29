@@ -90,6 +90,7 @@ struct NotificationPermissionSettingsView: View {
                     .font(.caption)
             }
         }
+        .settingsItem(label)
     }
 
     private func openSystemSettings() {

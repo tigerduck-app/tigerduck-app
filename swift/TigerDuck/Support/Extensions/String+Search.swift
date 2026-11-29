@@ -7,3 +7,9 @@ nonisolated extension String {
         range(of: word, options: [.caseInsensitive, .widthInsensitive]) != nil
     }
 }
+
+nonisolated extension Array where Element == String {
+    func containSearchWords(_ words: [some StringProtocol]) -> Bool {
+        words.allSatisfy { word in contains { $0.containsSearchWord(word) } }
+    }
+}

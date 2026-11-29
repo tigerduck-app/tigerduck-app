@@ -3,27 +3,32 @@ import SwiftUI
 nonisolated enum SettingsPlace: Hashable {
     case section(SettingsSection)
     case page(PageSettings)
-
-    var titleKey: LocalizedStringResource? {
-        switch self {
-        case .section(let section): section.titleKey
-        case .page(let page): page.titleKey
-        }
-    }
 }
 
 nonisolated enum SettingsSection: CaseIterable {
-    case account, appearance, notifications, tigerSync, language, other, about
+    case account, appearance, notifications, pages, tigerSync, language, other, about
 
-    var titleKey: LocalizedStringResource? {
+    var titleKey: LocalizedStringResource {
         switch self {
         case .account: "settings_section_account"
         case .appearance: "settings_section_appearance"
         case .notifications: "settings_section_notifications"
+        case .pages: "settings_section_pages"
         case .tigerSync: "cloud_sync_title"
         case .language: "feature_category_language"
         case .other: "settings_section_other_settings"
         case .about: "settings_section_about"
+        }
+    }
+}
+
+nonisolated extension PageSettings {
+    var section: SettingsSection {
+        switch self {
+        case .home, .classTable, .mail, .library: .pages
+        case .browser, .moodle: .other
+        case .accentGradient: .appearance
+        case .aboutOthers: .about
         }
     }
 }
@@ -62,7 +67,7 @@ nonisolated extension SettingsRow {
         case .language: .section(.language)
         case .appIcon, .apiEndpoint, .storage: .section(.other)
         case .version, .checkForUpdates, .whatsNew, .website, .aboutOthers: .section(.about)
-        case .serverStatus: .page(.aboutOthers)
+        case .serverStatus, .feedback, .privacyPolicy, .deleteAccount, .licenses, .sourceCode: .page(.aboutOthers)
         case .showFullDueDate, .invertSlider: .page(.home)
         case .classTableList, .pinTodayCourses, .showClassroom, .outlineRequiredCourses, .showAllPeriods,
              .courseNameSize, .englishCourseNames, .englishClassroomNames, .mandarinClassroomNames,

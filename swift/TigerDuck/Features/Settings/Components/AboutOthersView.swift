@@ -19,24 +19,29 @@ struct AboutOthersView: View {
                 Button {
                     openURL(Self.feedbackURL)
                 } label: {
-                    linkLabel("settings_feedback_bug_report")
+                    linkLabel(SettingsRow.feedback.titleKey)
                 }
+                .settingsRow(.feedback)
                 Button {
                     openURL(Self.privacyURL)
                 } label: {
-                    linkLabel("settings_privacy_policy")
+                    linkLabel(SettingsRow.privacyPolicy.titleKey)
                 }
+                .settingsRow(.privacyPolicy)
                 Button {
                     openURL(Self.deleteAccountURL)
                 } label: {
-                    linkLabel("settings_delete_account")
+                    linkLabel(SettingsRow.deleteAccount.titleKey)
                 }
-                NavigationLink(String(localized: "settings_open_source_licenses")) {
+                .settingsRow(.deleteAccount)
+                NavigationLink(SettingsRow.licenses.label) {
                     OpenSourceLicensesView()
                 }
-                NavigationLink(String(localized: "settings_view_source_code")) {
+                .settingsRow(.licenses)
+                NavigationLink(SettingsRow.sourceCode.label) {
                     SourceCodePickerView()
                 }
+                .settingsRow(.sourceCode)
             }
         }
     }

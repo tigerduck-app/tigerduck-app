@@ -15,7 +15,7 @@ struct SyncContentSettingsView: View {
         Form {
             Section {
                 if cloudSyncEnabled {
-                    Toggle(String(localized: "cloud_sync_assignments"), isOn: $syncAssignments)
+                    toggle("cloud_sync_assignments", isOn: $syncAssignments)
                         .onChange(of: syncAssignments) { old, new in
                             if new && !old {
                                 app.conflicts.markCategoryReenabled(.assignments)
@@ -25,8 +25,8 @@ struct SyncContentSettingsView: View {
                         }
                 }
 
-                Toggle(String(localized: "sync_content_assignment_reminders"), isOn: $syncAssignmentReminders)
-                    .disabled(!cloudSyncEnabled)
+                toggle("sync_content_assignment_reminders", isOn: $syncAssignmentReminders)
+                    .disabled(because: cloudSyncEnabled ? nil : SettingsGate.tigerSync.reasonKey)
                     .onChange(of: syncAssignmentReminders) { old, new in
                         app.pushSchedule.pushSyncPreferences()
                         app.notificationSettings.deviceSwitchChanged(
@@ -36,8 +36,8 @@ struct SyncContentSettingsView: View {
             }
 
             Section {
-                Toggle(String(localized: "sync_content_live_activity"), isOn: $syncLiveActivity)
-                    .disabled(!cloudSyncEnabled)
+                toggle("sync_content_live_activity", isOn: $syncLiveActivity)
+                    .disabled(because: cloudSyncEnabled ? nil : SettingsGate.tigerSync.reasonKey)
                     .onChange(of: syncLiveActivity) { old, new in
                         app.pushSchedule.pushSyncPreferences()
                         app.notificationSettings.deviceSwitchChanged(
@@ -48,7 +48,7 @@ struct SyncContentSettingsView: View {
 
             if cloudSyncEnabled {
                 Section {
-                    Toggle(String(localized: "sync_content_class_table_all"), isOn: $syncCourses)
+                    toggle("sync_content_class_table_all", isOn: $syncCourses)
                         .onChange(of: syncCourses) { old, new in
                             if new && !old {
                                 app.conflicts.markCategoryReenabled(.courses)
@@ -58,7 +58,7 @@ struct SyncContentSettingsView: View {
                             app.pushSchedule.pushSyncPreferences()
                         }
 
-                    Toggle(String(localized: "cloud_sync_course_colours"), isOn: $syncCourseColors)
+                    toggle("cloud_sync_course_colours", isOn: $syncCourseColors)
                         .disabled(!syncCourses)
                         .onChange(of: syncCourseColors) { old, new in
                             if new && !old {
@@ -68,7 +68,7 @@ struct SyncContentSettingsView: View {
                             app.pushSchedule.pushSyncPreferences()
                         }
 
-                    Toggle(String(localized: "cloud_sync_custom_course_names"), isOn: $syncCourseNames)
+                    toggle("cloud_sync_custom_course_names", isOn: $syncCourseNames)
                         .onChange(of: syncCourseNames) { old, new in
                             if new && !old {
                                 app.conflicts.markCategoryReenabled(.courseNames)
@@ -80,6 +80,12 @@ struct SyncContentSettingsView: View {
             }
         }
         .navigationTitle(String(localized: "sync_content_nav_label"))
+        .toastHost()
         .reenableConflictAlert()
+    }
+
+    private func toggle(_ titleKey: LocalizedStringResource, isOn: Binding<Bool>) -> some View {
+        let title = String(localized: titleKey)
+        return Toggle(title, isOn: isOn).settingsItem(title)
     }
 }

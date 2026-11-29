@@ -9,11 +9,11 @@ struct StorageSettingsView: View {
 
     var body: some View {
         List {
-            Section { StorageTotalCard(sizes: sizes) }
+            Section { StorageTotalCard(sizes: sizes).settingsItem(String(localized: "settings_storage_total")) }
             ForEach(StorageKind.sections.indices, id: \.self) { index in
                 let section = StorageKind.sections[index]
                 Section(section.title) {
-                    ForEach(section.kinds, id: \.self, content: row)
+                    ForEach(section.kinds, id: \.self) { row($0).settingsItem($0.title, section: section.title) }
                 }
             }
         }
@@ -48,7 +48,7 @@ struct StorageSettingsView: View {
 }
 
 struct StorageKindSection: View {
-    let kinds: [StorageKind]
+    let row: SettingsRow
     var cleaner: StorageCleaner = .live
 
     @State private var sizes: StorageSizes?
@@ -56,11 +56,12 @@ struct StorageKindSection: View {
     @State private var confirming: StorageKind?
 
     var body: some View {
-        Section(String(localized: "settings_storage_title")) {
+        Section {
             ForEach(kinds, id: \.self) { kind in
                 StorageRow(kind: kind, sizes: sizes, deleting: deleting) {
                     if kind.confirmsDelete { confirming = kind } else { delete(kind) }
                 }
+                .settingsItem(kind.title)
             }
             .alert(
                 confirming?.deleteConfirmation?.title ?? "",
@@ -72,9 +73,14 @@ struct StorageKindSection: View {
             } message: { kind in
                 if let message = kind.deleteConfirmation?.message { Text(message) }
             }
+        } header: {
+            Text(row.label)
+                .settingsMark(.row(row), tile: true)
         }
         .task { sizes = await cleaner.only(kinds).measure() }
     }
+
+    private var kinds: [StorageKind] { row.storageKinds }
 
     private func delete(_ kind: StorageKind) {
         deleting = true

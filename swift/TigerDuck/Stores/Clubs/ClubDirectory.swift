@@ -129,7 +129,7 @@ final class ClubDirectory {
         guard !words.isEmpty else { return clubs }
         return clubs.filter { club in
             let names = [club.name, club.enName].compactMap { $0 }
-            return words.allSatisfy { word in names.contains { $0.containsSearchWord(word) } }
+            return names.containSearchWords(words)
         }
     }
 }

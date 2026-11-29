@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum AppFeature: String, CaseIterable, Identifiable, Codable {
+nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
     case home
     case classTable
     case calendar
@@ -100,7 +100,7 @@ enum AppFeature: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    nonisolated var isImplemented: Bool {
+    var isImplemented: Bool {
         switch self {
         case .home, .classTable, .calendar, .library, .announcements, .gpa, .informationSystem, .emptyClassroom:
             return true

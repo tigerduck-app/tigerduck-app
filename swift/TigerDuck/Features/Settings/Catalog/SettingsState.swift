@@ -20,6 +20,8 @@ nonisolated struct SettingsState: Equatable, Sendable {
     var hasPairedWatch = false
     var isCheckingForUpdate = false
     var hasImportedClassTables = false
+    var isMailQuietHoursOn = false
+    var tabs: [AppFeature] = []
 }
 
 extension EnvironmentValues {
@@ -39,6 +41,6 @@ private struct SettingsRowModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .disabled(because: row.closedReason(in: state))
-            .id(row)
+            .settingsMark(.row(row))
     }
 }

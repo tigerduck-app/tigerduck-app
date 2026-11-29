@@ -17,19 +17,19 @@ struct SettingsNotificationsSection: View {
                 }
             }
             NavigationLink(SettingsRow.notificationPermissions.label) {
-                NotificationPermissionSettingsView()
+                SettingsDestination.notificationPermissions.view
             }
             .settingsRow(.notificationPermissions)
             NavigationLink(SettingsRow.liveActivity.label) {
-                AppDestination { LiveActivitySettingsView(store: $0.liveActivity.preferences) }
+                SettingsDestination.liveActivity.view
             }
             .settingsRow(.liveActivity)
             NavigationLink(SettingsRow.assignmentReminders.label) {
-                AppDestination { AssignmentReminderSettingsView(store: $0.liveActivity.preferences) }
+                SettingsDestination.assignmentReminders.view
             }
             .settingsRow(.assignmentReminders)
             NavigationLink(SettingsRow.classReminders.label) {
-                AppDestination { ClassReminderSettingsView(store: $0.liveActivity.preferences) }
+                SettingsDestination.classReminders.view
             }
             .settingsRow(.classReminders)
             NavigationLink(SettingsRow.bulletinPush.label) {
@@ -38,7 +38,7 @@ struct SettingsNotificationsSection: View {
             .settingsRow(.bulletinPush)
             if SettingsRow.mailNotifications.isShown(in: state) {
                 NavigationLink(SettingsRow.mailNotifications.label) {
-                    MailNotificationSettingsView()
+                    SettingsDestination.mailNotifications.view
                 }
                 .settingsRow(.mailNotifications)
             }

@@ -19,6 +19,7 @@ extension SettingsState {
         hasMoodleApp = LinkRouting.isMoodleAppInstalled
         isCheckingForUpdate = app.updateNotifyCoordinator.isCheckingForUpdate
         hasImportedClassTables = ImportedClassTableStore.shared.hasImportedClassTables
+        tabs = app.preferences.configuredTabs
     }
 
     init(
@@ -33,6 +34,7 @@ extension SettingsState {
             isCloudSyncOn: isCloudSyncOn,
             hasPairedWatch: watch.hasPairedWatch
         )
+        isMailQuietHoursOn = mail.muteSettings.quietHours.isEnabled
     }
 
     static func mailAccount(_ mail: MailAccountManager) -> Account {

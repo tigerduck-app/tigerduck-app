@@ -24,14 +24,18 @@ struct CloudSyncSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle(String(localized: "sync_essential_toggle"), isOn: .constant(true))
+                let essential = String(localized: "sync_essential_toggle")
+                Toggle(essential, isOn: .constant(true))
                     .disabled(true)
+                    .settingsItem(essential)
             } footer: {
                 Text(String(localized: "sync_essential_footer"))
             }
 
             Section {
-                Toggle(String(localized: "sync_courses_toggle"), isOn: app.cloudSyncSwitch)
+                let courses = String(localized: "sync_courses_toggle")
+                Toggle(courses, isOn: app.cloudSyncSwitch)
+                    .settingsItem(courses)
                     .onChange(of: syncEnabled) { old, newValue in
                         if newValue && !old {
                             if syncCourses { app.conflicts.markCategoryReenabled(.courses) }
@@ -49,13 +53,17 @@ struct CloudSyncSettingsView: View {
             }
 
             Section {
-                NavigationLink(String(localized: "sync_content_nav_label")) {
-                    SyncContentSettingsView()
+                let content = String(localized: "sync_content_nav_label")
+                NavigationLink(content) {
+                    SettingsDestination.syncContent.view
                 }
+                .settingsItem(content)
             }
 
             Section {
-                Toggle(String(localized: "settings_server_push_label"), isOn: serverPushBinding)
+                let serverPush = String(localized: "settings_server_push_label")
+                Toggle(serverPush, isOn: serverPushBinding)
+                    .settingsItem(serverPush)
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(String(localized: "settings_server_push_footer"))
@@ -66,14 +74,18 @@ struct CloudSyncSettingsView: View {
                 }
             }
 
-            Section(String(localized: "sync_status_nav_label")) {
+            let statusTitle = String(localized: "sync_status_nav_label")
+            Section(statusTitle) {
                 if let s = status {
+                    let registered = String(localized: "sync_status_device_registered")
+                    let deviceID = String(localized: "cloud_sync_device_id")
                     syncStatusRow(
-                        label: String(localized: "sync_status_device_registered"),
+                        label: registered,
                         ok: s.isRegistered,
                         okText: String(localized: "push_server_status_done"),
                         badText: String(localized: "push_server_pending_incomplete")
                     )
+                    .settingsItem(registered, section: statusTitle)
                     if asksToSignInAgain {
                         signInAgainRow
                     } else if let err = s.lastError {
@@ -84,12 +96,13 @@ struct CloudSyncSettingsView: View {
                                 .textSelection(.enabled)
                         }
                     }
-                    LabeledContent(String(localized: "cloud_sync_device_id")) {
+                    LabeledContent(deviceID) {
                         Text(s.deviceId)
                             .font(.system(.caption, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
                     }
+                    .settingsItem(deviceID, section: statusTitle)
                 }
             }
 
@@ -185,16 +198,17 @@ struct CloudSyncSettingsView: View {
 struct TigerSyncLinksSection: View {
     var body: some View {
         Section {
-            Link(destination: AppURLs.learnMoreTigerSync) {
-                Label(String(localized: "settings_learn_more_backend"), systemImage: "server.rack")
-            }
-            Link(destination: AppURLs.privacyPolicy) {
-                Label(String(localized: "onboarding_privacy_policy_label"), systemImage: "hand.raised.fill")
-            }
-            Link(destination: AppURLs.deleteAccount) {
-                Label(String(localized: "onboarding_privacy_delete_account_label"), systemImage: "trash")
-            }
+            link(AppURLs.learnMoreTigerSync, String(localized: "settings_learn_more_backend"), systemImage: "server.rack")
+            link(AppURLs.privacyPolicy, String(localized: "onboarding_privacy_policy_label"), systemImage: "hand.raised.fill")
+            link(AppURLs.deleteAccount, String(localized: "onboarding_privacy_delete_account_label"), systemImage: "trash")
         }
+    }
+
+    private func link(_ url: URL, _ title: String, systemImage: String) -> some View {
+        Link(destination: url) {
+            Label(title, systemImage: systemImage)
+        }
+        .settingsItem(title)
     }
 }
 
