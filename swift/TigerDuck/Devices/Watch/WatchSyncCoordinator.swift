@@ -17,7 +17,12 @@ protocol WatchSessionPushing: AnyObject {
                      errorHandler: ((Error) -> Void)?)
 }
 
-extension WCSession: WatchSessionPushing {}
+extension WCSession: WatchSessionPushing {
+    /// Reads false until the session `WatchSyncCoordinator` starts at launch activates.
+    static var hasPairedWatch: Bool {
+        isSupported() && WCSession.default.activationState == .activated && WCSession.default.isPaired
+    }
+}
 
 @MainActor
 final class WatchSyncCoordinator: NSObject {

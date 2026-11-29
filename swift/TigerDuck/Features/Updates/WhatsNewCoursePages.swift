@@ -31,11 +31,9 @@ extension WhatsNewPage {
             en: "See your next class right on the watch face.",
             zhHant: "錶面直接顯示下一堂課。"
         ),
-        // isPaired reads false until the session WatchSyncCoordinator starts at launch activates, so
-        // an upgrade launch can skip the page for a paired Watch too; the Settings replay shows it.
-        isApplicable: { _ in
-            WCSession.isSupported() && WCSession.default.activationState == .activated && WCSession.default.isPaired
-        }
+        // An upgrade launch can ask before the session activates and skip the page for a paired
+        // Watch too; the Settings replay shows it.
+        isApplicable: { _ in WCSession.hasPairedWatch }
     )
 }
 
