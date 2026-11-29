@@ -200,19 +200,21 @@ final class ClassTableTabBarHandler: NSObject, UIContextMenuInteractionDelegate,
         return found
     }
 
+    /// UIKit draws a pressed preview on a platter as large as the preview's view, square unless a
+    /// path says otherwise, and lifts it away from the bar, which would draw the tab a second time.
+    /// A clear stand-in with no height, on the tab's edge that faces the menu, leaves the platter
+    /// nothing to draw and still anchors the menu on the tab.
     private func preview() -> UITargetedPreview? {
-        guard let bar, let item = classTableItem(in: bar), item.window != nil else { return nil }
+        guard let bar, bar.window != nil, let frame = classTableTabFrame() else { return nil }
         let parameters = UIPreviewParameters()
         parameters.backgroundColor = .clear
-        guard Self.isAtBottom(bar) else { return UITargetedPreview(view: item, parameters: parameters) }
-        // The system lifts a preview clear of the home indicator, which would draw the tab a second
-        // time above the bar, so a clear stand-in anchors the menu on the tab instead.
         parameters.shadowPath = UIBezierPath()
-        let frame = item.convert(item.bounds, to: bar)
         return UITargetedPreview(
-            view: UIView(frame: CGRect(origin: .zero, size: frame.size)),
+            view: UIView(frame: CGRect(x: 0, y: 0, width: frame.width, height: 0)),
             parameters: parameters,
-            target: UIPreviewTarget(container: bar, center: CGPoint(x: frame.midX, y: frame.midY))
+            target: UIPreviewTarget(
+                container: bar, center: CGPoint(x: frame.midX, y: Self.isAtBottom(bar) ? frame.minY : frame.maxY)
+            )
         )
     }
 
