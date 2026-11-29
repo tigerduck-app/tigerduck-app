@@ -38,6 +38,18 @@ final class HostWindow {
         root.closePresentations(then: then)
     }
 
+    /// The topmost presentation once one may be presented over it: UIKit presents nothing during a
+    /// transition, and closes what is presented over an alert along with the alert.
+    func presenter() async -> UIViewController? {
+        while !Task.isCancelled, let top = topmostPresented {
+            guard top is UIAlertController || top.transitionCoordinator != nil else { return top }
+            try? await AppClock.sleep(until: ContinuousClock.now + Self.presentationPoll)
+        }
+        return nil
+    }
+
+    private static let presentationPoll: Duration = .milliseconds(100)
+
     func presentationsClosed() async {
         while let shown = rootOrForegroundRoot?.presentedViewController, !Task.isCancelled {
             await WindowChangeProbe.nextChange(of: shown.view)

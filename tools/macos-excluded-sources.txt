@@ -90,6 +90,7 @@ ClassTableTabBarGestures.swift
 ConflictPickerSheet.swift
 ClassTableExportView.swift
 ClassTableImportScannerView.swift  # camera scanner; the Mac reads an image file instead
+QRScannerCamera.swift  # the camera scanners share; the Mac reads an image file instead
 ConflictLShape.swift
 ConflictMirrorLPath.swift
 ConflictClusterView.swift

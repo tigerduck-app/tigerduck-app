@@ -125,7 +125,6 @@ private struct MailHeldMailHost: ViewModifier {
     }
 
     private static let inactiveWindowDelay: Duration = .milliseconds(500)
-    private static let presentationPoll: Duration = .milliseconds(100)
 
     let hold: MailSendHold
     @Environment(AppEnvironment.self) private var app: AppEnvironment?
@@ -149,7 +148,7 @@ private struct MailHeldMailHost: ViewModifier {
         case .afterActiveWindows: try? await AppClock.sleep(until: ContinuousClock.now + Self.inactiveWindowDelay)
         case .never: return
         }
-        guard turn != .never, let top = await presenter(),
+        guard turn != .never, let top = await hostWindow.presenter(),
               !Task.isCancelled, shown == nil, hold.reopened.first === next
         else { return }
         // SwiftUI presents a sheet only from a view with nothing presented, and a sheet such as a
@@ -161,15 +160,6 @@ private struct MailHeldMailHost: ViewModifier {
         top.present(composer, animated: true)
         guard composer.presentingViewController != nil else { return }
         shown = hold.takeReopened()
-    }
-
-    /// UIKit presents nothing during a transition, and closes a composer over an alert along with the alert.
-    private func presenter() async -> UIViewController? {
-        while !Task.isCancelled, let top = hostWindow.topmostPresented {
-            guard top is UIAlertController || top.transitionCoordinator != nil else { return top }
-            try? await AppClock.sleep(until: ContinuousClock.now + Self.presentationPoll)
-        }
-        return nil
     }
 }
 
