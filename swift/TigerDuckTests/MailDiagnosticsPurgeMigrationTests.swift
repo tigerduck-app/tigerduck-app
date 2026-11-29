@@ -4,6 +4,7 @@ import Testing
 
 private let doneKey = "MailDiagnosticsPurgeMigration.v1.done"
 
+@Suite(.serialized)
 struct MailDiagnosticsPurgeMigrationTests {
     @Test func deletesTheStoredCheckLog() {
         let defaults = UserDefaults.standard
