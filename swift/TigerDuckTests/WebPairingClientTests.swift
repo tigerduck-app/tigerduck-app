@@ -91,6 +91,13 @@ struct WebPairingClientTests {
         }
     }
 
+    @Test("no redirect carries the code on, as no credential POST's does")
+    func refusesRedirects() throws {
+        for route in ["inspect", "approve", "deny"] {
+            #expect(try WebPairingClient.request(route, code, for: testSignIn).postsCredentials, "\(route)")
+        }
+    }
+
     @Test("a refusal carries the backend's status and code, and 429 its own", arguments: [
         (409, "pairing_expired"), (409, "pairing_used"), (409, "pairing_cancelled"), (409, "pairing_denied"),
         (404, "pairing_not_found"), (429, "rate_limited"), (400, "device_id_required"), (500, "internal_error"),

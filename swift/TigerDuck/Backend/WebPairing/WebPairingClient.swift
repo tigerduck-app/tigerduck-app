@@ -37,10 +37,17 @@ struct WebPairingClient: WebPairings {
         }
     }
 
+    /// The request of one route under `signIn`, with the code in its body. The code is a credential, so a
+    /// redirect never carries it on (`CredentialPostDelegate`).
+    static func request(_ route: String, _ code: WebLoginCode, for signIn: SignIn) throws -> BackendRequest {
+        var request = try BackendRequest("POST", "web-pairings", route).json(["code": code.value])
+        request.postsCredentials = true
+        return request.sent(for: signIn)
+    }
+
     private func send(_ route: String, _ code: WebLoginCode, for signIn: SignIn) async throws -> BackendResponse {
         do {
-            let request = try BackendRequest("POST", "web-pairings", route).json(["code": code.value]).sent(for: signIn)
-            return try await backend.send(request)
+            return try await backend.send(Self.request(route, code, for: signIn))
         } catch {
             throw await translated(error, for: signIn)
         }
