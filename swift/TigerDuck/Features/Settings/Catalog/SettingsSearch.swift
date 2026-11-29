@@ -1,10 +1,6 @@
 import Foundation
 
 enum SettingsSearch {
-    /// The shown rows whose path holds every word of the query, each followed by the items on the
-    /// screen it opens that the query is about: an item whose own names (its section and title)
-    /// hold every word, or whose path does with a word only its own names hold. A row's name alone
-    /// so lists none of its items, and a row whose gate is closed opens no screen, so lists none.
     static func results(for query: String, in state: SettingsState) -> [SettingsSearchResult] {
         let words = query.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return [] }
@@ -18,8 +14,6 @@ enum SettingsSearch {
         }
     }
 
-    /// The root section the row is under, the page it is on, and its title, with a name the one
-    /// before it reads the same as said once, as TigerSync's section and its one row.
     static func path(of row: SettingsRow) -> [String] {
         let place: [LocalizedStringResource] = switch row.place {
         case .section(let section): [section.titleKey]

@@ -1,14 +1,11 @@
 import SwiftUI
 
-/// A search result being opened: the screens on its way open one after another
-/// (`settingsDestination`), and on the last one the marked row comes into view and flashes.
 @Observable
 final class SettingsJump {
     static let peakOpacity = 0.24
     static let pulses = 2
     static let pulseHalf: Duration = .milliseconds(250)
-    /// A list rebuilds a row it scrolls to, which cancels the row's pulses and starts them again; a
-    /// flash whose row does not come back within this ends.
+    /// SwiftUI's List rebuilds a row it scrolls to, which cancels the row's task and starts it again.
     static let rebuildWait = pulseHalf * pulses * 2
 
     var target: SettingsSearchResult?
@@ -113,7 +110,6 @@ private struct SettingsFlash: ViewModifier {
 
     private func flash() async {
         jump?.pulsing(mark)
-        // A row that comes later than its screen, as TigerSync's status, missed the screen's scroll.
         scroll?.scrollTo(mark, anchor: .center)
         for step in 0..<SettingsJump.pulses * 2 {
             withAnimation(SettingsJump.pulseAnimation(reduceMotion: reduceMotion)) {

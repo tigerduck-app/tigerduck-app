@@ -1,8 +1,5 @@
 import SwiftUI
 
-// An item listed here carries its title and section on its screen too (`settingsItem`). Picker values,
-// and a screen's main switch named as its row, are found as the row.
-
 extension SettingsDestination {
     func items(in state: SettingsState) -> [SettingsItem] {
         switch self {
@@ -88,7 +85,6 @@ extension SettingsDestination {
 }
 
 extension SettingsRow {
-    /// What a page's storage row lists on its page.
     var storageKinds: [StorageKind] {
         switch self {
         case .mailStorage: [.mailAttachments, .mailCache, .mail]

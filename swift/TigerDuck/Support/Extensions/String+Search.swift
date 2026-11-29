@@ -9,7 +9,6 @@ nonisolated extension String {
 }
 
 nonisolated extension Array where Element == String {
-    /// Whether each word appears in one of the strings.
     func containSearchWords(_ words: [some StringProtocol]) -> Bool {
         words.allSatisfy { word in contains { $0.containsSearchWord(word) } }
     }

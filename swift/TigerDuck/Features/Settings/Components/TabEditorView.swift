@@ -12,7 +12,6 @@ struct TabEditorView: View {
 
     static var addableTitle: String { String(localized: "tab_editor_section_available_tabs") }
 
-    /// The features listed to add, none once the bar is full.
     static func addableFeatures(besides tabs: [AppFeature]) -> [AppFeature] {
         guard tabs.count < AppFeature.maxTabs else { return [] }
         return AppFeature.pinnableFeatures.filter { $0 != .more && !tabs.contains($0) }

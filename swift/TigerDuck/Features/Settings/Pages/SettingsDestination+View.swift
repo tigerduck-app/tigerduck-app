@@ -2,8 +2,11 @@ import SwiftUI
 
 extension SettingsDestination {
     @ViewBuilder var view: some View {
-        // The tab editor is a sheet with a navigation stack of its own, inside which it hosts its marks.
-        if self == .tabEditor { screen } else { screen.settingsDestination(self) }
+        if hostsItsOwnMarks { screen } else { screen.settingsDestination(self) }
+    }
+
+    private var hostsItsOwnMarks: Bool {
+        self == .tabEditor
     }
 
     @ViewBuilder private var screen: some View {
@@ -26,8 +29,6 @@ extension SettingsDestination {
 }
 
 extension View {
-    /// The screen `destination` names: its marks are named on it, and a search result being opened
-    /// through it opens its next screen here, or scrolls to its row and flashes it.
     func settingsDestination(_ destination: SettingsDestination) -> some View {
         modifier(SettingsDestinationHost(destination: destination))
     }

@@ -23,7 +23,6 @@ nonisolated enum SettingsSection: CaseIterable {
 }
 
 nonisolated extension PageSettings {
-    /// The root section that links to the page.
     var section: SettingsSection {
         switch self {
         case .home, .classTable, .mail, .library: .pages

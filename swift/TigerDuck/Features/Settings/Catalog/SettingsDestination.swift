@@ -1,15 +1,11 @@
 import SwiftUI
 
-/// A screen Settings opens that search reaches: a page's settings, or the screen a row or an item
-/// opens.
 nonisolated enum SettingsDestination: Hashable, Sendable {
     case page(PageSettings)
     case notificationPermissions, liveActivity, assignmentReminders, classReminders, mailNotifications
     case tigerSync, syncContent, appIcon, apiEndpoint, storage, tabEditor, courseNameSize
 }
 
-/// What a search result scrolls to and flashes: a catalog row, or an item named by its title and,
-/// where its screen shows that title in two sections, its section.
 nonisolated enum SettingsMark: Hashable, Sendable {
     case row(SettingsRow)
     case item(String, section: String?, on: SettingsDestination?)
@@ -22,27 +18,24 @@ nonisolated enum SettingsMark: Hashable, Sendable {
     }
 }
 
-/// An item on a screen Settings opens, beyond the catalog's rows, which search finds under the row
-/// that opens the screen.
 nonisolated struct SettingsItem: Sendable {
     let title: String
     var section: String?
     var opens: SettingsDestination?
-    /// The keys of the title and section, which the screen names in its own source too.
-    let keys: [String]
+    let localizationKeys: [String]
 
     init(titleKey: LocalizedStringResource, sectionKey: LocalizedStringResource? = nil,
          opens: SettingsDestination? = nil) {
         title = String(localized: titleKey)
         section = sectionKey.map { String(localized: $0) }
         self.opens = opens
-        keys = [titleKey.key] + (sectionKey.map { [$0.key] } ?? [])
+        localizationKeys = [titleKey.key] + (sectionKey.map { [$0.key] } ?? [])
     }
 
     init(title: String, section: String? = nil) {
         self.title = title
         self.section = section
-        keys = []
+        localizationKeys = []
     }
 
     func mark(on destination: SettingsDestination) -> SettingsMark {
@@ -56,8 +49,6 @@ nonisolated extension SettingsRow {
         return [.page(page)]
     }
 
-    /// Where the row's items are: the screen it opens, or its own page for a page's storage, which
-    /// lists the stored kinds under the row's header. Nil for a row with no items of its own.
     var itemsOn: SettingsDestination? {
         switch self {
         case .notificationPermissions: .notificationPermissions
@@ -74,8 +65,7 @@ nonisolated extension SettingsRow {
         case .mailStorage: .page(.mail)
         case .websiteData: .page(.browser)
         case .moodleStorage: .page(.moodle)
-        // Signed in in place, switches, pickers and links out, and pages of their own rows. The
-        // bulletins' rules and Moodle's preferences are the user's own, loaded from their servers.
+        // The bulletins' rules and Moodle's preferences are the user's own, loaded from their servers.
         case .schoolAccount, .libraryAccount, .mailAccount, .accentColor, .accentGradientOnWidgets,
              .accentGradientOnWatch, .accentGradientOnLiveActivities, .visualPreset, .colorTheme, .bulletinPush,
              .moodleNotifications, .showFullDueDate, .invertSlider, .classTableList, .pinTodayCourses,

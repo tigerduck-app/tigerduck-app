@@ -286,7 +286,7 @@ struct SettingsCatalogTests {
     func syncContentFollowsTheGateRule() {
         let off = SettingsState()
         let dimmed = ["sync_content_assignment_reminders", "sync_content_live_activity"]
-        #expect(SettingsDestination.syncContent.items(in: off).flatMap(\.keys) == dimmed)
+        #expect(SettingsDestination.syncContent.items(in: off).flatMap(\.localizationKeys) == dimmed)
         #expect(SettingsDestination.syncContent.items(in: SettingsState(isCloudSyncOn: true)).count == 6)
         let reminders = String(localized: "sync_content_assignment_reminders")
         #expect(SettingsSearch.results(for: reminders, in: off).contains { $0.route == [.tigerSync, .syncContent] })
@@ -325,7 +325,7 @@ struct SettingsCatalogTests {
         #expect(reached.isSubset(of: Self.screens))
         let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "TigerDuck")
         for screen in Self.screens {
-            let keys = screen.items(in: state).flatMap(\.keys)
+            let keys = screen.items(in: state).flatMap(\.localizationKeys)
             guard !keys.isEmpty else { continue }
             let files = try #require(Self.sources[screen], "\(screen) has no source listed")
             let source = try files.map { try String(contentsOf: app.appending(path: $0), encoding: .utf8) }.joined()
