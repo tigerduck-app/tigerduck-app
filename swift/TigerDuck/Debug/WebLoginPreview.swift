@@ -20,7 +20,7 @@ enum WebLoginSample: String, CaseIterable {
 /// and approving or denying always lands after a moment. The addresses are documentation's
 /// (RFC 5737 and RFC 3849).
 struct WebLoginPreview: WebPairings {
-    static let link = WebLoginLink("https://share.tigerduck.app/WEBLOGIN#preview")
+    static let link = WebLoginLink(AppURLs.productionWeb.absoluteString + "/WEBLOGIN#preview", site: AppURLs.productionWeb)
     let sample: WebLoginSample
     var delay: Duration = .milliseconds(800)
 

@@ -8,8 +8,8 @@ import Testing
 struct WebLoginPagesTests {
     private static let codeA = String(repeating: "A", count: 43)
     private static let codeB = String(repeating: "B", count: 43)
-    private let linkA = WebLoginLink("https://share.tigerduck.app/WEBLOGIN#\(codeA)")!
-    private let linkB = WebLoginLink("https://share.tigerduck.app/WEBLOGIN#\(codeB)")!
+    private let linkA = WebLoginLink(siteLink("/WEBLOGIN#\(codeA)"))!
+    private let linkB = WebLoginLink(siteLink("/WEBLOGIN#\(codeB)"))!
     private let pairings = FakePairings(answer: .test())
     private let account = TestSignIn()
 
@@ -106,7 +106,7 @@ struct WebLoginPagesTests {
         let page = try #require(pages.shown)
         #expect(page.step == .loading)
 
-        pages.open(.link(WebLoginLink("https://share.tigerduck.app/WEBLOGIN#\(Self.codeA)")!))
+        pages.open(.link(WebLoginLink(siteLink("/WEBLOGIN#\(Self.codeA)"))!))
         held.send(())
         try await waitUntil { number(on: pages) == "1111" }
         pages.open(.link(linkA))
