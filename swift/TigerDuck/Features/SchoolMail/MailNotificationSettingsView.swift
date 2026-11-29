@@ -7,7 +7,6 @@ struct MailNotificationSettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var notificationsDenied = false
-    @State private var records: [MailCheckRecord] = []
     @State private var editingRule: MailMuteRule?
     private let account: MailAccountManager
 
@@ -112,22 +111,6 @@ struct MailNotificationSettingsView: View {
                 customRulesSection
             }
             .disabled(!account.notificationsEnabled)
-
-            Section(String(localized: "school_mail_settings_diagnostics")) {
-                if records.isEmpty {
-                    Text(String(localized: "school_mail_settings_no_checks"))
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(Array(records.enumerated()), id: \.offset) { _, record in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(MailCheckOutcome.displayText(forStored: record.result))
-                            Text("\(record.date.fullDateString) \(record.date.timeString) · \(MailCheckTrigger.displayText(forStored: record.trigger))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
         }
         .sheet(item: $editingRule) { rule in
             MailMuteRuleSheet(rule: rule, isNew: !account.muteSettings.rules.contains { $0.id == rule.id }) {
@@ -135,7 +118,6 @@ struct MailNotificationSettingsView: View {
             }
         }
         .navigationTitle(SettingsRow.mailNotifications.label)
-        .onAppear { records = account.prefs.diagnostics }
         .task { notificationsDenied = await MailNotificationPermission.isDenied() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }

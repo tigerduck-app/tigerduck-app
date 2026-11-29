@@ -40,6 +40,7 @@ struct BulletinNotificationSettingsView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .navigationTitle(SettingsRow.bulletinPush.label)
         .navigationBarTitleDisplayMode(.inline)
         .task {
             store.configure(authTokenManager: app.authTokenManager, for: await app.authService.session.startingSignIn)

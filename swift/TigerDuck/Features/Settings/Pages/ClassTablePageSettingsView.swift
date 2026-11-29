@@ -38,12 +38,6 @@ struct ClassTablePageSettingsView: View {
             } footer: {
                 Text(String(localized: "settings_font_size_summary"))
             }
-            Section {
-                NavigationLink(SettingsRow.classReminders.label) {
-                    AppDestination { ClassReminderSettingsView(store: $0.liveActivity.preferences) }
-                }
-                .settingsRow(.classReminders)
-            }
             if SettingsRow.englishCourseNames.isShown(in: state) {
                 CourseAbbreviationSection(preferences: preferences)
             }

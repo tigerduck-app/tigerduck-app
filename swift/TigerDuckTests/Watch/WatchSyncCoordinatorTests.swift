@@ -10,6 +10,7 @@ final class WatchSyncCoordinatorTests: XCTestCase {
         struct PushFailed: Error {}
 
         var pushedContexts: [[String: Any]] = []
+        var activationState = WCSessionActivationState.activated
         var isPaired = true
         var isWatchAppInstalled = true
         var isReachable = true

@@ -23,11 +23,6 @@ struct MailSettingsView: View {
     var body: some View {
         List {
             Section {
-                NavigationLink(SettingsRow.mailNotifications.label) { MailNotificationSettingsView() }
-                    .settingsRow(.mailNotifications)
-            }
-
-            Section {
                 TextField(SettingsRow.mailDisplayName.label, text: $draft.name)
                     .textContentType(.name)
                     .submitLabel(.done)

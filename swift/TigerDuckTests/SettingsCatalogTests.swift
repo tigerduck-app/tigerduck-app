@@ -4,8 +4,8 @@ import Testing
 
 struct SettingsCatalogTests {
     static let everyRowShown = SettingsState(
-        library: .init(isSignedIn: true), usesEnglishClassroomNames: true,
-        hasFlipToLibrary: true, hasSchoolMail: true, hasWhatsNew: true, hasMoodleApp: true, hasImportedClassTables: true
+        library: .init(isSignedIn: true), usesEnglishClassroomNames: true, hasFlipToLibrary: true, hasSchoolMail: true,
+        hasWhatsNew: true, hasMoodleApp: true, hasPairedWatch: true, hasImportedClassTables: true
     )
 
     @Test("every row has a translated title and every page has a row")
@@ -39,12 +39,45 @@ struct SettingsCatalogTests {
         #expect(Self.found(.englishClassroomNames, in: noClassroomNames))
 
         let bare = SettingsState()
-        for row in [SettingsRow.flipToLibrary, .librarySignOut, .mailNotifications, .mailAccount, .whatsNew, .moodleOpenIn, .classTableList] {
+        for row in [SettingsRow.flipToLibrary, .mailNotifications, .mailAccount, .whatsNew, .moodleOpenIn, .classTableList,
+                    .accentGradientOnWatch] {
             #expect(!Self.found(row, in: bare))
         }
         #expect(!PageSettings.library.isShown(in: bare))
         #expect(!PageSettings.mail.isShown(in: bare))
         #expect(PageSettings.home.isShown(in: bare))
+    }
+
+    @Test("the Watch's gradient switch is listed only while a Watch is paired")
+    func theWatchGradientNeedsAPairedWatch() {
+        var unpaired = Self.everyRowShown
+        unpaired.hasPairedWatch = false
+        #expect(!SettingsRow.accentGradientOnWatch.isShown(in: unpaired))
+        #expect(!Self.found(.accentGradientOnWatch, in: unpaired))
+        #expect(Self.found(.accentGradientOnWidgets, in: unpaired))
+        #expect(PageSettings.accentGradient.isShown(in: unpaired))
+        #expect(Self.found(.accentGradientOnWatch, in: Self.everyRowShown))
+    }
+
+    @Test("a moved row is found under the screen that now holds it")
+    func movedRowsReadTheirNewPlace() {
+        let notifications = String(localized: "settings_section_notifications")
+        for row in [SettingsRow.notificationPermissions, .liveActivity, .assignmentReminders, .classReminders, .bulletinPush,
+                    .mailNotifications, .moodleNotifications] {
+            #expect(row.place == .section(.notifications))
+            #expect(SettingsSearch.path(of: row) == [notifications, row.label], "\(row)")
+        }
+        let moved: [(SettingsRow, PageSettings)] = [
+            (.accentGradientOnWidgets, .accentGradient), (.accentGradientOnWatch, .accentGradient),
+            (.accentGradientOnLiveActivities, .accentGradient), (.serverStatus, .aboutOthers),
+            (.addressBar, .browser), (.moodleOpenIn, .moodle),
+        ]
+        for (row, page) in moved {
+            #expect(row.place == .page(page))
+            let result = SettingsSearch.results(for: row.label, in: Self.everyRowShown).first { $0.row == row }
+            #expect(result?.path == [String(localized: page.titleKey), row.label], "\(row)")
+        }
+        #expect(SettingsRow.bulletinPush.label == String(localized: "bulletin_notifications_title"))
     }
 
     @Test("a row its gate closes is still listed")
@@ -59,13 +92,21 @@ struct SettingsCatalogTests {
     @Test("a page's ⋯ shows while one of its settings can be changed")
     func aPageMenuNeedsAnOpenRow() {
         let closed = SettingsState(hasFlipToLibrary: true, hasSchoolMail: true)
-        #expect(!PageSettings.bulletins.hasMenu(in: closed))
         #expect(!PageSettings.library.hasMenu(in: closed))
         #expect(PageSettings.home.hasMenu(in: closed))
         #expect(PageSettings.mail.hasMenu(in: closed))
         var signedIn = closed
-        signedIn.school.isSignedIn = true
-        #expect(PageSettings.bulletins.hasMenu(in: signedIn))
+        signedIn.library.isSignedIn = true
+        #expect(PageSettings.library.hasMenu(in: signedIn))
+    }
+
+    @Test("without flip-to-library, the library's ⋯ shows while signed in, for its sign-out")
+    func theLibraryMenuHoldsTheSignOut() {
+        var state = SettingsState(hasFlipToLibrary: false)
+        #expect(!PageSettings.library.hasMenu(in: state))
+        state.library.isSignedIn = true
+        #expect(PageSettings.library.hasMenu(in: state))
+        #expect(!PageSettings.library.isShown(in: state))
     }
 
     @Test("matching ignores case and width, and takes words from the page name and the title")
@@ -91,7 +132,6 @@ struct SettingsCatalogTests {
             .first { $0.row == .showClassroom })
         #expect(result.text == "\(String(localized: PageSettings.classTable.titleKey)) › \(SettingsRow.showClassroom.label)")
         #expect(SettingsSearch.path(of: .tigerSync) == [SettingsRow.tigerSync.label])
-        #expect(SettingsSearch.path(of: .notificationPermissions) == [SettingsRow.notificationPermissions.label])
     }
 
     @Test("each gate opens on its own condition")

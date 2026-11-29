@@ -17,8 +17,8 @@ all read "Can't reach the mail server".
 
 - `DevMailServerSettings` (`swift/TigerDuck/Debug/DevMailServerOverride.swift`) commits every
   change. A change to the effective configuration signs School Mail out through
-  `MailAccountManager.logout()`, which clears the saved password, cache, new-mail markers,
-  diagnostics and `authFailed` lockout; its `onSignedOut` hook stops background refresh and
+  `MailAccountManager.logout()`, which clears the saved password, cache, new-mail markers and
+  `authFailed` lockout; its `onSignedOut` hook stops background refresh and
   removes delivered mail notifications. The lockout goes with the password it was about: kept,
   it would follow to a server that rejected nothing; cleared alone, it would let that password
   be retried. A save that resolves to the same configuration signs nobody out, and `generation`

@@ -8,16 +8,6 @@ struct HomePageSettingsView: View {
             Section {
                 HomeDisplayToggles(preferences: preferences)
             }
-            Section {
-                NavigationLink(SettingsRow.assignmentReminders.label) {
-                    AppDestination { AssignmentReminderSettingsView(store: $0.liveActivity.preferences) }
-                }
-                .settingsRow(.assignmentReminders)
-                NavigationLink(SettingsRow.liveActivity.label) {
-                    AppDestination { LiveActivitySettingsView(store: $0.liveActivity.preferences) }
-                }
-                .settingsRow(.liveActivity)
-            }
         }
     }
 }

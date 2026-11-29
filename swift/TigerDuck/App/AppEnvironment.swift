@@ -12,6 +12,9 @@ final class AppEnvironment {
     let library = LibraryAccountStatus()
     let authService: AuthService
     let updateNotifyCoordinator = UpdateNotifyCoordinator()
+    #if os(iOS)
+    let watchSync = WatchSyncCoordinator()
+    #endif
     @ObservationIgnored let backend: AppBackend
     @ObservationIgnored private(set) var sync: AppSyncParts!
 
@@ -207,6 +210,7 @@ final class AppEnvironment {
                 ?? AppFeature.defaultTabs
         }
         LiveActivitySnapshotPurgeMigration.runIfNeeded()
+        MailDiagnosticsPurgeMigration.runIfNeeded()
         NotificationSettingsSyncedSeedMigration.runIfNeeded(
             current: .init(from: liveActivity.preferences),
             signedIn: authService.hasStoredCredentials

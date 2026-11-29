@@ -9,17 +9,21 @@ import UIKit
 struct SettingsScreenTests {
     private typealias Screen = SettingsScreen
 
+    static let closedRows: [(SettingsRow, Bool)] = SettingsRow.allCases.filter { $0.gate != nil }.flatMap { row in
+        guard case .page = row.place else { return [(row, true)] }
+        return [(row, false), (row, true)]
+    }
+
     @Test("a closed gate leaves its row a dimmed control with the reason as its hint, and changes nothing",
-          arguments: SettingsRow.allCases.filter { $0.gate != nil }, [false, true])
+          arguments: closedRows)
     func aClosedGateShowsWhy(row: SettingsRow, fromSettings: Bool) async throws {
         try await withAccessibilityAutomation {
-            guard case .page(let page) = row.place else { throw GateOutsideAPage() }
             let preferences = AppPreferences()
             let flip = preferences.flipToLibraryEnabled
-            let view = fromSettings ? AnyView(SettingsList(sheets: SettingsSheetState())) : AnyView(page.view)
+            let view = fromSettings ? AnyView(SettingsList(sheets: SettingsSheetState())) : Screen.screen(of: row)
             let (window, host) = try Screen.show(view, state: Screen.closed, preferences: preferences)
             defer { window.isHidden = true }
-            if fromSettings { try await Screen.open(page, from: host) }
+            if fromSettings, case .page(let page) = row.place { try await Screen.open(page, from: host) }
             let reason = String(localized: try #require(row.closedReason(in: Screen.closed)))
             try await waitUntil { Screen.element(of: row, hint: reason, in: host) != nil }
             let depth = Screen.depth(in: host)
@@ -46,16 +50,25 @@ struct SettingsScreenTests {
     }
 
     @Test("a finger's tap on a closed row shows the reason and leaves the control as it was",
-          arguments: [SettingsRow.flipToLibrary, .assignmentReminders])
+          arguments: [SettingsRow.flipToLibrary, .liveActivity])
     func aTapOnAClosedRowShowsWhy(row: SettingsRow) async throws {
         try await withAccessibilityAutomation {
-            guard case .page(let page) = row.place else { throw GateOutsideAPage() }
             let preferences = AppPreferences()
             let flip = preferences.flipToLibraryEnabled
-            let (window, host) = try Screen.show(page.view, state: Screen.closed, preferences: preferences, height: 874)
+            let result = try #require(SettingsSearch.results(for: row.label, in: Screen.closed).first { $0.row == row })
+            let onRoot = if case .section = row.place { true } else { false }
+            let view = onRoot ? AnyView(SettingsList(sheets: SettingsSheetState(), query: row.label)) : Screen.screen(of: row)
+            let (window, host) = try Screen.show(view, state: Screen.closed, preferences: preferences, height: 874)
             defer { window.isHidden = true }
             let reason = String(localized: try #require(row.closedReason(in: Screen.closed)))
-            try await waitUntil { Screen.element(of: row, hint: reason, in: host) != nil }
+            if onRoot {
+                try await waitUntil { Screen.link(labeled: result.text, in: host) != nil }
+                _ = try #require(Screen.link(labeled: result.text, in: host)).accessibilityActivate()
+            }
+            let reachable = window.screen.bounds.insetBy(dx: 0, dy: 120)
+            try await waitUntil {
+                Screen.element(of: row, hint: reason, in: host).map { reachable.contains($0.accessibilityActivationPoint) } == true
+            }
             let element = try #require(Screen.element(of: row, hint: reason, in: host))
             let value = element.accessibilityValue
             let depth = Screen.depth(in: host)
@@ -84,17 +97,17 @@ struct SettingsScreenTests {
         }
     }
 
-    @Test("a gate that changes while its page is on screen disables or enables the row",
-          arguments: [SettingsRow.assignmentReminders, .moodleNotifications, .mailNotifications, .flipToLibrary])
+    @Test("a gate that changes while its row is on screen disables or enables the row",
+          arguments: [SettingsRow.assignmentReminders, .moodleNotifications, .mailNotifications, .flipToLibrary, .mailDisplayName])
     func aGateChangeReachesTheOpenPage(row: SettingsRow) async throws {
         try await withAccessibilityAutomation {
-            guard case .page(let page) = row.place, let gate = row.gate else { throw GateOutsideAPage() }
+            let gate = try #require(row.gate)
             let open = SettingsState(
                 school: .init(isSignedIn: true), library: .init(isSignedIn: true), mail: .init(isSignedIn: true),
                 isCloudSyncOn: true, hasFlipToLibrary: true, hasSchoolMail: true
             )
             let live = Screen.LiveState(open)
-            let (window, host) = try Screen.show(page.view, live: live)
+            let (window, host) = try Screen.show(Screen.screen(of: row), live: live)
             defer { window.isHidden = true }
             let reason = String(localized: gate.reasonKey)
             @MainActor func hint() -> String? { Screen.element(of: row, hint: nil, in: host)?.accessibilityHint }
@@ -112,15 +125,15 @@ struct SettingsScreenTests {
     @Test("a page left with no row goes back")
     func anEmptyPageGoesBack() async throws {
         try await withAccessibilityAutomation {
-            let live = Screen.LiveState(SettingsState(library: .init(isSignedIn: true)))
-            let page = PageSettings.library
+            let live = Screen.LiveState(SettingsState(hasSchoolMail: true))
+            let page = PageSettings.mail
             let root = List { NavigationLink(String(localized: page.titleKey)) { page.view } }
             let (window, host) = try Screen.show(root, live: live)
             defer { window.isHidden = true }
             try await Screen.open(page, from: host)
-            try await waitUntil { Screen.shows(SettingsRow.librarySignOut.label, in: host) }
+            try await waitUntil { Screen.shows(SettingsRow.mailDisplayName.label, in: host) }
 
-            live.state.library.isSignedIn = false
+            live.state.hasSchoolMail = false
 
             try await waitUntil { Screen.depth(in: host) == 1 }
         }
@@ -140,13 +153,13 @@ struct SettingsScreenTests {
     @Test("from Settings, a page reads the state Settings has")
     func aPageFromSettingsSeesAnOpenGate() async throws {
         try await withAccessibilityAutomation {
-            let state = SettingsState(isCloudSyncOn: true)
+            let state = SettingsState(library: .init(isSignedIn: true), hasFlipToLibrary: true)
             let (window, host) = try Screen.show(SettingsList(sheets: SettingsSheetState()), state: state)
             defer { window.isHidden = true }
-            try await Screen.open(.home, from: host)
-            try await waitUntil { Screen.element(of: .assignmentReminders, hint: nil, in: host) != nil }
+            try await Screen.open(.library, from: host)
+            try await waitUntil { Screen.element(of: .flipToLibrary, hint: nil, in: host) != nil }
 
-            let row = try #require(Screen.element(of: .assignmentReminders, hint: nil, in: host))
+            let row = try #require(Screen.element(of: .flipToLibrary, hint: nil, in: host))
             #expect(!row.accessibilityTraits.contains(.notEnabled))
             #expect(row.accessibilityHint == nil)
         }
@@ -186,11 +199,9 @@ struct SettingsScreenTests {
         try await withAccessibilityAutomation {
             var state = Screen.closed
             state.isChineseUI = true
-            state.hasFlipToLibrary = false
-            state.library.isSignedIn = true
             for (page, hidden, shown) in [(PageSettings.classTable, SettingsRow.englishCourseNames, SettingsRow.showClassroom),
-                                          (.library, .flipToLibrary, .librarySignOut),
-                                          (.moodle, .moodleOpenIn, .moodleNotifications)] {
+                                          (.accentGradient, .accentGradientOnWatch, .accentGradientOnWidgets),
+                                          (.moodle, .moodleOpenIn, .pinMyself)] {
                 let (window, host) = try Screen.show(page.view, state: state)
                 defer { window.isHidden = true }
                 try await waitUntil { Screen.shows(shown.label, in: host) }
@@ -199,29 +210,45 @@ struct SettingsScreenTests {
         }
     }
 
-    @Test("the flip switch's footer says what a flip does and, under it, that a flip while the library is closed does nothing",
-          arguments: [true, false])
-    func theFlipFooterHasTheClosedNote(hasFlip: Bool) async throws {
+    @Test("the flip switch's footer says what a flip does and, under it, that a flip while the library is closed does nothing")
+    func theFlipFooterHasTheClosedNote() async throws {
         try await withAccessibilityAutomation {
-            var state = Screen.allOpenButSchool(AppPreferences())
-            state.hasFlipToLibrary = hasFlip
+            let state = Screen.allOpenButSchool(AppPreferences())
             let (window, host) = try Screen.show(PageSettings.library.view, state: state)
             defer { window.isHidden = true }
             let summary = String(localized: "settings_flip_to_library_summary")
             let note = String(localized: "settings_flip_to_library_closed_note")
-            try await waitUntil {
-                Screen.shows(SettingsRow.librarySignOut.label, in: host)
-                    && Screen.shows(SettingsRow.flipToLibrary.label, in: host) == hasFlip
-                    && Screen.shows(note, in: host) == hasFlip
-            }
+            try await waitUntil { Screen.shows(SettingsRow.flipToLibrary.label, in: host) && Screen.shows(note, in: host) }
 
-            #expect(Screen.shows(summary, in: host) == hasFlip)
-            #expect(Screen.shows(note, in: host) == hasFlip)
-            guard hasFlip else { return }
+            #expect(Screen.shows(summary, in: host))
             let lines = Screen.elements(in: host)
             let summaryFrame = try #require(lines.first { $0.accessibilityLabel == summary }).accessibilityFrame
             let noteFrame = try #require(lines.first { $0.accessibilityLabel == note }).accessibilityFrame
             #expect(noteFrame.minY >= summaryFrame.maxY)
+        }
+    }
+
+    @Test("signing out of school while bulletin notifications are open dims their enable button with the reason")
+    func bulletinPushDimsWhenTheSchoolSignInEnds() async throws {
+        try await withAccessibilityAutomation {
+            var state = Screen.allOpenButSchool(AppPreferences())
+            state.school.isSignedIn = true
+            let live = Screen.LiveState(state)
+            let opened = "bulletin rules"
+            let (window, host) = try Screen.show(BulletinPushDestination { Text(opened) }, live: live)
+            defer { window.isHidden = true }
+            try await waitUntil { Screen.shows(opened, in: host) }
+
+            live.state.school.isSignedIn = false
+
+            let reason = String(localized: try #require(SettingsRow.bulletinPush.closedReason(in: live.state)))
+            let enable = String(localized: "bulletin_push_enable_action")
+            @MainActor func button() -> NSObject? {
+                Screen.elements(in: host).first { $0.accessibilityLabel?.contains(enable) == true }
+            }
+            try await waitUntil { button()?.accessibilityHint == reason }
+            #expect(try #require(button()).accessibilityTraits.contains(.notEnabled))
+            #expect(!Screen.shows(opened, in: host))
         }
     }
 
@@ -307,8 +334,6 @@ struct SettingsScreenTests {
             try await waitUntil { Screen.depth(in: root) == 2 && accessibilityElement(labeled: label, in: root.view) != nil }
         }
     }
-
-    private struct GateOutsideAPage: Error {}
 }
 
 #endif

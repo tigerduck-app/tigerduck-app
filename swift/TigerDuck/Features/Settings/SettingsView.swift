@@ -49,6 +49,7 @@ struct SettingsList: View {
         }
         .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .automatic))
         .navigationTitle(String(localized: "feature_settings"))
+        .toastHost()
         .task { await refreshNotificationsAuthorization() }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
@@ -61,10 +62,9 @@ struct SettingsList: View {
     private var sections: some View {
         SettingsAccountSection(sheets: sheets)
         SettingsAppearanceSection(sheets: sheets)
+        SettingsNotificationsSection(isAuthorized: notificationsAuthorized)
         Section(String(localized: "settings_section_pages")) {
-            ForEach(PageSettings.allCases.filter { $0.isShown(in: state) }) { page in
-                NavigationLink(String(localized: page.titleKey)) { page.view }
-            }
+            pageLinks([.home, .classTable, .mail, .library])
         }
         Section(String(localized: "cloud_sync_title")) {
             NavigationLink {
@@ -75,25 +75,10 @@ struct SettingsList: View {
             }
             .settingsRow(.tigerSync)
         }
-        Section {
-            if !notificationsAuthorized {
-                Button(action: openSystemSettings) {
-                    Label(
-                        String(localized: "settings_notifications_disabled_warning"),
-                        systemImage: "exclamationmark.triangle.fill"
-                    )
-                    .foregroundStyle(.orange)
-                }
-            }
-            NavigationLink(SettingsRow.notificationPermissions.label) {
-                NotificationPermissionSettingsView()
-            }
-            .settingsRow(.notificationPermissions)
-        }
         // No in-app picker: the user picks the app language in the per-app
         // picker in iOS Settings, and iOS restarts the process on selection.
         Section(String(localized: "feature_category_language")) {
-            Button(action: openSystemSettings) {
+            Button(action: Self.openSystemSettings) {
                 HStack {
                     Text(SettingsRow.language.label)
                         .foregroundStyle(.primary)
@@ -134,10 +119,17 @@ struct SettingsList: View {
             }
             .task { storageBytes = await StorageCleaner.live.measure().total }
             .settingsRow(.storage)
+            pageLinks([.browser, .moodle])
         }
     }
 
-    private func openSystemSettings() {
+    private func pageLinks(_ pages: [PageSettings]) -> some View {
+        ForEach(pages.filter { $0.isShown(in: state) }) { page in
+            NavigationLink(String(localized: page.titleKey)) { page.view }
+        }
+    }
+
+    static func openSystemSettings() {
         if let url = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(url)
         }
