@@ -15,11 +15,12 @@ extension PageSettings {
         switch self {
         case .home: HomePageSettingsView()
         case .classTable: ClassTablePageSettingsView()
-        case .bulletins: BulletinsPageSettingsView()
         case .mail: MailSettingsView()
         case .library: LibrarySettingsView()
         case .browser: BrowserPageSettingsView()
         case .moodle: MoodlePageSettingsView()
+        case .accentGradient: AccentGradientPageSettingsView()
+        case .aboutOthers: AboutOthersView()
         }
     }
 }

@@ -12,8 +12,14 @@ enum SettingsScreen {
         SettingsState(
             library: .init(isSignedIn: true, name: "B11000000"), mail: .init(isSignedIn: true, name: "B11000000"),
             isCloudSyncOn: true, usesEnglishClassroomNames: preferences.useEnglishClassroomAbbreviation,
-            hasFlipToLibrary: true, hasSchoolMail: true, hasWhatsNew: true, hasMoodleApp: true, hasImportedClassTables: true
+            hasFlipToLibrary: true, hasSchoolMail: true, hasWhatsNew: true, hasMoodleApp: true, hasPairedWatch: true,
+            hasImportedClassTables: true
         )
+    }
+
+    static func screen(of row: SettingsRow) -> AnyView {
+        guard case .page(let page) = row.place else { return AnyView(SettingsList(sheets: SettingsSheetState())) }
+        return AnyView(page.view)
     }
 
     struct ShowsToast: View {

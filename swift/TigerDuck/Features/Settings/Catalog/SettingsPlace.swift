@@ -13,14 +13,14 @@ nonisolated enum SettingsPlace: Hashable {
 }
 
 nonisolated enum SettingsSection: CaseIterable {
-    case account, appearance, tigerSync, notificationPermissions, language, other, about
+    case account, appearance, notifications, tigerSync, language, other, about
 
     var titleKey: LocalizedStringResource? {
         switch self {
         case .account: "settings_section_account"
         case .appearance: "settings_section_appearance"
+        case .notifications: "settings_section_notifications"
         case .tigerSync: "cloud_sync_title"
-        case .notificationPermissions: nil
         case .language: "feature_category_language"
         case .other: "settings_section_other_settings"
         case .about: "settings_section_about"
@@ -54,22 +54,23 @@ nonisolated extension SettingsRow {
     var place: SettingsPlace {
         switch self {
         case .schoolAccount, .libraryAccount, .mailAccount: .section(.account)
-        case .accentColor, .accentGradientOnWidgets, .accentGradientOnWatch, .accentGradientOnLiveActivities,
-             .visualPreset, .colorTheme, .tabBar: .section(.appearance)
+        case .accentColor, .visualPreset, .colorTheme, .tabBar: .section(.appearance)
+        case .accentGradientOnWidgets, .accentGradientOnWatch, .accentGradientOnLiveActivities: .page(.accentGradient)
+        case .notificationPermissions, .liveActivity, .assignmentReminders, .classReminders, .bulletinPush,
+             .mailNotifications, .moodleNotifications: .section(.notifications)
         case .tigerSync: .section(.tigerSync)
-        case .notificationPermissions: .section(.notificationPermissions)
         case .language: .section(.language)
         case .appIcon, .apiEndpoint, .storage: .section(.other)
-        case .version, .checkForUpdates, .serverStatus, .whatsNew, .website, .aboutOthers: .section(.about)
-        case .showFullDueDate, .invertSlider, .assignmentReminders, .liveActivity: .page(.home)
+        case .version, .checkForUpdates, .whatsNew, .website, .aboutOthers: .section(.about)
+        case .serverStatus: .page(.aboutOthers)
+        case .showFullDueDate, .invertSlider: .page(.home)
         case .classTableList, .pinTodayCourses, .showClassroom, .outlineRequiredCourses, .showAllPeriods,
-             .courseNameSize, .classReminders, .englishCourseNames, .englishClassroomNames, .mandarinClassroomNames,
+             .courseNameSize, .englishCourseNames, .englishClassroomNames, .mandarinClassroomNames,
              .reassignCourseColors: .page(.classTable)
-        case .bulletinPush: .page(.bulletins)
-        case .mailNotifications, .mailDisplayName, .mailStorage: .page(.mail)
-        case .flipToLibrary, .librarySignOut: .page(.library)
+        case .mailDisplayName, .mailStorage: .page(.mail)
+        case .flipToLibrary: .page(.library)
         case .addressBar, .websiteData: .page(.browser)
-        case .moodleNotifications, .moodleOpenIn, .pinMyself, .moodleStorage: .page(.moodle)
+        case .moodleOpenIn, .pinMyself, .moodleStorage: .page(.moodle)
         }
     }
 
@@ -91,8 +92,8 @@ nonisolated extension SettingsRow {
         case .englishCourseNames, .englishClassroomNames: !state.isChineseUI
         case .mandarinClassroomNames: !state.isChineseUI && state.usesEnglishClassroomNames
         case .flipToLibrary: state.hasFlipToLibrary
-        case .librarySignOut: state.library.isSignedIn
         case .moodleOpenIn: state.hasMoodleApp
+        case .accentGradientOnWatch: state.hasPairedWatch
         default: true
         }
     }

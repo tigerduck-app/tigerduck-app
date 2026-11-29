@@ -231,11 +231,12 @@ SettingsAccountSection.swift
 SettingsSheets.swift
 SettingsView.swift
 SettingsAppearanceSection.swift
+SettingsNotificationsSection.swift
 SettingsEnvironment.swift
 PageSettings+View.swift
 HomePageSettingsView.swift
 ClassTablePageSettingsView.swift
-BulletinsPageSettingsView.swift
+AccentGradientPageSettingsView.swift
 BrowserPageSettingsView.swift
 MoodlePageSettingsView.swift
 PageMenu.swift

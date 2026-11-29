@@ -37,25 +37,21 @@ struct PageMenuScreenTests {
     private typealias Screen = SettingsScreen
 
     enum Page: String, CaseIterable, CustomTestStringConvertible {
-        case home, bulletins, mail, library, moodle
+        case home, mail, library, moodle
 
         var testDescription: String { rawValue }
 
         var settings: PageSettings {
             switch self {
             case .home: .home
-            case .bulletins: .bulletins
             case .mail: .mail
             case .library: .library
             case .moodle: .moodle
             }
         }
 
-        /// Bulletins has a setting to change only while signed in to school.
         @MainActor func state(_ preferences: AppPreferences) -> SettingsState {
-            var state = Screen.allOpenButSchool(preferences)
-            if self == .bulletins { state.school.isSignedIn = true }
-            return state
+            Screen.allOpenButSchool(preferences)
         }
 
         var menuLabel: String {
@@ -69,9 +65,9 @@ struct PageMenuScreenTests {
             case .home:
                 [String(localized: "home_edit")]
                     + [SettingsRow.showFullDueDate, .invertSlider, .assignmentReminders, .liveActivity].map(\.label) + [settings]
-            case .bulletins, .moodle: [settings]
+            case .moodle: [settings]
             case .mail: [SettingsRow.mailNotifications.label, settings]
-            case .library: [SettingsRow.flipToLibrary.label, settings, SettingsRow.librarySignOut.label]
+            case .library: [SettingsRow.flipToLibrary.label, settings, String(localized: "settings_library_sign_out")]
             }
         }
     }
@@ -115,15 +111,6 @@ struct PageMenuScreenTests {
         case .home:
             VStack { HomeTitleBar(reminders: fixtures.reminders) {}; Spacer() }
                 .pageMenu(.home)
-        case .bulletins:
-            List {}
-                .toolbar {
-                    BulletinsToolbar(
-                        unreadOnly: Bindable(fixtures.filter).unreadOnly, unreadShown: fixtures.unreadShown,
-                        readState: fixtures.readState, bulletinsSyncedAt: nil
-                    )
-                }
-                .pageMenu(.bulletins)
         case .mail:
             VStack { MailTitleBar(viewModel: fixtures.mail, isLoggedIn: true); Spacer() }
                 .pageMenu(.mail)
@@ -136,6 +123,16 @@ struct PageMenuScreenTests {
         case .moodle:
             Color.clear.moodleListChrome(title: "Moodle", page: .course(1), refresh: {})
         }
+    }
+
+    static func bulletinsToolbar(_ fixtures: Fixtures) -> some View {
+        List {}
+            .toolbar {
+                BulletinsToolbar(
+                    unreadOnly: Bindable(fixtures.filter).unreadOnly, unreadShown: fixtures.unreadShown,
+                    readState: fixtures.readState, bulletinsSyncedAt: nil
+                )
+            }
     }
 
     private static func show(
@@ -213,9 +210,7 @@ struct PageMenuScreenTests {
         return items(in: window, besides: page)
     }
 
-    /// Signed in, the bulletins settings view needs the app, so its sheet is left out.
-    @Test("each page's ⋯ lists its items, and Settings opens that page's settings",
-          arguments: Page.allCases.filter { $0 != .bulletins })
+    @Test("each page's ⋯ lists its items, and Settings opens that page's settings", arguments: Page.allCases)
     func settingsOpensThePage(page: Page) async throws {
         try await withExclusiveRealDefaults {
             try await withAccessibilityAutomation {
@@ -249,21 +244,17 @@ struct PageMenuScreenTests {
         }
     }
 
-    @Test("the bulletins ⋯ shows only while signed in to school")
-    func bulletinsMenuNeedsTheSchoolSignIn() async throws {
+    @Test("the bulletins toolbar has no ⋯, signed in to school or not")
+    func bulletinsHaveNoMenu() async throws {
         try await withAccessibilityAutomation {
             let preferences = AppPreferences()
-            for signedIn in [false, true] {
-                let state = signedIn ? Page.bulletins.state(preferences) : Screen.allOpenButSchool(preferences)
-                let (window, _) = try Self.show(Self.header(of: .bulletins, Fixtures()), state: state, preferences: preferences)
+            var signedIn = Screen.allOpenButSchool(preferences)
+            signedIn.school.isSignedIn = true
+            for state in [Screen.allOpenButSchool(preferences), signedIn] {
+                let (window, _) = try Self.show(Self.bulletinsToolbar(Fixtures()), state: state, preferences: preferences)
                 defer { window.isHidden = true }
                 try await waitUntil { accessibilityElement(labeled: String(localized: "bulletin_show_unread_only_action"), in: window) != nil }
-                if signedIn {
-                    let items = try await Self.openMenu(labeled: Page.bulletins.menuLabel, in: window)
-                    #expect(items.compactMap(\.accessibilityLabel) == Page.bulletins.items)
-                } else {
-                    #expect(accessibilityElement(labeled: Page.bulletins.menuLabel, in: window) == nil)
-                }
+                #expect(accessibilityElement(labeled: String(localized: "action_more_actions"), in: window) == nil)
             }
         }
     }
@@ -328,25 +319,27 @@ struct PageMenuScreenTests {
 
     @Test("a closed row in the settings sheet shows its reason in the sheet")
     func aClosedRowInTheSheetShowsWhyThere() async throws {
-        try await withAccessibilityAutomation {
-            let row = SettingsRow.assignmentReminders
-            let (window, host) = try Self.show(Self.header(of: .home, Fixtures()), state: Screen.closed, preferences: AppPreferences())
-            defer { window.isHidden = true }
-            let reason = String(localized: try #require(row.closedReason(in: Screen.closed)))
+        try await withExclusiveRealDefaults {
+            try await withAccessibilityAutomation {
+                let row = SettingsRow.mailDisplayName
+                let (window, host) = try Self.show(Self.header(of: .mail, Fixtures()), state: Screen.closed, preferences: AppPreferences())
+                defer { window.isHidden = true }
+                let reason = String(localized: try #require(row.closedReason(in: Screen.closed)))
 
-            let items = try await Self.openMenu(labeled: Page.home.menuLabel, in: window)
-            try await Self.tap(try #require(items.first { $0.accessibilityLabel == String(localized: "action_settings") }), in: window)
-            try await waitUntil { Self.sheet(over: host).flatMap { Screen.element(of: row, hint: reason, in: $0) } != nil }
-            // The sheet slides up, and a tap during that misses the row.
-            try await Task.sleep(for: .milliseconds(800))
-            let sheet = try #require(Self.sheet(over: host))
-            let element = try #require(Screen.element(of: row, hint: reason, in: sheet))
-            #expect(accessibilityElement(labeled: reason, in: sheet.view) == nil)
+                let items = try await Self.openMenu(labeled: Page.mail.menuLabel, in: window)
+                try await Self.tap(try #require(items.first { $0.accessibilityLabel == String(localized: "action_settings") }), in: window)
+                try await waitUntil { Self.sheet(over: host).flatMap { Screen.element(of: row, hint: reason, in: $0) } != nil }
+                // The sheet slides up, and a tap during that misses the row.
+                try await Task.sleep(for: .milliseconds(800))
+                let sheet = try #require(Self.sheet(over: host))
+                let element = try #require(Screen.element(of: row, hint: reason, in: sheet))
+                #expect(accessibilityElement(labeled: reason, in: sheet.view) == nil)
 
-            let point = window.convert(element.accessibilityActivationPoint, from: window.screen.coordinateSpace)
-            try await fingerTap(at: point, in: window)
-            let inSheet = try await Self.holds(within: .seconds(3)) { accessibilityElement(labeled: reason, in: sheet.view) != nil }
-            #expect(inSheet, "over the page instead: \(accessibilityElement(labeled: reason, in: host.view) != nil)")
+                let point = window.convert(element.accessibilityActivationPoint, from: window.screen.coordinateSpace)
+                try await fingerTap(at: point, in: window)
+                let inSheet = try await Self.holds(within: .seconds(3)) { accessibilityElement(labeled: reason, in: sheet.view) != nil }
+                #expect(inSheet, "over the page instead: \(accessibilityElement(labeled: reason, in: host.view) != nil)")
+            }
         }
     }
 
@@ -360,7 +353,7 @@ struct PageMenuScreenTests {
                 var fixtures = Fixtures()
                 fixtures.unreadShown = [-3, -2, -1]
                 let (window, _) = try Self.show(
-                    Self.header(of: .bulletins, fixtures), state: Screen.closed, preferences: AppPreferences()
+                    Self.bulletinsToolbar(fixtures), state: Screen.closed, preferences: AppPreferences()
                 )
                 defer { window.isHidden = true }
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
 nonisolated enum PageSettings: CaseIterable, Identifiable {
-    case home, classTable, bulletins, mail, library, browser, moodle
+    case home, classTable, mail, library, browser, moodle, accentGradient, aboutOthers
 
     var id: Self { self }
 
@@ -9,11 +9,12 @@ nonisolated enum PageSettings: CaseIterable, Identifiable {
         switch self {
         case .home: "feature_home"
         case .classTable: "feature_class_table"
-        case .bulletins: "feature_announcements"
         case .mail: "feature_school_mail"
         case .library: "feature_library"
         case .browser: "settings_page_browser"
         case .moodle: "settings_page_moodle"
+        case .accentGradient: "settings_accent_gradient_usage"
+        case .aboutOthers: "settings_about_others"
         }
     }
 

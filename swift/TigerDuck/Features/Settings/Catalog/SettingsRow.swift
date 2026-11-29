@@ -4,19 +4,19 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
     case schoolAccount, libraryAccount, mailAccount
     case accentColor, accentGradientOnWidgets, accentGradientOnWatch, accentGradientOnLiveActivities
     case visualPreset, colorTheme, tabBar
+    case notificationPermissions, liveActivity, assignmentReminders, classReminders, bulletinPush
+    case mailNotifications, moodleNotifications
+    case showFullDueDate, invertSlider
+    case classTableList, pinTodayCourses, showClassroom, outlineRequiredCourses, showAllPeriods, courseNameSize
+    case englishCourseNames, englishClassroomNames, mandarinClassroomNames, reassignCourseColors
+    case mailDisplayName, mailStorage
+    case flipToLibrary
     case tigerSync
-    case notificationPermissions
     case language
     case appIcon, apiEndpoint, storage
-    case version, checkForUpdates, serverStatus, whatsNew, website, aboutOthers
-    case showFullDueDate, invertSlider, assignmentReminders, liveActivity
-    case classTableList, pinTodayCourses, showClassroom, outlineRequiredCourses, showAllPeriods, courseNameSize, classReminders
-    case englishCourseNames, englishClassroomNames, mandarinClassroomNames, reassignCourseColors
-    case bulletinPush
-    case mailNotifications, mailDisplayName, mailStorage
-    case flipToLibrary, librarySignOut
     case addressBar, websiteData
-    case moodleNotifications, moodleOpenIn, pinMyself, moodleStorage
+    case moodleOpenIn, pinMyself, moodleStorage
+    case version, checkForUpdates, whatsNew, website, aboutOthers, serverStatus
 
     var id: Self { self }
 
@@ -61,11 +61,10 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
         case .englishClassroomNames: "settings_use_english_classroom_abbreviation"
         case .mandarinClassroomNames: "settings_classroom_mandarin_display"
         case .reassignCourseColors: "settings_reset_course_colors"
-        case .bulletinPush: "bulletin_push_settings_header"
+        case .bulletinPush: "bulletin_notifications_title"
         case .mailNotifications: "school_mail_settings_notifications"
         case .mailDisplayName: "school_mail_settings_display_name"
         case .flipToLibrary: "settings_library_flip_to_show_qr"
-        case .librarySignOut: "settings_library_sign_out"
         case .addressBar: "browser_address_bar"
         case .moodleNotifications: "moodle_notification_settings_title"
         case .moodleOpenIn: "settings_moodle_open_in"

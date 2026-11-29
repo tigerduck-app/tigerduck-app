@@ -120,6 +120,7 @@ struct LibraryView: View {
 }
 
 struct LibraryMenuItems: View {
+    @Environment(AppEnvironment.self) private var app: AppEnvironment?
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.settingsState) private var state
 
@@ -134,7 +135,13 @@ struct LibraryMenuItems: View {
             }
         }
         Section { PageSettingsButton() }
-        LibrarySignOutSection()
+        if state.library.isSignedIn {
+            Section {
+                Button(String(localized: "settings_library_sign_out"), role: .destructive) {
+                    app?.library.logout()
+                }
+            }
+        }
     }
 }
 

@@ -22,8 +22,6 @@ struct SettingsAboutSection: View {
             #if os(iOS)
             checkForUpdatesRow
                 .settingsRow(.checkForUpdates)
-            serverStatusRow
-                .settingsRow(.serverStatus)
             if SettingsRow.whatsNew.isShown(in: state) {
                 whatsNewRow
                     .settingsRow(.whatsNew)
@@ -43,7 +41,7 @@ struct SettingsAboutSection: View {
             }
             .settingsRow(.website)
             NavigationLink(SettingsRow.aboutOthers.label) {
-                AboutOthersView()
+                PageSettings.aboutOthers.view
             }
             .settingsRow(.aboutOthers)
         }
@@ -72,21 +70,6 @@ struct SettingsAboutSection: View {
             }
         }
         .disabled(state.isCheckingForUpdate)
-    }
-
-    private var serverStatusRow: some View {
-        Button {
-            openURL(AppURLs.serverStatus)
-        } label: {
-            HStack {
-                Text(SettingsRow.serverStatus.label)
-                    .foregroundStyle(.primary)
-                Spacer()
-                Image(systemName: "arrow.up.right.square")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
     }
 
     private var whatsNewRow: some View {

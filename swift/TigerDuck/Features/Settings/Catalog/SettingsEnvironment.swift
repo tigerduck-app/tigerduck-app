@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchConnectivity
 
 extension View {
     func settingsEnvironment() -> some View {
@@ -15,6 +16,7 @@ extension SettingsState {
         hasSchoolMail = SchoolMailAvailability.isEnabled
         hasWhatsNew = app.updateNotifyCoordinator.hasWhatsNewContent(in: app)
         hasMoodleApp = LinkRouting.isMoodleAppInstalled
+        hasPairedWatch = WCSession.hasPairedWatch
         isCheckingForUpdate = app.updateNotifyCoordinator.isCheckingForUpdate
         hasImportedClassTables = ImportedClassTableStore.shared.hasImportedClassTables
     }

@@ -11,6 +11,12 @@ struct AboutOthersView: View {
         List {
             Section {
                 Button {
+                    openURL(AppURLs.serverStatus)
+                } label: {
+                    linkLabel(SettingsRow.serverStatus.titleKey)
+                }
+                .settingsRow(.serverStatus)
+                Button {
                     openURL(Self.feedbackURL)
                 } label: {
                     linkLabel("settings_feedback_bug_report")
@@ -33,17 +39,15 @@ struct AboutOthersView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "settings_about_others"))
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     /// A row that leaves this page: tinted, with the same trailing glyph
-    /// `SettingsView` puts on Official website and Check server status.
+    /// `SettingsAboutSection` puts on Official website.
     ///
     /// Not `.foregroundStyle(.primary)`, which renders a Button's label as
     /// ordinary settings text, so nothing would mark the row as tappable or as
     /// a web link.
-    private func linkLabel(_ key: String.LocalizationValue) -> some View {
+    private func linkLabel(_ key: LocalizedStringResource) -> some View {
         HStack {
             Text(String(localized: key))
                 .foregroundStyle(.tint)
