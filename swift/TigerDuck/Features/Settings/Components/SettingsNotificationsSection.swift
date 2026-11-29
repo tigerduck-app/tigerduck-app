@@ -57,7 +57,6 @@ struct SettingsNotificationsSection: View {
     }
 }
 
-/// The page stays open when the school sign-in ends, which only dims the row that opened it.
 struct BulletinPushDestination<Settings: View>: View {
     @ViewBuilder let settings: () -> Settings
     @Environment(\.settingsState) private var state
