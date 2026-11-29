@@ -252,6 +252,27 @@ struct SettingsCatalogTests {
         try await waitUntil { jump.flashing == nil }
     }
 
+    @Test("leaving a screen ends its flash at once and drops the pending end, and leaving another screen does not")
+    func leavingAScreenEndsItsFlash() async throws {
+        let jump = SettingsJump()
+        let mark = SettingsMark.item("Item", section: nil, on: .storage)
+        jump.flashing = mark
+        jump.stopped(mark)
+        jump.left(nil)
+        jump.left(.page(.moodle))
+        #expect(jump.flashing == mark)
+
+        jump.left(.storage)
+        #expect(jump.flashing == nil)
+        jump.flashing = mark
+        try await Task.sleep(for: SettingsJump.rebuildWait * 2)
+        #expect(jump.flashing == mark)
+
+        jump.flashing = .row(.apiEndpoint)
+        jump.left(nil)
+        #expect(jump.flashing == nil)
+    }
+
     @Test("with Reduce Motion the row stays lit for the flash instead of pulsing")
     func reduceMotionHoldsTheHighlight() {
         #expect(SettingsJump.pulseAnimation(reduceMotion: true) == nil)

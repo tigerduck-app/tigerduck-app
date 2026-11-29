@@ -44,6 +44,10 @@ final class SettingsJump {
         ending = nil
     }
 
+    func left(_ screen: SettingsDestination?) {
+        if let flashing, flashing.screen == screen { flashed(flashing) }
+    }
+
     static func pulseAnimation(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .easeInOut(duration: pulseHalf / .seconds(1))
     }

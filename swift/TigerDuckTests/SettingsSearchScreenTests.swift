@@ -231,6 +231,43 @@ struct SettingsSearchScreenTests {
         }
     }
 
+    @Test("a screen left during its flash and opened again by hand flashes nothing and stays at its top")
+    func aScreenLeftDuringItsFlashForgetsIt() async throws {
+        try await withAccessibilityAutomation {
+            let jump = SettingsJump()
+            let cache = StorageKind.mailCache.title
+            let item = try #require(SettingsDestination.storage.items(in: Screen.closed).first { $0.title == cache })
+            let root = List {
+                NavigationLink(SettingsRow.storage.label) { SettingsDestination.storage.view.environment(jump) }
+            }
+            let (window, host) = try Screen.show(root, state: Screen.closed, height: 600)
+            defer { window.isHidden = true }
+            @MainActor func storageList() -> UICollectionView? {
+                guard let stack = Screen.navigation(in: host)?.viewControllers, stack.count == 2,
+                      stack[0].viewIfLoaded?.window == nil else { return nil }
+                return stack[1].view.descendants(ofType: UICollectionView.self).first
+            }
+            @MainActor func isAtTop(_ list: UICollectionView) -> Bool {
+                list.contentOffset.y <= -list.adjustedContentInset.top + 0.5
+            }
+            @MainActor func openStorage() async throws {
+                try await waitUntil { Screen.depth(in: host) == 1 && Screen.element(of: .storage, hint: nil, in: host) != nil }
+                _ = try #require(Screen.element(of: .storage, hint: nil, in: host)).accessibilityActivate()
+            }
+
+            jump.target = SettingsSearchResult(row: .storage, path: [], route: [.storage], mark: item.mark(on: .storage))
+            try await openStorage()
+            try await waitUntil { !Self.flashing(in: host).isEmpty && storageList().map(isAtTop) == false }
+            Screen.navigation(in: host)?.popViewController(animated: false)
+            try await openStorage()
+
+            try await waitUntil { storageList() != nil && Screen.shows(cache, in: host) }
+            #expect(jump.flashing == nil)
+            #expect(Self.flashing(in: host).isEmpty)
+            #expect(storageList().map(isAtTop) == true)
+        }
+    }
+
     @Test("a page's storage header, last on a short screen, comes into view and flashes")
     func aStorageHeaderComesIntoView() async throws {
         try await withAccessibilityAutomation {

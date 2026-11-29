@@ -13,6 +13,13 @@ nonisolated enum SettingsDestination: Hashable, Sendable {
 nonisolated enum SettingsMark: Hashable, Sendable {
     case row(SettingsRow)
     case item(String, section: String?, on: SettingsDestination?)
+
+    var screen: SettingsDestination? {
+        switch self {
+        case .row(let row): row.route.last
+        case .item(_, _, let screen): screen
+        }
+    }
 }
 
 /// An item on a screen Settings opens, beyond the catalog's rows, which search finds under the row
