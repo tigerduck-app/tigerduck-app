@@ -55,6 +55,7 @@ private struct SettingsFlash: ViewModifier {
     /// Read by tests; VoiceOver does not speak an identifier.
     static let identifier = "settings-search-flash"
     static let peakOpacity = 0.24
+    static let pulses = 2
     static let pulseHalf: Duration = .milliseconds(250)
 
     let mark: SettingsMark
@@ -80,11 +81,10 @@ private struct SettingsFlash: ViewModifier {
             .task(id: isLit) { if isLit { await flash() } }
     }
 
-    /// Two pulses, about a second in all.
     private func flash() async {
         // A row that comes later than its screen, as TigerSync's status, missed the screen's scroll.
         scroll?.scrollTo(mark, anchor: .center)
-        for step in 0..<4 {
+        for step in 0..<Self.pulses * 2 {
             withAnimation(.easeInOut(duration: Self.pulseHalf / .seconds(1))) {
                 glow = step.isMultiple(of: 2) ? Self.peakOpacity : 0
             }
@@ -94,7 +94,6 @@ private struct SettingsFlash: ViewModifier {
     }
 }
 
-/// The tint at `glow` over a list row's own background.
 private struct FlashFill: View {
     let glow: Double
     let isRow: Bool
