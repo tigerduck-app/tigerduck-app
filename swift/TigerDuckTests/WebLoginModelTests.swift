@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct WebLoginModelTests {
     private nonisolated static let code = "aB3_-xYz09QwErTyUiOpAsDfGhJkLzXcVbNm1234567"
-    private nonisolated static let link = siteLink("/WEBLOGIN#\(code)")
+    private nonisolated static let link = "https://web.tigerduck.app/WEBLOGIN#\(code)"
     private let pairing = WebPairing.test()
     private let pairings = FakePairings(answer: .test())
     private let time = ManualWebLoginClock()
@@ -225,8 +225,8 @@ struct WebLoginModelTests {
 
     @Test("a link with no code is an invalid code, and sends nothing")
     func invalidLink() async throws {
-        #expect(try await model(opened: siteLink("/WEBLOGIN")).step == .ended(.invalidCode))
-        #expect(try await model(opened: siteLink("/WEBLOGIN#")).step == .ended(.invalidCode))
+        #expect(try await model(opened: "https://web.tigerduck.app/WEBLOGIN").step == .ended(.invalidCode))
+        #expect(try await model(opened: "https://web.tigerduck.app/WEBLOGIN#").step == .ended(.invalidCode))
         #expect(pairings.calls.isEmpty)
     }
 
@@ -253,7 +253,7 @@ struct WebLoginModelTests {
     @Test("the scanner says a sign-in link with no code is invalid")
     func scannerInvalid() async throws {
         let model = try await model(opened: nil)
-        #expect(model.scanned(siteLink("/WEBLOGIN")))
+        #expect(model.scanned("https://web.tigerduck.app/WEBLOGIN"))
         #expect(model.notice == .invalidCode)
         #expect(pairings.calls.isEmpty)
     }
