@@ -134,7 +134,9 @@ struct LibraryMenuItems: View {
                 )
             }
         }
-        Section { PageSettingsButton() }
+        if PageSettings.library.isShown(in: state) {
+            Section { PageSettingsButton() }
+        }
         if state.library.isSignedIn {
             Section {
                 Button(String(localized: "settings_library_sign_out"), role: .destructive) {

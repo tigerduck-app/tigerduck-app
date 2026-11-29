@@ -1,11 +1,6 @@
 #if os(iOS)
 import Foundation
 
-nonisolated enum MailCheckTrigger: String, Codable, Sendable {
-    case page
-    case foreground, backgroundTask
-}
-
 nonisolated enum MailCheckOutcome: Equatable, Sendable {
     case skippedBusy, skippedSignedOut, skippedDisabled, skippedAuthFailed
     case baselineReset, noNewMail
@@ -17,20 +12,6 @@ nonisolated enum MailCheckOutcome: Equatable, Sendable {
         switch self {
         case .authFailed, .failed: false
         default: true
-        }
-    }
-
-    var diagnosticText: String {
-        switch self {
-        case .skippedBusy: "skipped: another check running"
-        case .skippedSignedOut: "skipped: signed out"
-        case .skippedDisabled: "skipped: notifications off"
-        case .skippedAuthFailed: "skipped: sign-in failed"
-        case .baselineReset: "baseline reset"
-        case .noNewMail: "no new mail"
-        case .newMail(let count): "\(count) new"
-        case .authFailed: "sign-in failed"
-        case .failed(let error): "failed: \(error)"
         }
     }
 }
@@ -76,7 +57,7 @@ actor MailChecker {
         self.notificationsDenied = notificationsDenied
     }
 
-    func check(trigger: MailCheckTrigger) async -> MailCheckOutcome {
+    func check() async -> MailCheckOutcome {
         let signIn = await session.startingSignIn
         guard !isRunning else { return .skippedBusy }
         guard prefs.studentID != nil else { return .skippedSignedOut }
@@ -90,7 +71,6 @@ actor MailChecker {
         prefs.change(for: signIn) { $0.lastCheckAt = startedAt }
         let outcome = await run(for: signIn)
         guard let outcome, signIn.isCurrent else { return .skippedSignedOut }
-        record(trigger: trigger, outcome: outcome, for: signIn)
         return outcome
     }
 
@@ -191,12 +171,6 @@ actor MailChecker {
                 continue
             }
         }
-    }
-
-    private func record(trigger: MailCheckTrigger, outcome: MailCheckOutcome, for signIn: SignIn) {
-        var records = prefs.diagnostics
-        records.insert(MailCheckRecord(date: now(), trigger: trigger.rawValue, result: outcome.diagnosticText), at: 0)
-        prefs.change(for: signIn) { $0.diagnostics = Array(records.prefix(MailConstants.diagnosticsLimit)) }
     }
 }
 #endif

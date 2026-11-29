@@ -2,12 +2,6 @@
 import Defaults
 import Foundation
 
-nonisolated struct MailCheckRecord: Codable, Equatable, Sendable {
-    var date: Date
-    var trigger: String
-    var result: String
-}
-
 nonisolated struct MailMutedUIDs: Codable, Equatable, Sendable {
     var uidValidity: UInt32
     var uids: Set<UInt32>
@@ -25,7 +19,6 @@ nonisolated protocol MailPreferences: AnyObject, Sendable {
     var authFailed: Bool { get }
     var demoActive: Bool { get }
     var lastCheckAt: Date? { get }
-    var diagnostics: [MailCheckRecord] { get }
     var muteSettings: MailMuteSettings { get }
     var inboxMutedUIDs: MailMutedUIDs? { get }
     var cacheWipePending: Bool { get set }
@@ -46,7 +39,6 @@ nonisolated protocol MailPreferenceFields: MailPreferences {
     var authFailed: Bool { get set }
     var demoActive: Bool { get set }
     var lastCheckAt: Date? { get set }
-    var diagnostics: [MailCheckRecord] { get set }
     var muteSettings: MailMuteSettings { get set }
     var inboxMutedUIDs: MailMutedUIDs? { get set }
 

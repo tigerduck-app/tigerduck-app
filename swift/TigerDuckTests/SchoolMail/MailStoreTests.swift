@@ -50,17 +50,14 @@ struct MailStoreTests {
         prefs.studentID = "B10000000"
         prefs.inboxUIDValidity = 1_722_230_694
         prefs.inboxNextUID = 3976
-        prefs.diagnostics = [MailCheckRecord(date: Date(timeIntervalSince1970: 0), trigger: "foreground", result: "no new mail")]
         prefs.notificationsEnabled = false
         #expect(prefs.studentID == "B10000000")
         #expect(prefs.inboxUIDValidity == 1_722_230_694)
         #expect(prefs.inboxNextUID == 3976)
-        #expect(prefs.diagnostics.count == 1)
         prefs.reset()
         #expect(prefs.studentID == nil)
         #expect(prefs.inboxNextUID == nil)
         #expect(prefs.notificationsEnabled)
-        #expect(prefs.diagnostics.isEmpty)
     }
 
     @Test func ownedDeletedRoundTripsThroughDefaultsAndClearsOnReset() {

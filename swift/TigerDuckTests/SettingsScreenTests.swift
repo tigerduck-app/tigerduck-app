@@ -62,8 +62,6 @@ struct SettingsScreenTests {
             defer { window.isHidden = true }
             let reason = String(localized: try #require(row.closedReason(in: Screen.closed)))
             if onRoot {
-                // A finger reaches only a row on the screen, and a root row starts below its edge; its search
-                // result scrolls the root to it.
                 try await waitUntil { Screen.link(labeled: result.text, in: host) != nil }
                 _ = try #require(Screen.link(labeled: result.text, in: host)).accessibilityActivate()
             }
@@ -227,6 +225,30 @@ struct SettingsScreenTests {
             let summaryFrame = try #require(lines.first { $0.accessibilityLabel == summary }).accessibilityFrame
             let noteFrame = try #require(lines.first { $0.accessibilityLabel == note }).accessibilityFrame
             #expect(noteFrame.minY >= summaryFrame.maxY)
+        }
+    }
+
+    @Test("signing out of school while bulletin notifications are open dims their enable button with the reason")
+    func bulletinPushDimsWhenTheSchoolSignInEnds() async throws {
+        try await withAccessibilityAutomation {
+            var state = Screen.allOpenButSchool(AppPreferences())
+            state.school.isSignedIn = true
+            let live = Screen.LiveState(state)
+            let opened = "bulletin rules"
+            let (window, host) = try Screen.show(BulletinPushDestination { Text(opened) }, live: live)
+            defer { window.isHidden = true }
+            try await waitUntil { Screen.shows(opened, in: host) }
+
+            live.state.school.isSignedIn = false
+
+            let reason = String(localized: try #require(SettingsRow.bulletinPush.closedReason(in: live.state)))
+            let enable = String(localized: "bulletin_push_enable_action")
+            @MainActor func button() -> NSObject? {
+                Screen.elements(in: host).first { $0.accessibilityLabel?.contains(enable) == true }
+            }
+            try await waitUntil { button()?.accessibilityHint == reason }
+            #expect(try #require(button()).accessibilityTraits.contains(.notEnabled))
+            #expect(!Screen.shows(opened, in: host))
         }
     }
 

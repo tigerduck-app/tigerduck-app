@@ -101,6 +101,15 @@ struct SettingsCatalogTests {
         #expect(PageSettings.library.hasMenu(in: signedIn))
     }
 
+    @Test("without flip-to-library, the library's ⋯ shows while signed in, for its sign-out")
+    func theLibraryMenuHoldsTheSignOut() {
+        var state = SettingsState(hasFlipToLibrary: false)
+        #expect(!PageSettings.library.hasMenu(in: state))
+        state.library.isSignedIn = true
+        #expect(PageSettings.library.hasMenu(in: state))
+        #expect(!PageSettings.library.isShown(in: state))
+    }
+
     @Test("matching ignores case and width, and takes words from the page name and the title")
     func matchingIgnoresCaseAndWidth() throws {
         let label = SettingsRow.showClassroom.label

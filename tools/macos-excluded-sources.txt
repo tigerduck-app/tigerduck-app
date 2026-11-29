@@ -357,6 +357,10 @@ NotificationSettingsSyncedSeedMigration.swift
 # in `runPendingMigrations()`; a Mac never wrote it.
 LiveActivitySnapshotPurgeMigration.swift
 
+# MailDiagnosticsPurgeMigration.swift: deletes the check log the iOS-only MailSettingsStore kept.
+# Called from the `#if os(iOS)` block in `runPendingMigrations()`; a Mac never wrote it.
+MailDiagnosticsPurgeMigration.swift
+
 # BulletinPushOptOutMigration.swift — the upgrade fix-up for the 2.1.0
 # bulletin-push opt-out (spec §6 item 5). Called from its own `#if os(iOS)`
 # guard in `runPendingMigrations()`. iOS-only because the feature it repairs

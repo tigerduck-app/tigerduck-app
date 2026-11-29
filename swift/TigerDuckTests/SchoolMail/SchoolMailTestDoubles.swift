@@ -14,7 +14,6 @@ final class InMemoryMailPreferences: MailPreferenceFields, @unchecked Sendable {
     private var _demoActive = false
     private var _lastCheckAt: Date?
     private var _cacheWipePending = false
-    private var _diagnostics: [MailCheckRecord] = []
     private var _muteSettings = MailMuteSettings()
     private var _inboxMutedUIDs: MailMutedUIDs?
     private var ownedByFolder: [String: OwnedDeleted] = [:]
@@ -55,10 +54,6 @@ final class InMemoryMailPreferences: MailPreferenceFields, @unchecked Sendable {
         get { lock.withLock { _lastCheckAt } }
         set { lock.withLock { _lastCheckAt = newValue } }
     }
-    var diagnostics: [MailCheckRecord] {
-        get { lock.withLock { _diagnostics } }
-        set { lock.withLock { _diagnostics = newValue } }
-    }
     var muteSettings: MailMuteSettings {
         get { lock.withLock { _muteSettings } }
         set { lock.withLock { _muteSettings = newValue } }
@@ -97,7 +92,6 @@ final class InMemoryMailPreferences: MailPreferenceFields, @unchecked Sendable {
             _authFailed = false
             _demoActive = false
             _lastCheckAt = nil
-            _diagnostics = []
             _muteSettings = MailMuteSettings()
             _inboxMutedUIDs = nil
             ownedByFolder = [:]
