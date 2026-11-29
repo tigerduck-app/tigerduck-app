@@ -207,6 +207,7 @@ final class AppEnvironment {
                 ?? AppFeature.defaultTabs
         }
         LiveActivitySnapshotPurgeMigration.runIfNeeded()
+        MailDiagnosticsPurgeMigration.runIfNeeded()
         NotificationSettingsSyncedSeedMigration.runIfNeeded(
             current: .init(from: liveActivity.preferences),
             signedIn: authService.hasStoredCredentials

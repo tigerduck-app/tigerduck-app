@@ -21,7 +21,6 @@ nonisolated enum MailConstants {
     static let notificationCollapseThreshold = 5
     static let connectionIdleClose: TimeInterval = 30
     static let sentCopyDedupeDelay: Duration = .seconds(3)
-    static let diagnosticsLimit = 10
     static let emptyWindowWalkbackPages = 4
     static let warmPageSize = 20
     static let warmStartDelay: Duration = .milliseconds(500)

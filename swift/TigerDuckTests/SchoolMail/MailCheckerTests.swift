@@ -153,14 +153,15 @@ struct MailCheckerTests {
 
     @Test func theFirstCheckOnlySetsTheBaseline() async {
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 1), FakeMailClient.message(uid: 2)], marker: nil)
-        #expect(await h.checker.check(trigger: .foreground) == .baselineReset)
+        #expect(await h.checker.check() == .baselineReset)
         #expect(h.prefs.inboxNextUID == 3)
+        #expect(h.prefs.lastCheckAt != nil)
         #expect(h.center.requests.isEmpty)
     }
 
     @Test func aNewUIDValidityResetsTheBaselineQuietly() async {
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 9)], validity: 77, marker: 1)
-        #expect(await h.checker.check(trigger: .backgroundTask) == .baselineReset)
+        #expect(await h.checker.check() == .baselineReset)
         #expect(h.prefs.inboxUIDValidity == 1)
         #expect(h.prefs.inboxNextUID == 10)
         #expect(h.center.requests.isEmpty)
@@ -172,7 +173,7 @@ struct MailCheckerTests {
             FakeMailClient.message(uid: 3, from: "a@gmail.com", name: "Some\u{202E}one", subject: "Hi"),
             FakeMailClient.message(uid: 4, from: "office@mail.ntust.edu.tw", subject: ""),
         ], marker: 3)
-        #expect(await h.checker.check(trigger: .backgroundTask) == .newMail(2))
+        #expect(await h.checker.check() == .newMail(2))
         #expect(h.prefs.inboxNextUID == 5)
         #expect(h.center.requests.map(\.identifier) == ["school-mail-1-3", "school-mail-1-4"])
         let first = try #require(h.center.requests.first?.content)
@@ -200,7 +201,7 @@ struct MailCheckerTests {
             openSession: { fake },
             onAuthFailure: { _ in prefs.authFailed = true }
         )
-        #expect(await checker.check(trigger: .backgroundTask) == .newMail(1))
+        #expect(await checker.check() == .newMail(1))
         #expect(center.wasCalled)
         #expect(center.markerWhenCalled == 3)
         #expect(prefs.inboxNextUID == 4)
@@ -208,7 +209,7 @@ struct MailCheckerTests {
 
     @Test func seenOrDeletedArrivalsMoveTheMarkerWithoutNotifying() async {
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 5, seen: true), FakeMailClient.message(uid: 6, deleted: true)], marker: 5)
-        #expect(await h.checker.check(trigger: .backgroundTask) == .noNewMail)
+        #expect(await h.checker.check() == .noNewMail)
         #expect(h.prefs.inboxNextUID == 7)
         #expect(h.center.requests.isEmpty)
     }
@@ -216,14 +217,14 @@ struct MailCheckerTests {
     @Test func theIMAPStarQuirkIsFilteredOut() async {
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 5), FakeMailClient.message(uid: 6)], marker: 5)
         await h.fake.update { $0.extraSummaries = [SchoolMailTestDoubles.summary(uid: 4)] }
-        #expect(await h.checker.check(trigger: .backgroundTask) == .newMail(2))
+        #expect(await h.checker.check() == .newMail(2))
         #expect(h.center.requests.map(\.identifier) == ["school-mail-1-5", "school-mail-1-6"])
     }
 
     @Test func moreThanFiveCollapseIntoOneNotification() async {
         let inbox = (UInt32(1)...6).map { FakeMailClient.message(uid: $0) }
         let h = Self.harness(inbox: inbox, marker: 1)
-        #expect(await h.checker.check(trigger: .backgroundTask) == .newMail(6))
+        #expect(await h.checker.check() == .newMail(6))
         #expect(h.center.requests.map(\.identifier) == [MailNotifier.summaryIdentifier])
     }
 
@@ -269,7 +270,7 @@ struct MailCheckerTests {
         let center = MarkerMovingNotificationCenter(prefs: prefs, moveTo: 9)
         let checker = MailChecker(prefs: prefs, session: AccountSession(), notifier: MailNotifier(center: center),
                                   openSession: { fake }, onAuthFailure: { _ in })
-        #expect(await checker.check(trigger: .foreground) == .newMail(1))
+        #expect(await checker.check() == .newMail(1))
         #expect(prefs.inboxNextUID == 9)
     }
 
@@ -282,7 +283,7 @@ struct MailCheckerTests {
         let center = MarkerMovingNotificationCenter(prefs: prefs, moveTo: 2, validity: 2)
         let checker = MailChecker(prefs: prefs, session: AccountSession(), notifier: MailNotifier(center: center),
                                   openSession: { fake }, onAuthFailure: { _ in })
-        #expect(await checker.check(trigger: .foreground) == .newMail(2))
+        #expect(await checker.check() == .newMail(2))
         #expect(prefs.inboxUIDValidity == 2)
         #expect(prefs.inboxNextUID == 2)
     }
@@ -290,24 +291,24 @@ struct MailCheckerTests {
     @Test func aRejectedPasswordStopsFurtherChecks() async {
         let h = Self.harness(inbox: [], marker: 1)
         await h.fake.update { $0.statusError = .authenticationFailed }
-        #expect(await h.checker.check(trigger: .backgroundTask) == .authFailed)
+        #expect(await h.checker.check() == .authFailed)
         #expect(await h.authFailures.value == 1)
-        #expect(await h.checker.check(trigger: .backgroundTask) == .skippedAuthFailed)
+        #expect(await h.checker.check() == .skippedAuthFailed)
     }
 
     @Test func networkFailuresLeaveTheMarkerAlone() async {
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 3)], marker: 3)
         await h.fake.update { $0.statusError = .unreachable }
-        #expect(await h.checker.check(trigger: .backgroundTask) == .failed(.unreachable))
+        #expect(await h.checker.check() == .failed(.unreachable))
         #expect(h.prefs.inboxNextUID == 3)
     }
 
     @Test func onlyOneCheckRunsAtATime() async {
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 1)], marker: nil)
         await h.fake.update { $0.holdStatus = true }
-        let first = Task { await h.checker.check(trigger: .foreground) }
+        let first = Task { await h.checker.check() }
         while !(await h.fake.calls.contains("status INBOX")) { await Task.yield() }
-        #expect(await h.checker.check(trigger: .backgroundTask) == .skippedBusy)
+        #expect(await h.checker.check() == .skippedBusy)
         await h.fake.releaseStatus()
         #expect(await first.value == .baselineReset)
     }
@@ -315,14 +316,14 @@ struct MailCheckerTests {
     @Test func disabledNotificationsSkipEveryCheck() async {
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 1)], marker: nil)
         h.prefs.notificationsEnabled = false
-        #expect(await h.checker.check(trigger: .backgroundTask) == .skippedDisabled)
-        #expect(await h.checker.check(trigger: .foreground) == .skippedDisabled)
+        #expect(await h.checker.check() == .skippedDisabled)
+        #expect(await h.checker.check() == .skippedDisabled)
     }
 
     @Test func deniedNotificationPermissionSkipsEveryCheckWithoutSigningIn() async {
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 1)], marker: nil, notificationsDenied: true)
-        #expect(await h.checker.check(trigger: .backgroundTask) == .skippedDisabled)
-        #expect(await h.checker.check(trigger: .foreground) == .skippedDisabled)
+        #expect(await h.checker.check() == .skippedDisabled)
+        #expect(await h.checker.check() == .skippedDisabled)
         #expect(await h.fake.calls.isEmpty)
         #expect(h.prefs.lastCheckAt == nil)
         #expect(h.prefs.inboxNextUID == nil)
@@ -342,7 +343,7 @@ struct MailCheckerTests {
                 return false
             }
         )
-        #expect(await checker.check(trigger: .foreground) == .skippedSignedOut)
+        #expect(await checker.check() == .skippedSignedOut)
         #expect(prefs.lastCheckAt == nil)
         #expect(await fake.calls.isEmpty)
     }
@@ -350,19 +351,7 @@ struct MailCheckerTests {
     @Test func signedOutSkipsEverything() async {
         let h = Self.harness(inbox: [], marker: nil)
         h.prefs.studentID = nil
-        #expect(await h.checker.check(trigger: .foreground) == .skippedSignedOut)
-    }
-
-    @Test func diagnosticsKeepTheTenNewest() async {
-        let h = Self.harness(inbox: [], marker: nil)
-        for index in 0..<12 {
-            _ = await h.checker.check(trigger: index.isMultiple(of: 2) ? .foreground : .backgroundTask)
-        }
-        #expect(h.prefs.diagnostics.count == 10)
-        #expect(h.prefs.diagnostics.first?.trigger == "backgroundTask")
-        #expect(h.prefs.diagnostics.last?.trigger == "foreground")
-        #expect(!h.prefs.diagnostics.contains { $0.result == MailCheckOutcome.baselineReset.diagnosticText })
-        #expect(h.prefs.lastCheckAt != nil)
+        #expect(await h.checker.check() == .skippedSignedOut)
     }
 
     @Test func aRefusedNotificationHoldsTheMarkerSoTheMailIsReconsidered() async {
@@ -377,12 +366,12 @@ struct MailCheckerTests {
         let checker = MailChecker(prefs: prefs, session: AccountSession(), notifier: MailNotifier(center: center),
                                   openSession: { fake }, onAuthFailure: { _ in })
 
-        #expect(await checker.check(trigger: .backgroundTask) == .newMail(3))
+        #expect(await checker.check() == .newMail(3))
         #expect(center.accepted == ["school-mail-1-10", "school-mail-1-12"])
         #expect(prefs.inboxNextUID == 11)
 
         center.stopRejecting()
-        #expect(await checker.check(trigger: .backgroundTask) == .newMail(2))
+        #expect(await checker.check() == .newMail(2))
         #expect(center.accepted.suffix(2) == ["school-mail-1-11", "school-mail-1-12"])
         #expect(prefs.inboxNextUID == 13)
     }
@@ -400,9 +389,9 @@ struct MailCheckerTests {
         let checker = MailChecker(prefs: prefs, session: AccountSession(), notifier: MailNotifier(center: center),
                                   openSession: { fake }, onAuthFailure: { _ in })
 
-        #expect(await checker.check(trigger: .backgroundTask) == .newMail(3))
+        #expect(await checker.check() == .newMail(3))
         #expect(prefs.inboxNextUID == 13)
-        #expect(await checker.check(trigger: .backgroundTask) == .noNewMail)
+        #expect(await checker.check() == .noNewMail)
         #expect(center.accepted == ["school-mail-1-10", "school-mail-1-12"])
     }
 
@@ -417,7 +406,7 @@ struct MailCheckerTests {
         let checker = MailChecker(prefs: prefs, session: AccountSession(), notifier: MailNotifier(center: center),
                                   openSession: { FakeMailClient(folders: ["INBOX": inbox]) }, onAuthFailure: { _ in })
 
-        #expect(await checker.check(trigger: .backgroundTask) == .newMail(6))
+        #expect(await checker.check() == .newMail(6))
         #expect(prefs.inboxNextUID == 7)
     }
 
@@ -431,7 +420,7 @@ struct MailCheckerTests {
         let checker = MailChecker(prefs: prefs, session: AccountSession(), notifier: MailNotifier(center: center),
                                   openSession: { FakeMailClient(folders: ["INBOX": inbox]) }, onAuthFailure: { _ in })
 
-        #expect(await checker.check(trigger: .backgroundTask) == .newMail(6))
+        #expect(await checker.check() == .newMail(6))
         #expect(center.accepted.isEmpty)
         #expect(prefs.inboxNextUID == 1)
     }
@@ -439,7 +428,7 @@ struct MailCheckerTests {
     @Test func aCheckWhoseAccountSignsOutMidFlightWritesNothing() async {
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 5)], marker: 3)
         await h.fake.update { $0.holdStatus = true }
-        let check = Task { await h.checker.check(trigger: .backgroundTask) }
+        let check = Task { await h.checker.check() }
         await h.fake.waitForArrival("status")
         h.prefs.studentID = nil
         await h.session.endSignIn()
@@ -448,13 +437,12 @@ struct MailCheckerTests {
         #expect(await check.value == .skippedSignedOut)
         #expect(h.prefs.inboxNextUID == 3)
         #expect(h.center.requests.isEmpty)
-        #expect(h.prefs.diagnostics.isEmpty)
     }
 
     @Test func aCheckInFlightPostsNothingOnceMailNotificationsAreTurnedOff() async {
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 5)], marker: 3)
         await h.fake.update { $0.holdStatus = true }
-        let check = Task { await h.checker.check(trigger: .backgroundTask) }
+        let check = Task { await h.checker.check() }
         await h.fake.waitForArrival("status")
         h.prefs.notificationsEnabled = false
         await h.fake.releaseStatus()
@@ -475,9 +463,8 @@ struct MailCheckerTests {
         let checker = MailChecker(prefs: prefs, session: session, notifier: MailNotifier(center: center),
                                   openSession: { fake }, onAuthFailure: { _ in prefs.authFailed = true })
 
-        #expect(await checker.check(trigger: .backgroundTask) == .skippedSignedOut)
+        #expect(await checker.check() == .skippedSignedOut)
         #expect(prefs.inboxNextUID == 3)
-        #expect(prefs.diagnostics.isEmpty)
     }
 
     @Test func aRunWhoseAccountSignsOutWhileNotifyingTakesItsNotificationsBack() async {
@@ -491,7 +478,7 @@ struct MailCheckerTests {
         let checker = MailChecker(prefs: prefs, session: session, notifier: MailNotifier(center: center),
                                   openSession: { fake }, onAuthFailure: { _ in prefs.authFailed = true })
 
-        #expect(await checker.check(trigger: .backgroundTask) == .skippedSignedOut)
+        #expect(await checker.check() == .skippedSignedOut)
         #expect(center.requests.count == 2)
         #expect(center.requestsAtRemoveAll == [2])
     }
@@ -502,7 +489,7 @@ struct MailCheckerTests {
             $0.statusError = .authenticationFailed
             $0.holdStatus = true
         }
-        let check = Task { await h.checker.check(trigger: .backgroundTask) }
+        let check = Task { await h.checker.check() }
         await h.fake.waitForArrival("status")
         h.prefs.studentID = "B29999999"
         await h.session.endSignIn()
@@ -527,7 +514,7 @@ struct MailCheckerTests {
     @Test func aNotifiedMailsBodyIsCachedForTheTap() async {
         let cache = SchoolMailTestDoubles.temporaryCache()
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 3, text: "hello")], marker: 3, cache: cache)
-        #expect(await h.checker.check(trigger: .backgroundTask) == .newMail(1))
+        #expect(await h.checker.check() == .newMail(1))
         #expect(cache.loadDetail(folder: "INBOX", uidValidity: 1, uid: 3)?.textBody == "hello")
         #expect(await h.fake.detailsWithoutImages == [3])
     }
@@ -535,7 +522,7 @@ struct MailCheckerTests {
     @Test func aBurstPrefetchesOnlyTheNewestFive() async {
         let cache = SchoolMailTestDoubles.temporaryCache()
         let h = Self.harness(inbox: (3...10).map { FakeMailClient.message(uid: $0) }, marker: 3, cache: cache)
-        #expect(await h.checker.check(trigger: .backgroundTask) == .newMail(8))
+        #expect(await h.checker.check() == .newMail(8))
         let fetched = await h.fake.calls.filter { $0.hasPrefix("detail INBOX") }
         #expect(fetched == (6...10).reversed().map { "detail INBOX \($0)" })
         #expect(cache.loadDetail(folder: "INBOX", uidValidity: 1, uid: 5) == nil)
@@ -545,7 +532,7 @@ struct MailCheckerTests {
         let cache = SchoolMailTestDoubles.temporaryCache()
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 3, seen: true), FakeMailClient.message(uid: 4)],
                              marker: 3, cache: cache)
-        #expect(await h.checker.check(trigger: .backgroundTask) == .newMail(1))
+        #expect(await h.checker.check() == .newMail(1))
         #expect(await h.fake.calls.filter { $0.hasPrefix("detail") } == ["detail INBOX 4"])
     }
 
@@ -553,7 +540,7 @@ struct MailCheckerTests {
         let cache = SchoolMailTestDoubles.temporaryCache()
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 3), FakeMailClient.message(uid: 4)], marker: 3, cache: cache)
         await h.fake.update { $0.detailError = .protocolError("no body") }
-        #expect(await h.checker.check(trigger: .backgroundTask) == .newMail(2))
+        #expect(await h.checker.check() == .newMail(2))
         #expect(h.prefs.inboxNextUID == 5)
         #expect(!h.prefs.authFailed)
         #expect(await h.fake.calls.filter { $0.hasPrefix("detail") } == ["detail INBOX 4", "detail INBOX 3"])
@@ -563,17 +550,17 @@ struct MailCheckerTests {
         let cache = SchoolMailTestDoubles.temporaryCache()
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 3), FakeMailClient.message(uid: 4)], marker: 3, cache: cache)
         await h.fake.update { $0.detailError = .unreachable }
-        #expect(await h.checker.check(trigger: .backgroundTask) == .newMail(2))
+        #expect(await h.checker.check() == .newMail(2))
         #expect(await h.fake.calls.filter { $0.hasPrefix("detail") } == ["detail INBOX 4"])
     }
 
     @Test func nothingIsPrefetchedWithoutNewMail() async {
         let cache = SchoolMailTestDoubles.temporaryCache()
         let baseline = Self.harness(inbox: [FakeMailClient.message(uid: 3)], marker: nil, cache: cache)
-        #expect(await baseline.checker.check(trigger: .backgroundTask) == .baselineReset)
+        #expect(await baseline.checker.check() == .baselineReset)
         #expect(await !baseline.fake.calls.contains { $0.hasPrefix("detail") })
         let quiet = Self.harness(inbox: [FakeMailClient.message(uid: 3)], marker: 4, cache: cache)
-        #expect(await quiet.checker.check(trigger: .backgroundTask) == .noNewMail)
+        #expect(await quiet.checker.check() == .noNewMail)
         #expect(await !quiet.fake.calls.contains { $0.hasPrefix("detail") })
     }
 
@@ -581,7 +568,7 @@ struct MailCheckerTests {
         let cache = SchoolMailTestDoubles.temporaryCache()
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 3)], marker: 3, cache: cache)
         await h.fake.hold("detail")
-        let check = Task { await h.checker.check(trigger: .backgroundTask) }
+        let check = Task { await h.checker.check() }
         await h.fake.waitForArrival("detail")
         #expect(h.prefs.inboxNextUID == 4)
         await h.fake.release("detail")
@@ -592,7 +579,7 @@ struct MailCheckerTests {
         let cache = SchoolMailTestDoubles.temporaryCache()
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 3), FakeMailClient.message(uid: 4)], marker: 3, cache: cache)
         await h.fake.hold("detail")
-        let check = Task { await h.checker.check(trigger: .backgroundTask) }
+        let check = Task { await h.checker.check() }
         await h.fake.waitForArrival("detail")
         h.prefs.studentID = nil
         await h.session.endSignIn()
@@ -606,7 +593,7 @@ struct MailCheckerTests {
         let cache = SchoolMailTestDoubles.temporaryCache()
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 3)], marker: 3, cache: cache)
         await h.fake.hold("detail")
-        let check = Task { await h.checker.check(trigger: .backgroundTask) }
+        let check = Task { await h.checker.check() }
         await h.fake.waitForArrival("detail")
         cache.clearAll()
         await h.fake.release("detail")
