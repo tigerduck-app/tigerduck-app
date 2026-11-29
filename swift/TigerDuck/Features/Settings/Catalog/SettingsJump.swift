@@ -83,7 +83,7 @@ private struct SettingsFlash: ViewModifier {
             withAnimation(.easeInOut(duration: Self.pulseHalf / .seconds(1))) {
                 glow = step.isMultiple(of: 2) ? Self.peakOpacity : 0
             }
-            do { try await AppClock.sleep(until: .now + Self.pulseHalf) } catch { return }
+            do { try await AppClock.sleep(until: .now + Self.pulseHalf) } catch { break }
         }
         jump?.flashed(mark)
     }
