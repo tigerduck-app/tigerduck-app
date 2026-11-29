@@ -4,7 +4,6 @@ import SwiftUI
 // and a screen's main switch named as its row, are found as the row.
 
 extension SettingsDestination {
-    /// The screen's items in their order, as this state shows them.
     func items(in state: SettingsState) -> [SettingsItem] {
         switch self {
         case .page(let page): page.rows.flatMap(\.storageKinds).map { SettingsItem(title: $0.title) }
@@ -15,8 +14,8 @@ extension SettingsDestination {
         case .classReminders: [SettingsItem(titleKey: "settings_class_reminder_lead_time")]
         case .mailNotifications: Self.mailNotificationItems(in: state)
         case .tigerSync: Self.tigerSyncItems
-        case .syncContent: state.isCloudSyncOn ? Self.syncContentItems : []
-        case .appIcon: AppIcon.choices.map { SettingsItem(titleKey: AppIcon.titleKey(of: $0)) }
+        case .syncContent: Self.syncContentItems(in: state)
+        case .appIcon: AppIcon.choices.map { SettingsItem(title: String(localized: AppIcon.titleKey(of: $0))) }
         case .apiEndpoint:
             [SettingsItem(titleKey: "settings_api_endpoint_effective_title"), SettingsItem(titleKey: "settings_api_endpoint_change_title")]
         case .storage:
@@ -76,13 +75,13 @@ extension SettingsDestination {
         ]
     }
 
-    private static var syncContentItems: [SettingsItem] {
-        [
-            SettingsItem(titleKey: "cloud_sync_assignments"),
-            SettingsItem(titleKey: "sync_content_assignment_reminders"),
-            SettingsItem(titleKey: "sync_content_live_activity"),
-            SettingsItem(titleKey: "sync_content_class_table_all"),
-            SettingsItem(titleKey: "cloud_sync_course_colours"),
+    private static func syncContentItems(in state: SettingsState) -> [SettingsItem] {
+        let dimmedWhileOff = [
+            SettingsItem(titleKey: "sync_content_assignment_reminders"), SettingsItem(titleKey: "sync_content_live_activity"),
+        ]
+        guard state.isCloudSyncOn else { return dimmedWhileOff }
+        return [SettingsItem(titleKey: "cloud_sync_assignments")] + dimmedWhileOff + [
+            SettingsItem(titleKey: "sync_content_class_table_all"), SettingsItem(titleKey: "cloud_sync_course_colours"),
             SettingsItem(titleKey: "cloud_sync_custom_course_names"),
         ]
     }

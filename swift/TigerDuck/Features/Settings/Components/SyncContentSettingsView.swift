@@ -26,7 +26,7 @@ struct SyncContentSettingsView: View {
                 }
 
                 toggle("sync_content_assignment_reminders", isOn: $syncAssignmentReminders)
-                    .disabled(!cloudSyncEnabled)
+                    .disabled(because: cloudSyncEnabled ? nil : SettingsGate.tigerSync.reasonKey)
                     .onChange(of: syncAssignmentReminders) { old, new in
                         app.pushSchedule.pushSyncPreferences()
                         app.notificationSettings.deviceSwitchChanged(
@@ -37,7 +37,7 @@ struct SyncContentSettingsView: View {
 
             Section {
                 toggle("sync_content_live_activity", isOn: $syncLiveActivity)
-                    .disabled(!cloudSyncEnabled)
+                    .disabled(because: cloudSyncEnabled ? nil : SettingsGate.tigerSync.reasonKey)
                     .onChange(of: syncLiveActivity) { old, new in
                         app.pushSchedule.pushSyncPreferences()
                         app.notificationSettings.deviceSwitchChanged(
@@ -80,6 +80,7 @@ struct SyncContentSettingsView: View {
             }
         }
         .navigationTitle(String(localized: "sync_content_nav_label"))
+        .toastHost()
         .reenableConflictAlert()
     }
 
