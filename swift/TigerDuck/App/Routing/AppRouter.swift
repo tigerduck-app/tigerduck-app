@@ -10,6 +10,7 @@ final class AppRouter {
     #if os(iOS)
     var pendingDeepLink: DeepLink?
     var pendingServerPopup: ServerPopupPayload?
+    let webLogins = WebLoginRequests()
     @ObservationIgnored private var serverPopupSwap: Task<Void, Never>?
     #endif
 
@@ -31,6 +32,12 @@ final class AppRouter {
     }
 
     func open(_ url: URL, signIn: SignIn) {
+        #if os(iOS)
+        if let link = WebLoginLink(url) {
+            webLogins.open(link)
+            return
+        }
+        #endif
         if let text = ClassTableShareLink.codeText(url) {
             HeldShareLink.shared.arrived(text, signIn: signIn)
             openFromWidget(.classTable)

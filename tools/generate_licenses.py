@@ -95,6 +95,20 @@ BUNDLED = [
         "note": None,
     },
     {
+        "identity": "natural-earth",
+        "name": "Natural Earth",
+        "version": "5.1.2",
+        # VENDORED.md beside it records where the maps come from and their checksums.
+        "path": ROOT / "swift" / "TigerDuck" / "Features" / "WebLogin" / "Map" / "NaturalEarth",
+        "url": "https://www.naturalearthdata.com",
+        "firstParty": False,
+        "note": (
+            "The country, county and city outlines of the map on the TigerDuck Web sign-in page, "
+            "from Natural Earth's vector data, simplified into world.tdmap, east_asia.tdmap and "
+            "taiwan.tdmap. Made with Natural Earth."
+        ),
+    },
+    {
         "identity": "name-abbr",
         "name": "name-abbr",
         "version": None,
@@ -147,6 +161,8 @@ LICENSE_OVERRIDES = {
     "libarchive": "BSD-2-Clause AND CC0-1.0",
     # liblzma's LICENSE is XZ Utils' COPYING.0BSD.
     "xz": "0BSD",
+    # Natural Earth's terms of use put it in the public domain, which has no SPDX identifier.
+    "natural-earth": "Public domain",
 }
 
 LICENSE_FILE = re.compile(r"^(licen[cs]e|copying)(\.(md|txt))?$", re.IGNORECASE)

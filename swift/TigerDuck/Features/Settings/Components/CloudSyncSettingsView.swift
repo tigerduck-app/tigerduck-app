@@ -66,6 +66,10 @@ struct CloudSyncSettingsView: View {
                 }
             }
 
+            Section {
+                Button(String(localized: "web_login_settings_row")) { app.router.webLogins.scan() }
+            }
+
             Section(String(localized: "sync_status_nav_label")) {
                 if let s = status {
                     syncStatusRow(

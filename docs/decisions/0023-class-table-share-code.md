@@ -199,6 +199,12 @@ one asks for the update before calling another code in it damaged.
 - Any web page or app can open a link, so a link goes through the import's usual confirmation,
   with the nickname and the replace prompt, and never imports by itself. A link on the share host
   the decoder does not take says the code is damaged, as no camera is there to try another.
+- On the iPhone and iPad, a TigerDuck Web sign-in opens its own page instead of the import, from a
+  link or the import's scanner, with its code in the fragment (`swift/TigerDuck/Features/WebLogin/`).
+  Its link names the web's own site, `https://web.tigerduck.app/WEBLOGIN#<code>` (Sam, 2026-11-29),
+  and, as a share code off the share host, is read by what follows the host alone: any site's link
+  whose last path segment is `WEBLOGIN`, the share host's included, which
+  `tigerduck://share/WEBLOGIN#<code>` stands for.
 - A link opens over the class table, with no camera, which would ask for permission first. One that
   arrives while an import is open replaces what the import shows, and its earlier lookup saves
   nothing.

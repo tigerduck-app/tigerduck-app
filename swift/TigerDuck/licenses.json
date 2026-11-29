@@ -81,6 +81,23 @@
       ]
     },
     {
+      "identity": "natural-earth",
+      "name": "Natural Earth",
+      "version": "5.1.2",
+      "revision": null,
+      "url": "https://www.naturalearthdata.com",
+      "license": "Public domain",
+      "copyright": [],
+      "note": "The country, county and city outlines of the map on the TigerDuck Web sign-in page, from Natural Earth's vector data, simplified into world.tdmap, east_asia.tdmap and taiwan.tdmap. Made with Natural Earth.",
+      "firstParty": false,
+      "texts": [
+        {
+          "file": "LICENSE",
+          "text": "Natural Earth: terms of use\n\nAll versions of Natural Earth raster + vector map data found on this website are in the public domain. You may use the maps in any manner, including modifying the content and design, electronic dissemination, and offset printing. The primary authors, Tom Patterson and Nathaniel Vaughn Kelso, and all other contributors renounce all financial claim to the maps and invites you to use them for personal, educational, and commercial purposes.\n\nNo permission is needed to use Natural Earth. Crediting the authors is unnecessary.\n\nMade with Natural Earth: Tom Patterson, Nathaniel Vaughn Kelso and other contributors.\n\nhttps://www.naturalearthdata.com/about/terms-of-use/\n"
+        }
+      ]
+    },
+    {
       "identity": "networkimage",
       "name": "NetworkImage",
       "version": "6.0.1",

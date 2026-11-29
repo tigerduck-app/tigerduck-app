@@ -30,6 +30,7 @@ struct SettingsDeveloperSection: View {
             NavigationLink("Email") {
                 DevMailServerView()
             }
+            WebLoginPreviewRows()
             #endif
             Toggle("Disable screen-capture protection", isOn: $disableScreenCaptureProtection)
 

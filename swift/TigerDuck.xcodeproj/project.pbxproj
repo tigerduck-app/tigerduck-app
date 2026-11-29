@@ -150,6 +150,8 @@
 				Devices/LiveActivity/AGENTS.md,
 				Features/Browser/DarkReader/LICENSE,
 				Features/Browser/DarkReader/VENDORED.md,
+				Features/WebLogin/Map/NaturalEarth/LICENSE,
+				Features/WebLogin/Map/NaturalEarth/VENDORED.md,
 				Info.plist,
 				Mail/AGENTS.md,
 				Migrations/AGENTS.md,
@@ -1363,7 +1365,10 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				EXCLUDED_SOURCE_FILE_NAMES = "";
-				"EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = "*.swift";
+				"EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = (
+					"*.swift",
+					"*.tdmap",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INCLUDED_SOURCE_FILE_NAMES = "";
 				"INCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = (
@@ -1961,6 +1966,7 @@
 				EXCLUDED_SOURCE_FILE_NAMES = Secrets.plist;
 				"EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = (
 					"*.swift",
+					"*.tdmap",
 					Secrets.plist,
 				);
 				GENERATE_INFOPLIST_FILE = YES;
