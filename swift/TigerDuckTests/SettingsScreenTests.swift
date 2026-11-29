@@ -55,10 +55,22 @@ struct SettingsScreenTests {
         try await withAccessibilityAutomation {
             let preferences = AppPreferences()
             let flip = preferences.flipToLibraryEnabled
-            let (window, host) = try Screen.show(Screen.screen(of: row), state: Screen.closed, preferences: preferences, height: 874)
+            let result = try #require(SettingsSearch.results(for: row.label, in: Screen.closed).first { $0.row == row })
+            let onRoot = if case .section = row.place { true } else { false }
+            let view = onRoot ? AnyView(SettingsList(sheets: SettingsSheetState(), query: row.label)) : Screen.screen(of: row)
+            let (window, host) = try Screen.show(view, state: Screen.closed, preferences: preferences, height: 874)
             defer { window.isHidden = true }
             let reason = String(localized: try #require(row.closedReason(in: Screen.closed)))
-            try await waitUntil { Screen.element(of: row, hint: reason, in: host) != nil }
+            if onRoot {
+                // A finger reaches only a row on the screen, and a root row starts below its edge; its search
+                // result scrolls the root to it.
+                try await waitUntil { Screen.link(labeled: result.text, in: host) != nil }
+                _ = try #require(Screen.link(labeled: result.text, in: host)).accessibilityActivate()
+            }
+            let reachable = window.screen.bounds.insetBy(dx: 0, dy: 120)
+            try await waitUntil {
+                Screen.element(of: row, hint: reason, in: host).map { reachable.contains($0.accessibilityActivationPoint) } == true
+            }
             let element = try #require(Screen.element(of: row, hint: reason, in: host))
             let value = element.accessibilityValue
             let depth = Screen.depth(in: host)
