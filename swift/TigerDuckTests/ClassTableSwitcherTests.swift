@@ -265,6 +265,35 @@ struct ClassTableSwitcherTests {
         ) == nil)
     }
 
+    @Test("the long press's preview is clear and has no height, on the tab's edge that faces the menu")
+    func longPressPreviewHasNoPlatter() async throws {
+        let people = try Self.people(Folder())
+        let hosted = try await host(people.store)
+        defer { hosted.window.isHidden = true }
+        let interaction = try #require(hosted.bar.interactions.compactMap { $0 as? UIContextMenuInteraction }.first)
+        let configuration = try #require(hosted.handler.contextMenuInteraction(
+            interaction, configurationForMenuAtLocation: CGPoint(x: hosted.tab.midX, y: hosted.tab.midY)
+        ))
+        let edge = UIDevice.current.userInterfaceIdiom == .pad ? hosted.tab.maxY : hosted.tab.minY
+
+        let previews = [
+            hosted.handler.contextMenuInteraction(
+                interaction, configuration: configuration, highlightPreviewForItemWithIdentifier: configuration.identifier
+            ),
+            hosted.handler.contextMenuInteraction(
+                interaction, configuration: configuration, dismissalPreviewForItemWithIdentifier: configuration.identifier
+            ),
+        ]
+        for preview in previews {
+            let preview = try #require(preview)
+            #expect(preview.size == CGSize(width: hosted.tab.width, height: 0))
+            #expect(preview.target.container === hosted.bar)
+            #expect(preview.target.center == CGPoint(x: hosted.tab.midX, y: edge))
+            #expect(preview.parameters.backgroundColor == .clear)
+            #expect(preview.parameters.shadowPath?.isEmpty == true)
+        }
+    }
+
     @Test("a double tap on the class table tab cycles user, people, user, only when it was showing")
     func doubleTapCycles() async throws {
         let people = try Self.people(Folder())
