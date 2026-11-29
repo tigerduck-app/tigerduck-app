@@ -33,7 +33,7 @@ struct SettingsNotificationsSection: View {
             }
             .settingsRow(.classReminders)
             NavigationLink(SettingsRow.bulletinPush.label) {
-                BulletinNotificationSettingsView(taxonomy: .shared)
+                BulletinPushDestination { BulletinNotificationSettingsView(taxonomy: .shared) }
             }
             .settingsRow(.bulletinPush)
             if SettingsRow.mailNotifications.isShown(in: state) {
@@ -53,6 +53,29 @@ struct SettingsNotificationsSection: View {
                 }
             }
             .settingsRow(.moodleNotifications)
+        }
+    }
+}
+
+/// The page stays open when the school sign-in ends, which only dims the row that opened it.
+struct BulletinPushDestination<Settings: View>: View {
+    @ViewBuilder let settings: () -> Settings
+    @Environment(\.settingsState) private var state
+
+    var body: some View {
+        if let reason = SettingsRow.bulletinPush.closedReason(in: state) {
+            List {
+                BulletinPushSection(
+                    pushEnabled: false, authStatus: .notDetermined, isAskingPermission: false,
+                    isDisablingPush: false, pushUpdateFailed: false, onEnable: {}, onDisable: {},
+                    enableClosedReason: reason
+                )
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle(SettingsRow.bulletinPush.label)
+            .navigationBarTitleDisplayMode(.inline)
+        } else {
+            settings()
         }
     }
 }
