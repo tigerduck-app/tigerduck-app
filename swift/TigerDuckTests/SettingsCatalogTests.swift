@@ -224,17 +224,18 @@ struct SettingsCatalogTests {
         state.mail.isSignedIn = true
         state.isCloudSyncOn = true
         state.isMailQuietHoursOn = true
-        let results = SettingsRow.allCases.flatMap { row in
-            [row.itemsOn].compactMap { $0 }.flatMap { screen in
-                screen.items(in: state).flatMap { item in SettingsSearch.results(for: item.title, in: state) }
-            }
+        func titles(on screen: SettingsDestination) -> [String] {
+            screen.items(in: state).flatMap { [$0.title] + ($0.opens.map(titles) ?? []) }
+        }
+        let results = SettingsRow.allCases.compactMap(\.itemsOn).flatMap(titles).flatMap {
+            SettingsSearch.results(for: $0, in: state)
         }
         let items = results.filter { if case .item = $0.mark { true } else { false } }
         #expect(!items.isEmpty)
         for screen in Set(items.compactMap(\.route.last)) {
-            let titles = screen.items(in: state).map(\.title)
+            let listed = screen.items(in: state).map(\.title)
             let found = Set(items.filter { $0.route.last == screen }.map(\.mark))
-            #expect(found.count == screen.items(in: state).count, "\(screen) lists \(titles), found \(found.count)")
+            #expect(found.count == listed.count, "\(screen) lists \(listed), found \(found.count)")
         }
     }
 

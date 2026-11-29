@@ -45,7 +45,7 @@ private struct SettingsDestinationHost: ViewModifier {
                 .environment(\.settingsScroll, proxy)
                 .onAppear { arrive(scrolling: proxy) }
         }
-        .navigationDestination(item: $next) { $0.view }
+        .navigationDestination(item: $next) { $0.view.environment(jump) }
     }
 
     private func arrive(scrolling proxy: ScrollViewProxy) {

@@ -22,7 +22,7 @@ nonisolated struct SettingsItem: Sendable {
     var section: String?
     var opens: SettingsDestination?
 
-    init(_ titleKey: LocalizedStringResource, section sectionKey: LocalizedStringResource? = nil,
+    init(titleKey: LocalizedStringResource, sectionKey: LocalizedStringResource? = nil,
          opens: SettingsDestination? = nil) {
         title = String(localized: titleKey)
         section = sectionKey.map { String(localized: $0) }

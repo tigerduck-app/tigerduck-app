@@ -8,7 +8,6 @@ struct SettingsView: View {
     var body: some View {
         SettingsList(sheets: sheets)
             .settingsEnvironment()
-            .modifier(SettingsSheets(state: sheets))
     }
 }
 
@@ -21,6 +20,7 @@ struct SettingsList: View {
     @State private var isSearching = false
     @State private var revealed: SettingsMark?
     @State private var next: SettingsDestination?
+    @State private var jump = SettingsJump()
     @State private var notificationsAuthorized = true
     @State private var storageBytes: Int?
     @Default(.appIcon) private var appIcon
@@ -38,15 +38,14 @@ struct SettingsList: View {
                         .onAppear {
                             guard let mark = revealed else { return }
                             revealed = nil
-                            sheets.jump.flash(mark, scrolling: proxy)
+                            jump.flash(mark, scrolling: proxy)
                         }
                 } else {
                     SettingsSearchResults(query: query, state: state, open: open)
                 }
             }
         }
-        .navigationDestination(item: $next) { $0.view }
-        .environment(sheets.jump)
+        .navigationDestination(item: $next) { $0.view.environment(jump) }
         .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .automatic))
         .navigationTitle(String(localized: "feature_settings"))
         .toastHost()
@@ -56,6 +55,8 @@ struct SettingsList: View {
                 Task { await refreshNotificationsAuthorization() }
             }
         }
+        .modifier(SettingsSheets(state: sheets, jump: jump))
+        .environment(jump)
     }
 
     @ViewBuilder
@@ -135,7 +136,7 @@ struct SettingsList: View {
             revealed = result.mark
             return
         }
-        sheets.jump.target = result
+        jump.target = result
         if first == .tabEditor { sheets.showingTabEditor = true } else { next = first }
     }
 

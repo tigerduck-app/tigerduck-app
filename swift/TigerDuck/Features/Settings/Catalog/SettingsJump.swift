@@ -49,54 +49,55 @@ private struct SettingsItemMark: ViewModifier {
 private struct SettingsFlash: ViewModifier {
     /// Read by tests; VoiceOver does not speak an identifier.
     static let identifier = "settings-search-flash"
+    static let peakOpacity = 0.24
+    static let pulseHalf: Duration = .milliseconds(250)
 
     let mark: SettingsMark
     let isTile: Bool
     @Environment(SettingsJump.self) private var jump: SettingsJump?
     @Environment(\.settingsScroll) private var scroll
+    @State private var glow = 0.0
 
     func body(content: Content) -> some View {
         let isLit = jump?.flashing == mark
         content
             .id(mark)
-            .listRowBackground(isLit && !isTile ? FlashFill(isRow: true) { jump?.flashed(mark) } : nil)
+            .listRowBackground(isLit && !isTile ? FlashFill(glow: glow, isRow: true) : nil)
             .overlay {
                 if isLit && isTile {
-                    FlashFill(isRow: false) { jump?.flashed(mark) }
+                    FlashFill(glow: glow, isRow: false)
                         .padding(-TigerDuckTheme.Spacing.xs)
                         .clipShape(.rect(cornerRadius: TigerDuckTheme.CornerRadius.md))
                         .allowsHitTesting(false)
                 }
             }
             .accessibilityIdentifier(isLit ? Self.identifier : "")
-            // A row that comes later than its screen, as TigerSync's status, missed the screen's scroll.
-            .task(id: isLit) { if isLit { scroll?.scrollTo(mark, anchor: .center) } }
+            .task(id: isLit) { if isLit { await flash() } }
+    }
+
+    /// Two pulses, about a second in all.
+    private func flash() async {
+        // A row that comes later than its screen, as TigerSync's status, missed the screen's scroll.
+        scroll?.scrollTo(mark, anchor: .center)
+        for step in 0..<4 {
+            withAnimation(.easeInOut(duration: Self.pulseHalf / .seconds(1))) {
+                glow = step.isMultiple(of: 2) ? Self.peakOpacity : 0
+            }
+            do { try await AppClock.sleep(until: .now + Self.pulseHalf) } catch { return }
+        }
+        jump?.flashed(mark)
     }
 }
 
-/// Two pulses of the tint at a low alpha, about a second in all, over a list row's own background.
+/// The tint at `glow` over a list row's own background.
 private struct FlashFill: View {
-    static let peakOpacity = 0.24
-    static let pulseHalf = 0.25
-
+    let glow: Double
     let isRow: Bool
-    let done: () -> Void
-    @State private var isLit = false
 
     var body: some View {
         ZStack {
             if isRow { Self.rowBackground }
-            Rectangle().fill(.tint).opacity(isLit ? Self.peakOpacity : 0)
-        }
-        .onAppear { pulse(0) }
-    }
-
-    private func pulse(_ step: Int) {
-        guard step < 4 else { return done() }
-        withAnimation(.easeInOut(duration: Self.pulseHalf)) {
-            isLit = step.isMultiple(of: 2)
-        } completion: {
-            pulse(step + 1)
+            Rectangle().fill(.tint).opacity(glow)
         }
     }
 

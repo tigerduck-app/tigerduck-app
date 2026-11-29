@@ -1,9 +1,7 @@
 import SwiftUI
 
-// What the screens Settings opens hold beyond the catalog's rows, for search. An item listed here
-// carries the same title and section on its screen (`settingsItem`), and SettingsSearchScreenTests
-// fails for a listed item its screen does not show. Picker values, and a screen's main switch named
-// as its row, are found as the row.
+// An item listed here carries its title and section on its screen too (`settingsItem`). Picker values,
+// and a screen's main switch named as its row, are found as the row.
 
 extension SettingsDestination {
     /// The screen's items in their order, as this state shows them.
@@ -11,18 +9,18 @@ extension SettingsDestination {
         switch self {
         case .page(let page): page.rows.flatMap(\.storageKinds).map { SettingsItem(title: $0.title) }
         case .notificationPermissions:
-            [SettingsItem("permission_notifications_name"), SettingsItem("live_activity_settings_nav_title")]
+            [SettingsItem(titleKey: "permission_notifications_name"), SettingsItem(titleKey: "live_activity_settings_nav_title")]
         case .liveActivity: Self.liveActivityItems
         case .assignmentReminders: AssignmentReminderOffset.allCases.map { SettingsItem(title: $0.label) }
-        case .classReminders: [SettingsItem("settings_class_reminder_lead_time")]
+        case .classReminders: [SettingsItem(titleKey: "settings_class_reminder_lead_time")]
         case .mailNotifications: Self.mailNotificationItems(in: state)
         case .tigerSync: Self.tigerSyncItems
         case .syncContent: state.isCloudSyncOn ? Self.syncContentItems : []
-        case .appIcon: AppIcon.choices.map { SettingsItem(AppIcon.titleKey(of: $0)) }
+        case .appIcon: AppIcon.choices.map { SettingsItem(titleKey: AppIcon.titleKey(of: $0)) }
         case .apiEndpoint:
-            [SettingsItem("settings_api_endpoint_effective_title"), SettingsItem("settings_api_endpoint_change_title")]
+            [SettingsItem(titleKey: "settings_api_endpoint_effective_title"), SettingsItem(titleKey: "settings_api_endpoint_change_title")]
         case .storage:
-            [SettingsItem("settings_storage_total")] + StorageKind.sections.flatMap { section in
+            [SettingsItem(titleKey: "settings_storage_total")] + StorageKind.sections.flatMap { section in
                 section.kinds.map { SettingsItem(title: $0.title, section: section.title) }
             }
         case .tabEditor:
@@ -30,60 +28,62 @@ extension SettingsDestination {
                 + TabEditorView.addableFeatures(besides: state.tabs).map {
                     SettingsItem(title: $0.displayName, section: TabEditorView.addableTitle)
                 }
-                + [SettingsItem("tab_editor_reset_default")]
+                + [SettingsItem(titleKey: "tab_editor_reset_default")]
         case .courseNameSize:
-            [SettingsItem("settings_font_size_preview_section"), SettingsItem("settings_font_size_picker_section"),
-             SettingsItem("settings_font_size_reset_button")]
+            [SettingsItem(titleKey: "settings_font_size_preview_section"), SettingsItem(titleKey: "settings_font_size_picker_section"),
+             SettingsItem(titleKey: "settings_font_size_reset_button")]
         }
     }
 
     private static var liveActivityItems: [SettingsItem] {
-        let scenarios: LocalizedStringResource = "live_activity_settings_section_display_scenarios"
-        let timing: LocalizedStringResource = "live_activity_settings_section_timing"
+        let scenariosKey: LocalizedStringResource = "live_activity_settings_section_display_scenarios"
+        let timingKey: LocalizedStringResource = "live_activity_settings_section_timing"
         return [
-            SettingsItem("live_activity_settings_enable_toggle"),
-            SettingsItem("live_activity_status_in_class", section: scenarios),
-            SettingsItem("live_activity_status_class_preparing", section: scenarios),
-            SettingsItem("live_activity_status_assignment_short", section: scenarios),
-            SettingsItem("live_activity_settings_assignment_warning", section: timing),
-            SettingsItem("live_activity_status_class_preparing", section: timing),
-            SettingsItem("live_activity_settings_reset_defaults"),
+            SettingsItem(titleKey: "live_activity_settings_enable_toggle"),
+            SettingsItem(titleKey: "live_activity_status_in_class", sectionKey: scenariosKey),
+            SettingsItem(titleKey: "live_activity_status_class_preparing", sectionKey: scenariosKey),
+            SettingsItem(titleKey: "live_activity_status_assignment_short", sectionKey: scenariosKey),
+            SettingsItem(titleKey: "live_activity_settings_assignment_warning", sectionKey: timingKey),
+            SettingsItem(titleKey: "live_activity_status_class_preparing", sectionKey: timingKey),
+            SettingsItem(titleKey: "live_activity_settings_reset_defaults"),
         ]
     }
 
     private static func mailNotificationItems(in state: SettingsState) -> [SettingsItem] {
-        let quietHours: LocalizedStringResource = "school_mail_quiet_hours"
-        let quietTimes: [LocalizedStringResource] = state.isMailQuietHoursOn
-            ? ["school_mail_quiet_hours_start", "school_mail_quiet_hours_end", "school_mail_quiet_hours_days"] : []
+        let quietHoursKey: LocalizedStringResource = "school_mail_quiet_hours"
+        let quietTimeKeys: [LocalizedStringResource] = [
+            "school_mail_quiet_hours_start", "school_mail_quiet_hours_end", "school_mail_quiet_hours_days",
+        ]
+        let quietTimes = state.isMailQuietHoursOn ? quietTimeKeys : []
         let filters = String(localized: "school_mail_filters")
-        return [SettingsItem(quietHours)] + quietTimes.map { SettingsItem($0, section: quietHours) }
+        return [SettingsItem(titleKey: quietHoursKey)] + quietTimes.map { SettingsItem(titleKey: $0, sectionKey: quietHoursKey) }
             + MailMutePreset.allCases.map { SettingsItem(title: $0.title, section: filters) }
-            + [SettingsItem("school_mail_filter_add", section: "school_mail_filter_custom")]
+            + [SettingsItem(titleKey: "school_mail_filter_add", sectionKey: "school_mail_filter_custom")]
     }
 
     private static var tigerSyncItems: [SettingsItem] {
-        let status: LocalizedStringResource = "sync_status_nav_label"
+        let statusKey: LocalizedStringResource = "sync_status_nav_label"
         return [
-            SettingsItem("sync_essential_toggle"),
-            SettingsItem("sync_courses_toggle"),
-            SettingsItem("sync_content_nav_label", opens: .syncContent),
-            SettingsItem("settings_server_push_label"),
-            SettingsItem("sync_status_device_registered", section: status),
-            SettingsItem("cloud_sync_device_id", section: status),
-            SettingsItem("settings_learn_more_backend"),
-            SettingsItem("onboarding_privacy_policy_label"),
-            SettingsItem("onboarding_privacy_delete_account_label"),
+            SettingsItem(titleKey: "sync_essential_toggle"),
+            SettingsItem(titleKey: "sync_courses_toggle"),
+            SettingsItem(titleKey: "sync_content_nav_label", opens: .syncContent),
+            SettingsItem(titleKey: "settings_server_push_label"),
+            SettingsItem(titleKey: "sync_status_device_registered", sectionKey: statusKey),
+            SettingsItem(titleKey: "cloud_sync_device_id", sectionKey: statusKey),
+            SettingsItem(titleKey: "settings_learn_more_backend"),
+            SettingsItem(titleKey: "onboarding_privacy_policy_label"),
+            SettingsItem(titleKey: "onboarding_privacy_delete_account_label"),
         ]
     }
 
     private static var syncContentItems: [SettingsItem] {
         [
-            SettingsItem("cloud_sync_assignments"),
-            SettingsItem("sync_content_assignment_reminders"),
-            SettingsItem("sync_content_live_activity"),
-            SettingsItem("sync_content_class_table_all"),
-            SettingsItem("cloud_sync_course_colours"),
-            SettingsItem("cloud_sync_custom_course_names"),
+            SettingsItem(titleKey: "cloud_sync_assignments"),
+            SettingsItem(titleKey: "sync_content_assignment_reminders"),
+            SettingsItem(titleKey: "sync_content_live_activity"),
+            SettingsItem(titleKey: "sync_content_class_table_all"),
+            SettingsItem(titleKey: "cloud_sync_course_colours"),
+            SettingsItem(titleKey: "cloud_sync_custom_course_names"),
         ]
     }
 }

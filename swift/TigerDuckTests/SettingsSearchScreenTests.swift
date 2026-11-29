@@ -10,7 +10,7 @@ struct SettingsSearchScreenTests {
     private typealias Screen = SettingsScreen
 
     private static func flashing(in host: UIViewController) -> [NSObject] {
-        Screen.elements(in: host).filter { ($0 as? UIAccessibilityIdentification)?.accessibilityIdentifier == "settings-search-flash" }
+        Screen.elements(in: host).filter { ($0 as AnyObject).accessibilityIdentifier == "settings-search-flash" }
     }
 
     private static func isOnScreen(_ element: NSObject, in window: UIWindow) -> Bool {
