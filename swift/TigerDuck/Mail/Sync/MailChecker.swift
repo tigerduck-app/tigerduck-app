@@ -4,18 +4,6 @@ import Foundation
 nonisolated enum MailCheckTrigger: String, Codable, Sendable {
     case page
     case foreground, backgroundTask
-
-    var displayText: String {
-        switch self {
-        case .page: String(localized: "school_mail_check_trigger_page")
-        case .foreground: String(localized: "school_mail_check_trigger_foreground")
-        case .backgroundTask: String(localized: "school_mail_check_trigger_background")
-        }
-    }
-
-    static func displayText(forStored raw: String) -> String {
-        MailCheckTrigger(rawValue: raw)?.displayText ?? raw
-    }
 }
 
 nonisolated enum MailCheckOutcome: Equatable, Sendable {
@@ -40,47 +28,11 @@ nonisolated enum MailCheckOutcome: Equatable, Sendable {
         case .skippedAuthFailed: "skipped: sign-in failed"
         case .baselineReset: "baseline reset"
         case .noNewMail: "no new mail"
-        case .newMail(let count): "\(count)\(Self.newMailSuffix)"
+        case .newMail(let count): "\(count) new"
         case .authFailed: "sign-in failed"
-        case .failed(let error): "\(Self.failurePrefix)\(error)"
+        case .failed(let error): "failed: \(error)"
         }
     }
-
-    static let failurePrefix = "failed: "
-    static let newMailSuffix = " new"
-
-    var displayText: String {
-        switch self {
-        case .skippedBusy: String(localized: "school_mail_check_skipped_busy")
-        case .skippedSignedOut: String(localized: "school_mail_check_skipped_signed_out")
-        case .skippedDisabled: String(localized: "school_mail_check_skipped_disabled")
-        case .skippedAuthFailed: String(localized: "school_mail_check_skipped_auth_failed")
-        case .baselineReset: String(localized: "school_mail_check_baseline_reset")
-        case .noNewMail: String(localized: "school_mail_check_no_new_mail")
-        case .newMail(let count): String(format: String(localized: "school_mail_new_mail_count"), String(count))
-        case .authFailed: String(localized: "school_mail_check_sign_in_failed")
-        case .failed(let error): String(format: String(localized: "school_mail_check_failed"), "\(error)")
-        }
-    }
-
-    static func displayText(forStored stored: String) -> String {
-        if let known = valuelessCases.first(where: { $0.diagnosticText == stored }) {
-            return known.displayText
-        }
-        if stored.hasPrefix(failurePrefix) {
-            return String(format: String(localized: "school_mail_check_failed"),
-                          String(stored.dropFirst(failurePrefix.count)))
-        }
-        if stored.hasSuffix(newMailSuffix), let count = Int(stored.dropLast(newMailSuffix.count)) {
-            return String(format: String(localized: "school_mail_new_mail_count"), String(count))
-        }
-        return stored
-    }
-
-    private static let valuelessCases: [MailCheckOutcome] = [
-        .skippedBusy, .skippedSignedOut, .skippedDisabled, .skippedAuthFailed,
-        .baselineReset, .noNewMail, .authFailed,
-    ]
 }
 
 actor MailChecker {

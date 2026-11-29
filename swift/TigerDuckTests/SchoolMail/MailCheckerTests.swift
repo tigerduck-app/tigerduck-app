@@ -524,29 +524,6 @@ struct MailCheckerTests {
         #expect(center.removedAll == 1)
     }
 
-    @Test(arguments: [
-        MailCheckOutcome.skippedBusy, .skippedSignedOut, .skippedDisabled, .skippedAuthFailed,
-        .baselineReset, .noNewMail, .authFailed,
-    ])
-    func everyValuelessOutcomeRoundTripsThroughItsStoredText(outcome: MailCheckOutcome) {
-        #expect(MailCheckOutcome.displayText(forStored: outcome.diagnosticText) == outcome.displayText)
-        #expect(MailCheckOutcome.displayText(forStored: outcome.diagnosticText) != outcome.diagnosticText)
-    }
-
-    @Test func aCountAndAFailureKeepTheirValueThroughTheMap() {
-        #expect(MailCheckOutcome.displayText(forStored: MailCheckOutcome.newMail(3).diagnosticText)
-            == MailCheckOutcome.newMail(3).displayText)
-        let failure = MailCheckOutcome.failed(.unreachable)
-        #expect(failure.diagnosticText.contains("unreachable"))
-        #expect(MailCheckOutcome.displayText(forStored: failure.diagnosticText) == failure.displayText)
-    }
-
-    @Test func anUnrecognizedRecordIsShownAsWritten() {
-        #expect(MailCheckOutcome.displayText(forStored: "something this build never wrote")
-            == "something this build never wrote")
-        #expect(MailCheckTrigger.displayText(forStored: "widget") == "widget")
-    }
-
     @Test func aNotifiedMailsBodyIsCachedForTheTap() async {
         let cache = SchoolMailTestDoubles.temporaryCache()
         let h = Self.harness(inbox: [FakeMailClient.message(uid: 3, text: "hello")], marker: 3, cache: cache)
@@ -646,12 +623,6 @@ struct MailCheckerTests {
     @Test(arguments: [MailClientError.protocolError("x"), .folderChanged, .searchUnsupported])
     func messageErrorsDoNotEndThePrefetch(error: MailClientError) {
         #expect(!MailErrorClass(error).endsTheRun)
-    }
-
-    @Test(arguments: [MailCheckTrigger.page, .foreground, .backgroundTask])
-    func everyTriggerHasItsOwnDisplayText(trigger: MailCheckTrigger) {
-        #expect(MailCheckTrigger.displayText(forStored: trigger.rawValue) == trigger.displayText)
-        #expect(trigger.displayText != trigger.rawValue)
     }
 }
 #endif
