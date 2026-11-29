@@ -239,24 +239,80 @@ struct SettingsCatalogTests {
         }
     }
 
-    @Test("closing a screen ends the flash on it and leaves one on another screen")
-    func leavingAScreenEndsItsFlash() {
+    @Test("a flash whose row is rebuilt goes on, and one whose row does not come back ends, so it does not flash later")
+    func aStoppedFlashEnds() async throws {
         let jump = SettingsJump()
-        let item = SettingsMark.item("Website data", section: nil, on: .storage)
-        let marks: [(SettingsMark, SettingsDestination)] = [(item, .storage), (.row(.moodleStorage), .page(.moodle))]
-        for (mark, screen) in marks {
-            jump.flashing = mark
-            jump.left(nil)
-            jump.left(.page(.browser))
-            #expect(jump.flashing == mark)
-            jump.left(screen)
-            #expect(jump.flashing == nil)
-        }
         jump.flashing = .row(.storage)
-        jump.left(.storage)
+        jump.stopped(.row(.storage))
+        jump.pulsing(.row(.storage))
+        try await Task.sleep(for: SettingsJump.rebuildWait * 2)
         #expect(jump.flashing == .row(.storage))
-        jump.left(nil)
-        #expect(jump.flashing == nil)
+
+        jump.stopped(.row(.storage))
+        try await waitUntil { jump.flashing == nil }
+    }
+
+    @Test("with Reduce Motion the row stays lit for the flash instead of pulsing")
+    func reduceMotionHoldsTheHighlight() {
+        #expect(SettingsJump.pulseAnimation(reduceMotion: true) == nil)
+        #expect(SettingsJump.pulseAnimation(reduceMotion: false) != nil)
+        let steps = 0..<SettingsJump.pulses * 2
+        #expect(steps.map { SettingsJump.glow(at: $0, reduceMotion: true) }.allSatisfy { $0 == SettingsJump.peakOpacity })
+        #expect(Set(steps.map { SettingsJump.glow(at: $0, reduceMotion: false) }) == [0, SettingsJump.peakOpacity])
+    }
+
+    @Test("with TigerSync off, Sync content lists the two switches it dims and none it hides")
+    func syncContentFollowsTheGateRule() {
+        let off = SettingsState()
+        let dimmed = ["sync_content_assignment_reminders", "sync_content_live_activity"]
+        #expect(SettingsDestination.syncContent.items(in: off).flatMap(\.keys) == dimmed)
+        #expect(SettingsDestination.syncContent.items(in: SettingsState(isCloudSyncOn: true)).count == 6)
+        let reminders = String(localized: "sync_content_assignment_reminders")
+        #expect(SettingsSearch.results(for: reminders, in: off).contains { $0.route == [.tigerSync, .syncContent] })
+    }
+
+    static let screens = PageSettings.allCases.map(SettingsDestination.page) + [
+        .notificationPermissions, .liveActivity, .assignmentReminders, .classReminders, .mailNotifications, .tigerSync,
+        .syncContent, .appIcon, .apiEndpoint, .storage, .tabEditor, .courseNameSize,
+    ]
+
+    /// Most of these screens need the app's environment, which the test host never builds, so the
+    /// keys are matched against their source.
+    static let sources: [SettingsDestination: [String]] = [
+        .notificationPermissions: ["Features/Settings/Components/NotificationPermissionSettingsView.swift"],
+        .liveActivity: ["Features/Settings/Components/LiveActivitySettingsView.swift"],
+        .classReminders: ["Features/Settings/Components/ClassReminderSettingsView.swift"],
+        .mailNotifications: ["Features/SchoolMail/MailNotificationSettingsView.swift"],
+        .tigerSync: ["Features/Settings/Components/CloudSyncSettingsView.swift"],
+        .syncContent: ["Features/Settings/Components/SyncContentSettingsView.swift"],
+        .apiEndpoint: ["Debug/DebugEndpointView.swift"],
+        .storage: ["Features/Settings/Components/StorageSettingsView.swift"],
+        .tabEditor: ["Features/Settings/Components/TabEditorView.swift"],
+        .courseNameSize: ["Features/Settings/Components/FontSizeSettingsView.swift"],
+    ]
+
+    @Test("every key an item of a screen is listed by is in that screen's source, beside its marks")
+    func everyItemKeyIsOnItsScreen() throws {
+        var state = SettingsState(
+            school: .init(isSignedIn: true), library: .init(isSignedIn: true), mail: .init(isSignedIn: true),
+            isCloudSyncOn: true, hasSchoolMail: true, isMailQuietHoursOn: true
+        )
+        state.tabs = [.home]
+        let reached = Set(SettingsRow.allCases.compactMap(\.itemsOn) + Self.screens.flatMap { screen in
+            screen.items(in: state).compactMap(\.opens)
+        })
+        #expect(reached.isSubset(of: Self.screens))
+        let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "TigerDuck")
+        for screen in Self.screens {
+            let keys = screen.items(in: state).flatMap(\.keys)
+            guard !keys.isEmpty else { continue }
+            let files = try #require(Self.sources[screen], "\(screen) has no source listed")
+            let source = try files.map { try String(contentsOf: app.appending(path: $0), encoding: .utf8) }.joined()
+            #expect(source.contains(".settingsItem("), "\(screen)")
+            for key in keys {
+                #expect(source.contains("\"\(key)\""), "\(screen) lists \(key), which its source does not name")
+            }
+        }
     }
 
     @Test("a row's own title lists none of its screen's items but those named with it")

@@ -129,20 +129,123 @@ struct SettingsSearchScreenTests {
     @Test("every item listed for a screen is on that screen under its mark", arguments: listedScreens)
     func everyListedItemIsOnItsScreen(screen: SettingsDestination) async throws {
         try await withAccessibilityAutomation {
-            let jump = SettingsJump()
-            let state = Screen.allOpenButSchool(AppPreferences())
-            let (window, host) = try Screen.show(screen.view.environment(jump), state: state)
-            defer { window.isHidden = true }
-            let items = screen.items(in: state)
-            #expect(!items.isEmpty)
-            for item in items {
-                jump.flashing = item.mark(on: screen)
-                try await waitUntil {
-                    Self.flashing(in: host).contains { $0.accessibilityLabel?.contains(item.title) == true }
-                }
-                jump.flashing = nil
-                try await waitUntil { Self.flashing(in: host).isEmpty }
+            try await Self.expectEveryItem(of: screen, on: screen.view, in: Screen.allOpenButSchool(AppPreferences()))
+        }
+    }
+
+    @Test("every item listed for mail notifications, quiet hours on, is on that screen under its mark")
+    func everyMailNotificationItemIsOnItsScreen() async throws {
+        try await withAccessibilityAutomation {
+            let h = MailAccountManagerTests.harness()
+            await h.manager.login(studentID: "B10000000", password: "pw")
+            MailNotificationSettingsView.muteBinding(for: h.manager).wrappedValue.quietHours.isEnabled = true
+            var state = Screen.allOpenButSchool(AppPreferences())
+            state.isMailQuietHoursOn = true
+            let screen = MailNotificationSettingsView(account: h.manager).settingsDestination(.mailNotifications)
+            // A compact DatePicker takes no accessibility identifier; the source check covers these two.
+            let pickers: Set = [
+                String(localized: "school_mail_quiet_hours_start"), String(localized: "school_mail_quiet_hours_end"),
+            ]
+            try await Self.expectEveryItem(of: .mailNotifications, on: screen, in: state, besides: pickers)
+        }
+    }
+
+    private static func expectEveryItem(
+        of screen: SettingsDestination, on view: some View, in state: SettingsState, besides pickers: Set<String> = []
+    ) async throws {
+        let jump = SettingsJump()
+        let (window, host) = try Screen.show(view.environment(jump), state: state)
+        defer { window.isHidden = true }
+        let items = screen.items(in: state)
+        #expect(!items.isEmpty)
+        for item in items where !pickers.contains(item.title) {
+            jump.flashing = item.mark(on: screen)
+            try await waitUntil {
+                flashing(in: host).contains { $0.accessibilityLabel?.contains(item.title) == true }
             }
+            jump.flashing = nil
+            try await waitUntil { flashing(in: host).isEmpty }
+        }
+    }
+
+    @Test("each page's link on the Settings root is under the section its results start with")
+    func eachPageLinkIsUnderItsSection() async throws {
+        try await withAccessibilityAutomation {
+            let preferences = AppPreferences()
+            let state = Screen.allOpenButSchool(preferences)
+            let list = SettingsList(sheets: SettingsSheetState())
+            let (window, host) = try Screen.show(list, state: state, preferences: preferences)
+            defer { window.isHidden = true }
+            let pages = PageSettings.allCases.filter { $0.isShown(in: state) }
+            try await waitUntil { pages.allSatisfy { Screen.link(labeled: String(localized: $0.titleKey), in: host) != nil } }
+            let elements = Screen.elements(in: host)
+            let headers = elements.filter { $0.accessibilityTraits.contains(.header) }
+            for page in pages {
+                let title = String(localized: page.titleKey)
+                let link = try #require(Screen.link(labeled: title, in: host))
+                let header = headers.filter { $0.accessibilityFrame.maxY <= link.accessibilityFrame.minY }
+                    .max { $0.accessibilityFrame.minY < $1.accessibilityFrame.minY }
+                #expect(header?.accessibilityLabel == String(localized: page.section.titleKey), "\(page)")
+            }
+        }
+    }
+
+    @Test("a result that opens a screen has a link's traits")
+    func aResultReadsAsALink() async throws {
+        try await withAccessibilityAutomation {
+            let (linkWindow, linkHost) = try Screen.show(List { NavigationLink("Link") { Text(verbatim: "Next") } }, state: Screen.closed)
+            defer { linkWindow.isHidden = true }
+            try await waitUntil { Screen.link(labeled: "Link", in: linkHost) != nil }
+            let traits = try #require(Screen.link(labeled: "Link", in: linkHost)).accessibilityTraits
+
+            let query = SettingsRow.storage.label
+            let results = SettingsSearch.results(for: query, in: Screen.closed).filter { !$0.route.isEmpty }
+            #expect(!results.isEmpty)
+            let (window, host) = try Screen.show(SettingsList(sheets: SettingsSheetState(), query: query), state: Screen.closed)
+            defer { window.isHidden = true }
+            try await waitUntil { results.allSatisfy { Screen.link(labeled: $0.text, in: host) != nil } }
+            for result in results {
+                #expect(Screen.link(labeled: result.text, in: host)?.accessibilityTraits == traits, "\(result.text)")
+            }
+        }
+    }
+
+    @Test("a jump that stopped short ends when the Settings root shows, so opening its screen by hand flashes nothing")
+    func aJumpCutShortEnds() async throws {
+        try await withAccessibilityAutomation {
+            let jump = SettingsJump()
+            let data = String(localized: "settings_storage_browser_data")
+            jump.target = SettingsSearchResult(
+                row: .storage, path: [], route: [.storage],
+                mark: .item(data, section: String(localized: "settings_browser_in_app"), on: .storage)
+            )
+            let (window, host) = try Screen.show(SettingsList(sheets: SettingsSheetState(), jump: jump), state: Screen.closed)
+            defer { window.isHidden = true }
+            try await waitUntil { jump.target == nil }
+
+            try await waitUntil { Screen.element(of: .storage, hint: nil, in: host) != nil }
+            _ = try #require(Screen.element(of: .storage, hint: nil, in: host)).accessibilityActivate()
+            try await waitUntil { Screen.depth(in: host) == 2 && Screen.shows(data, in: host) }
+            #expect(jump.flashing == nil)
+            #expect(Self.flashing(in: host).isEmpty)
+        }
+    }
+
+    @Test("a page's storage header, last on a short screen, comes into view and flashes")
+    func aStorageHeaderComesIntoView() async throws {
+        try await withAccessibilityAutomation {
+            let state = Screen.allOpenButSchool(AppPreferences())
+            let result = try #require(SettingsSearch.results(for: SettingsRow.moodleStorage.label, in: state)
+                .first { $0.mark == .row(.moodleStorage) })
+            let jump = SettingsJump()
+            jump.target = result
+            let page = SettingsDestination.page(.moodle).view.environment(jump).environment(\.dynamicTypeSize, .accessibility5)
+            let (window, host) = try Screen.show(page, state: state, height: 667)
+            defer { window.isHidden = true }
+
+            try await waitUntil { Self.flashing(in: host).contains { Self.isOnScreen($0, in: window) } }
+            let list = try #require(host.view.descendants(ofType: UICollectionView.self).first)
+            #expect(list.contentSize.height > list.bounds.height)
         }
     }
 }
