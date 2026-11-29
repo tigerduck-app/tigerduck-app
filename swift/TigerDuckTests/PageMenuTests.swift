@@ -244,6 +244,31 @@ struct PageMenuScreenTests {
         }
     }
 
+    @Test("without flip-to-library, as on iPad, the library's ⋯ holds only Sign out while signed in, and is gone signed out")
+    func theLibraryMenuWithoutFlip() async throws {
+        try await withAccessibilityAutomation {
+            let preferences = AppPreferences()
+            var state = Screen.allOpenButSchool(preferences)
+            state.hasFlipToLibrary = false
+            let title = String(localized: "feature_library")
+            let header = VStack {
+                HStack { Text(title); Spacer(); PageMenuButton(page: .library) { LibraryMenuItems() } }.padding()
+                Spacer()
+            }
+            let (window, _) = try Self.show(header, state: state, preferences: preferences)
+            defer { window.isHidden = true }
+            let items = try await Self.openMenu(labeled: Page.library.menuLabel, in: window)
+            #expect(items.compactMap(\.accessibilityLabel) == [String(localized: "settings_library_sign_out")])
+
+            window.isHidden = true
+            state.library.isSignedIn = false
+            let (signedOut, _) = try Self.show(header, state: state, preferences: preferences)
+            defer { signedOut.isHidden = true }
+            try await waitUntil { accessibilityElement(labeled: title, in: signedOut) != nil }
+            #expect(accessibilityElement(labeled: Page.library.menuLabel, in: signedOut) == nil)
+        }
+    }
+
     @Test("the bulletins toolbar has no ⋯, signed in to school or not")
     func bulletinsHaveNoMenu() async throws {
         try await withAccessibilityAutomation {
