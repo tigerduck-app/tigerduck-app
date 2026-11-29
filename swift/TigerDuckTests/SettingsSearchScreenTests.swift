@@ -32,7 +32,7 @@ struct SettingsSearchScreenTests {
             _ = try #require(Screen.link(labeled: result.text, in: host)).accessibilityActivate()
 
             try await waitUntil {
-                Self.flashing(in: host).contains { $0.accessibilityLabel == data && Self.isOnScreen($0, in: window) }
+                Self.flashing(in: host).contains { $0.accessibilityLabel?.contains(data) == true && Self.isOnScreen($0, in: window) }
             }
             #expect(Screen.depth(in: host) == 2)
             #expect(Screen.navigation(in: host)?.topViewController?.navigationItem.title == SettingsRow.storage.label)

@@ -120,7 +120,11 @@ enum SettingsScreen {
         let label = String(localized: page.titleKey)
         try await waitUntil { link(labeled: label, in: host) != nil }
         _ = try #require(link(labeled: label, in: host)).accessibilityActivate()
-        try await waitUntil { depth(in: host) == 2 }
+        // The root keeps its rows on screen until the push ends, and some carry the same hint as the page's.
+        try await waitUntil {
+            guard let stack = navigation(in: host)?.viewControllers, stack.count == 2 else { return false }
+            return stack[0].viewIfLoaded?.window == nil
+        }
     }
 }
 #endif
