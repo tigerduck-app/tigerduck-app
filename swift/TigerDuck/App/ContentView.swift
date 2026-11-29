@@ -16,6 +16,7 @@ struct ContentView: View {
         .serverPushPopupHost()
         .modifier(ClassTableImportHost())
         .heldMailHost()
+        .webLoginHost()
         #endif
     }
 }
@@ -31,6 +32,8 @@ private struct ClassTableImportHost: ViewModifier {
     /// The share sheet the scanner hands over, shown only once the scanner is gone, as the root
     /// presents both.
     @State private var shareAfterScanner: ClassTableShareModel?
+    /// A TigerDuck Web sign-in the scanner read, which opens its own page once the scanner is gone.
+    @State private var webLoginAfterScanner: WebLoginLink?
     /// The sheets shown here sit outside MainTabView's window reader.
     @State private var hostWindow = HostWindow()
     @State private var keyWindowChanges = 0
@@ -40,7 +43,13 @@ private struct ClassTableImportHost: ViewModifier {
             .fullScreenCover(item: $importModel, onDismiss: {
                 shareModel = shareAfterScanner
                 shareAfterScanner = nil
-            }) { ClassTableImportScannerView(model: $0, onShare: { shareAfterScanner = $0 }) }
+                if let link = webLoginAfterScanner { app.router.webLogins.open(link) }
+                webLoginAfterScanner = nil
+            }) {
+                ClassTableImportScannerView(
+                    model: $0, onShare: { shareAfterScanner = $0 }, onWebLogin: { webLoginAfterScanner = $0 }
+                )
+            }
             .classTableShareSheet(model: $shareModel, signIn: app.authService.session.currentSignIn)
             .classTableImportPrompts(linkModel, onConfirmScreen: false)
             .sheet(item: Binding(get: { linkModel?.pending }, set: { if $0 == nil { linkModel?.cancel() } })) { pending in

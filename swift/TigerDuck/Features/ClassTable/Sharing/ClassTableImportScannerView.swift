@@ -7,6 +7,8 @@ struct ClassTableImportScannerView: View {
     @Bindable var model: ClassTableImportModel
     /// Takes the user's share sheet, for the presenter to show once this screen has closed.
     let onShare: (ClassTableShareModel) -> Void
+    /// Takes a TigerDuck Web sign-in link, for the presenter to open once this screen has closed.
+    let onWebLogin: (WebLoginLink) -> Void
     @Environment(AppEnvironment.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var photo: PhotosPickerItem?
@@ -73,7 +75,7 @@ struct ClassTableImportScannerView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button(String(localized: "action_cancel"), role: .cancel) {}
-                Button(String(localized: "action_import")) { model.linkOpened(enteredLink) }
+                Button(String(localized: "action_import")) { linkEntered() }
                     .disabled(enteredLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .classTableImportPrompts(model, onConfirmScreen: false)
@@ -105,9 +107,29 @@ struct ClassTableImportScannerView: View {
         }
     }
 
-    /// A code the camera finds while a link is typed would open its screen under the alert.
+    /// A code the camera finds while a link is typed would open its screen under the alert. A
+    /// TigerDuck Web sign-in's code is no class table's: it goes to its own page.
     private func scanned(_ text: String) -> Bool {
-        !isEnteringLink && model.scanned(text)
+        guard !isEnteringLink else { return false }
+        if model.isIdle, let link = WebLoginLink(text) {
+            handOver(link)
+            return true
+        }
+        return model.scanned(text)
+    }
+
+    private func linkEntered() {
+        if let link = WebLoginLink(enteredLink) {
+            handOver(link)
+        } else {
+            model.linkOpened(enteredLink)
+        }
+    }
+
+    private func handOver(_ link: WebLoginLink) {
+        model.cancel()
+        onWebLogin(link)
+        dismiss()
     }
 
     /// The terms the class table's share sheet offers, from the cache; none when the user has

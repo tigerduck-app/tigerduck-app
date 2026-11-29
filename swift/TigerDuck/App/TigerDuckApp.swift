@@ -18,6 +18,10 @@ enum TigerDuckLauncher {
             UITestFixtureApp.main()
             return
         }
+        if ProcessInfo.processInfo.arguments.contains(WebLoginFixtureApp.argument) {
+            WebLoginFixtureApp.main()
+            return
+        }
         #endif
         TigerDuckApp.main()
     }

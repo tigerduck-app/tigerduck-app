@@ -1,2 +1,4 @@
 # Vendored as published, CRLF line endings included, so its checksum in VENDORED.md holds.
 swift/TigerDuck/Features/Browser/DarkReader/darkreader.js -text
+# Copied byte for byte from the Android app, so their checksums in VENDORED.md hold.
+swift/TigerDuck/Features/WebLogin/Map/NaturalEarth/*.tdmap binary
