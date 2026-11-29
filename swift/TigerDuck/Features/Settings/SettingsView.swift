@@ -44,6 +44,7 @@ struct SettingsList: View {
                     SettingsSearchResults(query: query, state: state, open: open)
                 }
             }
+            .onDisappear { jump.left(nil) }
         }
         .navigationDestination(item: $next) { $0.view.environment(jump) }
         .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .automatic))

@@ -15,6 +15,11 @@ final class SettingsJump {
     func flashed(_ mark: SettingsMark) {
         if flashing == mark { flashing = nil }
     }
+
+    /// Ends a flash on `screen`, nil for the Settings root, that its screen closed before it ended.
+    func left(_ screen: SettingsDestination?) {
+        if let flashing, flashing.screen == screen { self.flashing = nil }
+    }
 }
 
 extension EnvironmentValues {
@@ -83,7 +88,7 @@ private struct SettingsFlash: ViewModifier {
             withAnimation(.easeInOut(duration: Self.pulseHalf / .seconds(1))) {
                 glow = step.isMultiple(of: 2) ? Self.peakOpacity : 0
             }
-            do { try await AppClock.sleep(until: .now + Self.pulseHalf) } catch { break }
+            do { try await AppClock.sleep(until: .now + Self.pulseHalf) } catch { return }
         }
         jump?.flashed(mark)
     }

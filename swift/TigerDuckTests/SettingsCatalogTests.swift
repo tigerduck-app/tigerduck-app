@@ -239,6 +239,26 @@ struct SettingsCatalogTests {
         }
     }
 
+    @Test("closing a screen ends the flash on it and leaves one on another screen")
+    func leavingAScreenEndsItsFlash() {
+        let jump = SettingsJump()
+        let item = SettingsMark.item("Website data", section: nil, on: .storage)
+        let marks: [(SettingsMark, SettingsDestination)] = [(item, .storage), (.row(.moodleStorage), .page(.moodle))]
+        for (mark, screen) in marks {
+            jump.flashing = mark
+            jump.left(nil)
+            jump.left(.page(.browser))
+            #expect(jump.flashing == mark)
+            jump.left(screen)
+            #expect(jump.flashing == nil)
+        }
+        jump.flashing = .row(.storage)
+        jump.left(.storage)
+        #expect(jump.flashing == .row(.storage))
+        jump.left(nil)
+        #expect(jump.flashing == nil)
+    }
+
     @Test("a row's own title lists none of its screen's items but those named with it")
     func aRowsTitleListsItsNamesakesOnly() {
         let state = SettingsState(isCloudSyncOn: true)
