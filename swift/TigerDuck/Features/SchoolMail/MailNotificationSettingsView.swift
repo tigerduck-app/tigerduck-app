@@ -103,9 +103,11 @@ struct MailNotificationSettingsView: View {
 
             Group {
                 quietHoursSection(quietHours: mute.quietHours)
-                Section(String(localized: "school_mail_filters")) {
+                let filters = String(localized: "school_mail_filters")
+                Section(filters) {
                     ForEach(MailMutePreset.allCases, id: \.self) { preset in
                         Toggle(preset.title, isOn: Self.presetBinding(preset, in: mute.presets))
+                            .settingsItem(preset.title, section: filters)
                     }
                 }
                 customRulesSection
@@ -126,34 +128,42 @@ struct MailNotificationSettingsView: View {
     }
 
     private func quietHoursSection(quietHours: Binding<MailQuietHours>) -> some View {
-        Section(String(localized: "school_mail_quiet_hours")) {
-            Toggle(String(localized: "school_mail_quiet_hours"), isOn: quietHours.isEnabled)
+        let title = String(localized: "school_mail_quiet_hours")
+        let start = String(localized: "school_mail_quiet_hours_start")
+        let end = String(localized: "school_mail_quiet_hours_end")
+        let days = String(localized: "school_mail_quiet_hours_days")
+        return Section(title) {
+            Toggle(title, isOn: quietHours.isEnabled)
+                .settingsItem(title)
             if quietHours.wrappedValue.isEnabled {
-                DatePicker(String(localized: "school_mail_quiet_hours_start"),
-                           selection: Self.timeBinding(quietHours.startMinute), displayedComponents: .hourAndMinute)
+                DatePicker(start, selection: Self.timeBinding(quietHours.startMinute), displayedComponents: .hourAndMinute)
                     .environment(\.timeZone, TaipeiTime.timeZone)
-                DatePicker(String(localized: "school_mail_quiet_hours_end"),
-                           selection: Self.timeBinding(quietHours.endMinute), displayedComponents: .hourAndMinute)
+                    .settingsItem(start, section: title)
+                DatePicker(end, selection: Self.timeBinding(quietHours.endMinute), displayedComponents: .hourAndMinute)
                     .environment(\.timeZone, TaipeiTime.timeZone)
+                    .settingsItem(end, section: title)
                 NavigationLink {
                     MailQuietDaysView(weekdays: quietHours.weekdays)
                 } label: {
-                    LabeledContent(String(localized: "school_mail_quiet_hours_days"),
-                                   value: MailQuietDaysView.summary(quietHours.wrappedValue.weekdays))
+                    LabeledContent(days, value: MailQuietDaysView.summary(quietHours.wrappedValue.weekdays))
                 }
+                .settingsItem(days, section: title)
             }
         }
     }
 
     private var customRulesSection: some View {
-        Section(String(localized: "school_mail_filter_custom")) {
+        let custom = String(localized: "school_mail_filter_custom")
+        let add = String(localized: "school_mail_filter_add")
+        return Section(custom) {
             ForEach(account.muteSettings.rules) { rule in
                 Button { editingRule = rule } label: { MailMuteRuleRow(rule: rule) }
             }
             .onDelete { Self.muteBinding(for: account).wrappedValue.rules.remove(atOffsets: $0) }
-            Button(String(localized: "school_mail_filter_add")) {
+            Button(add) {
                 editingRule = MailMuteRule(field: .from, op: .contains, value: "")
             }
+            .settingsItem(add, section: custom)
         }
     }
 }

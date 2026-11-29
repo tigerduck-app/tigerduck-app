@@ -18,6 +18,7 @@ struct AssignmentReminderSettingsView: View {
             Section {
                 ForEach(AssignmentReminderOffset.allCases) { offset in
                     Toggle(offset.label, isOn: bindingForOffset(offset))
+                        .settingsItem(offset.label)
                 }
             }
             .disabled(!store.isAssignmentReminderEnabled)

@@ -16,7 +16,8 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
     case appIcon, apiEndpoint, storage
     case addressBar, websiteData
     case moodleOpenIn, pinMyself, moodleStorage
-    case version, checkForUpdates, whatsNew, website, aboutOthers, serverStatus
+    case version, checkForUpdates, whatsNew, website, aboutOthers
+    case serverStatus, feedback, privacyPolicy, deleteAccount, licenses, sourceCode
 
     var id: Self { self }
 
@@ -43,6 +44,11 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
         case .version: "settings_version"
         case .checkForUpdates: "settings_check_for_updates"
         case .serverStatus: "settings_check_server_status"
+        case .feedback: "settings_feedback_bug_report"
+        case .privacyPolicy: "settings_privacy_policy"
+        case .deleteAccount: "settings_delete_account"
+        case .licenses: "settings_open_source_licenses"
+        case .sourceCode: "settings_view_source_code"
         case .whatsNew: "settings_whats_new"
         case .website: "settings_official_website"
         case .aboutOthers: "settings_about_others"

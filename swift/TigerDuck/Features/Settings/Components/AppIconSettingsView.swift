@@ -49,6 +49,7 @@ struct AppIconSettingsView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .settingsItem(label, tile: true)
     }
 
     private func preview(_ icon: AppIcon?, isSelected: Bool) -> some View {

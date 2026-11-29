@@ -6,8 +6,10 @@ struct HomeDisplayToggles: View {
 
     var body: some View {
         Toggle(SettingsRow.showFullDueDate.label, isOn: $preferences.showAbsoluteAssignmentTime)
+            .settingsRow(.showFullDueDate)
         #if os(iOS)
         Toggle(SettingsRow.invertSlider.label, isOn: $preferences.invertSliderDirection)
+            .settingsRow(.invertSlider)
         #endif
     }
 }
@@ -22,10 +24,14 @@ struct ClassTableDisplayToggles: View {
     var body: some View {
         #if os(iOS)
         Toggle(SettingsRow.pinTodayCourses.label, isOn: $pinTodayCourses)
+            .settingsRow(.pinTodayCourses)
         #endif
         Toggle(SettingsRow.showClassroom.label, isOn: $preferences.showClassroomInClassTable)
+            .settingsRow(.showClassroom)
         Toggle(SettingsRow.outlineRequiredCourses.label, isOn: $outlineRequiredCourses)
+            .settingsRow(.outlineRequiredCourses)
         Toggle(SettingsRow.showAllPeriods.label, isOn: $preferences.alwaysShowAllPeriods)
+            .settingsRow(.showAllPeriods)
     }
 }
 
@@ -35,7 +41,9 @@ struct CourseAbbreviationSection: View {
     var body: some View {
         Section(String(localized: "settings_section_abbreviation")) {
             Toggle(SettingsRow.englishCourseNames.label, isOn: $preferences.useEnglishCourseAbbreviation)
+                .settingsRow(.englishCourseNames)
             Toggle(SettingsRow.englishClassroomNames.label, isOn: $preferences.useEnglishClassroomAbbreviation)
+                .settingsRow(.englishClassroomNames)
             if preferences.useEnglishClassroomAbbreviation {
                 Picker(SettingsRow.mandarinClassroomNames.label, selection: $preferences.classroomMandarinDisplay) {
                     Text(String(localized: "settings_classroom_mandarin_display_original")).tag("original")
@@ -49,6 +57,7 @@ struct CourseAbbreviationSection: View {
                 #else
                 .pickerStyle(.menu)
                 #endif
+                .settingsRow(.mandarinClassroomNames)
             }
         }
     }
@@ -65,6 +74,7 @@ struct ReassignCourseColorsButton: View {
             Text(SettingsRow.reassignCourseColors.label)
                 .foregroundStyle(.primary)
         }
+        .settingsRow(.reassignCourseColors)
         .alert(String(localized: "settings_reset_course_colors_confirm_title"), isPresented: $isConfirming) {
             Button(String(localized: "action_confirm"), role: .destructive) {
                 guard let app else { return }

@@ -126,6 +126,7 @@ jobs:
               TigerDuckTests/ScrollPositionOriginTests
               TigerDuckTests/SearchDrawerFirstOpenTests
               TigerDuckTests/SettingsScreenTests
+              TigerDuckTests/SettingsSearchScreenTests
               TigerDuckTests/SettingsSnapshotTests
               TigerDuckTests/StorageSettingsScreenTests
               TigerDuckTests/SyncStatusDotDetailsTests

@@ -19,6 +19,7 @@ extension SettingsState {
         hasPairedWatch = WCSession.hasPairedWatch
         isCheckingForUpdate = app.updateNotifyCoordinator.isCheckingForUpdate
         hasImportedClassTables = ImportedClassTableStore.shared.hasImportedClassTables
+        tabs = app.preferences.configuredTabs
     }
 
     init(school: AuthService, library: LibraryAccountStatus, mail: MailAccountManager, isCloudSyncOn: Bool) {
@@ -29,6 +30,7 @@ extension SettingsState {
             mailSignInFailed: mail.authFailed,
             isCloudSyncOn: isCloudSyncOn
         )
+        isMailQuietHoursOn = mail.muteSettings.quietHours.isEnabled
     }
 
     static func mailAccount(_ mail: MailAccountManager) -> Account {

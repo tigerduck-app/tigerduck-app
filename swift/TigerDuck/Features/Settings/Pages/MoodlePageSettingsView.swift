@@ -20,8 +20,9 @@ struct MoodlePageSettingsView: View {
             }
             Section {
                 Toggle(SettingsRow.pinMyself.label, isOn: $pinsMyself)
+                    .settingsRow(.pinMyself)
             }
-            StorageKindSection(kinds: [.moodleFiles, .moodleData])
+            StorageKindSection(row: .moodleStorage)
         }
     }
 }

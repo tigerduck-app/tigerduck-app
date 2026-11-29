@@ -91,6 +91,47 @@ struct SettingsSnapshotTests {
         }
     }
 
+    static let nestedQueries: [LocalizedStringResource] = [
+        "settings_storage_browser_data", "live_activity_status_class_preparing", "school_mail_quiet_hours",
+        "sync_content_class_table_all",
+    ]
+
+    @Test("searches that reach the items of the screens Settings opens", arguments: nestedQueries.indices)
+    func nestedSearch(index: Int) async throws {
+        try await withAccessibilityAutomation {
+            let preferences = AppPreferences()
+            let state = Self.state(preferences)
+            let query = String(localized: Self.nestedQueries[index])
+            let results = SettingsSearch.results(for: query, in: state)
+            #expect(results.contains { $0.route.count > $0.row.route.count })
+            let list = SettingsList(sheets: SettingsSheetState(), query: query)
+            let (window, host) = try Screen.show(list, state: state, preferences: preferences, width: Self.proPhoneWidth, height: 874)
+            defer { window.isHidden = true }
+            try await waitUntil { Screen.shows(results[0].text, in: host) }
+            try await Self.saveEveryScreen(of: window, as: "search-nested-\(index)")
+        }
+    }
+
+    @Test("the flash on an item a result opens", arguments: [SettingsDestination.storage, .page(.moodle)])
+    func flash(on screen: SettingsDestination) async throws {
+        try await withAccessibilityAutomation {
+            let preferences = AppPreferences()
+            let state = Self.state(preferences)
+            let query = String(localized: "settings_downloaded_files_moodle")
+            let result = try #require(SettingsSearch.results(for: query, in: state).first { $0.route == [screen] })
+            let list = SettingsList(sheets: SettingsSheetState(), query: query)
+            let (window, host) = try Screen.show(list, state: state, preferences: preferences, width: Self.proPhoneWidth, height: 874)
+            defer { window.isHidden = true }
+            try await waitUntil { Screen.link(labeled: result.text, in: host) != nil }
+            _ = try #require(Screen.link(labeled: result.text, in: host)).accessibilityActivate()
+            try await waitUntil { Screen.depth(in: host) == 2 }
+            for frame in 0..<8 {
+                Self.save(window, as: "flash-\(screen == .storage ? "storage" : "moodle")-\(frame)")
+                try await Task.sleep(for: .milliseconds(120))
+            }
+        }
+    }
+
     private static func saveEveryScreen(of window: UIWindow, as name: String) async throws {
         let list = try #require(window.rootViewController?.view.descendants(ofType: UICollectionView.self).first)
         for screen in 0..<6 {

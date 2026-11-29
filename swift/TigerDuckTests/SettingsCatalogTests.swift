@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import TigerDuck
 
+@MainActor
 struct SettingsCatalogTests {
     static let everyRowShown = SettingsState(
         library: .init(isSignedIn: true), usesEnglishClassroomNames: true, hasFlipToLibrary: true, hasSchoolMail: true,
@@ -75,7 +76,7 @@ struct SettingsCatalogTests {
         for (row, page) in moved {
             #expect(row.place == .page(page))
             let result = SettingsSearch.results(for: row.label, in: Self.everyRowShown).first { $0.row == row }
-            #expect(result?.path == [String(localized: page.titleKey), row.label], "\(row)")
+            #expect(result?.path == [String(localized: page.section.titleKey), String(localized: page.titleKey), row.label], "\(row)")
         }
         #expect(SettingsRow.bulletinPush.label == String(localized: "bulletin_notifications_title"))
     }
@@ -117,11 +118,15 @@ struct SettingsCatalogTests {
         #expect(SettingsSearch.results(for: "\(page) zzzz-no-such-setting", in: Self.everyRowShown).isEmpty)
     }
 
-    @Test("a result is named by its page and its title")
-    func aResultReadsPageThenTitle() throws {
+    @Test("a result is named by its root section, its page and its title")
+    func aResultReadsSectionPageThenTitle() throws {
         let result = try #require(SettingsSearch.results(for: SettingsRow.showClassroom.label, in: Self.everyRowShown)
             .first { $0.row == .showClassroom })
-        #expect(result.text == "\(String(localized: PageSettings.classTable.titleKey)) › \(SettingsRow.showClassroom.label)")
+        let names = [String(localized: "settings_section_pages"), String(localized: PageSettings.classTable.titleKey),
+                     SettingsRow.showClassroom.label]
+        #expect(result.text == names.joined(separator: " › "))
+        #expect(result.route == [.page(.classTable)])
+        #expect(result.mark == .row(.showClassroom))
         #expect(SettingsSearch.path(of: .tigerSync) == [SettingsRow.tigerSync.label])
     }
 
@@ -135,6 +140,102 @@ struct SettingsCatalogTests {
         for gate in [SettingsGate.tigerSync, .schoolSignIn, .mailSignIn, .librarySignIn] {
             #expect(!gate.isOpen(in: closed))
         }
+    }
+
+    @Test("a root row's path is its section and its title, said once where they read the same")
+    func aRootRowReadsItsSection() {
+        #expect(SettingsSearch.path(of: .apiEndpoint)
+            == [String(localized: SettingsSection.other.titleKey), SettingsRow.apiEndpoint.label])
+        #expect(SettingsSearch.path(of: .tigerSync) == [SettingsRow.tigerSync.label])
+        #expect(SettingsSearch.path(of: .serverStatus) == [String(localized: SettingsSection.about.titleKey),
+                                                           SettingsRow.aboutOthers.label, SettingsRow.serverStatus.label])
+    }
+
+    @Test("a nested item reads every screen on its way and opens each of them")
+    func aNestedItemReadsItsWay() throws {
+        let state = SettingsState(isCloudSyncOn: true)
+        let courses = String(localized: "sync_content_class_table_all")
+        let content = String(localized: "sync_content_nav_label")
+        let synced = try #require(SettingsSearch.results(for: courses, in: state).first { $0.route == [.tigerSync, .syncContent] })
+        #expect(synced.path == [SettingsRow.tigerSync.label, content, courses])
+        #expect(synced.mark == .item(courses, section: nil, on: .syncContent))
+        #expect(synced.row == .tigerSync)
+
+        let data = String(localized: "settings_storage_browser_data")
+        let results = SettingsSearch.results(for: data, in: state)
+        let other = String(localized: SettingsSection.other.titleKey)
+        let onStorage = try #require(results.first { $0.route == [.storage] })
+        #expect(onStorage.path == [other, SettingsRow.storage.label, String(localized: "settings_browser_in_app"), data])
+        let onBrowser = try #require(results.first { $0.route == [.page(.browser)] })
+        #expect(onBrowser.path == [other, String(localized: PageSettings.browser.titleKey), SettingsRow.websiteData.label, data])
+        #expect(onStorage.mark != onBrowser.mark)
+    }
+
+    @Test("an item behind a closed gate, or one its screen hides in this state, is not found")
+    func hiddenItemsAreNotFound() {
+        let preparing = String(localized: "live_activity_status_class_preparing")
+        #expect(!SettingsSearch.results(for: preparing, in: SettingsState()).contains { $0.route == [.liveActivity] })
+        #expect(SettingsSearch.results(for: preparing, in: SettingsState(isCloudSyncOn: true))
+            .contains { $0.route == [.liveActivity] })
+
+        let courses = String(localized: "sync_content_class_table_all")
+        #expect(!SettingsSearch.results(for: courses, in: SettingsState()).contains { $0.route.last == .syncContent })
+
+        let mail = SettingsState(mail: .init(isSignedIn: true), hasSchoolMail: true)
+        let start = String(localized: "school_mail_quiet_hours_start")
+        #expect(!SettingsSearch.results(for: start, in: mail).contains { $0.route == [.mailNotifications] })
+        var quiet = mail
+        quiet.isMailQuietHoursOn = true
+        #expect(SettingsSearch.results(for: start, in: quiet).contains { $0.route == [.mailNotifications] })
+
+        let calendar = AppFeature.calendar.displayName
+        var full = SettingsState()
+        full.tabs = AppFeature.defaultTabs
+        #expect(!full.tabs.contains(.calendar) && full.tabs.count == AppFeature.maxTabs)
+        #expect(!SettingsSearch.results(for: calendar, in: full).contains { $0.route == [.tabEditor] })
+        full.tabs.removeLast()
+        #expect(SettingsSearch.results(for: calendar, in: full).contains { $0.route == [.tabEditor] })
+    }
+
+    @Test("two items of one label on a screen are told apart by their sections")
+    func sameLabelsKeepTheirOwnMarks() {
+        let preparing = String(localized: "live_activity_status_class_preparing")
+        let found = SettingsSearch.results(for: preparing, in: SettingsState(isCloudSyncOn: true)).filter { $0.route == [.liveActivity] }
+        #expect(found.map(\.mark) == [
+            .item(preparing, section: String(localized: "live_activity_settings_section_display_scenarios"), on: .liveActivity),
+            .item(preparing, section: String(localized: "live_activity_settings_section_timing"), on: .liveActivity),
+        ])
+        #expect(Set(found.map(\.path)).count == 2)
+    }
+
+    @Test("every item of every screen is found by its own title, under one mark of its own")
+    func everyItemIsFoundOnce() {
+        var state = Self.everyRowShown
+        state.school.isSignedIn = true
+        state.mail.isSignedIn = true
+        state.isCloudSyncOn = true
+        state.isMailQuietHoursOn = true
+        let results = SettingsRow.allCases.flatMap { row in
+            [row.itemsOn].compactMap { $0 }.flatMap { screen in
+                screen.items(in: state).flatMap { item in SettingsSearch.results(for: item.title, in: state) }
+            }
+        }
+        let items = results.filter { if case .item = $0.mark { true } else { false } }
+        #expect(!items.isEmpty)
+        for screen in Set(items.compactMap(\.route.last)) {
+            let titles = screen.items(in: state).map(\.title)
+            let found = Set(items.filter { $0.route.last == screen }.map(\.mark))
+            #expect(found.count == screen.items(in: state).count, "\(screen) lists \(titles), found \(found.count)")
+        }
+    }
+
+    @Test("a row's own title lists none of its screen's items but those named with it")
+    func aRowsTitleListsItsNamesakesOnly() {
+        let state = SettingsState(isCloudSyncOn: true)
+        let storage = SettingsSearch.results(for: SettingsRow.storage.label, in: state)
+        #expect(!storage.contains { $0.route == [.storage] })
+        let total = String(localized: "settings_storage_total")
+        #expect(SettingsSearch.results(for: "\(SettingsRow.storage.label) \(total)", in: state).contains { $0.route == [.storage] })
     }
 
     private static func found(_ row: SettingsRow, in state: SettingsState) -> Bool {

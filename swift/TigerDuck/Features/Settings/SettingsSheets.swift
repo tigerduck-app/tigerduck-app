@@ -16,6 +16,7 @@ final class SettingsSheetState {
     var showManualUpdateCheckResultAlert = false
     var manualWhatsNewItem: WhatsNewPresentation?
     #endif
+    let jump = SettingsJump()
 }
 
 struct SettingsSheets: ViewModifier {
@@ -26,7 +27,7 @@ struct SettingsSheets: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: $state.showingTabEditor) {
-                TabEditorView()
+                SettingsDestination.tabEditor.view.environment(state.jump)
             }
             .sheet(isPresented: $state.showingAccentEditor) {
                 if let app { AccentGradientEditor(preferences: app.preferences) }

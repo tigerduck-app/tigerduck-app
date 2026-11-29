@@ -17,16 +17,20 @@ struct FontSizeSettingsView: View {
     var body: some View {
         @Bindable var preferences = app.preferences
         List {
+            let preview = String(localized: "settings_font_size_preview_section")
             Section {
                 ClassCardPreview(scale: app.preferences.courseCardFontScale)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
+                    .settingsItem(preview)
             } header: {
-                Text(String(localized: "settings_font_size_preview_section"))
+                Text(preview)
             } footer: {
                 Text(String(localized: "settings_font_size_preview_footer"))
             }
 
+            let size = String(localized: "settings_font_size_picker_section")
+            let reset = String(localized: "settings_font_size_reset_button")
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
@@ -69,19 +73,21 @@ struct FontSizeSettingsView: View {
                     }
                 }
                 #endif
+                .settingsItem(size)
 
                 Button {
                     app.preferences.courseCardFontScale = CourseCardFontScale.default
                 } label: {
-                    Text(String(localized: "settings_font_size_reset_button"))
+                    Text(reset)
                         .foregroundStyle(.primary)
                 }
                 .disabled(
                     CourseCardFontScale.normalize(app.preferences.courseCardFontScale)
                         == CourseCardFontScale.default
                 )
+                .settingsItem(reset)
             } header: {
-                Text(String(localized: "settings_font_size_picker_section"))
+                Text(size)
             }
         }
         .navigationTitle(String(localized: "settings_font_size_title"))

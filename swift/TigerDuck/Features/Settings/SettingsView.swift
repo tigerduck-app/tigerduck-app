@@ -19,7 +19,8 @@ struct SettingsList: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var query: String
     @State private var isSearching = false
-    @State private var revealed: SettingsRow?
+    @State private var revealed: SettingsMark?
+    @State private var next: SettingsDestination?
     @State private var notificationsAuthorized = true
     @State private var storageBytes: Int?
     @Default(.appIcon) private var appIcon
@@ -35,18 +36,17 @@ struct SettingsList: View {
                 if query.allSatisfy(\.isWhitespace) {
                     Group { sections }
                         .onAppear {
-                            guard let row = revealed else { return }
+                            guard let mark = revealed else { return }
                             revealed = nil
-                            proxy.scrollTo(row, anchor: .center)
+                            sheets.jump.flash(mark, scrolling: proxy)
                         }
                 } else {
-                    SettingsSearchResults(query: query, state: state) { row in
-                        (query, isSearching) = ("", false)
-                        revealed = row
-                    }
+                    SettingsSearchResults(query: query, state: state, open: open)
                 }
             }
         }
+        .navigationDestination(item: $next) { $0.view }
+        .environment(sheets.jump)
         .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .automatic))
         .navigationTitle(String(localized: "feature_settings"))
         .toastHost()
@@ -68,7 +68,7 @@ struct SettingsList: View {
         }
         Section(String(localized: "cloud_sync_title")) {
             NavigationLink {
-                CloudSyncSettingsView()
+                SettingsDestination.tigerSync.view
             } label: {
                 LabeledContent(SettingsRow.tigerSync.label, value: String(localized: state.isCloudSyncOn
                     ? "settings_sync_status_on" : "settings_sync_status_off"))
@@ -100,17 +100,17 @@ struct SettingsList: View {
     private var otherSection: some View {
         Section(String(localized: "settings_section_other_settings")) {
             NavigationLink {
-                AppIconSettingsView()
+                SettingsDestination.appIcon.view
             } label: {
                 LabeledContent(SettingsRow.appIcon.label, value: String(localized: AppIcon.titleKey(of: appIcon)))
             }
             .settingsRow(.appIcon)
             NavigationLink(SettingsRow.apiEndpoint.label) {
-                DebugEndpointView()
+                SettingsDestination.apiEndpoint.view
             }
             .settingsRow(.apiEndpoint)
             NavigationLink {
-                StorageSettingsView()
+                SettingsDestination.storage.view
             } label: {
                 LabeledContent(SettingsRow.storage.label) {
                     Text(storageBytes.map { StorageSizes.text($0) } ?? "…")
@@ -129,6 +129,16 @@ struct SettingsList: View {
         }
     }
 
+    private func open(_ result: SettingsSearchResult) {
+        guard let first = result.route.first else {
+            (query, isSearching) = ("", false)
+            revealed = result.mark
+            return
+        }
+        sheets.jump.target = result
+        if first == .tabEditor { sheets.showingTabEditor = true } else { next = first }
+    }
+
     static func openSystemSettings() {
         if let url = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(url)
@@ -145,7 +155,7 @@ struct SettingsList: View {
 private struct SettingsSearchResults: View {
     let query: String
     let state: SettingsState
-    let reveal: (SettingsRow) -> Void
+    let open: (SettingsSearchResult) -> Void
 
     var body: some View {
         let results = SettingsSearch.results(for: query, in: state)
@@ -154,13 +164,8 @@ private struct SettingsSearchResults: View {
                 .listRowBackground(Color.clear)
         }
         ForEach(results) { result in
-            switch result.row.place {
-            case .page(let page):
-                NavigationLink(result.text) { page.view }
-            case .section:
-                Button { reveal(result.row) } label: {
-                    Text(result.text).foregroundStyle(.primary)
-                }
+            Button { open(result) } label: {
+                Text(result.text).foregroundStyle(.primary)
             }
         }
     }
