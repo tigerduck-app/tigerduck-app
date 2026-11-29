@@ -20,14 +20,15 @@ struct SettingsList: View {
     @State private var isSearching = false
     @State private var revealed: SettingsMark?
     @State private var next: SettingsDestination?
-    @State private var jump = SettingsJump()
+    @State private var jump: SettingsJump
     @State private var notificationsAuthorized = true
     @State private var storageBytes: Int?
     @Default(.appIcon) private var appIcon
 
-    init(sheets: SettingsSheetState, query: String = "") {
+    init(sheets: SettingsSheetState, query: String = "", jump: SettingsJump? = nil) {
         self.sheets = sheets
         _query = State(initialValue: query)
+        _jump = State(initialValue: jump ?? SettingsJump())
     }
 
     var body: some View {
@@ -44,7 +45,7 @@ struct SettingsList: View {
                     SettingsSearchResults(query: query, state: state, open: open)
                 }
             }
-            .onDisappear { jump.left(nil) }
+            .onAppear(perform: endJumpCutShort)
         }
         .navigationDestination(item: $next) { $0.view.environment(jump) }
         .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .automatic))
@@ -132,13 +133,17 @@ struct SettingsList: View {
     }
 
     private func open(_ result: SettingsSearchResult) {
+        jump.target = result.route.isEmpty ? nil : result
         guard let first = result.route.first else {
             (query, isSearching) = ("", false)
             revealed = result.mark
             return
         }
-        jump.target = result
         if first == .tabEditor { sheets.showingTabEditor = true } else { next = first }
+    }
+
+    private func endJumpCutShort() {
+        if next == nil { jump.target = nil }
     }
 
     static func openSystemSettings() {
@@ -167,7 +172,17 @@ private struct SettingsSearchResults: View {
         }
         ForEach(results) { result in
             Button { open(result) } label: {
-                Text(result.text).foregroundStyle(.primary)
+                HStack {
+                    Text(result.text).foregroundStyle(Color.primary)
+                    if let first = result.route.first, first != .tabEditor {
+                        Spacer()
+                        // A Button cannot show a NavigationLink's disclosure indicator, so this draws it.
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color(uiColor: .tertiaryLabel))
+                            .accessibilityHidden(true)
+                    }
+                }
             }
         }
     }

@@ -13,14 +13,6 @@ nonisolated enum SettingsDestination: Hashable, Sendable {
 nonisolated enum SettingsMark: Hashable, Sendable {
     case row(SettingsRow)
     case item(String, section: String?, on: SettingsDestination?)
-
-    /// The screen the mark is on, nil for the Settings root.
-    var screen: SettingsDestination? {
-        switch self {
-        case .row(let row): row.route.last
-        case .item(_, _, let screen): screen
-        }
-    }
 }
 
 /// An item on a screen Settings opens, beyond the catalog's rows, which search finds under the row
@@ -29,17 +21,21 @@ nonisolated struct SettingsItem: Sendable {
     let title: String
     var section: String?
     var opens: SettingsDestination?
+    /// The keys of the title and section, which the screen names in its own source too.
+    let keys: [String]
 
     init(titleKey: LocalizedStringResource, sectionKey: LocalizedStringResource? = nil,
          opens: SettingsDestination? = nil) {
         title = String(localized: titleKey)
         section = sectionKey.map { String(localized: $0) }
         self.opens = opens
+        keys = [titleKey.key] + (sectionKey.map { [$0.key] } ?? [])
     }
 
     init(title: String, section: String? = nil) {
         self.title = title
         self.section = section
+        keys = []
     }
 
     func mark(on destination: SettingsDestination) -> SettingsMark {
@@ -48,7 +44,6 @@ nonisolated struct SettingsItem: Sendable {
 }
 
 nonisolated extension SettingsRow {
-    /// The screens a tap opens on the way to the row.
     var route: [SettingsDestination] {
         guard case .page(let page) = place else { return [] }
         return [.page(page)]
@@ -88,7 +83,6 @@ nonisolated extension SettingsRow {
 nonisolated struct SettingsSearchResult: Identifiable, Equatable {
     let row: SettingsRow
     let path: [String]
-    /// The screens a tap opens, in order; empty for a row on the Settings root.
     let route: [SettingsDestination]
     let mark: SettingsMark
 

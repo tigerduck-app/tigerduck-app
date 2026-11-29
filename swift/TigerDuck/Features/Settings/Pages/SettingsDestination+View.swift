@@ -44,7 +44,6 @@ private struct SettingsDestinationHost: ViewModifier {
                 .environment(\.settingsDestination, destination)
                 .environment(\.settingsScroll, proxy)
                 .onAppear { arrive(scrolling: proxy) }
-                .onDisappear { jump?.left(destination) }
         }
         .navigationDestination(item: $next) { $0.view.environment(jump) }
     }
