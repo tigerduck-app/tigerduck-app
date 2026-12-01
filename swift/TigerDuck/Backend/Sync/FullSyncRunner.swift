@@ -143,12 +143,13 @@ final class FullSyncRunner {
             app.conflicts.retryOwedConflictCheck()
             let clubs = SettingsDocument.inSnapshot(pass.json, namespace: ClubSubscriptionsSync.namespace)
             let clubsRun = Task { await app.clubSubscriptions.sync(snapshot: clubs, runsBeforeSnapshot: clubRunsBeforeFetch, for: signIn) }
-            var settingsRun: Task<Void, Never>?
+            var settingsRun: Task<Bool, Never>?
             #if os(iOS)
-            settingsRun = app.notificationSettings.reconcile(
+            let reconcile = app.notificationSettings.reconcile(
                 snapshot: NotificationSettingsReconcile.documentSource(fromSnapshot: pass.json),
                 linksBeforeSnapshot: settingsLinksBeforeFetch
             )
+            settingsRun = Task { [app] in await reconcile.value; return !app.notificationSettings.owesReconcile }
             #endif
             SyncApplyReport.afterSettings(clubs: clubsRun, notifications: settingsRun, via: app.pushCoordinator.apiClient, for: signIn)
             return .synced

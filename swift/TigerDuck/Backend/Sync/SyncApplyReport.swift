@@ -29,17 +29,17 @@ enum SyncApplyReport {
         failed(code, via: client, for: signIn)
     }
 
-    /// A full answer counts as applied once its settings are: a failed club subscriptions sync
-    /// reports `settings`, as the change feed does. iOS may suspend the app once a silent push is
-    /// answered, so a background task covers the wait and the report.
+    /// A full answer counts as applied once its settings are: a failed club subscriptions sync, or
+    /// notification settings still owed, reports `settings`. iOS may suspend the app once a silent
+    /// push is answered, so a background task covers the wait and the report.
     static func afterSettings(
-        clubs: Task<FullSyncOutcome, Never>, notifications: Task<Void, Never>?, via client: PushAPIClient, for signIn: SignIn
+        clubs: Task<FullSyncOutcome, Never>, notifications: Task<Bool, Never>?, via client: PushAPIClient, for signIn: SignIn
     ) {
         Task {
             let endBackgroundTask = await AppBackgroundTask.begin(named: "Sync apply report")
-            let clubOutcome = await clubs.value
-            await notifications?.value
-            await send(failure: clubOutcome == .failed ? "settings" : nil, via: client, for: signIn)
+            let clubsApplied = await clubs.value != .failed
+            let notificationsApplied = await notifications?.value ?? true
+            await send(failure: clubsApplied && notificationsApplied ? nil : "settings", via: client, for: signIn)
             await endBackgroundTask()
         }
     }
