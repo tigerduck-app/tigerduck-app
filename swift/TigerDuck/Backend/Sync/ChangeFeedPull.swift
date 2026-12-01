@@ -71,6 +71,9 @@ final class ChangeFeedPull {
             page = try await app.pushCoordinator.fetchChanges(sinceRevision: since, for: signIn)
         } catch {
             AppLogger.sync.info("[feed] read failed: \(error, privacy: .private)")
+            if let code = SyncApplyReport.code(of: error, afterRead: false) {
+                SyncApplyReport.failed(code, via: app.pushCoordinator.apiClient, for: signIn)
+            }
             page = nil
         }
         guard mayAdvanceRevision(from: since, for: signIn), !app.fullSync.gate.isRunning else {
@@ -83,16 +86,20 @@ final class ChangeFeedPull {
             await app.fullSync.sync()
         case .advance(let revision):
             await app.fullSync.retryUnsentEdits(for: signIn)
-            advanceRevision(from: since, to: revision, for: signIn)
-            SyncApplyReport.applied(via: app.pushCoordinator.apiClient, for: signIn)
+            if advanceRevision(from: since, to: revision, for: signIn) {
+                SyncApplyReport.applied(via: app.pushCoordinator.apiClient, for: signIn)
+            }
         case .reconcileSettings(let revision):
             await app.fullSync.retryUnsentEdits(for: signIn)
             await reconcileSettings(thenAdvanceFrom: since, to: revision, for: signIn)
-            guard lastKnownRevision != since else {
-                SyncApplyReport.failed("settings", via: app.pushCoordinator.apiClient, for: signIn)
+            if lastKnownRevision == revision {
+                SyncApplyReport.applied(via: app.pushCoordinator.apiClient, for: signIn)
+            } else if lastKnownRevision == since {
+                if mayAdvanceRevision(from: since, for: signIn) {
+                    SyncApplyReport.failed("settings", via: app.pushCoordinator.apiClient, for: signIn)
+                }
                 return .failed
             }
-            SyncApplyReport.applied(via: app.pushCoordinator.apiClient, for: signIn)
         }
         return .changed
     }
@@ -109,7 +116,7 @@ final class ChangeFeedPull {
         await Self.reconcileSettings(
             clubs: { [app] in await app.clubSubscriptions.sync() },
             notifications: { [weak self] onSettled in await self?.settleNotifications(onSettled) },
-            advance: { [weak self] in self?.advanceRevision(from: since, to: revision, for: signIn) }
+            advance: { [weak self] in _ = self?.advanceRevision(from: since, to: revision, for: signIn) }
         )
     }
 
@@ -134,11 +141,13 @@ final class ChangeFeedPull {
         await notifications { if clubOutcome != .failed { advance() } }
     }
 
-    private func advanceRevision(from since: Int, to revision: Int, for signIn: SignIn) {
-        guard mayAdvanceRevision(from: since, for: signIn) else { return }
+    @discardableResult
+    private func advanceRevision(from since: Int, to revision: Int, for signIn: SignIn) -> Bool {
+        guard mayAdvanceRevision(from: since, for: signIn) else { return false }
         lastKnownRevision = revision
         app.firstPullGate.notePull(signIn)
         ServerStatusTracker.shared.noteSyncResult(true)
+        return true
     }
 
     private func mayAdvanceRevision(from since: Int, for signIn: SignIn) -> Bool {

@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import TigerDuck
 
-/// The report of a sync answer applied or not (`POST /v4/sync/applied`).
 @Suite("Sync apply report")
 struct SyncApplyReportTests {
     private static func client(baseURL: URL) -> PushAPIClient {
@@ -55,5 +54,17 @@ struct SyncApplyReportTests {
         #expect(SyncApplyReport.code(of: unreachable, afterRead: false) == nil)
         #expect(SyncApplyReport.code(of: unreachable, afterRead: true) == "apply")
         #expect(SyncApplyReport.code(of: unreadable, afterRead: false) == "decode")
+    }
+
+    @Test("the same result is sent again only after ten minutes, a changed one at once")
+    func anUnchangedResultWaits() {
+        let start = Date(timeIntervalSince1970: 1_796_000_000)
+        let last = SyncApplyReport.Sent(code: "apply", at: start)
+        let soon = start.addingTimeInterval(SyncApplyReport.repeatAfter - 1)
+
+        #expect(SyncApplyReport.repeats(last, code: "apply", at: soon))
+        #expect(!SyncApplyReport.repeats(last, code: "apply", at: start.addingTimeInterval(SyncApplyReport.repeatAfter)))
+        #expect(!SyncApplyReport.repeats(last, code: nil, at: soon))
+        #expect(!SyncApplyReport.repeats(nil, code: "apply", at: soon))
     }
 }
