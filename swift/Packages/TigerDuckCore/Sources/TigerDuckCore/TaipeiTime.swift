@@ -16,6 +16,21 @@ public enum TaipeiTime {
         let day = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
     }
+
+    /// The start of the Taipei day a `yyyy-MM-dd` key names.
+    public static func day(fromKey key: String) -> Date? {
+        let parts = key.split(separator: "-")
+        guard parts.count == 3, let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]) else {
+            return nil
+        }
+        return calendar.date(from: DateComponents(year: year, month: month, day: day))
+    }
+
+    /// The minutes since midnight on `calendar`'s clock, Taipei's unless another is given.
+    public static func minuteOfDay(_ date: Date, in calendar: Calendar = TaipeiTime.calendar) -> Int {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+    }
 }
 
 extension Calendar {

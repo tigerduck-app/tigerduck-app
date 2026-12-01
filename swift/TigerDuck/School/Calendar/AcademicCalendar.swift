@@ -132,15 +132,15 @@ nonisolated extension AcademicCalendar {
     init(dto: AcademicCalendarDTO) {
         let terms: [SemesterTerm] = (dto.semesters ?? []).compactMap { row in
             guard !row.code.isEmpty,
-                  let start = AcademicCalendar.day(from: row.start),
-                  let end = AcademicCalendar.day(from: row.end),
+                  let start = TaipeiTime.day(fromKey: row.start),
+                  let end = TaipeiTime.day(fromKey: row.end),
                   end >= start
             else { return nil }
             return SemesterTerm(code: row.code, start: start, end: end)
         }
         let holidays: [Holiday] = (dto.holidays ?? []).compactMap { row in
-            guard let start = AcademicCalendar.day(from: row.start),
-                  let end = AcademicCalendar.day(from: row.end),
+            guard let start = TaipeiTime.day(fromKey: row.start),
+                  let end = TaipeiTime.day(fromKey: row.end),
                   end >= start
             else { return nil }
             let zh = row.name_zh?.isEmpty == false ? row.name_zh : nil
@@ -155,15 +155,5 @@ nonisolated extension AcademicCalendar {
             )
         }
         self.init(revision: dto.revision, terms: terms, holidays: holidays)
-    }
-
-    static func day(from text: String) -> Date? {
-        let parts = text.split(separator: "-")
-        guard parts.count == 3,
-              let year = Int(parts[0]), let month = Int(parts[1]), let dayOfMonth = Int(parts[2])
-        else { return nil }
-        return calendar.date(
-            from: DateComponents(year: year, month: month, day: dayOfMonth)
-        )
     }
 }

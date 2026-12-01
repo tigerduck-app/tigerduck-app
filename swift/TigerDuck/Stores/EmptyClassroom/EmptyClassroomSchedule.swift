@@ -16,18 +16,18 @@ nonisolated enum EmptyClassroomSchedule {
     }
 
     static func periods(from start: Date, to end: Date, calendar: Calendar = TaipeiTime.calendar) -> [Int] {
-        let from = minuteOfDay(start, calendar: calendar)
-        let to = minuteOfDay(end, calendar: calendar)
+        let from = TaipeiTime.minuteOfDay(start, in: calendar)
+        let to = TaipeiTime.minuteOfDay(end, in: calendar)
         return periodMinutes.indices.filter { periodMinutes[$0].start < to && periodMinutes[$0].end > from }
     }
 
     static func upcomingPeriod(at time: Date, calendar: Calendar = TaipeiTime.calendar) -> Int? {
-        let minute = minuteOfDay(time, calendar: calendar)
+        let minute = TaipeiTime.minuteOfDay(time, in: calendar)
         return periodMinutes.firstIndex { $0.end > minute }
     }
 
     static func endedPeriods(at time: Date, calendar: Calendar = TaipeiTime.calendar) -> Int {
-        let minute = minuteOfDay(time, calendar: calendar)
+        let minute = TaipeiTime.minuteOfDay(time, in: calendar)
         return periodMinutes.filter { $0.end <= minute }.count
     }
 
@@ -88,10 +88,5 @@ nonisolated enum EmptyClassroomSchedule {
         let parts = time.split(separator: ":").compactMap { Int($0) }
         guard parts.count == 2 else { return nil }
         return parts[0] * 60 + parts[1]
-    }
-
-    private static func minuteOfDay(_ time: Date, calendar: Calendar) -> Int {
-        let parts = calendar.dateComponents([.hour, .minute], from: time)
-        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 }
