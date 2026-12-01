@@ -183,6 +183,7 @@ nonisolated extension Defaults.Keys {
         default: false
     )
     static let pushDeviceSecretRefused = Key<Bool>("pushDeviceSecretRefused", default: false)
+    static let notificationPermissionReported = Key<String?>("notificationPermissionReported")
     static let shownServerPopupIds = Key<[String]>(
         AppConstants.UserDefaultsKeys.shownServerPopupIds,
         default: []

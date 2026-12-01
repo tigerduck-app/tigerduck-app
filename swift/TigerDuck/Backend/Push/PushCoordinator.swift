@@ -218,8 +218,9 @@ final class PushCoordinator {
         Task { await registration.registerAgain() }
     }
 
-    func registerAgainIfGaveUp() {
-        Task { await registration.registerAgainIfGaveUp() }
+    func returnedToApp() {
+        let started = run.isStarted
+        Task { await registration.returnedToApp(reportsPermission: started) }
     }
 
     func currentSnapshot() async -> PushDiagnostic {

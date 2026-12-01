@@ -44,7 +44,7 @@ final class SceneActivation {
         #if os(iOS)
         Task { await LibraryService.signInIfCredentialed() }
         #endif
-        app.pushCoordinator.registerAgainIfGaveUp()
+        app.pushCoordinator.returnedToApp()
         app.updateNotifyCoordinator.checkInBackground()
     }
 

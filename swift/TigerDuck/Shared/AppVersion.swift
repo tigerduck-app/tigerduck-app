@@ -37,6 +37,14 @@ struct AppVersion: Comparable, Equatable {
         !(lhs < rhs) && !(rhs < lhs)
     }
 
+    nonisolated static var bundleShortVersion: String? {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+    }
+
+    nonisolated static var bundleBuild: String? {
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+    }
+
     static var current: AppVersion {
         if let raw = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
            let parsed = AppVersion(raw) {

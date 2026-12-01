@@ -194,6 +194,12 @@ actor PushRegistrationService {
         _ = try? await task.value
     }
 
+    func returnedToApp(reportsPermission: Bool) async {
+        await registerAgainIfGaveUp()
+        guard reportsPermission, !servesDemoAccount else { return }
+        await NotificationPermissionReport.sendIfChanged(by: requests)
+    }
+
     func resendSyncPreferencesIfPending() async {
         guard Defaults[.syncPreferencesPushPending] else { return }
         logger.info("[sync] re-sending sync preferences a failed PATCH left behind")
