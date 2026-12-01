@@ -9,6 +9,7 @@ import UIKit
 final class FullSyncRunner {
     let gate = FullSyncGate()
     private unowned let app: AppEnvironment
+    private var readAnswer = false
 
     init(app: AppEnvironment) {
         self.app = app
@@ -118,6 +119,7 @@ final class FullSyncRunner {
         await app.authService.ensureBackendSignedIn()
         guard await app.authTokenManager.isLoggedIn, mayWrite(for: signIn) else { return .skipped }
         await retryUnsentEdits(for: signIn)
+        readAnswer = false
         do {
             #if DEBUG
             try await ServerFailureSimulator.shared.check(.backend)
@@ -141,6 +143,7 @@ final class FullSyncRunner {
             app.conflicts.retryOwedConflictCheck()
             let clubs = SettingsDocument.inSnapshot(pass.json, namespace: ClubSubscriptionsSync.namespace)
             Task { await app.clubSubscriptions.sync(snapshot: clubs, runsBeforeSnapshot: clubRunsBeforeFetch, for: signIn) }
+            SyncApplyReport.applied(via: app.pushCoordinator.apiClient, for: signIn)
             #if os(iOS)
             app.notificationSettings.reconcile(
                 snapshot: NotificationSettingsReconcile.documentSource(fromSnapshot: pass.json),
@@ -154,6 +157,9 @@ final class FullSyncRunner {
             guard !Self.isCancellation(error), mayWrite(for: signIn) else { return .skipped }
             ServerStatusTracker.shared.noteSyncResult(false)
             AppLogger.sync.error("syncOverrides failed: \(error, privacy: .private)")
+            if let code = SyncApplyReport.code(of: error, afterRead: readAnswer) {
+                SyncApplyReport.failed(code, via: app.pushCoordinator.apiClient, for: signIn)
+            }
             return .failed
         }
     }
@@ -168,6 +174,7 @@ final class FullSyncRunner {
         let (json, fetchedDeletes) = try await coordinator.courseDeletes(around: {
             try await app.pushCoordinator.fetchFullSync(for: signIn)
         })
+        readAnswer = true
         try requireMayWrite(for: signIn)
         let marks = ServerMarks(json)
         let courseOverrides = json["course_overrides"] as? [[String: Any]] ?? []

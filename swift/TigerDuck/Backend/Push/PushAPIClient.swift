@@ -228,6 +228,12 @@ final class PushAPIClient: Sendable {
         return revision
     }
 
+    /// `code` nil reports the answer applied, else the reason it was not.
+    func reportSyncApplied(failure code: String?, for signIn: SignIn) async throws {
+        let body = PushAPI.SyncAppliedReport(result: code == nil ? "applied" : "failed", code: code)
+        _ = try await backend.send(BackendRequest("POST", "sync", "applied").json(body).sent(for: signIn))
+    }
+
     func fetchFullSync(for signIn: SignIn) async throws -> [String: Any] {
         try await backend.send(BackendRequest("GET", "sync", "full").sent(for: signIn)).jsonObject()
     }

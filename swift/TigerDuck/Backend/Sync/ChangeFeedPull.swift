@@ -84,10 +84,15 @@ final class ChangeFeedPull {
         case .advance(let revision):
             await app.fullSync.retryUnsentEdits(for: signIn)
             advanceRevision(from: since, to: revision, for: signIn)
+            SyncApplyReport.applied(via: app.pushCoordinator.apiClient, for: signIn)
         case .reconcileSettings(let revision):
             await app.fullSync.retryUnsentEdits(for: signIn)
             await reconcileSettings(thenAdvanceFrom: since, to: revision, for: signIn)
-            if lastKnownRevision == since { return .failed }
+            guard lastKnownRevision != since else {
+                SyncApplyReport.failed("settings", via: app.pushCoordinator.apiClient, for: signIn)
+                return .failed
+            }
+            SyncApplyReport.applied(via: app.pushCoordinator.apiClient, for: signIn)
         }
         return .changed
     }
