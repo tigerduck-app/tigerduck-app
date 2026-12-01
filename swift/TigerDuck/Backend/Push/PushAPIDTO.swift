@@ -131,6 +131,11 @@ enum PushAPI {
         }
     }
 
+    nonisolated struct SyncAppliedReport: Encodable, Sendable {
+        let result: String
+        let code: String?
+    }
+
     struct ScheduleSyncRequest: Encodable, Sendable {
         let events: [ScheduleEvent]
     }

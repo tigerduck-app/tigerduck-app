@@ -12,6 +12,7 @@ extension AppIcon: Defaults.Serializable, Defaults.PreferRawRepresentable {}
 extension AccentGradient: Defaults.Serializable {}
 extension EditTime: Defaults.Serializable {}
 extension AppHomeCopy: Defaults.Serializable {}
+extension CrashReport: Defaults.Serializable {}
 
 nonisolated extension Defaults.Keys {
     static let hasCompletedOnboarding = Key<Bool>(
@@ -188,6 +189,8 @@ nonisolated extension Defaults.Keys {
     )
     static let pushDeviceSecretRefused = Key<Bool>("pushDeviceSecretRefused", default: false)
     static let notificationPermissionReported = Key<String?>("notificationPermissionReported")
+    static let pendingCrashReports = Key<[CrashReport]>("pendingCrashReports", default: [])
+    static let crashLaunchAccounts = Key<[LaunchAccounts.Launch]>("crashLaunchAccounts", default: [])
     static let shownServerPopupIds = Key<[String]>(
         AppConstants.UserDefaultsKeys.shownServerPopupIds,
         default: []
