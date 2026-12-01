@@ -42,7 +42,7 @@ final class FakeAlternateIconHost: AlternateIconHost {
 @MainActor
 @Suite(.serialized)
 struct AppIconTests {
-    private static let primary = AppIcon.naihu
+    static let primary = AppIcon.naihu
     /// What is chosen, what iOS shows before, and what iOS is asked for.
     private static let choices: [(AppIcon?, String?, String?)] = [
         (nil, "TigerDuck", nil), (.naihu, "TigerDuck", nil), (.tigerDuck, nil, "TigerDuck"),
