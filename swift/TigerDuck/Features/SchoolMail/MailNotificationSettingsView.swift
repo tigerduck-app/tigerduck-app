@@ -49,13 +49,9 @@ struct MailNotificationSettingsView: View {
         return calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day) ?? day
     }
 
-    static func minutes(of date: Date, calendar: Calendar = TaipeiTime.calendar) -> Int {
-        let parts = calendar.dateComponents([.hour, .minute], from: date)
-        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-    }
 
     private static func timeBinding(_ minutes: Binding<Int>) -> Binding<Date> {
-        Binding(get: { pickerDate(minutes: minutes.wrappedValue) }, set: { minutes.wrappedValue = Self.minutes(of: $0) })
+        Binding(get: { pickerDate(minutes: minutes.wrappedValue) }, set: { minutes.wrappedValue = TaipeiTime.minuteOfDay($0) })
     }
 
     private static func presetBinding(_ preset: MailMutePreset, in presets: Binding<Set<MailMutePreset>>) -> Binding<Bool> {

@@ -27,14 +27,12 @@ nonisolated enum LanguageManager {
     /// which `String(localized:)` uses and which stays stable for the process,
     /// unlike `Locale.current`, which re-resolves when `AppleLanguages` changes.
     static func isCurrentLanguageNonChinese(appLanguage: String) -> Bool {
-        let tag: String
-        if appLanguage == system {
-            tag = Bundle.main.preferredLocalizations.first ?? "en"
-        } else {
-            tag = appLanguage
-        }
-        let code = Locale(identifier: tag).language.languageCode?.identifier ?? ""
+        let code = Locale(identifier: renderedTag(appLanguage: appLanguage)).language.languageCode?.identifier ?? ""
         return !chineseLanguageCodes.contains(code)
+    }
+
+    static func renderedTag(appLanguage: String) -> String {
+        appLanguage == system ? Bundle.main.preferredLocalizations.first ?? "en" : appLanguage
     }
 
     static func resolvedSystemLanguage() -> String {

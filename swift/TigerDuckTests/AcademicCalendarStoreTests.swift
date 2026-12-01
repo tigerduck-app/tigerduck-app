@@ -1,6 +1,7 @@
 import Defaults
 import Foundation
 import Testing
+import TigerDuckCore
 
 @testable import TigerDuck
 
@@ -9,7 +10,7 @@ import Testing
 struct AcademicCalendarStoreTests {
 
     private static func day(_ text: String) -> Date {
-        AcademicCalendar.day(from: text)!
+        TaipeiTime.day(fromKey: text)!
     }
 
     @Test("changing the endpoint drops the previous backend's calendar and ETag")

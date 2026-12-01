@@ -4,6 +4,7 @@ import Foundation
 struct AppBackend {
     let authTokenManager: AuthTokenManager
     let pushCoordinator: PushCoordinator
+    let identity: PushIdentity
     let cloudSyncCoordinator: CloudSyncCoordinator
     let cloudSyncPreference = CloudSyncPreference()
     let poller = RevisionPoller()
@@ -14,10 +15,11 @@ struct AppBackend {
     let holidays: HolidaySettingSender
     let relabeler = CourseRelabeler()
 
-    init(authTokenManager: AuthTokenManager, pushCoordinator: PushCoordinator, cloudSync: CloudSyncCoordinator,
-         account: AccountSession) {
+    init(authTokenManager: AuthTokenManager, pushCoordinator: PushCoordinator, identity: PushIdentity,
+         cloudSync: CloudSyncCoordinator, account: AccountSession) {
         self.authTokenManager = authTokenManager
         self.pushCoordinator = pushCoordinator
+        self.identity = identity
         cloudSyncCoordinator = cloudSync
         firstPullGate = FirstPullGate()
         localEdits = LocalEdits()

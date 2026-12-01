@@ -34,7 +34,7 @@ struct MailMuteSettingsScreenTests {
 
     @Test func thePickersKeepTheTimeOfDay() {
         for minutes in [0, 7 * 60, 23 * 60 + 59] {
-            #expect(MailNotificationSettingsView.minutes(of: MailNotificationSettingsView.pickerDate(minutes: minutes)) == minutes)
+            #expect(TaipeiTime.minuteOfDay(MailNotificationSettingsView.pickerDate(minutes: minutes)) == minutes)
         }
     }
 
