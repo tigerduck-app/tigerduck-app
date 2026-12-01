@@ -16,11 +16,11 @@ enum SyncApplyReport {
     private static var lastSent = SignInBound<Sent?>(empty: nil)
 
     static func applied(via client: PushAPIClient, for signIn: SignIn) {
-        send(failure: nil, via: client, for: signIn)
+        Task { await send(failure: nil, via: client, for: signIn) }
     }
 
     static func failed(_ code: String, via client: PushAPIClient, for signIn: SignIn) {
-        send(failure: code, via: client, for: signIn)
+        Task { await send(failure: code, via: client, for: signIn) }
     }
 
     /// Sends nothing for a failure before an answer was read, such as no network.
@@ -30,18 +30,17 @@ enum SyncApplyReport {
     }
 
     /// A full answer counts as applied once its settings are: a failed club subscriptions sync
-    /// reports `settings`, as the change feed does.
+    /// reports `settings`, as the change feed does. iOS may suspend the app once a silent push is
+    /// answered, so a background task covers the wait and the report.
     static func afterSettings(
         clubs: Task<FullSyncOutcome, Never>, notifications: Task<Void, Never>?, via client: PushAPIClient, for signIn: SignIn
     ) {
         Task {
+            let endBackgroundTask = await AppBackgroundTask.begin(named: "Sync apply report")
             let clubOutcome = await clubs.value
             await notifications?.value
-            if clubOutcome == .failed {
-                failed("settings", via: client, for: signIn)
-            } else {
-                applied(via: client, for: signIn)
-            }
+            await send(failure: clubOutcome == .failed ? "settings" : nil, via: client, for: signIn)
+            await endBackgroundTask()
         }
     }
 
@@ -56,18 +55,16 @@ enum SyncApplyReport {
         return now.timeIntervalSince(last.at) < repeatAfter
     }
 
-    private static func send(failure code: String?, via client: PushAPIClient, for signIn: SignIn) {
+    private static func send(failure code: String?, via client: PushAPIClient, for signIn: SignIn) async {
         let now = AppClock.now()
         guard !repeats(lastSent.value, code: code, at: now) else { return }
         lastSent.set(Sent(code: code, at: now), for: signIn)
-        Task {
-            let endBackgroundTask = await AppBackgroundTask.begin(named: "Sync apply report")
-            do {
-                try await client.reportSyncApplied(failure: code, for: signIn)
-            } catch {
-                AppLogger.sync.info("[sync] apply report not sent: \(error, privacy: .private)")
-            }
-            await endBackgroundTask()
+        let endBackgroundTask = await AppBackgroundTask.begin(named: "Sync apply report")
+        do {
+            try await client.reportSyncApplied(failure: code, for: signIn)
+        } catch {
+            AppLogger.sync.info("[sync] apply report not sent: \(error, privacy: .private)")
         }
+        await endBackgroundTask()
     }
 }
