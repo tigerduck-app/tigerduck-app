@@ -47,6 +47,9 @@ nonisolated struct AppHomeCopy: Codable, Equatable, Sendable {
     var etag: String?
     var fetchedAt: Date
     var appVersion: String?
+
+    /// A copy not fetched for this long is no longer shown.
+    static let shown = FreshnessPolicy(lifetime: 7 * 24 * 3600)
 }
 
 @MainActor

@@ -22,12 +22,10 @@ nonisolated enum Greeting {
         }
     }
 
-    /// A copy not fetched for this long is no longer shown.
-    static let staleAfter: TimeInterval = 7 * 24 * 3600
+    private static let minutesOfADay = 0..<(24 * 60)
 
-    /// The text of the drawn rule, or nil for the built-in greeting.
     static func text(at now: Date, home: AppHomeCopy?, device: String, language: Language?) -> String? {
-        guard let language, let home, now.timeIntervalSince(home.fetchedAt) < staleAfter,
+        guard let language, let home, AppHomeCopy.shown.isFresh(storedAt: home.fetchedAt, now: now),
               let rule = draw(home.answer.greetings, at: Moment(now), device: device) else { return nil }
         let text = language == .zh ? rule.textZh : rule.textEn
         return text.isEmpty ? nil : text
@@ -67,7 +65,8 @@ nonisolated enum Greeting {
     /// The day the rule's window began, whose weekday and dates it is checked on; nil when the
     /// moment is outside the window.
     static func windowDay(_ rule: GreetingRule, at moment: Moment) -> String? {
-        guard let start = ClassTimeline.minutes(of: rule.start), let end = ClassTimeline.minutes(of: rule.end) else { return nil }
+        guard let start = ClassTimeline.minutes(of: rule.start), let end = ClassTimeline.minutes(of: rule.end),
+              minutesOfADay.contains(start), minutesOfADay.contains(end) else { return nil }
         let now = moment.minute
         if start == end { return moment.day }
         if start < end { return now >= start && now < end ? moment.day : nil }

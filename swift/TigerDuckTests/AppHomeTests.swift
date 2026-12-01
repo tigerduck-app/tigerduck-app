@@ -3,7 +3,6 @@ import Foundation
 import Testing
 @testable import TigerDuck
 
-/// Home's greeting from the portal's rules (`GET /v4/app-home`).
 @MainActor
 @Suite(.serialized)
 struct AppHomeTests {
@@ -84,7 +83,7 @@ struct AppHomeTests {
         #expect(Greeting.text(at: fetched, home: home, device: "d", language: .zh) == "你好")
         #expect(Greeting.text(at: fetched, home: home, device: "d", language: .en) == "Hello")
         #expect(Greeting.text(at: fetched, home: home, device: "d", language: nil) == nil)
-        #expect(Greeting.text(at: fetched.addingTimeInterval(Greeting.staleAfter), home: home, device: "d", language: .zh) == nil)
+        #expect(Greeting.text(at: fetched.addingTimeInterval(AppHomeCopy.shown.lifetime), home: home, device: "d", language: .zh) == nil)
         #expect(Greeting.text(at: fetched, home: nil, device: "d", language: .zh) == nil)
     }
 
@@ -96,6 +95,7 @@ struct AppHomeTests {
         let moment = Self.moment("2026-12-02", "12:00")
         #expect(Greeting.windowDay(rule(start: "noon", end: "13:00"), at: moment) == nil)
         #expect(Greeting.windowDay(rule(start: "", end: ""), at: moment) == nil)
+        #expect(Greeting.windowDay(rule(start: "25:00", end: "25:00"), at: moment) == nil)
         let home = AppHomeCopy(
             answer: AppHomeAnswer(greetings: [rule(start: "00:00", end: "00:00", zh: "")], iconOrder: []), etag: nil, fetchedAt: .now
         )
