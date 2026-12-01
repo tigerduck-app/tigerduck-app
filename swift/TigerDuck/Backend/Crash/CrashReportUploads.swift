@@ -6,8 +6,8 @@ import os
 /// Sends MetricKit's crash reports to `POST /v4/crashes` with the session, or to
 /// `/v4/crashes/anonymous` with the device's secret while signed out. Reports wait in Defaults until
 /// the backend takes or refuses them, and none is sent before onboarding is done. They go with the
-/// sign-in of the launch, since MetricKit hands a crash over at the next launch; after an account
-/// switch they wait for the launch after it.
+/// sign-in of the launch, and after an account switch wait for the launch after it; each names the
+/// account of the launch that crashed, which the backend keeps only for that account's session.
 @MainActor
 enum CrashReportUploads {
     /// One upload's worth; past it the oldest are dropped.
@@ -46,17 +46,14 @@ enum CrashReportUploads {
         }
         MXMetricManager.shared.add(subscriber)
         self.subscriber = subscriber
-        Task { await send() }
+        Task {
+            LaunchAccounts.note(accessToken: await tokens.storedAccessToken)
+            await send()
+        }
     }
 
     static func receive(_ reports: [CrashReport]) async {
-        let userId = CrashReport.userId(fromAccessToken: await uploader?.tokens.storedAccessToken)
-        let owned = reports.map { report in
-            var report = report
-            report.user_id = userId
-            return report
-        }
-        Defaults[.pendingCrashReports] = Self.keeping(Defaults[.pendingCrashReports], adding: owned)
+        Defaults[.pendingCrashReports] = Self.keeping(Defaults[.pendingCrashReports], adding: reports)
         await send()
     }
 
@@ -88,7 +85,7 @@ enum CrashReportUploads {
 
     private static func upload(_ pending: [CrashReport], by uploader: Uploader) async {
         do {
-            if await uploader.api.hasAuthSession() {
+            if await uploader.tokens.isLoggedIn {
                 let request = try BackendRequest("POST", "crashes").json(Upload(reports: pending))
                 _ = try await uploader.api.backend.send(request.sent(for: uploader.signIn))
             } else {
@@ -108,6 +105,12 @@ enum CrashReportUploads {
             AppLogger.network.info("crash reports not sent: \(error, privacy: .private)")
             if dropsAfter(error) { forget(pending) }
         }
+    }
+
+    /// After a switch to another backend, nothing kept for the old one goes to the new one.
+    static func forgetBackend() {
+        Defaults[.pendingCrashReports] = []
+        LaunchAccounts.forget()
     }
 
     private static func forget(_ sent: [CrashReport]) {

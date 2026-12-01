@@ -185,6 +185,7 @@ nonisolated extension Defaults.Keys {
     )
     static let pushDeviceSecretRefused = Key<Bool>("pushDeviceSecretRefused", default: false)
     static let pendingCrashReports = Key<[CrashReport]>("pendingCrashReports", default: [])
+    static let crashLaunchAccounts = Key<[LaunchAccounts.Launch]>("crashLaunchAccounts", default: [])
     static let shownServerPopupIds = Key<[String]>(
         AppConstants.UserDefaultsKeys.shownServerPopupIds,
         default: []

@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 import Testing
 @testable import TigerDuck
@@ -64,6 +65,38 @@ struct CrashReportTests {
         #expect(CrashReport.frames(fromCallStackTree: Data("{}".utf8), appImage: "TigerDuck").isEmpty)
     }
 
+    @Test("a build id the backend would refuse is left out: empty, longer than 64, or not hex")
+    func buildIdsKeepToTheBackendsForm() {
+        #expect(CrashReport.buildId("0A1B2C3D-0000-4000-8000-00000000000F") == "0A1B2C3D-0000-4000-8000-00000000000F")
+        #expect(CrashReport.buildId("") == nil)
+        #expect(CrashReport.buildId(String(repeating: "a", count: 65)) == nil)
+        #expect(CrashReport.buildId("not-hex") == nil)
+    }
+
+    @Test("a crash names the account its launch last held, and none for an unknown launch or this one")
+    func aCrashNamesItsLaunchsLastAccount() {
+        let first = UUID().uuidString, second = UUID().uuidString
+        LaunchAccounts.forget()
+        defer { LaunchAccounts.forget() }
+
+        LaunchAccounts.note(accessToken: Self.token(sub: first), pid: 101)
+        LaunchAccounts.note(accessToken: Self.token(sub: second), pid: 102)
+        LaunchAccounts.note(accessToken: nil, pid: 102)
+        LaunchAccounts.note(accessToken: nil, pid: 103)
+        LaunchAccounts.note(accessToken: Self.token(sub: second), pid: 103)
+        LaunchAccounts.note(accessToken: Self.token(sub: first), pid: 104)
+
+        #expect(LaunchAccounts.userId(ofLaunch: 101, current: 104) == first)
+        #expect(LaunchAccounts.userId(ofLaunch: 102, current: 104) == nil)
+        #expect(LaunchAccounts.userId(ofLaunch: 103, current: 104) == second)
+        #expect(LaunchAccounts.userId(ofLaunch: 104, current: 104) == nil)
+        #expect(LaunchAccounts.userId(ofLaunch: 999, current: 104) == nil)
+
+        for pid in Int32(200)..<220 { LaunchAccounts.note(accessToken: nil, pid: pid) }
+        #expect(LaunchAccounts.userId(ofLaunch: 101, current: 104) == nil)
+        #expect(Defaults[.crashLaunchAccounts].count <= LaunchAccounts.kept)
+    }
+
     @Test("the exception type is the Objective-C name, else the Mach exception and signal, never a message")
     func theExceptionTypeIsATypeOnly() {
         #expect(CrashReport.exceptionType(mach: 1, signal: 11, objectiveC: nil) == "EXC_BAD_ACCESS (SIGSEGV)")
@@ -75,18 +108,23 @@ struct CrashReportTests {
         #expect(CrashReport.exceptionType(mach: nil, signal: nil, objectiveC: nil) == "unknown")
     }
 
+    private static func token(_ claims: String) -> String {
+        let payload = Data(claims.utf8).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        return "eyJhbGciOiJIUzI1NiJ9.\(payload).c2ln"
+    }
+
+    private static func token(sub: String) -> String {
+        token(#"{"sub":"\#(sub)","sid":3}"#)
+    }
+
     @Test("the account is read from the access token's subject, and only a UUID is sent")
     func theAccountComesFromTheToken() {
-        func token(_ claims: String) -> String {
-            let payload = Data(claims.utf8).base64EncodedString()
-                .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
-                .replacingOccurrences(of: "=", with: "")
-            return "eyJhbGciOiJIUzI1NiJ9.\(payload).c2ln"
-        }
         let id = "6F9619FF-8B86-4D11-B42D-00C04FC964FF"
 
-        #expect(CrashReport.userId(fromAccessToken: token(#"{"sub":"\#(id)","sid":3}"#)) == id)
-        #expect(CrashReport.userId(fromAccessToken: token(#"{"sub":"student"}"#)) == nil)
+        #expect(CrashReport.userId(fromAccessToken: Self.token(sub: id)) == id)
+        #expect(CrashReport.userId(fromAccessToken: Self.token(#"{"sub":"student"}"#)) == nil)
         #expect(CrashReport.userId(fromAccessToken: "opaque") == nil)
         #expect(CrashReport.userId(fromAccessToken: nil) == nil)
     }

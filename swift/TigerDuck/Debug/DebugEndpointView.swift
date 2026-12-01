@@ -196,6 +196,7 @@ final class DebugEndpointViewModel {
         defer { isChecking = false }
 
         await signOut()
+        CrashReportUploads.forgetBackend()
         await apply(change)
     }
 

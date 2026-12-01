@@ -25,6 +25,12 @@ nonisolated struct CrashReport: Codable, Equatable, Sendable {
 
     static let maxFrames = 64
 
+    /// An image UUID as the backend takes it, 1 to 64 hex digits and dashes; another one would
+    /// refuse the whole upload.
+    static func buildId(_ uuid: String) -> String? {
+        (1...64).contains(uuid.count) && uuid.allSatisfy({ $0.isASCII && ($0.isHexDigit || $0 == "-") }) ? uuid : nil
+    }
+
     /// The crashed thread's frames, top first, from `MXCallStackTree.jsonRepresentation()`, whose
     /// root frame is the top one. The crashed thread's stack can come back empty
     /// (https://developer.apple.com/forums/thread/736548), and then another thread's stands in.
@@ -52,7 +58,7 @@ nonisolated struct CrashReport: Codable, Equatable, Sendable {
             frames.append(Frame(
                 image: image.isEmpty ? "?" : image,
                 offset: current.offsetIntoBinaryTextSegment.flatMap { $0 >= 0 ? $0 : nil },
-                build_id: current.binaryUUID.flatMap { $0.allSatisfy { $0.isASCII && ($0.isHexDigit || $0 == "-") } ? $0 : nil },
+                build_id: current.binaryUUID.flatMap(buildId),
                 in_app: image == appImage
             ))
             node = current.subFrames?.first

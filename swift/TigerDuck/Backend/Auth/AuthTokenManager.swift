@@ -2,7 +2,11 @@ import Foundation
 import os
 
 actor AuthTokenManager {
-    var pair: AuthTokenPair
+    var pair: AuthTokenPair {
+        didSet {
+            if pair.accessToken != oldValue.accessToken { LaunchAccounts.note(accessToken: pair.accessToken) }
+        }
+    }
     var refreshes = Refreshes()
     var handlers = Handlers()
     let signOutsStarting = OSAllocatedUnfairLock(initialState: 0)

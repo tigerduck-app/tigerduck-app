@@ -2,7 +2,8 @@ import Foundation
 import MetricKit
 import os
 
-/// MetricKit's crash diagnostics, which it hands over at the next launch, as `CrashReport`s.
+/// MetricKit's crash diagnostics, which it hands over at the next launch, as `CrashReport`s with
+/// the account of the launch that crashed.
 nonisolated final class CrashSubscriber: NSObject, MXMetricManagerSubscriber, Sendable {
     private let platform: String
     private let receive: @Sendable ([CrashReport]) -> Void
@@ -29,7 +30,7 @@ nonisolated final class CrashSubscriber: NSObject, MXMetricManagerSubscriber, Se
         let meta = diagnostic.metaData
         return CrashReport(
             client_report_id: UUID().uuidString,
-            user_id: nil,
+            user_id: LaunchAccounts.userId(ofLaunch: meta.pid),
             source: "metrickit",
             platform: platform,
             app_version: CrashReport.versionField(diagnostic.applicationVersion) {
