@@ -7,6 +7,7 @@ enum PushAPI {
         let platform: String
         let device_class: String?
         let app_version: String?
+        var app_build: String? = nil
         let os_version: String?
         let device_model: String?
         let locale: String?
@@ -15,6 +16,8 @@ enum PushAPI {
         let bulletin_push_enabled: Bool?
         let server_push_enabled: Bool?
         let device_secret: String?
+        var notification_permission: String? = nil
+        var app_icons: [String]? = nil
     }
 
     nonisolated struct PushTokenIn: Encodable, Sendable {
@@ -66,8 +69,10 @@ enum PushAPI {
         var syncLiveActivity: Bool?
         var cloudSyncEnabled: Bool?
         var bulletinPushEnabled: Bool?
+        var notificationPermission: String?
 
         enum CodingKeys: String, CodingKey {
+            case notificationPermission = "notification_permission"
             case serverPushEnabled = "server_push_enabled"
             case syncCourses = "sync_courses"
             case syncCourseColors = "sync_course_colors"
@@ -124,6 +129,11 @@ enum PushAPI {
             case fireAt = "fire_at"
             case snapshot
         }
+    }
+
+    nonisolated struct SyncAppliedReport: Encodable, Sendable {
+        let result: String
+        let code: String?
     }
 
     struct ScheduleSyncRequest: Encodable, Sendable {

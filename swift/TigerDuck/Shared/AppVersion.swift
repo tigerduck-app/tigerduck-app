@@ -37,9 +37,16 @@ struct AppVersion: Comparable, Equatable {
         !(lhs < rhs) && !(rhs < lhs)
     }
 
+    nonisolated static var bundleShortVersion: String? {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+    }
+
+    nonisolated static var bundleBuild: String? {
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+    }
+
     static var current: AppVersion {
-        if let raw = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
-           let parsed = AppVersion(raw) {
+        if let raw = bundleShortVersion, let parsed = AppVersion(raw) {
             return parsed
         }
         assertionFailure("CFBundleShortVersionString missing or unparseable — AppVersion.current using 0.0.0 fallback.")
