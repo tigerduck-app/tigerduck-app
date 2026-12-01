@@ -45,7 +45,7 @@ nonisolated enum Greeting {
     }
 
     static func draw(_ rules: [GreetingRule], at moment: Moment, device: String) -> GreetingRule? {
-        let found = rules.filter { matches($0, at: moment) }
+        let found = rules.filter { GreetingRule.weights.contains($0.weight) && matches($0, at: moment) }
         let total = found.reduce(0) { $0 + $1.weight }
         guard total > 0, let day = found.compactMap({ windowDay($0, at: moment) }).min() else { return nil }
         let ids = found.map(\.id).sorted().map(String.init).joined(separator: ",")

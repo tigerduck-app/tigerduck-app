@@ -17,11 +17,7 @@ final class SceneActivation {
         #if os(iOS)
         Task { await LibraryService.signInIfCredentialed() }
         ArchiveCache.shared.sweep()
-        if let order = Defaults[.appHome]?.answer.iconOrder {
-            Task { await AppIconSwitch.follow(order: order) }
-        }
         #endif
-        refreshAppHome()
         app.updateNotifyCoordinator.checkInBackground()
     }
 
@@ -66,13 +62,19 @@ final class SceneActivation {
 
     private func refreshAppHome() {
         guard app.hasCompletedOnboarding, !app.authService.session.currentSignIn.isDemo else { return }
-        Task { await AppHomeFetch.refreshIfStale() }
+        Task {
+            await AppHomeFetch.refreshIfStale()
+            #if os(iOS)
+            if let order = Defaults[.appHome]?.answer.iconOrder { await AppIconSwitch.follow(order: order) }
+            #endif
+        }
     }
 
     func refresh(recheckSubmissions: Bool = false) {
         guard app.hasCompletedOnboarding, !app.authService.session.currentSignIn.isDemo else { return }
         app.feed.startPolling(pollNow: false)
         SchoolRefresh.publicFeeds()
+        refreshAppHome()
         refreshTask?.cancel()
         let signIn = app.authService.session.currentSignIn
         refreshTask = Task { [app] in

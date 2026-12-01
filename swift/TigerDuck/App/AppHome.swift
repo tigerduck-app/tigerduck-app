@@ -18,6 +18,9 @@ nonisolated struct AppHomeAnswer: Codable, Equatable, Sendable {
 /// `start` and `end` are Taipei `HH:MM`; an end before the start runs past midnight and an equal
 /// one is all day. `weekdays` are ISO 1 to 7, empty for every day; the dates are inclusive.
 nonisolated struct GreetingRule: Codable, Equatable, Sendable {
+    /// The weights the portal accepts; a rule outside them is never drawn.
+    static let weights = 1...100
+
     let id: Int
     let start: String
     let end: String

@@ -88,6 +88,17 @@ struct AppHomeTests {
         #expect(Greeting.text(at: fetched, home: nil, device: "d", language: .zh) == nil)
     }
 
+    @Test("a rule whose weight the portal would refuse is never drawn")
+    func aWeightOutsideThePortalsRangeIsSkipped() {
+        let rules = [0, 101, Int.max].enumerated().map { index, weight in
+            GreetingRule(
+                id: index, start: "00:00", end: "00:00", weekdays: [], dateFrom: nil, dateTo: nil, weight: weight,
+                textZh: "你好", textEn: "Hello"
+            )
+        }
+        #expect(Greeting.draw(rules, at: Self.moment("2026-12-02", "12:00"), device: "d") == nil)
+    }
+
     @Test("the answer is fetched once a Taipei day, and a 304 keeps the copy for another day")
     func theAnswerIsFetchedOnceADay() async throws {
         try await withExclusiveRealDefaults {
