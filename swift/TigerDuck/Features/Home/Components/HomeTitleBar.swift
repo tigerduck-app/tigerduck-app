@@ -12,7 +12,7 @@ struct HomeTitleBar: View {
 
     var body: some View {
         HStack {
-            Text(AppClock.now().greetingText())
+            HomeGreetingText()
                 .font(TigerDuckTheme.Typography.title)
                 .foregroundStyle(Color.textPrimary)
             Spacer()

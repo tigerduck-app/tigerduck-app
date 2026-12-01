@@ -10,8 +10,8 @@ protocol AlternateIconHost: AnyObject {
 
 extension UIApplication: AlternateIconHost {}
 
-/// Shows the app icon stored in `Defaults[.appIcon]`. The choice is written only once the system
-/// shows it, so the picker never marks an icon the Home Screen does not have.
+/// Shows the picked icon, `Defaults[.appIcon]`, or the Default one. The choice is written only once
+/// the system shows it, so the picker never marks an icon the Home Screen does not have.
 @MainActor
 enum AppIconSwitch {
     /// What `setAlternateIconName` takes for a choice: `nil` is the primary icon.
@@ -23,7 +23,7 @@ enum AppIconSwitch {
     static func choose(
         _ choice: AppIcon?, host: any AlternateIconHost = UIApplication.shared, primary: AppIcon? = AppIcon.primary()
     ) async {
-        if await show(choice, host: host, primary: primary) {
+        if await show(choice ?? Defaults[.defaultAppIcon], host: host, primary: primary) {
             Defaults[.appIcon] = choice
         }
     }
@@ -31,7 +31,19 @@ enum AppIconSwitch {
     /// An update can turn a pinned icon into the primary or the primary into an alternate, while
     /// iOS keeps the alternate name it was last given; each return to the app sets it again.
     static func reconcile(host: any AlternateIconHost = UIApplication.shared, primary: AppIcon? = AppIcon.primary()) async {
-        _ = await show(Defaults[.appIcon], host: host, primary: primary)
+        _ = await show(Defaults[.appIcon] ?? Defaults[.defaultAppIcon], host: host, primary: primary)
+    }
+
+    /// Default shows the first icon of the portal's order this build ships, else the primary one.
+    /// It is set again only when that icon changes, so iOS's alert for the new icon shows once.
+    static func follow(
+        order: [String], host: any AlternateIconHost = UIApplication.shared, primary: AppIcon? = AppIcon.primary()
+    ) async {
+        let first = order.lazy.compactMap(AppIcon.init(rawValue:)).first
+        guard first != Defaults[.defaultAppIcon] else { return }
+        Defaults[.defaultAppIcon] = first
+        guard Defaults[.appIcon] == nil else { return }
+        _ = await show(first, host: host, primary: primary)
     }
 
     /// iOS's alert for a new icon can make the scene active again before the change returns, and

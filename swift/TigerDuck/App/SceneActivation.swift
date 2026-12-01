@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 
 @MainActor
@@ -32,6 +33,7 @@ final class SceneActivation {
             return
         }
         SchoolRefresh.publicFeeds()
+        refreshAppHome()
         returnTask = Task { [app] in
             #if os(iOS)
             await app.liveActivity.refresh()
@@ -58,10 +60,21 @@ final class SceneActivation {
         }
     }
 
+    private func refreshAppHome() {
+        guard app.hasCompletedOnboarding, !app.authService.session.currentSignIn.isDemo else { return }
+        Task {
+            await AppHomeFetch.refreshIfStale()
+            #if os(iOS)
+            if let order = Defaults[.appHome]?.answer.iconOrder { await AppIconSwitch.follow(order: order) }
+            #endif
+        }
+    }
+
     func refresh(recheckSubmissions: Bool = false) {
         guard app.hasCompletedOnboarding, !app.authService.session.currentSignIn.isDemo else { return }
         app.feed.startPolling(pollNow: false)
         SchoolRefresh.publicFeeds()
+        refreshAppHome()
         refreshTask?.cancel()
         let signIn = app.authService.session.currentSignIn
         refreshTask = Task { [app] in

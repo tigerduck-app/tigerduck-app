@@ -1,6 +1,7 @@
 import Defaults
 import Foundation
 import Observation
+import TigerDuckCore
 
 nonisolated struct CourseChange: Equatable, Sendable {
     enum Kind: String, Sendable {
@@ -109,7 +110,7 @@ nonisolated extension CourseChanges {
         // https://github.com/tigerduck-app/tigerduck-backend/blob/dev/server/academic_calendar/changes.py
         for row in dto.changes.sorted(by: { $0.id > $1.id }) {
             guard let change = CourseChange(row: row) else { continue }
-            for day in (row.class_days ?? []).compactMap(AcademicCalendar.day(from:)) {
+            for day in (row.class_days ?? []).compactMap(TaipeiTime.day(fromKey:)) {
                 index[Key(courseNo: change.courseNo, day: day), default: []].append(change)
             }
         }

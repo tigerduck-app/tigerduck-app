@@ -107,7 +107,7 @@ struct TimetableGridView: View {
         .overlay(alignment: .topLeading) {
             if let today, weekdays.contains(today),
                let offset = TimetableNowLine.offset(
-                   minute: TimetableNowLine.minuteOfDay(now), periods: periods.compactMap(\.minutes),
+                   minute: TaipeiTime.minuteOfDay(now), periods: periods.compactMap(\.minutes),
                    rowPitch: rowPitch, cellHeight: cellHeight
                ) {
                 TimetableNowLine()

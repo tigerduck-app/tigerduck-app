@@ -52,6 +52,18 @@ struct TaipeiTimeTests {
         #expect(calendar.week(of: utcDate(2026, 11, 3, 16), countingFrom: start) == 9)
     }
 
+    @Test func aDayKeyNamesTheStartOfThatTaipeiDay() {
+        #expect(TaipeiTime.day(fromKey: "2026-11-01") == utcDate(2026, 10, 31, 16))
+        #expect(TaipeiTime.day(fromKey: "2026-11") == nil)
+        #expect(TaipeiTime.day(fromKey: "2026-xx-01") == nil)
+    }
+
+    @Test func theMinuteOfTheDayIsReadOnTaipeisClockUnlessAnotherIsGiven() {
+        let date = utcDate(2026, 10, 31, 16, 30)
+        #expect(TaipeiTime.minuteOfDay(date) == 30)
+        #expect(TaipeiTime.minuteOfDay(date, in: utc) == 16 * 60 + 30)
+    }
+
     @Test func aDayBeforeTheStartsDayHasNoWeek() {
         let start = utcDate(2026, 9, 9, 15)
         #expect(TaipeiTime.calendar.week(of: utcDate(2026, 9, 8, 15, 59), countingFrom: start) == nil)

@@ -72,8 +72,8 @@ final class AppEnvironment {
         )
         CloudSyncCoordinator.registerShared(cloudSync)
         preferences = AppPreferences()
-        backend = AppBackend(authTokenManager: atm, pushCoordinator: pushCoordinator, cloudSync: cloudSync,
-                             account: authService.session)
+        backend = AppBackend(authTokenManager: atm, pushCoordinator: pushCoordinator, identity: identity,
+                             cloudSync: cloudSync, account: authService.session)
         sync = AppSyncParts(app: self)
         CrashReportUploads.start(api: pushCoordinator.apiClient, tokens: atm, identity: identity,
                                  signIn: authService.session.currentSignIn) { [weak self] in self?.hasCompletedOnboarding ?? false }

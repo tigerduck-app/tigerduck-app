@@ -78,6 +78,7 @@ nonisolated enum DebugEndpointStore {
             await AcademicCalendarStore.shared.endpointDidChange()
             await CourseChangeStore.shared.endpointDidChange()
             await BulletinsViewModel.endpointDidChange()
+            await AppHomeFetch.endpointDidChange()
         }
         return written
     }
@@ -89,6 +90,7 @@ nonisolated enum DebugEndpointStore {
         AcademicCalendarStore.shared.endpointDidChange()
         CourseChangeStore.shared.endpointDidChange()
         BulletinsViewModel.endpointDidChange()
+        AppHomeFetch.endpointDidChange()
     }
 }
 
