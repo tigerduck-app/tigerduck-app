@@ -61,6 +61,8 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
 - `rg` the old function, key, comparison or literal, and change every call site.
 - A migration's statements run again after a rollback that kept the schema (`IF NOT EXISTS`,
   `OR REPLACE`, backfills that skip rows already done), and its `MIGRATE.md` rollback keeps it.
+  What the older release writes meanwhile, such as edits and deletions, is recovered by the
+  rerun or named in that rollback.
 
 ## 5. Platforms and CI
 
