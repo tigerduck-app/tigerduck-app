@@ -23,13 +23,34 @@ enum SyncApplyReport {
         send(failure: code, via: client, for: signIn)
     }
 
+    /// Sends nothing for a failure before an answer was read, such as no network.
+    static func failed(after error: Error, afterRead: Bool, via client: PushAPIClient, for signIn: SignIn) {
+        guard let code = code(of: error, afterRead: afterRead) else { return }
+        failed(code, via: client, for: signIn)
+    }
+
+    /// A full answer counts as applied once its settings are: a failed club subscriptions sync
+    /// reports `settings`, as the change feed does.
+    static func afterSettings(
+        clubs: Task<FullSyncOutcome, Never>, notifications: Task<Void, Never>?, via client: PushAPIClient, for signIn: SignIn
+    ) {
+        Task {
+            let clubOutcome = await clubs.value
+            await notifications?.value
+            if clubOutcome == .failed {
+                failed("settings", via: client, for: signIn)
+            } else {
+                applied(via: client, for: signIn)
+            }
+        }
+    }
+
     /// Why an answer was not applied; nil for a failure before one was read, such as no network.
     nonisolated static func code(of error: Error, afterRead: Bool) -> String? {
         if case PushAPIError.decodingFailed = error { return "decode" }
         return afterRead ? "apply" : nil
     }
 
-    /// The same result within `repeatAfter` of the last one sent.
     nonisolated static func repeats(_ last: Sent?, code: String?, at now: Date) -> Bool {
         guard let last, last.code == code else { return false }
         return now.timeIntervalSince(last.at) < repeatAfter

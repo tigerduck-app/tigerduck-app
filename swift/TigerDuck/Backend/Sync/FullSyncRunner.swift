@@ -142,14 +142,15 @@ final class FullSyncRunner {
             ServerStatusTracker.shared.noteSyncResult(true)
             app.conflicts.retryOwedConflictCheck()
             let clubs = SettingsDocument.inSnapshot(pass.json, namespace: ClubSubscriptionsSync.namespace)
-            Task { await app.clubSubscriptions.sync(snapshot: clubs, runsBeforeSnapshot: clubRunsBeforeFetch, for: signIn) }
-            SyncApplyReport.applied(via: app.pushCoordinator.apiClient, for: signIn)
+            let clubsRun = Task { await app.clubSubscriptions.sync(snapshot: clubs, runsBeforeSnapshot: clubRunsBeforeFetch, for: signIn) }
+            var settingsRun: Task<Void, Never>?
             #if os(iOS)
-            app.notificationSettings.reconcile(
+            settingsRun = app.notificationSettings.reconcile(
                 snapshot: NotificationSettingsReconcile.documentSource(fromSnapshot: pass.json),
                 linksBeforeSnapshot: settingsLinksBeforeFetch
             )
             #endif
+            SyncApplyReport.afterSettings(clubs: clubsRun, notifications: settingsRun, via: app.pushCoordinator.apiClient, for: signIn)
             return .synced
         } catch is FullSyncAbandoned {
             return .skipped
@@ -157,9 +158,7 @@ final class FullSyncRunner {
             guard !Self.isCancellation(error), mayWrite(for: signIn) else { return .skipped }
             ServerStatusTracker.shared.noteSyncResult(false)
             AppLogger.sync.error("syncOverrides failed: \(error, privacy: .private)")
-            if let code = SyncApplyReport.code(of: error, afterRead: readAnswer) {
-                SyncApplyReport.failed(code, via: app.pushCoordinator.apiClient, for: signIn)
-            }
+            SyncApplyReport.failed(after: error, afterRead: readAnswer, via: app.pushCoordinator.apiClient, for: signIn)
             return .failed
         }
     }

@@ -71,9 +71,7 @@ final class ChangeFeedPull {
             page = try await app.pushCoordinator.fetchChanges(sinceRevision: since, for: signIn)
         } catch {
             AppLogger.sync.info("[feed] read failed: \(error, privacy: .private)")
-            if let code = SyncApplyReport.code(of: error, afterRead: false) {
-                SyncApplyReport.failed(code, via: app.pushCoordinator.apiClient, for: signIn)
-            }
+            SyncApplyReport.failed(after: error, afterRead: false, via: app.pushCoordinator.apiClient, for: signIn)
             page = nil
         }
         guard mayAdvanceRevision(from: since, for: signIn), !app.fullSync.gate.isRunning else {
