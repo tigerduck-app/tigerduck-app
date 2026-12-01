@@ -101,7 +101,7 @@ nonisolated extension Defaults.Keys {
         default: .default
     )
     static let appAppearance = Key<AppAppearance>("appAppearance", default: .system)
-    /// Per device and never synced: `nil` follows the build's primary icon.
+    /// Per device and never synced: `nil` shows the Default icon, `defaultAppIcon`.
     static let appIcon = Key<AppIcon?>("appIcon")
     /// The icon the Default choice shows, the first of the portal's order this build ships.
     static let defaultAppIcon = Key<AppIcon?>("defaultAppIcon")

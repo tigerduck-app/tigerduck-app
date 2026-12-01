@@ -10,8 +10,8 @@ protocol AlternateIconHost: AnyObject {
 
 extension UIApplication: AlternateIconHost {}
 
-/// Shows the app icon stored in `Defaults[.appIcon]`. The choice is written only once the system
-/// shows it, so the picker never marks an icon the Home Screen does not have.
+/// Shows the picked icon, `Defaults[.appIcon]`, or the Default one. The choice is written only once
+/// the system shows it, so the picker never marks an icon the Home Screen does not have.
 @MainActor
 enum AppIconSwitch {
     /// What `setAlternateIconName` takes for a choice: `nil` is the primary icon.

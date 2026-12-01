@@ -8,7 +8,6 @@ import TigerDuckCore
 nonisolated enum Greeting {
     enum Language: Equatable { case zh, en }
 
-    /// A Taipei day as `yyyy-MM-dd` and the minute of that day.
     struct Moment: Equatable {
         let day: String
         let minute: Int
@@ -19,8 +18,7 @@ nonisolated enum Greeting {
         }
 
         init(_ date: Date) {
-            let time = TaipeiTime.calendar.dateComponents([.hour, .minute], from: date)
-            self.init(day: TaipeiTime.dayKey(for: date), minute: (time.hour ?? 0) * 60 + (time.minute ?? 0))
+            self.init(day: TaipeiTime.dayKey(for: date), minute: TaipeiTime.minuteOfDay(date))
         }
     }
 
@@ -31,7 +29,8 @@ nonisolated enum Greeting {
     static func text(at now: Date, home: AppHomeCopy?, device: String, language: Language?) -> String? {
         guard let language, let home, now.timeIntervalSince(home.fetchedAt) < staleAfter,
               let rule = draw(home.answer.greetings, at: Moment(now), device: device) else { return nil }
-        return language == .zh ? rule.textZh : rule.textEn
+        let text = language == .zh ? rule.textZh : rule.textEn
+        return text.isEmpty ? nil : text
     }
 
     /// Chinese and Cantonese show a rule's Chinese text, English its English text; any other
@@ -59,7 +58,7 @@ nonisolated enum Greeting {
 
     static func matches(_ rule: GreetingRule, at moment: Moment) -> Bool {
         guard let day = windowDay(rule, at: moment) else { return false }
-        if !rule.weekdays.isEmpty, !rule.weekdays.contains(date(of: day).map(ClassTimeline.weekday(of:)) ?? 0) { return false }
+        if !rule.weekdays.isEmpty, !rule.weekdays.contains(TaipeiTime.day(fromKey: day).map(ClassTimeline.weekday(of:)) ?? 0) { return false }
         if let from = rule.dateFrom, day < from { return false }
         if let to = rule.dateTo, day > to { return false }
         return true
@@ -68,7 +67,7 @@ nonisolated enum Greeting {
     /// The day the rule's window began, whose weekday and dates it is checked on; nil when the
     /// moment is outside the window.
     static func windowDay(_ rule: GreetingRule, at moment: Moment) -> String? {
-        let start = ClassTimeline.minutes(of: rule.start) ?? 0, end = ClassTimeline.minutes(of: rule.end) ?? 0
+        guard let start = ClassTimeline.minutes(of: rule.start), let end = ClassTimeline.minutes(of: rule.end) else { return nil }
         let now = moment.minute
         if start == end { return moment.day }
         if start < end { return now >= start && now < end ? moment.day : nil }
@@ -76,14 +75,8 @@ nonisolated enum Greeting {
         return now < end ? day(moment.day, plus: -1) : nil
     }
 
-    private static func date(of day: String) -> Date? {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
-        return TaipeiTime.calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
-    }
-
     private static func day(_ day: String, plus days: Int) -> String {
-        guard let date = date(of: day), let moved = TaipeiTime.calendar.date(byAdding: .day, value: days, to: date) else {
+        guard let date = TaipeiTime.day(fromKey: day), let moved = TaipeiTime.calendar.date(byAdding: .day, value: days, to: date) else {
             return day
         }
         return TaipeiTime.dayKey(for: moved)

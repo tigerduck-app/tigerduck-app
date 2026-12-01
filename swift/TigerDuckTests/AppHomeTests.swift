@@ -88,6 +88,21 @@ struct AppHomeTests {
         #expect(Greeting.text(at: fetched, home: nil, device: "d", language: .zh) == nil)
     }
 
+    @Test("a rule with an unreadable time never matches, and an empty text keeps the built-in greeting")
+    func malformedRulesKeepTheBuiltInGreeting() {
+        func rule(start: String, end: String, zh: String = "你好") -> GreetingRule {
+            GreetingRule(id: 1, start: start, end: end, weekdays: [], dateFrom: nil, dateTo: nil, weight: 1, textZh: zh, textEn: "Hello")
+        }
+        let moment = Self.moment("2026-12-02", "12:00")
+        #expect(Greeting.windowDay(rule(start: "noon", end: "13:00"), at: moment) == nil)
+        #expect(Greeting.windowDay(rule(start: "", end: ""), at: moment) == nil)
+        let home = AppHomeCopy(
+            answer: AppHomeAnswer(greetings: [rule(start: "00:00", end: "00:00", zh: "")], iconOrder: []), etag: nil, fetchedAt: .now
+        )
+        #expect(Greeting.text(at: .now, home: home, device: "d", language: .zh) == nil)
+        #expect(Greeting.text(at: .now, home: home, device: "d", language: .en) == "Hello")
+    }
+
     @Test("a rule whose weight the portal would refuse is never drawn")
     func aWeightOutsideThePortalsRangeIsSkipped() {
         let rules = [0, 101, Int.max].enumerated().map { index, weight in
@@ -122,6 +137,35 @@ struct AppHomeTests {
             #expect(sent.last?.value(forHTTPHeaderField: "If-None-Match") == "\"v1\"")
             #expect(Defaults[.appHome]?.answer.iconOrder == ["TigerDuckChristmas"])
             #expect(Defaults[.appHome]?.fetchedAt == morning.addingTimeInterval(86_400))
+        }
+    }
+
+    @Test("a new endpoint drops the copy, a late answer from the old one is not kept, and the next refresh fetches")
+    func aNewEndpointFetchesAnew() async throws {
+        try await withExclusiveRealDefaults {
+            let saved = Defaults[.appHome]
+            defer { Defaults[.appHome] = saved }
+            Defaults[.appHome] = nil
+            let morning = Date(timeIntervalSince1970: 1_796_169_600)
+            let old = SettingsAPIStub.uniqueBaseURL(), new = SettingsAPIStub.uniqueBaseURL()
+            let oldURL = try #require(Self.appHomeURL(old)), newURL = try #require(Self.appHomeURL(new))
+            let late = SettingsAPIStub.ReplyGate()
+            let body = #"{"greetings":[],"icon_order":["TigerDuckChristmas"],"fetched_at":"2026-12-02T00:00:00Z"}"#
+            var held = SettingsAPIStub.StubResponse(statusCode: 200, body: Data(body.utf8), headerFields: ["ETag": "\"old\""])
+            held.gate = late
+            SettingsAPIStub.enqueue(held, for: oldURL)
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(#"{"greetings":[],"icon_order":[]}"#.utf8)), for: newURL)
+
+            let pending = Task { await AppHomeFetch.refreshIfStale(now: morning, client: Self.client(old)) }
+            try await waitUntil { SettingsAPIStub.requests(for: oldURL).count == 1 }
+            AppHomeFetch.endpointDidChange()
+            late.open()
+            await pending.value
+            #expect(Defaults[.appHome] == nil)
+
+            await AppHomeFetch.refreshIfStale(now: morning.addingTimeInterval(60), client: Self.client(new))
+            #expect(SettingsAPIStub.requests(for: newURL).count == 1)
+            #expect(Defaults[.appHome]?.answer.iconOrder == [])
         }
     }
 

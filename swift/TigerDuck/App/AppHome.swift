@@ -52,6 +52,7 @@ nonisolated struct AppHomeCopy: Codable, Equatable, Sendable {
 @MainActor
 enum AppHomeFetch {
     private static var running: Task<Void, Never>?
+    private static var endpointGeneration = 0
     private static var version: String { AppVersion.bundleShortVersion ?? "0" }
 
     /// Fetches once a Taipei day and after an update, at launch or on a return to the app.
@@ -65,10 +66,18 @@ enum AppHomeFetch {
         let task = Task { await fetch(over: stored, now: now, client: client) }
         running = task
         await task.value
+        if running == task { running = nil }
+    }
+
+    /// The copy and its ETag belong to the backend that answered; the next refresh fetches anew.
+    static func endpointDidChange() {
+        endpointGeneration += 1
         running = nil
+        Defaults[.appHome] = nil
     }
 
     private static func fetch(over stored: AppHomeCopy?, now: Date, client: BackendClient) async {
+        let generation = endpointGeneration
         var request = BackendRequest("GET", "app-home")
         request.authenticated = false
         request.query = [
@@ -76,7 +85,9 @@ enum AppHomeFetch {
             URLQueryItem(name: "app_version", value: version),
         ]
         do {
-            guard let answer = try await client.revalidate(request, etag: stored?.etag) else {
+            let answer = try await client.revalidate(request, etag: stored?.etag)
+            guard generation == endpointGeneration else { return }
+            guard let answer else {
                 if var stored {
                     stored.fetchedAt = now
                     stored.appVersion = version
