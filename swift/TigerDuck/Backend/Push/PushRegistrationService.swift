@@ -197,7 +197,7 @@ actor PushRegistrationService {
     func returnedToApp(reportsPermission: Bool) async {
         await registerAgainIfGaveUp()
         guard reportsPermission, !servesDemoAccount else { return }
-        await NotificationPermissionReport.sendIfChanged(by: requests)
+        await NotificationPermissionReport.sendIfChanged(by: requests, for: requests.signIns.currentSignIn)
     }
 
     func resendSyncPreferencesIfPending() async {

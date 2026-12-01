@@ -16,17 +16,17 @@ nonisolated enum NotificationPermissionReport {
         }
     }
 
-    /// Sends the permission when it differs from the one the last register or report carried.
-    static func sendIfChanged(by requests: PushDeviceRequests) async {
-        guard let permission = await requests.notificationPermission(),
-              permission != Defaults[.notificationPermissionReported],
+    /// Sends the permission when it differs from the one the last register or report carried. Before
+    /// a register has carried one, the next register sends it.
+    static func sendIfChanged(by requests: PushDeviceRequests, for signIn: SignIn) async {
+        guard let reported = Defaults[.notificationPermissionReported],
+              let permission = await requests.notificationPermission(), permission != reported,
               await requests.apiClient.hasAuthSession() else { return }
         do {
             _ = try await requests.apiClient.updateDevicePreferences(
-                deviceId: requests.identity.storedUUID(), notificationPermission: permission,
-                for: requests.signIns.currentSignIn
+                deviceId: requests.identity.storedUUID(), notificationPermission: permission, for: signIn
             )
-            Defaults[.notificationPermissionReported] = permission
+            if signIn.isCurrent { Defaults[.notificationPermissionReported] = permission }
         } catch {
             requests.logger.error("notification permission PATCH failed: \(error.localizedDescription, privacy: .private)")
         }

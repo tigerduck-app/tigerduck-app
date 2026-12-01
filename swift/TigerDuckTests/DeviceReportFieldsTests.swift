@@ -4,8 +4,7 @@ import Testing
 @testable import TigerDuck
 
 /// What the device tells the backend about itself beside its switches: the build, the system's
-/// notification permission and the icons the app ships (docs/portal/MOCK-SPEC.md 3.1, 3.3, 3.5
-/// in tigerduck-backend).
+/// notification permission and the icons the app ships.
 @Suite("Device report fields")
 struct DeviceReportFieldsTests {
     private static func requests(baseURL: URL, permission: String?) -> PushDeviceRequests {
@@ -61,7 +60,7 @@ struct DeviceReportFieldsTests {
             try await requests.register(requests.pushTokens(device: "abcdef", pts: nil))
 
             let sent = try #require(try Self.sentBodies(to: url).first)
-            #expect(sent["app_build"] as? String == AppVersion.bundleBuild)
+            #expect(sent["app_build"] as? String == (try #require(AppVersion.bundleBuild)))
             #expect(sent["notification_permission"] as? String == "provisional")
             #expect(sent["app_icons"] as? [String] == AppIcon.allCases.map(\.rawValue))
             #expect(Defaults[.notificationPermissionReported] == "provisional")
@@ -91,14 +90,27 @@ struct DeviceReportFieldsTests {
             SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(Self.preferences.utf8)), for: url)
             let requests = Self.requests(baseURL: baseURL, permission: "denied")
 
-            await NotificationPermissionReport.sendIfChanged(by: requests)
-            await NotificationPermissionReport.sendIfChanged(by: requests)
+            await NotificationPermissionReport.sendIfChanged(by: requests, for: testSignIn)
+            await NotificationPermissionReport.sendIfChanged(by: requests, for: testSignIn)
 
             let sent = try Self.sentBodies(to: url)
             #expect(sent.count == 1)
             #expect(sent.first?["notification_permission"] as? String == "denied")
             #expect(sent.first?.count == 1)
             #expect(Defaults[.notificationPermissionReported] == "denied")
+        }
+    }
+
+    @Test("before a register has carried a permission, a return to the app sends none")
+    func noReportBeforeARegister() async throws {
+        try await Self.withReportedPermission(nil) {
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let url = baseURL.appendingPathComponent("devices/test-device/preferences")
+            let requests = Self.requests(baseURL: baseURL, permission: "allowed")
+
+            await NotificationPermissionReport.sendIfChanged(by: requests, for: testSignIn)
+
+            #expect(SettingsAPIStub.requests(for: url).isEmpty)
         }
     }
 
@@ -118,7 +130,7 @@ struct DeviceReportFieldsTests {
         let body = try #require(request.body)
         let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         let device = try #require(json["device_info"] as? [String: Any])
-        #expect(device["app_build"] as? String == AppVersion.bundleBuild)
+        #expect(device["app_build"] as? String == (try #require(AppVersion.bundleBuild)))
         #expect(device["app_version"] as? String == AppVersion.bundleShortVersion)
     }
 }

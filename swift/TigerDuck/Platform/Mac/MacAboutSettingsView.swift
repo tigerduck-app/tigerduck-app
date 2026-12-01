@@ -134,8 +134,8 @@ struct MacAboutSettingsView: View {
     }
 
     private var appVersion: String {
-        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        let v = AppVersion.bundleShortVersion ?? "?"
+        let b = AppVersion.bundleBuild ?? "?"
         return "\(v) (\(b))"
     }
 }
