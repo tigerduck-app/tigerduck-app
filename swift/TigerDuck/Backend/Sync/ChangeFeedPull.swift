@@ -84,15 +84,11 @@ final class ChangeFeedPull {
             await app.fullSync.sync()
         case .advance(let revision):
             await app.fullSync.retryUnsentEdits(for: signIn)
-            if advanceRevision(from: since, to: revision, for: signIn) {
-                SyncApplyReport.applied(via: app.pushCoordinator.apiClient, for: signIn)
-            }
+            advanceReportingApplied(from: since, to: revision, for: signIn)
         case .reconcileSettings(let revision):
             await app.fullSync.retryUnsentEdits(for: signIn)
             let clubOutcome = await reconcileSettings(thenAdvanceFrom: since, to: revision, for: signIn)
-            if lastKnownRevision == revision {
-                SyncApplyReport.applied(via: app.pushCoordinator.apiClient, for: signIn)
-            } else if lastKnownRevision == since {
+            if lastKnownRevision == since {
                 if mayAdvanceRevision(from: since, for: signIn), clubOutcome == .failed || owesNotificationSettings {
                     SyncApplyReport.failed("settings", via: app.pushCoordinator.apiClient, for: signIn)
                 }
@@ -124,7 +120,7 @@ final class ChangeFeedPull {
         await Self.reconcileSettings(
             clubs: { [app] in await app.clubSubscriptions.sync() },
             notifications: { [weak self] onSettled in await self?.settleNotifications(onSettled) },
-            advance: { [weak self] in _ = self?.advanceRevision(from: since, to: revision, for: signIn) }
+            advance: { [weak self] in self?.advanceReportingApplied(from: since, to: revision, for: signIn) }
         )
     }
 
@@ -151,13 +147,12 @@ final class ChangeFeedPull {
         return clubOutcome
     }
 
-    @discardableResult
-    private func advanceRevision(from since: Int, to revision: Int, for signIn: SignIn) -> Bool {
-        guard mayAdvanceRevision(from: since, for: signIn) else { return false }
+    private func advanceReportingApplied(from since: Int, to revision: Int, for signIn: SignIn) {
+        guard mayAdvanceRevision(from: since, for: signIn) else { return }
         lastKnownRevision = revision
         app.firstPullGate.notePull(signIn)
         ServerStatusTracker.shared.noteSyncResult(true)
-        return true
+        SyncApplyReport.applied(via: app.pushCoordinator.apiClient, for: signIn)
     }
 
     private func mayAdvanceRevision(from since: Int, for signIn: SignIn) -> Bool {
