@@ -46,13 +46,14 @@ struct SyncApplyReportTests {
         #expect(sent["code"] as? String == "decode")
     }
 
-    @Test("only a failure after the answer was read, or an unreadable answer, is reported")
+    @Test("an unreadable answer, or a failure applying a read one other than a lost connection, is reported")
     func onlyAFailureAfterReadingIsReported() {
         let unreachable = URLError(.notConnectedToInternet)
         let unreadable = PushAPIError.decodingFailed(URLError(.cannotDecodeContentData))
 
         #expect(SyncApplyReport.code(of: unreachable, afterRead: false) == nil)
-        #expect(SyncApplyReport.code(of: unreachable, afterRead: true) == "apply")
+        #expect(SyncApplyReport.code(of: unreachable, afterRead: true) == nil)
+        #expect(SyncApplyReport.code(of: CocoaError(.fileWriteUnknown), afterRead: true) == "apply")
         #expect(SyncApplyReport.code(of: unreadable, afterRead: false) == "decode")
     }
 

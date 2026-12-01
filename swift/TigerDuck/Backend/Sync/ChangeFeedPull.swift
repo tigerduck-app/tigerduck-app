@@ -89,11 +89,11 @@ final class ChangeFeedPull {
             }
         case .reconcileSettings(let revision):
             await app.fullSync.retryUnsentEdits(for: signIn)
-            await reconcileSettings(thenAdvanceFrom: since, to: revision, for: signIn)
+            let clubOutcome = await reconcileSettings(thenAdvanceFrom: since, to: revision, for: signIn)
             if lastKnownRevision == revision {
                 SyncApplyReport.applied(via: app.pushCoordinator.apiClient, for: signIn)
             } else if lastKnownRevision == since {
-                if mayAdvanceRevision(from: since, for: signIn) {
+                if mayAdvanceRevision(from: since, for: signIn), clubOutcome == .failed || owesNotificationSettings {
                     SyncApplyReport.failed("settings", via: app.pushCoordinator.apiClient, for: signIn)
                 }
                 return .failed
@@ -110,7 +110,17 @@ final class ChangeFeedPull {
         return .unchanged
     }
 
-    private func reconcileSettings(thenAdvanceFrom since: Int, to revision: Int, for signIn: SignIn) async {
+    /// A reconcile deferred to a pending push or skipped is not a failure; only a failed one leaves
+    /// the settings owed.
+    private var owesNotificationSettings: Bool {
+        #if os(iOS)
+        app.notificationSettings.owesReconcile
+        #else
+        false
+        #endif
+    }
+
+    private func reconcileSettings(thenAdvanceFrom since: Int, to revision: Int, for signIn: SignIn) async -> FullSyncOutcome {
         await Self.reconcileSettings(
             clubs: { [app] in await app.clubSubscriptions.sync() },
             notifications: { [weak self] onSettled in await self?.settleNotifications(onSettled) },
@@ -130,13 +140,15 @@ final class ChangeFeedPull {
 
     /// Reconciles the club document and the notification settings, and calls `advance` once both
     /// settled, so that a change either one failed to take is read again on the next poll.
+    @discardableResult
     static func reconcileSettings(
         clubs: () async -> FullSyncOutcome,
         notifications: (_ onSettled: @escaping @MainActor () -> Void) async -> Void,
         advance: @escaping @MainActor () -> Void
-    ) async {
+    ) async -> FullSyncOutcome {
         let clubOutcome = await clubs()
         await notifications { if clubOutcome != .failed { advance() } }
+        return clubOutcome
     }
 
     @discardableResult

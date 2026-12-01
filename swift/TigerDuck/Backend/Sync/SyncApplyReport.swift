@@ -44,10 +44,11 @@ enum SyncApplyReport {
         }
     }
 
-    /// Why an answer was not applied; nil for a failure before one was read, such as no network.
+    /// Why an answer was not applied; nil for a failure before one was read and for a lost
+    /// connection, which the next sync retries.
     nonisolated static func code(of error: Error, afterRead: Bool) -> String? {
         if case PushAPIError.decodingFailed = error { return "decode" }
-        return afterRead ? "apply" : nil
+        return afterRead && !(error is URLError) ? "apply" : nil
     }
 
     nonisolated static func repeats(_ last: Sent?, code: String?, at now: Date) -> Bool {
