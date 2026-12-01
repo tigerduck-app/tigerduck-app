@@ -12,6 +12,7 @@ nonisolated struct PushDeviceRequests: Sendable {
     let apnsEnv: String
     let deviceClass: String
     var keychain: PushIdentity.Store = .keychain
+    var notificationPermission: @Sendable () async -> String? = { await NotificationPermissionReport.current() }
     let logger = Logger(subsystem: "org.ntust.app.TigerDuck", category: "Push.Register")
 
     func pushTokens(device: String?, pts: String?) -> [PushAPI.PushTokenIn] {
@@ -76,35 +77,38 @@ nonisolated struct PushDeviceRequests: Sendable {
     }
 
     func register(_ tokens: [PushAPI.PushTokenIn]) async throws {
-        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         let signIn = signIns.currentSignIn
         let cloudSync = Defaults[.cloudSyncEnabled]
+        let permission = await notificationPermission()
         logger.info("[register] cloud_sync_enabled=\(cloudSync, privacy: .public)")
         for token in tokens {
-            let request = try registerRequest(pushToken: token, appVersion: appVersion, cloudSync: cloudSync)
+            let request = try registerRequest(pushToken: token, cloudSync: cloudSync, permission: permission)
             let response = try await apiClient.registerDevice(request, for: signIn)
             logger.info("registered device (\(token.token_kind, privacy: .public)) device_id=\(response.device_id, privacy: .private)")
         }
+        if let permission, !tokens.isEmpty, signIn.isCurrent { Defaults[.notificationPermissionReported] = permission }
     }
 
     #if os(macOS)
     func registerPassive() async throws {
-        let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         let signIn = signIns.currentSignIn
-        let request = try registerRequest(pushToken: nil, appVersion: appVersion, cloudSync: Defaults[.cloudSyncEnabled])
+        let permission = await notificationPermission()
+        let request = try registerRequest(pushToken: nil, cloudSync: Defaults[.cloudSyncEnabled], permission: permission)
         let response = try await apiClient.registerDevice(request, for: signIn)
+        if let permission, signIn.isCurrent { Defaults[.notificationPermissionReported] = permission }
         logger.info("registered passive macOS device device_id=\(response.device_id, privacy: .private)")
     }
     #endif
 
     private func registerRequest(
-        pushToken: PushAPI.PushTokenIn?, appVersion: String?, cloudSync: Bool
+        pushToken: PushAPI.PushTokenIn?, cloudSync: Bool, permission: String?
     ) throws -> PushAPI.DeviceRegisterRequest {
         try PushAPI.DeviceRegisterRequest(
             client_device_id: identity.storedUUID(),
             platform: PushDeviceClass.platform(for: deviceClass),
             device_class: deviceClass,
-            app_version: appVersion,
+            app_version: AppVersion.bundleShortVersion,
+            app_build: AppVersion.bundleBuild,
             os_version: { let v = ProcessInfo.processInfo.operatingSystemVersion; return "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)" }(),
             device_model: PushDeviceModel.current,
             locale: PushRegistrationService.renderedLanguageTag,
@@ -112,7 +116,9 @@ nonisolated struct PushDeviceRequests: Sendable {
             cloud_sync_enabled: cloudSync,
             bulletin_push_enabled: Defaults[.bulletinPushEnabled],
             server_push_enabled: !Defaults[.serverPushUserOptOut],
-            device_secret: identity.secret
+            device_secret: identity.secret,
+            notification_permission: permission,
+            app_icons: AppIcon.allCases.map(\.rawValue)
         )
     }
 
