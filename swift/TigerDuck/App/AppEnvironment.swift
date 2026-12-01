@@ -75,6 +75,9 @@ final class AppEnvironment {
         backend = AppBackend(authTokenManager: atm, pushCoordinator: pushCoordinator, cloudSync: cloudSync,
                              account: authService.session)
         sync = AppSyncParts(app: self)
+        CrashReportUploads.start(
+            api: pushCoordinator.apiClient, tokens: atm, identity: identity, signIn: authService.session.currentSignIn
+        )
 
         #if os(iOS)
         if purge.isFreshInstall {
