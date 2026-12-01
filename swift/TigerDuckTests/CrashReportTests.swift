@@ -73,28 +73,29 @@ struct CrashReportTests {
         #expect(CrashReport.buildId("not-hex") == nil)
     }
 
-    @Test("a crash names the account its launch last held, and none for an unknown launch or this one")
+    @Test("a crash names the account its launch last held, and none when its process id is unknown or reused")
     func aCrashNamesItsLaunchsLastAccount() {
         let first = UUID().uuidString, second = UUID().uuidString
+        let launches = (0..<5).map { _ in UUID() }
         LaunchAccounts.forget()
         defer { LaunchAccounts.forget() }
 
-        LaunchAccounts.note(accessToken: Self.token(sub: first), pid: 101)
-        LaunchAccounts.note(accessToken: Self.token(sub: second), pid: 102)
-        LaunchAccounts.note(accessToken: nil, pid: 102)
-        LaunchAccounts.note(accessToken: nil, pid: 103)
-        LaunchAccounts.note(accessToken: Self.token(sub: second), pid: 103)
-        LaunchAccounts.note(accessToken: Self.token(sub: first), pid: 104)
+        LaunchAccounts.note(accessToken: Self.token(sub: first), launch: launches[0], pid: 101)
+        LaunchAccounts.note(accessToken: Self.token(sub: second), launch: launches[1], pid: 102)
+        LaunchAccounts.note(accessToken: nil, launch: launches[1], pid: 102)
+        LaunchAccounts.note(accessToken: nil, launch: launches[2], pid: 103)
+        LaunchAccounts.note(accessToken: Self.token(sub: second), launch: launches[2], pid: 103)
+        LaunchAccounts.note(accessToken: Self.token(sub: second), launch: launches[3], pid: 101)
 
-        #expect(LaunchAccounts.userId(ofLaunch: 101, current: 104) == first)
-        #expect(LaunchAccounts.userId(ofLaunch: 102, current: 104) == nil)
-        #expect(LaunchAccounts.userId(ofLaunch: 103, current: 104) == second)
-        #expect(LaunchAccounts.userId(ofLaunch: 104, current: 104) == nil)
-        #expect(LaunchAccounts.userId(ofLaunch: 999, current: 104) == nil)
+        #expect(LaunchAccounts.userId(ofLaunch: 102, current: launches[4]) == nil)
+        #expect(LaunchAccounts.userId(ofLaunch: 103, current: launches[4]) == second)
+        #expect(LaunchAccounts.userId(ofLaunch: 101, current: launches[4]) == nil)
+        #expect(LaunchAccounts.userId(ofLaunch: 101, current: launches[3]) == first)
+        #expect(LaunchAccounts.userId(ofLaunch: 999, current: launches[4]) == nil)
 
-        for pid in Int32(200)..<220 { LaunchAccounts.note(accessToken: nil, pid: pid) }
-        #expect(LaunchAccounts.userId(ofLaunch: 101, current: 104) == nil)
-        #expect(Defaults[.crashLaunchAccounts].count <= LaunchAccounts.kept)
+        for pid in Int32(200)..<220 { LaunchAccounts.note(accessToken: nil, launch: UUID(), pid: pid) }
+        #expect(LaunchAccounts.userId(ofLaunch: 103, current: launches[4]) == nil)
+        #expect(Defaults[.crashLaunchAccounts].count == LaunchAccounts.kept)
     }
 
     @Test("the exception type is the Objective-C name, else the Mach exception and signal, never a message")

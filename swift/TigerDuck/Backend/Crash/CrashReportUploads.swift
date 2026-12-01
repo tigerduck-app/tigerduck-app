@@ -46,10 +46,7 @@ enum CrashReportUploads {
         }
         MXMetricManager.shared.add(subscriber)
         self.subscriber = subscriber
-        Task {
-            LaunchAccounts.note(accessToken: await tokens.storedAccessToken)
-            await send()
-        }
+        Task { await send() }
     }
 
     static func receive(_ reports: [CrashReport]) async {

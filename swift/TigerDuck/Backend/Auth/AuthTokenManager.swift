@@ -3,9 +3,7 @@ import os
 
 actor AuthTokenManager {
     var pair: AuthTokenPair {
-        didSet {
-            if pair.accessToken != oldValue.accessToken { LaunchAccounts.note(accessToken: pair.accessToken) }
-        }
+        didSet { if pair.accessToken != oldValue.accessToken { LaunchAccounts.note(accessToken: pair.accessToken) } }
     }
     var refreshes = Refreshes()
     var handlers = Handlers()
@@ -90,7 +88,9 @@ actor AuthTokenManager {
         self.requests = requests
         self.departingSessions = DepartingSessionKeeper(list: DepartingSessionList(tokens: tokens), requests: requests)
         self.refresher = StoredTokenRefresher(requests: requests, beginBackgroundTask: beginBackgroundTask)
-        self.pair = AuthTokenPair(tokens: tokens, signIn: signIn)
+        let pair = AuthTokenPair(tokens: tokens, signIn: signIn)
+        LaunchAccounts.note(accessToken: pair.accessToken)
+        self.pair = pair
     }
 
     nonisolated var backendAuth: BackendAuth {
