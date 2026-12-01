@@ -16,12 +16,12 @@ nonisolated final class CrashSubscriber: NSObject, MXMetricManagerSubscriber, Se
     func didReceive(_ payloads: [MXDiagnosticPayload]) {
         let appImage = Bundle.main.object(forInfoDictionaryKey: "CFBundleExecutable") as? String ?? ""
         let reports = payloads.flatMap { payload in
-            (payload.crashDiagnostics ?? []).compactMap { report(from: $0, at: payload.timeStampEnd, appImage: appImage) }
+            (payload.crashDiagnostics ?? []).compactMap { report(from: $0, in: payload, appImage: appImage) }
         }
         if !reports.isEmpty { receive(reports) }
     }
 
-    private func report(from diagnostic: MXCrashDiagnostic, at date: Date, appImage: String) -> CrashReport? {
+    private func report(from diagnostic: MXCrashDiagnostic, in payload: MXDiagnosticPayload, appImage: String) -> CrashReport? {
         let frames = CrashReport.frames(fromCallStackTree: diagnostic.callStackTree.jsonRepresentation(), appImage: appImage)
         guard !frames.isEmpty else {
             AppLogger.network.info("crash diagnostic without a readable call stack dropped")
@@ -30,7 +30,7 @@ nonisolated final class CrashSubscriber: NSObject, MXMetricManagerSubscriber, Se
         let meta = diagnostic.metaData
         return CrashReport(
             client_report_id: UUID().uuidString,
-            user_id: LaunchAccounts.userId(ofLaunch: meta.pid),
+            user_id: LaunchAccounts.userId(ofLaunch: meta.pid, crashedAfter: payload.timeStampBegin),
             source: "metrickit",
             platform: platform,
             app_version: CrashReport.versionField(diagnostic.applicationVersion) {
@@ -44,7 +44,7 @@ nonisolated final class CrashSubscriber: NSObject, MXMetricManagerSubscriber, Se
                 signal: diagnostic.signal?.intValue,
                 objectiveC: diagnostic.exceptionReason?.exceptionName
             ),
-            occurred_at: date.formatted(.iso8601),
+            occurred_at: payload.timeStampEnd.formatted(.iso8601),
             frames: frames
         )
     }

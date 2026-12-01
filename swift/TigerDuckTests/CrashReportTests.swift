@@ -73,28 +73,33 @@ struct CrashReportTests {
         #expect(CrashReport.buildId("not-hex") == nil)
     }
 
-    @Test("a crash names the account its launch last held, and none when its process id is unknown or reused")
+    @Test("a crash names the account its launch last held, and none when its process id is unknown or reused or the kept launches start after it")
     func aCrashNamesItsLaunchsLastAccount() {
         let first = UUID().uuidString, second = UUID().uuidString
         let launches = (0..<5).map { _ in UUID() }
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
         LaunchAccounts.forget()
         defer { LaunchAccounts.forget() }
 
-        LaunchAccounts.note(accessToken: Self.token(sub: first), launch: launches[0], pid: 101)
-        LaunchAccounts.note(accessToken: Self.token(sub: second), launch: launches[1], pid: 102)
-        LaunchAccounts.note(accessToken: nil, launch: launches[1], pid: 102)
-        LaunchAccounts.note(accessToken: nil, launch: launches[2], pid: 103)
-        LaunchAccounts.note(accessToken: Self.token(sub: second), launch: launches[2], pid: 103)
-        LaunchAccounts.note(accessToken: Self.token(sub: second), launch: launches[3], pid: 101)
+        LaunchAccounts.note(accessToken: Self.token(sub: first), launch: launches[0], started: at(0), pid: 101)
+        LaunchAccounts.note(accessToken: Self.token(sub: second), launch: launches[1], started: at(10), pid: 102)
+        LaunchAccounts.note(accessToken: nil, launch: launches[1], started: at(10), pid: 102)
+        LaunchAccounts.note(accessToken: nil, launch: launches[2], started: at(20), pid: 103)
+        LaunchAccounts.note(accessToken: Self.token(sub: second), launch: launches[2], started: at(20), pid: 103)
+        LaunchAccounts.note(accessToken: Self.token(sub: second), launch: launches[3], started: at(30), pid: 101)
 
-        #expect(LaunchAccounts.userId(ofLaunch: 102, current: launches[4]) == nil)
-        #expect(LaunchAccounts.userId(ofLaunch: 103, current: launches[4]) == second)
-        #expect(LaunchAccounts.userId(ofLaunch: 101, current: launches[4]) == nil)
-        #expect(LaunchAccounts.userId(ofLaunch: 101, current: launches[3]) == first)
-        #expect(LaunchAccounts.userId(ofLaunch: 999, current: launches[4]) == nil)
+        #expect(LaunchAccounts.userId(ofLaunch: 102, crashedAfter: at(11), current: launches[4]) == nil)
+        #expect(LaunchAccounts.userId(ofLaunch: 103, crashedAfter: at(21), current: launches[4]) == second)
+        #expect(LaunchAccounts.userId(ofLaunch: 101, crashedAfter: at(1), current: launches[4]) == nil)
+        #expect(LaunchAccounts.userId(ofLaunch: 101, crashedAfter: at(1), current: launches[3]) == first)
+        #expect(LaunchAccounts.userId(ofLaunch: 999, crashedAfter: at(21), current: launches[4]) == nil)
+        #expect(LaunchAccounts.userId(ofLaunch: 103, crashedAfter: at(-1), current: launches[4]) == nil)
 
-        for pid in Int32(200)..<220 { LaunchAccounts.note(accessToken: nil, launch: UUID(), pid: pid) }
-        #expect(LaunchAccounts.userId(ofLaunch: 103, current: launches[4]) == nil)
+        for pid in Int32(200)..<220 {
+            LaunchAccounts.note(accessToken: nil, launch: UUID(), started: at(TimeInterval(pid)), pid: pid)
+        }
+        #expect(LaunchAccounts.userId(ofLaunch: 103, crashedAfter: at(21), current: launches[4]) == nil)
         #expect(Defaults[.crashLaunchAccounts].count == LaunchAccounts.kept)
     }
 

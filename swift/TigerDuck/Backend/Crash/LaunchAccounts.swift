@@ -8,20 +8,23 @@ import os
 nonisolated enum LaunchAccounts {
     struct Launch: Codable, Equatable, Defaults.Serializable {
         let launch: UUID
+        let started: Date
         let pid: Int32
         let userId: String?
     }
 
-    /// MetricKit hands a crash over at the next launch, so a few launches are enough.
+    /// MetricKit can hand a crash over in the background of a later launch, not only the next one.
     static let kept = 8
     static let thisLaunch = UUID()
+    static let thisLaunchStarted = Date()
 
     private static let lock = OSAllocatedUnfairLock()
 
     static func note(
-        accessToken: String?, launch: UUID = thisLaunch, pid: Int32 = ProcessInfo.processInfo.processIdentifier
+        accessToken: String?, launch: UUID = thisLaunch, started: Date = thisLaunchStarted,
+        pid: Int32 = ProcessInfo.processInfo.processIdentifier
     ) {
-        let entry = Launch(launch: launch, pid: pid, userId: CrashReport.userId(fromAccessToken: accessToken))
+        let entry = Launch(launch: launch, started: started, pid: pid, userId: CrashReport.userId(fromAccessToken: accessToken))
         lock.withLock {
             let launches = Defaults[.crashLaunchAccounts]
             guard launches.last != entry else { return }
@@ -33,9 +36,12 @@ nonisolated enum LaunchAccounts {
         lock.withLock { Defaults[.crashLaunchAccounts] = [] }
     }
 
-    /// Nil unless exactly one earlier launch had this process id, since ids are reused.
-    static func userId(ofLaunch pid: Int32, current: UUID = thisLaunch) -> String? {
-        let launches = lock.withLock { Defaults[.crashLaunchAccounts] }.filter { $0.pid == pid && $0.launch != current }
-        return launches.count == 1 ? launches[0].userId : nil
+    /// Nil unless the kept launches reach back to the crash and exactly one other launch had this
+    /// process id, since ids are reused.
+    static func userId(ofLaunch pid: Int32, crashedAfter begin: Date, current: UUID = thisLaunch) -> String? {
+        let launches = lock.withLock { Defaults[.crashLaunchAccounts] }
+        guard let oldest = launches.map(\.started).min(), oldest <= begin else { return nil }
+        let matches = launches.filter { $0.pid == pid && $0.launch != current }
+        return matches.count == 1 ? matches[0].userId : nil
     }
 }
