@@ -35,15 +35,15 @@ enum AppIconSwitch {
     }
 
     /// Default shows the first icon of the portal's order this build ships, else the primary one.
-    /// A changed order is applied once, at a launch, so iOS's alert for the new icon shows once.
+    /// It is set again only when that icon changes, so iOS's alert for the new icon shows once.
     static func follow(
         order: [String], host: any AlternateIconHost = UIApplication.shared, primary: AppIcon? = AppIcon.primary()
     ) async {
-        guard order != Defaults[.appliedIconOrder] else { return }
-        Defaults[.appliedIconOrder] = order
-        Defaults[.defaultAppIcon] = order.lazy.compactMap(AppIcon.init(rawValue:)).first
+        let first = order.lazy.compactMap(AppIcon.init(rawValue:)).first
+        guard first != Defaults[.defaultAppIcon] else { return }
+        Defaults[.defaultAppIcon] = first
         guard Defaults[.appIcon] == nil else { return }
-        _ = await show(Defaults[.defaultAppIcon], host: host, primary: primary)
+        _ = await show(first, host: host, primary: primary)
     }
 
     /// iOS's alert for a new icon can make the scene active again before the change returns, and

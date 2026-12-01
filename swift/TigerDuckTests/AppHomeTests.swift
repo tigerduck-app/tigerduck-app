@@ -27,6 +27,21 @@ struct AppHomeTests {
         return try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
     }
 
+    private static func appHomeURL(_ baseURL: URL) -> URL? {
+        var components = URLComponents(url: baseURL.appendingPathComponent("app-home"), resolvingAgainstBaseURL: false)
+        components?.queryItems = [
+            URLQueryItem(name: "platform", value: PushDeviceClass.platform(for: PushDeviceClass.resolvedForBuild)),
+            URLQueryItem(name: "app_version", value: AppVersion.bundleShortVersion ?? "0"),
+        ]
+        return components?.url
+    }
+
+    private static func client(_ baseURL: URL) -> BackendClient {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [SettingsAPIStub.self]
+        return BackendClient(baseURL: { baseURL }, session: URLSession(configuration: config))
+    }
+
     private static func moment(_ date: String, _ time: String) -> Greeting.Moment {
         let parts = time.split(separator: ":").compactMap { Int($0) }
         return Greeting.Moment(day: date, minute: parts[0] * 60 + parts[1])
@@ -42,6 +57,12 @@ struct AppHomeTests {
             #expect(Greeting.draw(vectors.rules, at: moment, device: item.device)?.id == item.rule,
                     "\(item.date) \(item.time) \(item.device)")
         }
+    }
+
+    @Test("a moment is read on Taipei's clock, whose day begins at 16:00 UTC")
+    func aMomentIsTaipeiTime() {
+        #expect(Greeting.Moment(Date(timeIntervalSince1970: 1_796_140_740)) == Greeting.Moment(day: "2026-12-01", minute: 23 * 60 + 59))
+        #expect(Greeting.Moment(Date(timeIntervalSince1970: 1_796_140_800)) == Greeting.Moment(day: "2026-12-02", minute: 0))
     }
 
     @Test("Chinese and Cantonese show the Chinese text, English the English text, other languages neither")
@@ -74,18 +95,11 @@ struct AppHomeTests {
             defer { Defaults[.appHome] = saved }
             Defaults[.appHome] = nil
             let baseURL = SettingsAPIStub.uniqueBaseURL()
-            var components = try #require(URLComponents(url: baseURL.appendingPathComponent("app-home"), resolvingAgainstBaseURL: false))
-            components.queryItems = [
-                URLQueryItem(name: "platform", value: PushDeviceClass.platform(for: PushDeviceClass.resolvedForBuild)),
-                URLQueryItem(name: "app_version", value: AppVersion.bundleShortVersion ?? "0"),
-            ]
-            let url = try #require(components.url)
+            let url = try #require(Self.appHomeURL(baseURL))
             let body = #"{"greetings":[],"icon_order":["TigerDuckChristmas"],"fetched_at":"2026-12-02T00:00:00Z"}"#
             SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(body.utf8), headerFields: ["ETag": "\"v1\""]), for: url)
             SettingsAPIStub.enqueue(.init(statusCode: 304, body: Data()), for: url)
-            let config = URLSessionConfiguration.ephemeral
-            config.protocolClasses = [SettingsAPIStub.self]
-            let client = BackendClient(baseURL: { baseURL }, session: URLSession(configuration: config))
+            let client = Self.client(baseURL)
             let morning = Date(timeIntervalSince1970: 1_796_169_600)
 
             await AppHomeFetch.refreshIfStale(now: morning, client: client)
@@ -97,6 +111,25 @@ struct AppHomeTests {
             #expect(sent.last?.value(forHTTPHeaderField: "If-None-Match") == "\"v1\"")
             #expect(Defaults[.appHome]?.answer.iconOrder == ["TigerDuckChristmas"])
             #expect(Defaults[.appHome]?.fetchedAt == morning.addingTimeInterval(86_400))
+        }
+    }
+
+    @Test("an update fetches again the same day")
+    func anUpdateFetchesAgain() async throws {
+        try await withExclusiveRealDefaults {
+            let saved = Defaults[.appHome]
+            defer { Defaults[.appHome] = saved }
+            let morning = Date(timeIntervalSince1970: 1_796_169_600)
+            let answer = AppHomeAnswer(greetings: [], iconOrder: [])
+            Defaults[.appHome] = AppHomeCopy(answer: answer, etag: "\"v1\"", fetchedAt: morning, appVersion: "0.0.1")
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let url = try #require(Self.appHomeURL(baseURL))
+            SettingsAPIStub.enqueue(.init(statusCode: 304, body: Data()), for: url)
+
+            await AppHomeFetch.refreshIfStale(now: morning.addingTimeInterval(60), client: Self.client(baseURL))
+
+            #expect(SettingsAPIStub.requests(for: url).count == 1)
+            #expect(Defaults[.appHome]?.appVersion == (AppVersion.bundleShortVersion ?? "0"))
         }
     }
 }

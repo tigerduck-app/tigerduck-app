@@ -51,9 +51,10 @@ struct AppIconTests {
 
     private static func withStoredChoice(_ stored: AppIcon?, _ body: () async throws -> Void) async rethrows {
         try await withExclusiveRealDefaults {
-            let saved = Defaults[.appIcon]
-            defer { Defaults[.appIcon] = saved }
+            let saved = (Defaults[.appIcon], Defaults[.defaultAppIcon])
+            defer { (Defaults[.appIcon], Defaults[.defaultAppIcon]) = saved }
             Defaults[.appIcon] = stored
+            Defaults[.defaultAppIcon] = nil
             try await body()
         }
     }

@@ -9,16 +9,15 @@ import Testing
 extension AppIconTests {
     private static func withIconDefaults(choice: AppIcon?, _ body: () async throws -> Void) async rethrows {
         try await withExclusiveRealDefaults {
-            let saved = (Defaults[.appIcon], Defaults[.defaultAppIcon], Defaults[.appliedIconOrder])
-            defer { (Defaults[.appIcon], Defaults[.defaultAppIcon], Defaults[.appliedIconOrder]) = saved }
+            let saved = (Defaults[.appIcon], Defaults[.defaultAppIcon])
+            defer { (Defaults[.appIcon], Defaults[.defaultAppIcon]) = saved }
             Defaults[.appIcon] = choice
             Defaults[.defaultAppIcon] = nil
-            Defaults[.appliedIconOrder] = nil
             try await body()
         }
     }
 
-    @Test("Default takes the first icon of the order this build ships, once per order")
+    @Test("Default takes the first icon of the order this build ships, once per icon")
     func defaultFollowsTheOrderOnce() async {
         await Self.withIconDefaults(choice: nil) {
             let host = FakeAlternateIconHost()
@@ -60,11 +59,23 @@ extension AppIconTests {
         }
     }
 
+    @Test("an update that ships the order's first icon moves Default to it")
+    func anUpdateShipsTheOrdersFirstIcon() async {
+        await Self.withIconDefaults(choice: nil) {
+            Defaults[.defaultAppIcon] = .tigerDuckChristmas
+            let host = FakeAlternateIconHost(showing: "TigerDuckChristmas")
+
+            await AppIconSwitch.follow(order: ["TigerDuck", "TigerDuckChristmas"], host: host, primary: Self.primary)
+
+            #expect(host.requests == ["TigerDuck"])
+            #expect(Defaults[.defaultAppIcon] == .tigerDuck)
+        }
+    }
+
     @Test("an order with no icon this build ships returns Default to the primary icon")
     func anUnknownOrderShowsThePrimary() async {
         await Self.withIconDefaults(choice: nil) {
             Defaults[.defaultAppIcon] = .tigerDuckChristmas
-            Defaults[.appliedIconOrder] = ["TigerDuckChristmas"]
             let host = FakeAlternateIconHost(showing: "TigerDuckChristmas")
 
             await AppIconSwitch.follow(order: ["NotInThisBuild"], host: host, primary: Self.primary)

@@ -37,24 +37,28 @@ nonisolated struct GreetingRule: Codable, Equatable, Sendable {
     }
 }
 
-/// The last answer, its ETag, and when this device last fetched it, a 304 included.
+/// The last answer, its ETag, and when and for which app version this device last fetched it, a
+/// 304 included.
 nonisolated struct AppHomeCopy: Codable, Equatable, Sendable {
     var answer: AppHomeAnswer
     var etag: String?
     var fetchedAt: Date
+    var appVersion: String?
 }
 
 @MainActor
 enum AppHomeFetch {
     private static var running: Task<Void, Never>?
+    private static var version: String { AppVersion.bundleShortVersion ?? "0" }
 
-    /// Fetches once a Taipei day, at launch or on a return to the app.
+    /// Fetches once a Taipei day and after an update, at launch or on a return to the app.
     static func refreshIfStale(
         now: Date = AppClock.now(), client: BackendClient = BackendClient(session: .shared)
     ) async {
         if let running { return await running.value }
         let stored = Defaults[.appHome]
-        if let stored, TaipeiTime.dayKey(for: stored.fetchedAt) == TaipeiTime.dayKey(for: now) { return }
+        if let stored, stored.appVersion == version,
+           TaipeiTime.dayKey(for: stored.fetchedAt) == TaipeiTime.dayKey(for: now) { return }
         let task = Task { await fetch(over: stored, now: now, client: client) }
         running = task
         await task.value
@@ -66,18 +70,19 @@ enum AppHomeFetch {
         request.authenticated = false
         request.query = [
             URLQueryItem(name: "platform", value: PushDeviceClass.platform(for: PushDeviceClass.resolvedForBuild)),
-            URLQueryItem(name: "app_version", value: AppVersion.bundleShortVersion ?? "0"),
+            URLQueryItem(name: "app_version", value: version),
         ]
         do {
             guard let answer = try await client.revalidate(request, etag: stored?.etag) else {
                 if var stored {
                     stored.fetchedAt = now
+                    stored.appVersion = version
                     Defaults[.appHome] = stored
                 }
                 return
             }
             let decoded = try JSONDecoder().decode(AppHomeAnswer.self, from: answer.copy.body)
-            Defaults[.appHome] = AppHomeCopy(answer: decoded, etag: answer.copy.etag, fetchedAt: now)
+            Defaults[.appHome] = AppHomeCopy(answer: decoded, etag: answer.copy.etag, fetchedAt: now, appVersion: version)
         } catch {
             AppLogger.network.info("app-home fetch failed: \(error, privacy: .private)")
         }

@@ -21,7 +21,7 @@ final class SceneActivation {
             Task { await AppIconSwitch.follow(order: order) }
         }
         #endif
-        Task { await AppHomeFetch.refreshIfStale() }
+        refreshAppHome()
         app.updateNotifyCoordinator.checkInBackground()
     }
 
@@ -37,7 +37,7 @@ final class SceneActivation {
             return
         }
         SchoolRefresh.publicFeeds()
-        Task { await AppHomeFetch.refreshIfStale() }
+        refreshAppHome()
         returnTask = Task { [app] in
             #if os(iOS)
             await app.liveActivity.refresh()
@@ -62,6 +62,11 @@ final class SceneActivation {
         if app.cloudSyncCoordinator.state == .active {
             app.cloudSyncCoordinator.start()
         }
+    }
+
+    private func refreshAppHome() {
+        guard app.hasCompletedOnboarding, !app.authService.session.currentSignIn.isDemo else { return }
+        Task { await AppHomeFetch.refreshIfStale() }
     }
 
     func refresh(recheckSubmissions: Bool = false) {

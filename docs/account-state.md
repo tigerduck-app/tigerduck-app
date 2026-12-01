@@ -78,7 +78,6 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `appHome` | device |  |
 | defaults | `appIcon` | device |  |
 | defaults | `appLanguage` | device |  |
-| defaults | `appliedIconOrder` | device |  |
 | defaults | `assignmentLiveActivityLeadTime` | device |  |
 | defaults | `assignmentMarksSyncedOnce` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
 | defaults | `assignmentReminderOffsetsData` | device |  |

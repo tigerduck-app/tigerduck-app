@@ -3,8 +3,8 @@ import TigerDuckCore
 
 /// The greeting Home shows: a portal rule that matches now, drawn by weight and kept for the day
 /// while the same rules match, else the built-in one. The portal's preview draws the same way
-/// (tigerduck-backend `portal/web/src/pages/home/greeting.ts`), and `GreetingVectors.json` in the
-/// tests holds its answers.
+/// (https://github.com/tigerduck-app/tigerduck-backend/blob/dev/portal/web/src/pages/home/greeting.ts),
+/// and `GreetingVectors.json` in the tests holds its answers.
 nonisolated enum Greeting {
     enum Language: Equatable { case zh, en }
 
@@ -49,7 +49,7 @@ nonisolated enum Greeting {
         let total = found.reduce(0) { $0 + $1.weight }
         guard total > 0, let day = found.compactMap({ windowDay($0, at: moment) }).min() else { return nil }
         let ids = found.map(\.id).sorted().map(String.init).joined(separator: ",")
-        var roll = Int(fnv1a("\(device)|\(day)|\(ids)") % UInt32(total))
+        var roll = Int(TigerDuckTheme.fnv1a("\(device)|\(day)|\(ids)") % UInt32(total))
         for rule in found {
             roll -= rule.weight
             if roll < 0 { return rule }
@@ -59,7 +59,7 @@ nonisolated enum Greeting {
 
     static func matches(_ rule: GreetingRule, at moment: Moment) -> Bool {
         guard let day = windowDay(rule, at: moment) else { return false }
-        if !rule.weekdays.isEmpty, !rule.weekdays.contains(isoWeekday(of: day)) { return false }
+        if !rule.weekdays.isEmpty, !rule.weekdays.contains(date(of: day).map(ClassTimeline.weekday(of:)) ?? 0) { return false }
         if let from = rule.dateFrom, day < from { return false }
         if let to = rule.dateTo, day > to { return false }
         return true
@@ -68,16 +68,12 @@ nonisolated enum Greeting {
     /// The day the rule's window began, whose weekday and dates it is checked on; nil when the
     /// moment is outside the window.
     static func windowDay(_ rule: GreetingRule, at moment: Moment) -> String? {
-        let start = minutes(rule.start), end = minutes(rule.end), now = moment.minute
+        let start = ClassTimeline.minutes(of: rule.start) ?? 0, end = ClassTimeline.minutes(of: rule.end) ?? 0
+        let now = moment.minute
         if start == end { return moment.day }
         if start < end { return now >= start && now < end ? moment.day : nil }
         if now >= start { return moment.day }
         return now < end ? day(moment.day, plus: -1) : nil
-    }
-
-    private static func minutes(_ hhmm: String) -> Int {
-        let parts = hhmm.split(separator: ":").compactMap { Int($0) }
-        return parts.count == 2 ? parts[0] * 60 + parts[1] : 0
     }
 
     private static func date(of day: String) -> Date? {
@@ -91,20 +87,5 @@ nonisolated enum Greeting {
             return day
         }
         return TaipeiTime.dayKey(for: moved)
-    }
-
-    private static func isoWeekday(of day: String) -> Int {
-        guard let date = date(of: day) else { return 0 }
-        let weekday = TaipeiTime.calendar.component(.weekday, from: date)
-        return weekday == 1 ? 7 : weekday - 1
-    }
-
-    /// FNV-1a over UTF-16 units, as the portal's `hash` reads a string.
-    static func fnv1a(_ text: String) -> UInt32 {
-        var hash: UInt32 = 0x811C_9DC5
-        for scalar in text.unicodeScalars {
-            hash = (hash ^ UInt32(scalar.utf16.first ?? 0)) &* 0x0100_0193
-        }
-        return hash
     }
 }
