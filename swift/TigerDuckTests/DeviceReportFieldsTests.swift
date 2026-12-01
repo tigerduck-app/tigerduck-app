@@ -3,8 +3,6 @@ import Foundation
 import Testing
 @testable import TigerDuck
 
-/// What the device tells the backend about itself beside its switches: the build, the system's
-/// notification permission and the icons the app ships.
 @Suite("Device report fields")
 struct DeviceReportFieldsTests {
     private static func requests(baseURL: URL, permission: String?) -> PushDeviceRequests {
