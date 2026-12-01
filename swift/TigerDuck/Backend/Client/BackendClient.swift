@@ -312,7 +312,7 @@ nonisolated final class BackendClient: Sendable {
         config.timeoutIntervalForResource = resourceTimeout
         config.waitsForConnectivity = false
         config.httpAdditionalHeaders = [
-            "User-Agent": "TigerDuck-iOS/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")"
+            "User-Agent": "TigerDuck-iOS/\(AppVersion.bundleShortVersion ?? "dev")"
         ]
         return URLSession(configuration: config.refusingDemoRequests())
     }

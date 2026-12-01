@@ -10,8 +10,8 @@ struct SettingsAboutSection: View {
     private static let websiteURL = AppURLs.website
 
     private var appVersion: String {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        let version = AppVersion.bundleShortVersion ?? "1.0.0"
+        let build = AppVersion.bundleBuild ?? "1"
         return "\(version) (Build \(build))"
     }
 

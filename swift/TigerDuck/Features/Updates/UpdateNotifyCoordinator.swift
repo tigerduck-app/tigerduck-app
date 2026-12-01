@@ -235,7 +235,7 @@ final class UpdateNotifyCoordinator {
     }
 
     nonisolated static var bundleVersionString: String {
-        if let raw = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
+        if let raw = AppVersion.bundleShortVersion {
             return raw
         }
         assertionFailure("CFBundleShortVersionString missing from Bundle.main — What's New gate will use the 0.0.0 fallback.")
