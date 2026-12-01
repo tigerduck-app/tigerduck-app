@@ -51,6 +51,12 @@ enum SyncApplyReport {
         return afterRead && !(error is URLError) ? "apply" : nil
     }
 
+    /// `code` nil reports the answer applied, else the reason it was not.
+    nonisolated static func post(failure code: String?, via client: PushAPIClient, for signIn: SignIn) async throws {
+        let body = PushAPI.SyncAppliedReport(result: code == nil ? "applied" : "failed", code: code)
+        _ = try await client.backend.send(BackendRequest("POST", "sync", "applied").json(body).sent(for: signIn))
+    }
+
     nonisolated static func repeats(_ last: Sent?, code: String?, at now: Date) -> Bool {
         guard let last, last.code == code else { return false }
         return now.timeIntervalSince(last.at) < repeatAfter
@@ -62,7 +68,7 @@ enum SyncApplyReport {
         lastSent.set(Sent(code: code, at: now), for: signIn)
         let endBackgroundTask = await AppBackgroundTask.begin(named: "Sync apply report")
         do {
-            try await client.reportSyncApplied(failure: code, for: signIn)
+            try await post(failure: code, via: client, for: signIn)
         } catch {
             AppLogger.sync.info("[sync] apply report not sent: \(error, privacy: .private)")
         }

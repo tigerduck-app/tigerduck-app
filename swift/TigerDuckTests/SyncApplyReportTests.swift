@@ -26,7 +26,7 @@ struct SyncApplyReportTests {
         let url = baseURL.appendingPathComponent("sync/applied")
         SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: url)
 
-        try await Self.client(baseURL: baseURL).reportSyncApplied(failure: nil, for: testSignIn)
+        try await SyncApplyReport.post(failure: nil, via: Self.client(baseURL: baseURL), for: testSignIn)
 
         let sent = try Self.sentBody(to: url)
         #expect(sent["result"] as? String == "applied")
@@ -39,7 +39,7 @@ struct SyncApplyReportTests {
         let url = baseURL.appendingPathComponent("sync/applied")
         SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: url)
 
-        try await Self.client(baseURL: baseURL).reportSyncApplied(failure: "decode", for: testSignIn)
+        try await SyncApplyReport.post(failure: "decode", via: Self.client(baseURL: baseURL), for: testSignIn)
 
         let sent = try Self.sentBody(to: url)
         #expect(sent["result"] as? String == "failed")
