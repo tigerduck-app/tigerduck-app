@@ -10,6 +10,6 @@ struct HomeGreetingText: View {
     var body: some View {
         let now = AppClock.now()
         let language = Greeting.language(ofTag: LanguageManager.renderedTag(appLanguage: appLanguage))
-        Text(Greeting.text(at: now, home: home, device: app?.deviceUUID ?? "", language: language) ?? now.greetingText())
+        Text(Greeting.text(at: now, home: home, device: app?.backend.identity.uuid ?? "", language: language) ?? now.greetingText())
     }
 }

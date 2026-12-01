@@ -20,8 +20,6 @@ final class AppEnvironment {
 
     var authTokenManager: AuthTokenManager { backend.authTokenManager }
     var pushCoordinator: PushCoordinator { backend.pushCoordinator }
-    /// The device's id at the backend (`client_device_id`), which seeds Home's greeting draw.
-    var deviceUUID: String { backend.identity.uuid }
     var cloudSyncCoordinator: CloudSyncCoordinator { backend.cloudSyncCoordinator }
     var cloudSyncPreference: CloudSyncPreference { backend.cloudSyncPreference }
     var firstPullGate: FirstPullGate { backend.firstPullGate }
