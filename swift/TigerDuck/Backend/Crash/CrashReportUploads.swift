@@ -5,8 +5,9 @@ import os
 
 /// Sends MetricKit's crash reports to `POST /v4/crashes` with the session, or to
 /// `/v4/crashes/anonymous` with the device's secret while signed out. Reports wait in Defaults until
-/// the backend takes or refuses them. They go with the sign-in of the launch, since MetricKit hands
-/// a crash over at the next launch; after an account switch they wait for the launch after it.
+/// the backend takes or refuses them, and none is sent before onboarding is done. They go with the
+/// sign-in of the launch, since MetricKit hands a crash over at the next launch; after an account
+/// switch they wait for the launch after it.
 @MainActor
 enum CrashReportUploads {
     /// One upload's worth; past it the oldest are dropped.
@@ -17,6 +18,7 @@ enum CrashReportUploads {
         let tokens: AuthTokenManager
         let identity: PushIdentity
         let signIn: SignIn
+        let isOnboarded: @MainActor () -> Bool
     }
 
     private struct Upload: Encodable {
@@ -33,9 +35,12 @@ enum CrashReportUploads {
     private static var subscriber: CrashSubscriber?
     private static var isSending = false
 
-    static func start(api: PushAPIClient, tokens: AuthTokenManager, identity: PushIdentity, signIn: SignIn) {
+    static func start(
+        api: PushAPIClient, tokens: AuthTokenManager, identity: PushIdentity, signIn: SignIn,
+        isOnboarded: @escaping @MainActor () -> Bool
+    ) {
         guard subscriber == nil else { return }
-        uploader = Uploader(api: api, tokens: tokens, identity: identity, signIn: signIn)
+        uploader = Uploader(api: api, tokens: tokens, identity: identity, signIn: signIn, isOnboarded: isOnboarded)
         let subscriber = CrashSubscriber(platform: PushDeviceClass.platform(for: PushDeviceClass.resolvedForBuild)) { reports in
             Task { @MainActor in await receive(reports) }
         }
@@ -68,8 +73,8 @@ enum CrashReportUploads {
     }
 
     /// Reports that arrive during an upload go in the next one.
-    private static func send() async {
-        guard let uploader, !isSending else { return }
+    static func send() async {
+        guard let uploader, uploader.isOnboarded(), !isSending else { return }
         isSending = true
         defer { isSending = false }
         var tried: Set<String> = []

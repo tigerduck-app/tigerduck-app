@@ -75,9 +75,8 @@ final class AppEnvironment {
         backend = AppBackend(authTokenManager: atm, pushCoordinator: pushCoordinator, cloudSync: cloudSync,
                              account: authService.session)
         sync = AppSyncParts(app: self)
-        CrashReportUploads.start(
-            api: pushCoordinator.apiClient, tokens: atm, identity: identity, signIn: authService.session.currentSignIn
-        )
+        CrashReportUploads.start(api: pushCoordinator.apiClient, tokens: atm, identity: identity,
+                                 signIn: authService.session.currentSignIn) { [weak self] in self?.hasCompletedOnboarding ?? false }
 
         #if os(iOS)
         if purge.isFreshInstall {
@@ -179,6 +178,7 @@ final class AppEnvironment {
         pushCoordinator.enable()
         activation.refresh()
         Task { await TLSPinDocumentFetcher.shared.fetchIfDue() }
+        Task { await CrashReportUploads.send() }
     }
 
     private func attemptBackendRelogin(replacing refused: String?, for signIn: SignIn) async -> Bool {
