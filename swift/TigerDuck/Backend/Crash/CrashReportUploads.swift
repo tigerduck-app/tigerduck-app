@@ -104,7 +104,6 @@ enum CrashReportUploads {
         }
     }
 
-    /// After a switch to another backend, nothing kept for the old one goes to the new one.
     static func forgetBackend() {
         Defaults[.pendingCrashReports] = []
         LaunchAccounts.forget()
