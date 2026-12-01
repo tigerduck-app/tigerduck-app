@@ -254,6 +254,7 @@ struct EndpointChangeSignOut {
     /// Does not wait for the sign-out's backend calls: each goes to the backend its session was
     /// issued by, whatever endpoint is stored meanwhile.
     func run() async {
+        CrashReportUploads.forgetBackend()
         if await endsSchoolAccount() { SignOutPlan.school(app).run() }
         if app.library.isLoggedIn { app.library.logout() }
         #if os(iOS)
