@@ -16,9 +16,23 @@ nonisolated enum NotificationPermissionReport {
         }
     }
 
+    @MainActor private static var queue: Task<Void, Never>?
+
     /// Sends the permission when it differs from the one the last register or report carried. Before
-    /// a register has carried one, the next register sends it.
+    /// a register has carried one, the next register sends it. Reports run one at a time, each
+    /// reading both values when its turn comes.
+    @MainActor
     static func sendIfChanged(by requests: PushDeviceRequests, for signIn: SignIn) async {
+        let previous = queue
+        let report = Task {
+            await previous?.value
+            await send(by: requests, for: signIn)
+        }
+        queue = report
+        await report.value
+    }
+
+    private static func send(by requests: PushDeviceRequests, for signIn: SignIn) async {
         guard let reported = Defaults[.notificationPermissionReported],
               let permission = await requests.notificationPermission(), permission != reported,
               await requests.apiClient.hasAuthSession() else { return }
