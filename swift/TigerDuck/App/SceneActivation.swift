@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 
 @MainActor
@@ -16,7 +17,11 @@ final class SceneActivation {
         #if os(iOS)
         Task { await LibraryService.signInIfCredentialed() }
         ArchiveCache.shared.sweep()
+        if let order = Defaults[.appHome]?.answer.iconOrder {
+            Task { await AppIconSwitch.follow(order: order) }
+        }
         #endif
+        Task { await AppHomeFetch.refreshIfStale() }
         app.updateNotifyCoordinator.checkInBackground()
     }
 
@@ -32,6 +37,7 @@ final class SceneActivation {
             return
         }
         SchoolRefresh.publicFeeds()
+        Task { await AppHomeFetch.refreshIfStale() }
         returnTask = Task { [app] in
             #if os(iOS)
             await app.liveActivity.refresh()

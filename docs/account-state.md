@@ -75,8 +75,10 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `alwaysShowAllPeriods` | device |  |
 | defaults | `appAppearance` | device |  |
 | defaults | `appHasBeenInstalled` | device |  |
+| defaults | `appHome` | device |  |
 | defaults | `appIcon` | device |  |
 | defaults | `appLanguage` | device |  |
+| defaults | `appliedIconOrder` | device |  |
 | defaults | `assignmentLiveActivityLeadTime` | device |  |
 | defaults | `assignmentMarksSyncedOnce` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
 | defaults | `assignmentReminderOffsetsData` | device |  |
@@ -100,6 +102,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `courseChangesCache` | device |  |
 | defaults | `courseChangesETag` | device |  |
 | defaults | `courseRowIdsSeen` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
+| defaults | `defaultAppIcon` | device |  |
 | defaults | `demoSignedIn` | school | `swift/TigerDuck/Account/Demo/DemoAccount.swift` `forgetAccount` and `swift/TigerDuck/Account/Demo/DemoAccount.swift` `leave` |
 | defaults | `emptyClassroomBuilding` | school | `swift/TigerDuck/Account/SchoolAccountKeys.swift` `forgetAccount` |
 | defaults | `flipToLibraryEnabled` | device |  |

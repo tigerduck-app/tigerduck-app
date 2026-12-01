@@ -1,0 +1,85 @@
+import Defaults
+import Foundation
+import TigerDuckCore
+import os
+
+/// The Home settings the portal sets for this app and version (`GET /v4/app-home`): the greeting
+/// rules and the order the Default icon follows.
+nonisolated struct AppHomeAnswer: Codable, Equatable, Sendable {
+    let greetings: [GreetingRule]
+    let iconOrder: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case greetings
+        case iconOrder = "icon_order"
+    }
+}
+
+/// `start` and `end` are Taipei `HH:MM`; an end before the start runs past midnight and an equal
+/// one is all day. `weekdays` are ISO 1 to 7, empty for every day; the dates are inclusive.
+nonisolated struct GreetingRule: Codable, Equatable, Sendable {
+    let id: Int
+    let start: String
+    let end: String
+    let weekdays: [Int]
+    let dateFrom: String?
+    let dateTo: String?
+    let weight: Int
+    let textZh: String
+    let textEn: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, start, end, weekdays, weight
+        case dateFrom = "date_from"
+        case dateTo = "date_to"
+        case textZh = "text_zh"
+        case textEn = "text_en"
+    }
+}
+
+/// The last answer, its ETag, and when this device last fetched it, a 304 included.
+nonisolated struct AppHomeCopy: Codable, Equatable, Sendable {
+    var answer: AppHomeAnswer
+    var etag: String?
+    var fetchedAt: Date
+}
+
+@MainActor
+enum AppHomeFetch {
+    private static var running: Task<Void, Never>?
+
+    /// Fetches once a Taipei day, at launch or on a return to the app.
+    static func refreshIfStale(
+        now: Date = AppClock.now(), client: BackendClient = BackendClient(session: .shared)
+    ) async {
+        if let running { return await running.value }
+        let stored = Defaults[.appHome]
+        if let stored, TaipeiTime.dayKey(for: stored.fetchedAt) == TaipeiTime.dayKey(for: now) { return }
+        let task = Task { await fetch(over: stored, now: now, client: client) }
+        running = task
+        await task.value
+        running = nil
+    }
+
+    private static func fetch(over stored: AppHomeCopy?, now: Date, client: BackendClient) async {
+        var request = BackendRequest("GET", "app-home")
+        request.authenticated = false
+        request.query = [
+            URLQueryItem(name: "platform", value: PushDeviceClass.platform(for: PushDeviceClass.resolvedForBuild)),
+            URLQueryItem(name: "app_version", value: AppVersion.bundleShortVersion ?? "0"),
+        ]
+        do {
+            guard let answer = try await client.revalidate(request, etag: stored?.etag) else {
+                if var stored {
+                    stored.fetchedAt = now
+                    Defaults[.appHome] = stored
+                }
+                return
+            }
+            let decoded = try JSONDecoder().decode(AppHomeAnswer.self, from: answer.copy.body)
+            Defaults[.appHome] = AppHomeCopy(answer: decoded, etag: answer.copy.etag, fetchedAt: now)
+        } catch {
+            AppLogger.network.info("app-home fetch failed: \(error, privacy: .private)")
+        }
+    }
+}

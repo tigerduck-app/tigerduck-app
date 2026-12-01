@@ -11,6 +11,7 @@ extension AppAppearance: Defaults.Serializable, Defaults.PreferRawRepresentable 
 extension AppIcon: Defaults.Serializable, Defaults.PreferRawRepresentable {}
 extension AccentGradient: Defaults.Serializable {}
 extension EditTime: Defaults.Serializable {}
+extension AppHomeCopy: Defaults.Serializable {}
 
 nonisolated extension Defaults.Keys {
     static let hasCompletedOnboarding = Key<Bool>(
@@ -101,6 +102,10 @@ nonisolated extension Defaults.Keys {
     static let appAppearance = Key<AppAppearance>("appAppearance", default: .system)
     /// Per device and never synced: `nil` follows the build's primary icon.
     static let appIcon = Key<AppIcon?>("appIcon")
+    /// The icon the Default choice shows, from the portal's order last applied (`appliedIconOrder`).
+    static let defaultAppIcon = Key<AppIcon?>("defaultAppIcon")
+    static let appliedIconOrder = Key<[String]?>("appliedIconOrder")
+    static let appHome = Key<AppHomeCopy?>("appHome")
     static let assignmentReminderOffsetsData = Key<Data?>(
         AppConstants.UserDefaultsKeys.assignmentReminderOffsets
     )
