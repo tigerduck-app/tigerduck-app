@@ -46,6 +46,8 @@ fails without the change:
 - a write that failed: it is sent again without waiting for the server's revision to move
 - a per-period course change: a meeting whose changes cover only some of its periods, beside a
   cancellation of some of them
+- another route that writes the same row, such as a form's save beside an approval or a batch:
+  it takes the same guard
 
 After every `await` that precedes a write, check `signIn.isCurrent` again before writing
 (`docs/decisions/0029-account-bound-writes.md`). A late result for an old sign-in writes nothing.
@@ -57,6 +59,8 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
   server rows. Test decoding a store the previous release wrote, and Keychain reads with the
   phone locked. One-time upgrade code goes in `swift/TigerDuck/Migrations/`.
 - `rg` the old function, key, comparison or literal, and change every call site.
+- A migration's statements run again after a rollback that kept the schema (`IF NOT EXISTS`,
+  `OR REPLACE`, backfills that skip rows already done), and its `MIGRATE.md` rollback keeps it.
 
 ## 5. Platforms and CI
 
@@ -115,6 +119,9 @@ a parser of outside input:
   new control.
 - Portal web UI: render the changed component in headless Chromium at 1280 and 375 px with the
   most badges and the longest text a cell can hold, and measure that nothing is clipped.
+- A page that replaces another keeps what the old one did, or the pull request says why not:
+  its polling, its buttons and the routes they call, how it picks its term or filter.
+- A link into a page behind a feature flag is behind the same flag.
 
 ## Done when
 
