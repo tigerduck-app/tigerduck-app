@@ -489,6 +489,7 @@ PR #237 刻意沒做三件事：revision 變動時的 delta sync、revision poll
 
 - **現況**：上課提醒是後端推播，只送 iPhone 和 iPad（`backend:server/push/course_reminders.py:194`），預設開啟、上課前 10 分鐘（:160、`backend:server/config.py:202-204`）。App 對通知設定文件的 `courses` 區段只做原樣轉傳（`swift/TigerDuck/Backend/Sync/NotificationSettingsDocument.swift:39-49`），沒有任何設定畫面；iOS 也沒有依類型關閉通知的系統開關，想關掉只能關掉全部通知。Android 的上課提醒跟著課前 Live Update 的開關，以及 5 分鐘到 4 小時的提前時間。
 - **建議**：通知設定加入「上課提醒」開關與提前時間，寫進 `courses.enabled` 與 `courses.reminder_offsets_minutes`；後端已經會讀這兩個欄位，不必改。
+- **後續**：2026-12-02 起上課提醒整個移除，只留即時動態（`openspec/changes/remove-class-reminders/`）。
 - **評估**：效益高；成本 S（含要審的文案）；風險低；配合：不需要；信心高。
 
 ### 8.3 feat(Push): open the assignment when a reminder is tapped（#307）

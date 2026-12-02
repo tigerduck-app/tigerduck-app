@@ -32,10 +32,10 @@ It was created to solve common pain points: scattered resources, delayed notific
 ### 📋 **Class Table**
 - Synced from the course selection system for the latest term, with custom names, colors, hand-added courses and a TAT grid style
 - Share, import and switch class tables by QR code, or export one as an image
-- Class reminders, plus the Dynamic Island and Live Activities showing where your next class is
+- The Dynamic Island and Live Activities showing where your next class is
 
 ### 🗓️ **Calendar & Bulletins**
-- School events, holidays and Moodle deadlines in one calendar, with no class reminders on holidays
+- School events, holidays and Moodle deadlines in one calendar
 - Bulletins classified, cleaned up and de-duplicated by an LLM on the server, with category subscriptions, an unread filter and push for what matters
 
 ### 📊 **GPA & Rankings**

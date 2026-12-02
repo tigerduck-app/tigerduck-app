@@ -91,7 +91,6 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `bulletinsSyncedAt` | school | `swift/TigerDuck/Stores/Bulletins/BulletinFeed.swift` `forgetListSession` |
 | defaults | `categoriesSyncedOnce` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
 | defaults | `classPreparingLeadTime` | device |  |
-| defaults | `classReminderLeadMinutes` | device |  |
 | defaults | `classTableSelectedSemester` | school | `swift/TigerDuck/Account/SchoolAccountKeys.swift` `forgetAccount` |
 | defaults | `classroomMandarinDisplay` | device |  |
 | defaults | `cloudSyncEnabled` | school | `swift/TigerDuck/Backend/Sync/CloudSyncPreference.swift` `setEnabled` |
@@ -107,7 +106,6 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `emptyClassroomBuilding` | school | `swift/TigerDuck/Account/SchoolAccountKeys.swift` `forgetAccount` |
 | defaults | `flipToLibraryEnabled` | device |  |
 | defaults | `hasCompletedOnboarding` | device |  |
-| defaults | `hasPickedClassReminderLead` | device |  |
 | defaults | `holidayNotifyOverrides` | school | `swift/TigerDuck/School/Calendar/AcademicCalendarStore.swift` `forgetHolidayOverrides` |
 | defaults | `holidayOverrideEditClocks` | school | `swift/TigerDuck/School/Calendar/AcademicCalendarStore.swift` `forgetHolidayOverrides` |
 | defaults | `holidayOverrideEditFloors` | school | `swift/TigerDuck/School/Calendar/AcademicCalendarStore.swift` `forgetHolidayOverrides` |
@@ -117,7 +115,6 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `ignoredClubActivities` | school | `swift/TigerDuck/Stores/Clubs/ClubActivities.swift` `forgetAccount` |
 | defaults | `invertSliderDirection` | device |  |
 | defaults | `isAssignmentReminderEnabled` | device |  |
-| defaults | `isClassReminderEnabled` | device |  |
 | defaults | `isLiveActivityEnabled` | device |  |
 | defaults | `lastPromptedUpdateAt` | device |  |
 | defaults | `lastPromptedUpdateVersion` | device |  |
