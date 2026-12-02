@@ -64,7 +64,7 @@ final class SceneActivation {
     private func refreshAppHome() {
         guard app.hasCompletedOnboarding, !app.authService.session.currentSignIn.isDemo else { return }
         Task {
-            await AppHomeFetch.refreshIfStale()
+            await AppHomeFetch.refresh()
             #if os(iOS)
             if let order = Defaults[.appHome]?.answer.iconOrder { await AppIconSwitch.follow(order: order) }
             #endif
