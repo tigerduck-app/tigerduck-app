@@ -47,7 +47,7 @@ struct CopyButton<Label: View>: View {
         guard pressed, let holdDelay else { return }
         actedOnHold = false
         hold = Task {
-            try? await Task.sleep(for: holdDelay)
+            do { try await AppClock.sleep(until: .now + holdDelay) } catch { return }
             guard !Task.isCancelled else { return }
             actedOnHold = true
             act()
