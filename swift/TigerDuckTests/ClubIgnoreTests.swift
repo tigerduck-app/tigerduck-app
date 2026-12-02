@@ -40,7 +40,7 @@ struct ClubIgnoreTests {
         }
     }
 
-    @Test("an ignored activity whose day has passed is dropped")
+    @Test("an ignored activity whose day has passed is dropped, and then from storage too")
     func pastDaysAreDropped() async throws {
         try await withExclusiveRealDefaults {
             let stores = try ClubMock.stores(dates: Self.week)
@@ -48,7 +48,11 @@ struct ClubIgnoreTests {
             let tomorrow = TaipeiTime.dayKey(for: AppClock.now().addingTimeInterval(86_400))
             Defaults[.ignoredClubActivities, for: testSignIn] = ["1": "2020-01-06", "2": tomorrow]
 
-            #expect(Self.reopened(stores).ignored == [2: tomorrow])
+            let reopened = Self.reopened(stores)
+            #expect(reopened.ignored == [2: tomorrow])
+
+            reopened.dropPassedIgnores(for: testSignIn)
+            #expect(Defaults[.ignoredClubActivities, for: testSignIn] == ["2": tomorrow])
         }
     }
 

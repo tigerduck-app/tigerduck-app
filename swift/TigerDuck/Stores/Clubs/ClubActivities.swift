@@ -63,7 +63,19 @@ final class ClubActivities {
         var next = Self.storedIgnored(from: AppClock.now())
         next[activity.id] = ignore ? activity.day : nil
         ignored = next
-        Defaults[.ignoredClubActivities, for: signIn] = Dictionary(uniqueKeysWithValues: next.map { (String($0), $1) })
+        Defaults[.ignoredClubActivities, for: signIn] = Self.storable(next)
+    }
+
+    /// Writes the ignores back without the ones whose day has passed, which reading already leaves out.
+    func dropPassedIgnores(for signIn: SignIn) {
+        let kept = Self.storedIgnored(from: AppClock.now())
+        if kept.count != Defaults[.ignoredClubActivities, for: signIn].count {
+            Defaults[.ignoredClubActivities, for: signIn] = Self.storable(kept)
+        }
+    }
+
+    private static func storable(_ ignored: [Int: String]) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: ignored.map { (String($0), $1) })
     }
 
     private static func storedIgnored(from now: Date) -> [Int: String] {
