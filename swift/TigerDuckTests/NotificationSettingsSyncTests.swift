@@ -350,7 +350,7 @@ struct NotificationSettingsSyncTests {
         let liveActivity = try #require(sent["live_activity"] as? [String: Any])
         #expect(liveActivity["show_in_class"] as? Bool == true)
         #expect(liveActivity["assignment_lead_seconds"] as? Int == 7200)
-        #expect((sent["courses"] as? [String: Any])?["enabled"] as? Bool == true)
+        #expect(sent["courses"] == nil)
     }
 
     @Test("a push that would change nothing in the document writes nothing, and counts as landed")
