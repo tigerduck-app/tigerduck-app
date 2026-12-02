@@ -69,7 +69,6 @@ struct CopyToastScreenTests {
         let course: CourseStore.Course
         var meeting: CourseTimeSlot?
         var detents: Set<PresentationDetent> = [.medium, .large]
-        /// The height of a black block where the course's Moodle section goes.
         var moodleHeight: CGFloat?
 
         var body: some View {
