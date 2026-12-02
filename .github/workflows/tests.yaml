@@ -627,9 +627,10 @@ jobs:
   # result pushes each screen on its way as the one before appears
   # (swift/TigerDuck/Features/Settings/Pages/SettingsDestination+View.swift), the app's own context
   # menu drives UIKit's menu interaction, which iOS 18 draws differently
-  # (swift/TigerDuck/UI/ContextMenu/ContextMenuHost.swift), and the phone leg runs iOS 27. This job stays on macos-26 to download the iOS 18.6 runtime, the last of iOS 18, and
-  # runs those tests there on a cold build: there is no cache to restore. macos-15 still ships
-  # iOS 18 runtimes, but its newest Xcode, 26.3, cannot build the app.
+  # (swift/TigerDuck/UI/ContextMenu/ContextMenuHost.swift), and the phone leg runs iOS 27. This job
+  # stays on macos-26 to download the iOS 18.6 runtime, the last of iOS 18, and runs those tests
+  # there on a cold build: there is no cache to restore. macos-15 still ships iOS 18 runtimes, but
+  # its newest Xcode, 26.3, cannot build the app.
   ios18:
     name: iOS 18
     if: github.event_name == 'pull_request'
@@ -648,7 +649,7 @@ jobs:
         run: |
           run=true
           files=$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)
-          if ! printf '%s\n' "$files" | grep -qE '^(swift/TigerDuck/UI/ViewHelpers/View\+NavigationBarSearch|swift/TigerDuck/Features/InformationSystem/InformationSystemView|swift/TigerDuck/Features/Bulletins/BulletinsView|swift/TigerDuckTests/SearchDrawerFirstOpenTests|swift/TigerDuckTests/NavigationBarSearchTests|swift/TigerDuck/Features/Calendar/Components/MonthCalendarView|swift/TigerDuck/Features/Calendar/CalendarViewModel|swift/TigerDuck/UI/SharedUI/Pager|swift/TigerDuckTests/CalendarMonthSwipeTests|swift/TigerDuck/Features/Settings/SettingsView|swift/TigerDuck/Features/Settings/Catalog/SettingsJump|swift/TigerDuck/Features/Settings/Pages/SettingsDestination\+View|swift/TigerDuckTests/SettingsSearchScreenTests|swift/TigerDuck/UI/ContextMenu/[A-Za-z]+|swift/TigerDuckTests/ContextMenuScreenTests|swift/TigerDuckTests/ClassTableClubMenuTests|swift/TigerDuckTests/ClassTableMenuScreenTests)\.swift$|^\.github/workflows/tests\.yaml$'; then
+          if ! printf '%s\n' "$files" | grep -qE '^(swift/TigerDuck/UI/ViewHelpers/View\+NavigationBarSearch|swift/TigerDuck/Features/InformationSystem/InformationSystemView|swift/TigerDuck/Features/Bulletins/BulletinsView|swift/TigerDuckTests/SearchDrawerFirstOpenTests|swift/TigerDuckTests/NavigationBarSearchTests|swift/TigerDuck/Features/Calendar/Components/MonthCalendarView|swift/TigerDuck/Features/Calendar/CalendarViewModel|swift/TigerDuck/UI/SharedUI/Pager|swift/TigerDuckTests/CalendarMonthSwipeTests|swift/TigerDuck/Features/Settings/SettingsView|swift/TigerDuck/Features/Settings/Catalog/SettingsJump|swift/TigerDuck/Features/Settings/Pages/SettingsDestination\+View|swift/TigerDuckTests/SettingsSearchScreenTests|swift/TigerDuck/UI/ContextMenu/[A-Za-z]+|swift/TigerDuck/Features/ClassTable/Components/(TimetableCourseMenu|TimetableSoloCell|TimetableClubBlock|ConflictLanesView|ConflictPairView)|swift/TigerDuckTests/ContextMenuScreenTests|swift/TigerDuckTests/ClassTableClubMenuTests|swift/TigerDuckTests/ClassTableMenuScreenTests)\.swift$|^\.github/workflows/tests\.yaml$'; then
             run=false
             echo "No change to the navigation bar search, the calendar grid, Settings search, the context menu or tests.yaml: skipping the build and tests."
           fi

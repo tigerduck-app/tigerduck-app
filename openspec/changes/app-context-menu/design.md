@@ -135,7 +135,15 @@ menus, and `docs/decisions/` gets an ADR with D1 and the evidence above.
 - [iOS 18 draws menus differently from 26 and 27] → CI's iOS 18 job runs the menu's on-screen
   tests; xs-mac has no iOS 18 runtime.
 - [A row acts on data captured at the press, which may be stale] → every handler already re-checks
-  its target (D3), as SwiftUI's rows did.
+  its target (D3), as SwiftUI's rows did; a class table course row also does nothing once the
+  table shows another term, since the editor acts on the term it shows.
+- [A SwiftUI view drawn over an anchor without a menu of its own does not block the anchor's
+  menu, because D2 sees only UIKit views] → over the class table's course blocks lie only club blocks,
+  whose own menus win, and the now-line, where the course's menu should open; a view that must
+  block a menu beneath adds `appContextMenu` with no rows.
+- [UIKit on iOS 27 keeps a page whose context menu was shown, SwiftUI's own menus included] →
+  the host drops its preview when the menu ends, so the page is freed on iOS 26.5; the leak test
+  expects that below iOS 27 and records the iOS 27 case as a known issue.
 
 ## Migration Plan
 
