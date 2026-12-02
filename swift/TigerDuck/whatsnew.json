@@ -975,7 +975,7 @@
         { "symbol": "hand.tap", "title": "課表選單", "body": "修正長按課程或社團的子選單。" },
         { "symbol": "eye.slash", "title": "社團活動", "body": "長按社團活動可忽略該次活動或取消訂閱。" },
         { "symbol": "mappin.and.ellipse", "title": "上課地點", "body": "點擊地點欄顯示完整內容。" },
-        { "symbol": "bell.slash", "title": "上課提醒", "body": "不再發送「即將上課」通知，上課前改由即時動態顯示。" }
+        { "symbol": "bell.slash", "title": "上課提醒", "body": "不再發送「即將上課」訊息通知。" }
       ]
     },
     "en": {
@@ -985,7 +985,7 @@
         { "symbol": "hand.tap", "title": "Class table menus", "body": "Fixes the long-press menu on classes and clubs." },
         { "symbol": "eye.slash", "title": "Club activities", "body": "Long-press a club activity to ignore it or unsubscribe." },
         { "symbol": "mappin.and.ellipse", "title": "Locations", "body": "Tap a location to see all of it." },
-        { "symbol": "bell.slash", "title": "Class reminders", "body": "No more class reminder notifications; the Live Activity shows your next class." }
+        { "symbol": "bell.slash", "title": "Class reminders", "body": "No more class reminder notifications." }
       ]
     }
   }
