@@ -9,7 +9,7 @@ read and written through `SettingsDocumentClient`) has three writers: this app, 
 app and the backend's defaults. The backend accepts any JSON object without validating it, and
 each writer learns new sections and fields at its own pace.
 
-This app owns the `assignments`, `live_activity` and `courses` sections, with the field mapping
+This app owns the `assignments` and `live_activity` sections, with the field mapping
 fixed in `NotificationSettingsSync.LocalPreferences`; any other section belongs to Android or a
 later build. Only the iOS build syncs the document: every synced field lives on
 `LiveActivityPreferencesStore`, which `LiveActivityRefresher` creates only under `#if os(iOS)`.
@@ -39,7 +39,7 @@ later build. Only the iOS build syncs the document: every synced field lives on
   field mirrors into it, so it can only come from a client older than that field. Both arrays
   are written descending, so the document is deterministic (`Set` order is not stable).
 - `courses` held the class reminder settings, which the backend no longer reads since class
-  reminders were removed (`openspec/changes/remove-class-reminders/`). The app neither reads nor
+  reminders were removed (tigerduck-app/tigerduck-backend#335). The app neither reads nor
   writes it; the merge keeps it, as it keeps any section an older client wrote.
 - A push sends only what this device changed. `notificationSettingsSyncedPreferences` keeps the
   settings as the device last synced them: the fields a write that landed sent, or that a push

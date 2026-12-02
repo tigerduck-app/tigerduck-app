@@ -371,6 +371,18 @@ struct NotificationSettingsSyncTests {
         #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
     }
 
+    @Test("a synced copy stored by a build that still had class reminders decodes, its extra fields ignored")
+    func copyFromAnOlderBuildDecodes() throws {
+        let copy = Self.local()
+        var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(copy)) as? [String: Any])
+        object["isClassReminderEnabled"] = false
+        object["classReminderLeadMinutes"] = 30
+        object["hasPickedClassReminderLead"] = true
+
+        let data = try JSONSerialization.data(withJSONObject: object)
+        #expect(try JSONDecoder().decode(NotificationSettingsSync.LocalPreferences.self, from: data) == copy)
+    }
+
     @Test("taking the fields a push sent copies each of them, and only them, from the values sent")
     func takingCopiesOnlyTheSentFields() throws {
         let copy = Self.local()
