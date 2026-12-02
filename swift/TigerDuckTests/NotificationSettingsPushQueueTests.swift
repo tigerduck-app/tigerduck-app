@@ -437,7 +437,7 @@ struct NotificationSettingsPushQueueTests {
             #expect(liveActivity["assignment_lead_seconds"] as? Int == 600)
             #expect(liveActivity["show_in_class"] as? Bool == false)
             #expect(liveActivity["class_preparing_lead_seconds"] as? Int == 900)
-            #expect(log.outcomes == [.deferredToPendingPush, .settled(adopted: [.assignments, .liveActivity, .courses], seeded: [])])
+            #expect(log.outcomes == [.deferredToPendingPush, .settled(adopted: [.assignments, .liveActivity], seeded: [])])
             #expect(store.assignmentLiveActivityLeadTime == 600)
             #expect(store.showInClassScenario == false)
             #expect(store.classPreparingLeadTime == 900)
@@ -462,7 +462,7 @@ struct NotificationSettingsPushQueueTests {
             await NotificationSettingsPushQueue.tail?.value
 
             #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
-            #expect(log.outcomes == [.settled(adopted: [.assignments, .liveActivity, .courses], seeded: [])])
+            #expect(log.outcomes == [.settled(adopted: [.assignments, .liveActivity], seeded: [])])
             #expect(store.showInClassScenario == false)
             #expect(store.classPreparingLeadTime == 900)
         }

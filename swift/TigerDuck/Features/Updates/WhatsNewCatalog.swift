@@ -6,7 +6,7 @@ enum WhatsNewCatalog {
         return [
             "2.3.0": [.schoolMail, .mailInBottomBar],
             "2.4.0": [
-                .classTableSharing, .moodleInCourseDetail, .classReminderSettings,
+                .classTableSharing, .moodleInCourseDetail,
                 .ignoreCourseAssignments, .watchComplication,
             ],
         ]

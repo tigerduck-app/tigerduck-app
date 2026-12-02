@@ -14,7 +14,6 @@ struct NotificationSettingsDocumentTests {
         let doc = try JSONDecoder().decode(NotificationSettingsDocument.self, from: json)
         #expect(doc.assignments?.enabled == true)
         #expect(doc.assignments?.reminderOffsetsHours == [24, 2])
-        #expect(doc.courses?.reminderOffsetsMinutes == [10])
     }
 
     @Test("a document written before live_activity existed still decodes")
@@ -50,26 +49,12 @@ struct NotificationSettingsDocumentTests {
         #expect(partial.assignments?.enabled == true)
         #expect(partial.assignments?.reminderOffsetsHours == nil)
         #expect(partial.assignments?.reminderOffsetsMinutes == nil)
-        #expect(partial.courses == nil)
-    }
-
-    @Test("courses decodes field by field: a bad field reads as absent, a bad element is dropped")
-    func coursesDecodesFieldByField() throws {
-        let json = Data(#"{"courses":{"enabled":"no","reminder_offsets_minutes":[10,"15",30.5]}}"#.utf8)
-        let doc = try JSONDecoder().decode(NotificationSettingsDocument.self, from: json)
-        #expect(doc.courses?.enabled == nil)
-        #expect(doc.courses?.reminderOffsetsMinutes == [10])
-
-        let notAList = Data(#"{"courses":{"enabled":false,"reminder_offsets_minutes":"10"}}"#.utf8)
-        let decoded = try JSONDecoder().decode(NotificationSettingsDocument.self, from: notAList)
-        #expect(decoded.courses == .init(enabled: false, reminderOffsetsMinutes: nil))
     }
 
     @Test("round-trips through encode without losing or inventing keys")
     func roundTrips() throws {
         let doc = NotificationSettingsDocument(
             assignments: .init(enabled: true, reminderOffsetsHours: [48, 24, 2], reminderOffsetsMinutes: [2880, 1440, 120]),
-            courses: .init(enabled: true, reminderOffsetsMinutes: [10]),
             liveActivity: .init(
                 showClassPreparing: true, showInClass: false, showAssignment: true,
                 classPreparingLeadSeconds: 3600, assignmentLeadSeconds: 28800
@@ -82,7 +67,7 @@ struct NotificationSettingsDocumentTests {
         let object = try #require(
             try JSONSerialization.jsonObject(with: data) as? [String: Any]
         )
-        #expect(Set(object.keys) == ["assignments", "courses", "live_activity"])
+        #expect(Set(object.keys) == ["assignments", "live_activity"])
 
         let assignments = try #require(object["assignments"] as? [String: Any])
         #expect(Set(assignments.keys) == ["enabled", "reminder_offsets_hours", "reminder_offsets_minutes"])
@@ -102,6 +87,5 @@ struct NotificationSettingsDocumentTests {
         #expect(doc.assignments?.reminderOffsetsMinutes == [1440, 30])
         #expect(doc.liveActivity?.showInClass == false)
         #expect(doc.liveActivity?.assignmentLeadSeconds == 3600)
-        #expect(doc.courses?.reminderOffsetsMinutes == [10])
     }
 }

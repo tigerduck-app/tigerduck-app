@@ -24,7 +24,7 @@ nonisolated enum NotificationSettingsReconcile {
         source: DocumentSource = .read,
         recordSynced: (LocalPreferences, Set<OwnedSection>) -> Void = { _, _ in }
     ) async throws -> ReconcileOutcome {
-        var synced: Set<OwnedSection> = [.courses]
+        var synced: Set<OwnedSection> = []
         if syncAssignmentRemindersEnabled { synced.insert(.assignments) }
         if syncLiveActivityEnabled { synced.insert(.liveActivity) }
         guard cloudSyncEnabled else { return .skipped }
@@ -66,8 +66,7 @@ nonisolated enum NotificationSettingsReconcile {
             let updates = try expected.documentUpdates(
                 existing: existing,
                 includeAssignments: missing.contains(.assignments),
-                includeLiveActivity: missing.contains(.liveActivity),
-                includeCourses: missing.contains(.courses)
+                includeLiveActivity: missing.contains(.liveActivity)
             )
             let body = try JSONSerialization.data(
                 withJSONObject: SettingsDocument.merging(updates, into: existing),
@@ -97,9 +96,6 @@ nonisolated enum NotificationSettingsReconcile {
         if sections.contains(.liveActivity) {
             document.liveActivity = decodedSection(object[OwnedSection.liveActivity.rawValue])
         }
-        if sections.contains(.courses) {
-            document.courses = decodedSection(object[OwnedSection.courses.rawValue])
-        }
         return document
     }
 
@@ -127,17 +123,6 @@ nonisolated enum NotificationSettingsReconcile {
         return fromDocument.union(localSubHour)
     }
 
-    static func resolveClassReminderLead(
-        documentMinutes: [Int]?,
-        currentMinutes: Int,
-        currentPicked: Bool
-    ) -> (minutes: Int, picked: Bool) {
-        guard let documentMinutes else { return (currentMinutes, currentPicked) }
-        let choices = LiveActivityPreferencesStore.classReminderLeadChoices.map { Int($0.timeInterval / 60) }
-        let smallest = documentMinutes.min().flatMap { choices.contains($0) ? $0 : nil }
-        return (smallest ?? currentMinutes, false)
-    }
-
     static func offset(forMinutes minutes: Int) -> AssignmentReminderOffset? {
         AssignmentReminderOffset.allCases.first { Int($0.timeInterval / 60) == minutes }
     }
@@ -148,11 +133,6 @@ nonisolated enum NotificationSettingsReconcile {
         let liveActivity = document.liveActivity
         let classLeadSeconds = liveActivity?.classPreparingLeadSeconds
         let assignmentLeadSeconds = liveActivity?.assignmentLeadSeconds
-        let classReminderLead = resolveClassReminderLead(
-            documentMinutes: document.courses?.reminderOffsetsMinutes,
-            currentMinutes: store.classReminderLeadMinutes,
-            currentPicked: store.hasPickedClassReminderLead
-        )
         store.applyFromNotificationSettingsDocument(
             isAssignmentReminderEnabled: assignments?.enabled ?? store.isAssignmentReminderEnabled,
             assignmentReminderOffsets: resolveOffsets(
@@ -166,10 +146,7 @@ nonisolated enum NotificationSettingsReconcile {
             classPreparingLeadTime: classLeadSeconds.map { TimeInterval($0) }
                 ?? store.classPreparingLeadTime,
             assignmentLiveActivityLeadTime: assignmentLeadSeconds.map { TimeInterval($0) }
-                ?? store.assignmentLiveActivityLeadTime,
-            isClassReminderEnabled: document.courses?.enabled ?? store.isClassReminderEnabled,
-            classReminderLeadMinutes: classReminderLead.minutes,
-            hasPickedClassReminderLead: classReminderLead.picked
+                ?? store.assignmentLiveActivityLeadTime
         )
     }
 }

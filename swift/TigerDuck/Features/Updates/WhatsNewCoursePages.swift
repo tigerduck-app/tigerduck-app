@@ -12,16 +12,6 @@ extension WhatsNewPage {
         )
     )
 
-    static let classReminderSettings = WhatsNewPage.feature(
-        id: "class-reminder-settings",
-        visual: .custom { WhatsNewClassReminderDemo() },
-        title: WhatsNewText(en: "Class reminder settings", zhHant: "上課提醒設定"),
-        body: WhatsNewText(
-            en: "Turn class reminders off or choose how early they come.",
-            zhHant: "可關閉上課提醒，或調整提前通知的時間。"
-        )
-    )
-
     static let watchComplication = WhatsNewPage.feature(
         id: "watch-complication",
         visual: .custom { WhatsNewWatchComplicationDemo() },
@@ -98,98 +88,6 @@ struct WhatsNewMoodleSectionsDemo: View {
             en: "A course's details with Announcements, Materials, Forums, Members and Grades.",
             zhHant: "課程詳情裡的公告、教材、討論區、成員與成績。"
         ).resolved(for: language))
-    }
-}
-
-struct WhatsNewClassReminderDemo: View {
-    @Environment(\.whatsNewLanguage) private var language
-    @Environment(\.whatsNewPageIsCurrent) private var isCurrent
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var lead = 10
-    @State private var showsBanner = false
-
-    private static let leads = [5, 10, 15, 30, 60]
-    private static let sequence = [10, 15, 30, 5]
-
-    var body: some View {
-        VStack(spacing: TigerDuckTheme.Spacing.lg) {
-            banner
-                .opacity(showsBanner ? 1 : 0)
-                .offset(y: showsBanner || reduceMotion ? 0 : -24)
-                .padding(.horizontal, TigerDuckTheme.Spacing.xl)
-            picker
-        }
-        .task(id: isCurrent) {
-            guard isCurrent else { return }
-            showsBanner = false
-            var step = 0
-            while !Task.isCancelled {
-                withAnimation(.snappy(duration: 0.25)) { lead = Self.sequence[step % Self.sequence.count] }
-                try? await AppClock.sleep(until: ContinuousClock.now + .milliseconds(350))
-                guard !Task.isCancelled else { return }
-                withAnimation(.snappy(duration: 0.35)) { showsBanner = true }
-                try? await AppClock.sleep(until: ContinuousClock.now + .seconds(1.8))
-                guard !Task.isCancelled else { return }
-                withAnimation(.easeIn(duration: 0.2)) { showsBanner = false }
-                try? await AppClock.sleep(until: ContinuousClock.now + .milliseconds(300))
-                step += 1
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(WhatsNewText(
-            en: "A class reminder that comes 5, 10, 15 or 30 minutes or an hour before class.",
-            zhHant: "上課前 5、10、15、30 分鐘或 1 小時的上課提醒。"
-        ).resolved(for: language))
-    }
-
-    private var banner: some View {
-        HStack(alignment: .top, spacing: TigerDuckTheme.Spacing.md) {
-            Image(systemName: "graduationcap.fill")
-                .font(.system(size: 18))
-                .foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .background(.tint, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(WhatsNewText(en: "Class reminder", zhHant: "上課提醒").resolved(for: language))
-                    .font(.subheadline.weight(.semibold))
-                Text(String(
-                    format: WhatsNewText(
-                        en: "Programming starts in %d min · TR-313",
-                        zhHant: "程式設計 %d 分鐘後開始 · TR-313"
-                    ).resolved(for: language),
-                    lead
-                ))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .contentTransition(.numericText())
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(TigerDuckTheme.Spacing.md)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private var picker: some View {
-        HStack(spacing: 6) {
-            ForEach(Self.leads, id: \.self) { minutes in
-                Text(minutes == 60
-                    ? WhatsNewText(en: "1 hr", zhHant: "1 小時").resolved(for: language)
-                    : String(format: WhatsNewText(en: "%d min", zhHant: "%d 分").resolved(for: language), minutes))
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .foregroundStyle(minutes == lead ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background {
-                    if minutes == lead {
-                        Capsule().fill(.tint)
-                    } else {
-                        Capsule().fill(Color(uiColor: .tertiarySystemFill))
-                    }
-                }
-            }
-        }
     }
 }
 

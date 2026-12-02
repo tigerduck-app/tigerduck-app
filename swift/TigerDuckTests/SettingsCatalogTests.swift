@@ -63,7 +63,7 @@ struct SettingsCatalogTests {
     @Test("a moved row is found under the screen that now holds it")
     func movedRowsReadTheirNewPlace() {
         let notifications = String(localized: "settings_section_notifications")
-        for row in [SettingsRow.notificationPermissions, .liveActivity, .assignmentReminders, .classReminders, .bulletinPush,
+        for row in [SettingsRow.notificationPermissions, .liveActivity, .assignmentReminders, .bulletinPush,
                     .mailNotifications, .moodleNotifications] {
             #expect(row.place == .section(.notifications))
             #expect(SettingsSearch.path(of: row) == [notifications, row.label], "\(row)")
@@ -293,7 +293,7 @@ struct SettingsCatalogTests {
     }
 
     static let screens = PageSettings.allCases.map(SettingsDestination.page) + [
-        .notificationPermissions, .liveActivity, .assignmentReminders, .classReminders, .mailNotifications, .tigerSync,
+        .notificationPermissions, .liveActivity, .assignmentReminders, .mailNotifications, .tigerSync,
         .syncContent, .appIcon, .apiEndpoint, .storage, .tabEditor, .courseNameSize,
     ]
 
@@ -302,7 +302,6 @@ struct SettingsCatalogTests {
     static let sources: [SettingsDestination: [String]] = [
         .notificationPermissions: ["Features/Settings/Components/NotificationPermissionSettingsView.swift"],
         .liveActivity: ["Features/Settings/Components/LiveActivitySettingsView.swift"],
-        .classReminders: ["Features/Settings/Components/ClassReminderSettingsView.swift"],
         .mailNotifications: ["Features/SchoolMail/MailNotificationSettingsView.swift"],
         .tigerSync: ["Features/Settings/Components/CloudSyncSettingsView.swift"],
         .syncContent: ["Features/Settings/Components/SyncContentSettingsView.swift"],

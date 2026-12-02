@@ -8,7 +8,6 @@ extension SettingsDestination {
             [SettingsItem(titleKey: "permission_notifications_name"), SettingsItem(titleKey: "live_activity_settings_nav_title")]
         case .liveActivity: Self.liveActivityItems
         case .assignmentReminders: AssignmentReminderOffset.allCases.map { SettingsItem(title: $0.label) }
-        case .classReminders: [SettingsItem(titleKey: "settings_class_reminder_lead_time")]
         case .mailNotifications: Self.mailNotificationItems(in: state)
         case .tigerSync: Self.tigerSyncItems
         case .syncContent: Self.syncContentItems(in: state)

@@ -28,10 +28,6 @@ struct SettingsNotificationsSection: View {
                 SettingsDestination.assignmentReminders.view
             }
             .settingsRow(.assignmentReminders)
-            NavigationLink(SettingsRow.classReminders.label) {
-                SettingsDestination.classReminders.view
-            }
-            .settingsRow(.classReminders)
             NavigationLink(SettingsRow.bulletinPush.label) {
                 BulletinPushDestination { BulletinNotificationSettingsView(taxonomy: .shared) }
             }

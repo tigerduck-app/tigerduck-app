@@ -9,7 +9,7 @@ read and written through `SettingsDocumentClient`) has three writers: this app, 
 app and the backend's defaults. The backend accepts any JSON object without validating it, and
 each writer learns new sections and fields at its own pace.
 
-This app owns the `assignments`, `live_activity` and `courses` sections, with the field mapping
+This app owns the `assignments` and `live_activity` sections, with the field mapping
 fixed in `NotificationSettingsSync.LocalPreferences`; any other section belongs to Android or a
 later build. Only the iOS build syncs the document: every synced field lives on
 `LiveActivityPreferencesStore`, which `LiveActivityRefresher` creates only under `#if os(iOS)`.
@@ -38,15 +38,9 @@ later build. Only the iOS build syncs the document: every synced field lives on
   foreign value found only in the hours field is not kept: every writer that knows the minutes
   field mirrors into it, so it can only come from a client older than that field. Both arrays
   are written descending, so the document is deterministic (`Set` order is not stable).
-- `courses` has no device switch: it syncs whenever cloud sync is on. The backend reads a
-  missing field as on and 10 minutes before (`course_reminder_default_offsets_minutes`), the
-  app's defaults too. `reminder_offsets_minutes` holds the one class reminder lead time the app
-  offers, in whole minutes, as Android types the key `List<Int>?`. A push writes it only when the
-  user picked a lead time on this device since the list was last adopted
-  (`LiveActivityPreferencesStore.hasPickedClassReminderLead`), or when the document has none;
-  otherwise the merge keeps the document's list, which may hold a value the app does not offer
-  or several, so a push for another setting never replaces another client's choice. A pull
-  shows the list's smallest value when the app offers it.
+- `courses` held the class reminder settings, which the backend no longer reads since class
+  reminders were removed (tigerduck-app/tigerduck-backend#335). The app neither reads nor
+  writes it; the merge keeps it, as it keeps any section an older client wrote.
 - A push sends only what this device changed. `notificationSettingsSyncedPreferences` keeps the
   settings as the device last synced them: the fields a write that landed sent, or that a push
   found the document already holding, merged into the copy as it stands when the reply arrives so
@@ -76,9 +70,8 @@ later build. Only the iOS build syncs the document: every synced field lives on
 
 - Re-encoding a typed struct on push: it would delete every key the struct does not carry, such
   as a section another client adds or a field a newer build adds to one this app owns. The
-  backend reads a missing `courses` field as its default (`server/push/course_reminders.py` in
-  `tigerduck-app/tigerduck-backend`), so losing one silently resets the user's class reminders,
-  with nothing on screen to say so.
+  backend reads a missing field as its default, so losing one silently resets a setting another
+  client chose, with nothing on screen to say so.
 - A typed struct with a bag of unknown keys: it needs hand-written `init(from:)` and
   `encode(to:)` on the document and on every nested section, because unknown keys appear inside
   sections too, plus a `Sendable`, `Equatable` box for arbitrary values. The client already
@@ -90,4 +83,4 @@ later build. Only the iOS build syncs the document: every synced field lives on
 - A new synced field needs a property on `LocalPreferences` and a case in its `replacing`; a
   copy stored by an earlier build then fails to decode and counts as no copy.
 - `NotificationSettingsSyncTests` pins the merge, the preserved minute values, the hours mirror,
-  the class reminder offsets kept for another client and the fields a push leaves alone.
+  the sections kept for another client and the fields a push leaves alone.

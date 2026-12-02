@@ -13,10 +13,7 @@ struct NotificationSettingsSyncTests {
         showInClassScenario: Bool = false,
         showAssignmentScenario: Bool = true,
         classPreparingLeadTime: TimeInterval = 3600,
-        assignmentLiveActivityLeadTime: TimeInterval = 7200,
-        isClassReminderEnabled: Bool = true,
-        classReminderLeadMinutes: Int = 10,
-        hasPickedClassReminderLead: Bool = false
+        assignmentLiveActivityLeadTime: TimeInterval = 7200
     ) -> NotificationSettingsSync.LocalPreferences {
         .init(
             isAssignmentReminderEnabled: isAssignmentReminderEnabled,
@@ -25,10 +22,7 @@ struct NotificationSettingsSyncTests {
             showInClassScenario: showInClassScenario,
             showAssignmentScenario: showAssignmentScenario,
             classPreparingLeadTime: classPreparingLeadTime,
-            assignmentLiveActivityLeadTime: assignmentLiveActivityLeadTime,
-            isClassReminderEnabled: isClassReminderEnabled,
-            classReminderLeadMinutes: classReminderLeadMinutes,
-            hasPickedClassReminderLead: hasPickedClassReminderLead
+            assignmentLiveActivityLeadTime: assignmentLiveActivityLeadTime
         )
     }
 
@@ -138,44 +132,6 @@ struct NotificationSettingsSyncTests {
         #expect(flipped.showAssignment == false)
     }
 
-    @Test("courses carries the class reminder switch and its one lead time")
-    func coursesSectionMapsTheSwitchAndLeadTime() {
-        let section = Self.local(isClassReminderEnabled: false, classReminderLeadMinutes: 15)
-            .coursesSection(preservingOffsetsIn: [:])
-        #expect(section == .init(enabled: false, reminderOffsetsMinutes: [15]))
-        #expect(Self.local().coursesSection(preservingOffsetsIn: [:])
-            == .init(enabled: true, reminderOffsetsMinutes: [10]))
-    }
-
-    @Test("push writes the courses section from the device's class reminder switch and lead time")
-    func pushWritesCoursesFromTheDevice() async throws {
-        let baseURL = SettingsAPIStub.uniqueBaseURL()
-        let url = Self.documentURL(baseURL)
-        let client = SettingsAPIStub.makeClient(baseURL: baseURL)
-
-        let existing = NotificationSettingsDocument(
-            assignments: .init(enabled: false, reminderOffsetsHours: []),
-            courses: .init(enabled: true, reminderOffsetsMinutes: [10]),
-            liveActivity: nil
-        )
-        SettingsAPIStub.enqueue(.init(statusCode: 200, body: try Self.readEnvelope(document: existing, revision: 1)), for: url)
-        SettingsAPIStub.enqueue(.init(statusCode: 200, body: try Self.writeSuccess(revision: 2)), for: url)
-
-        try await NotificationSettingsSync.push(
-            local: Self.local(isClassReminderEnabled: false, classReminderLeadMinutes: 30, hasPickedClassReminderLead: true),
-            base: .since(Self.local()),
-            client: client,
-            cloudSyncEnabled: true
-        )
-
-        let requests = SettingsAPIStub.requests(for: url)
-        #expect(requests.map(\.httpMethod) == ["GET", "PUT"])
-
-        let sent = try Self.sentEnvelope(from: requests[1])
-        let sentDocument = try Self.decodedDocument(from: sent["document"])
-        #expect(sentDocument.courses == .init(enabled: false, reminderOffsetsMinutes: [30]))
-    }
-
     @Test("push preserves every key it does not own — whole sections, and keys inside the sections it does own")
     func pushPreservesUnknownKeys() async throws {
         let baseURL = SettingsAPIStub.uniqueBaseURL()
@@ -206,12 +162,7 @@ struct NotificationSettingsSyncTests {
         SettingsAPIStub.enqueue(.init(statusCode: 200, body: try Self.writeSuccess(revision: 5)), for: url)
 
         try await NotificationSettingsSync.push(
-            local: Self.local(
-                isAssignmentReminderEnabled: true,
-                showInClassScenario: true,
-                classReminderLeadMinutes: 15,
-                hasPickedClassReminderLead: true
-            ),
+            local: Self.local(isAssignmentReminderEnabled: true, showInClassScenario: true),
             base: .since(Self.local(isAssignmentReminderEnabled: false, assignmentReminderOffsets: [.hr1], showInClassScenario: false)),
             client: client,
             cloudSyncEnabled: true
@@ -224,7 +175,7 @@ struct NotificationSettingsSyncTests {
 
         let courses = try #require(sent["courses"] as? [String: Any])
         #expect(courses["enabled"] as? Bool == true)
-        #expect(courses["reminder_offsets_minutes"] as? [Int] == [15])
+        #expect(courses["reminder_offsets_minutes"] as? [Int] == [10])
         #expect(courses["courses_future_key"] as? Int == 7)
 
         let assignments = try #require(sent["assignments"] as? [String: Any])
@@ -238,8 +189,8 @@ struct NotificationSettingsSyncTests {
         #expect(nested["nested"] as? Bool == true)
     }
 
-    @Test("a first-ever write sends the three sections this app owns, courses as the device has it")
-    func firstEverWriteSendsCourses() async throws {
+    @Test("a first-ever write sends the two sections this app owns, and no class reminders")
+    func firstEverWriteSendsOwnSections() async throws {
         let baseURL = SettingsAPIStub.uniqueBaseURL()
         let url = Self.documentURL(baseURL)
         let client = SettingsAPIStub.makeClient(baseURL: baseURL)
@@ -253,10 +204,7 @@ struct NotificationSettingsSyncTests {
         let sent = try Self.sentEnvelope(from: requests[1])
         #expect(sent["base_revision"] is NSNull)
         let sentDocument = try #require(sent["document"] as? [String: Any])
-        #expect(Set(sentDocument.keys) == ["assignments", "courses", "live_activity"])
-        let courses = try #require(sentDocument["courses"] as? [String: Any])
-        #expect(courses["enabled"] as? Bool == true)
-        #expect(courses["reminder_offsets_minutes"] as? [Int] == [10])
+        #expect(Set(sentDocument.keys) == ["assignments", "live_activity"])
     }
 
     @Test("a single conflict adopts the server's document + revision and retries once, then succeeds")
@@ -305,10 +253,8 @@ struct NotificationSettingsSyncTests {
         let url = Self.documentURL(baseURL)
         let client = SettingsAPIStub.makeClient(baseURL: baseURL)
 
-        let courses = NotificationSettingsDocument.Courses(enabled: true, reminderOffsetsMinutes: [])
         let doc = NotificationSettingsDocument(
             assignments: .init(enabled: true, reminderOffsetsHours: []),
-            courses: courses,
             liveActivity: nil
         )
 
@@ -404,7 +350,7 @@ struct NotificationSettingsSyncTests {
         let liveActivity = try #require(sent["live_activity"] as? [String: Any])
         #expect(liveActivity["show_in_class"] as? Bool == true)
         #expect(liveActivity["assignment_lead_seconds"] as? Int == 7200)
-        #expect((sent["courses"] as? [String: Any])?["enabled"] as? Bool == true)
+        #expect(sent["courses"] == nil)
     }
 
     @Test("a push that would change nothing in the document writes nothing, and counts as landed")
@@ -425,6 +371,18 @@ struct NotificationSettingsSyncTests {
         #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
     }
 
+    @Test("a synced copy stored by a build that still had class reminders decodes, its extra fields ignored")
+    func copyFromAnOlderBuildDecodes() throws {
+        let copy = Self.local()
+        var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(copy)) as? [String: Any])
+        object["isClassReminderEnabled"] = false
+        object["classReminderLeadMinutes"] = 30
+        object["hasPickedClassReminderLead"] = true
+
+        let data = try JSONSerialization.data(withJSONObject: object)
+        #expect(try JSONDecoder().decode(NotificationSettingsSync.LocalPreferences.self, from: data) == copy)
+    }
+
     @Test("taking the fields a push sent copies each of them, and only them, from the values sent")
     func takingCopiesOnlyTheSentFields() throws {
         let copy = Self.local()
@@ -435,10 +393,7 @@ struct NotificationSettingsSyncTests {
             showInClassScenario: true,
             showAssignmentScenario: false,
             classPreparingLeadTime: 900,
-            assignmentLiveActivityLeadTime: 600,
-            isClassReminderEnabled: false,
-            classReminderLeadMinutes: 30,
-            hasPickedClassReminderLead: true
+            assignmentLiveActivityLeadTime: 600
         )
 
         #expect(copy.mergeSentFields([:], of: sentValues) == copy)
@@ -545,8 +500,8 @@ struct NotificationSettingsSyncTests {
         #expect(sentAssignments["enabled"] as? Bool == true)
     }
 
-    @Test("both device switches off still write courses, and leave the other two sections as the server holds them")
-    func bothDeviceSwitchesOffWriteOnlyCourses() async throws {
+    @Test("both device switches off write nothing, and leave every section as the server holds it")
+    func bothDeviceSwitchesOffWriteNothing() async throws {
         let baseURL = SettingsAPIStub.uniqueBaseURL()
         let url = Self.documentURL(baseURL)
         let client = SettingsAPIStub.makeClient(baseURL: baseURL)
@@ -562,7 +517,7 @@ struct NotificationSettingsSyncTests {
         SettingsAPIStub.enqueue(.init(statusCode: 200, body: try Self.writeSuccess(revision: 2)), for: url)
 
         let written = try await NotificationSettingsSync.push(
-            local: Self.local(isAssignmentReminderEnabled: true, showInClassScenario: false, isClassReminderEnabled: false),
+            local: Self.local(isAssignmentReminderEnabled: true, showInClassScenario: false),
             base: .since(Self.local()),
             client: client,
             cloudSyncEnabled: true,
@@ -571,10 +526,7 @@ struct NotificationSettingsSyncTests {
         )
 
         #expect(written == .landed)
-        let sent = try Self.sentDocumentObject(from: SettingsAPIStub.requests(for: url)[1])
-        #expect((sent["assignments"] as? [String: Any])?["enabled"] as? Bool == false)
-        #expect((sent["live_activity"] as? [String: Any])?["show_in_class"] as? Bool == true)
-        #expect((sent["courses"] as? [String: Any])?["enabled"] as? Bool == false)
+        #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
     }
 
     @Test("the pending marker clears only when the write landed and nothing changed since")
@@ -596,7 +548,7 @@ struct NotificationSettingsSyncTests {
         #expect(!NotificationSettingsSync.shouldAdoptOnDeviceSwitchChange(old: true, new: false))
     }
 
-    @Test("a document with no assignments and no courses still pushes")
+    @Test("a document with no assignments still pushes")
     func pushToleratesMissingSections() async throws {
         let baseURL = SettingsAPIStub.uniqueBaseURL()
         let url = Self.documentURL(baseURL)
@@ -617,7 +569,7 @@ struct NotificationSettingsSyncTests {
         let requests = SettingsAPIStub.requests(for: url)
         #expect(requests.map(\.httpMethod) == ["GET", "PUT"])
         let sent = try Self.sentDocumentObject(from: requests[1])
-        #expect(Set(sent.keys) == ["assignments", "courses", "live_activity"])
+        #expect(Set(sent.keys) == ["assignments", "live_activity"])
         #expect(try Self.sentEnvelope(from: requests[1])["base_revision"] as? Int == 3)
     }
 
@@ -639,7 +591,7 @@ struct NotificationSettingsSyncTests {
 
         #expect(written == .landed)
         let sent = try Self.sentDocumentObject(from: SettingsAPIStub.requests(for: url)[1])
-        #expect(Set(sent.keys) == ["assignments", "courses", "live_activity"])
+        #expect(Set(sent.keys) == ["assignments", "live_activity"])
     }
 
     private static func sentAssignments(from request: URLRequest) throws -> [String: Any] {
@@ -769,40 +721,6 @@ struct NotificationSettingsSyncTests {
         #expect(retried["reminder_offsets_minutes"] as? [Int] == [1440, 77])
     }
 
-    @Test("a push leaves the server's class reminder offsets alone until the user picks a lead time here")
-    func pushKeepsClassReminderOffsetsUntilAPick() async throws {
-        let baseURL = SettingsAPIStub.uniqueBaseURL()
-        let url = Self.documentURL(baseURL)
-        let client = SettingsAPIStub.makeClient(baseURL: baseURL)
-
-        let existing: [String: Any] = ["courses": ["enabled": true, "reminder_offsets_minutes": [10, 45]]]
-        SettingsAPIStub.enqueue(
-            .init(statusCode: 200, body: try Self.readEnvelope(documentObject: existing, revision: 1)),
-            for: url
-        )
-        SettingsAPIStub.enqueue(.init(statusCode: 200, body: try Self.writeSuccess(revision: 2)), for: url)
-
-        try await NotificationSettingsSync.push(
-            local: Self.local(isClassReminderEnabled: false, classReminderLeadMinutes: 10),
-            base: .since(Self.local()),
-            client: client,
-            cloudSyncEnabled: true
-        )
-
-        let courses = try #require(
-            try Self.sentDocumentObject(from: SettingsAPIStub.requests(for: url)[1])["courses"] as? [String: Any]
-        )
-        #expect(courses["enabled"] as? Bool == false)
-        #expect(courses["reminder_offsets_minutes"] as? [Int] == [10, 45])
-
-        let picked = Self.local(classReminderLeadMinutes: 15, hasPickedClassReminderLead: true)
-            .coursesSection(preservingOffsetsIn: existing)
-        #expect(picked.reminderOffsetsMinutes == [15])
-        let noList = Self.local(classReminderLeadMinutes: 30)
-            .coursesSection(preservingOffsetsIn: ["courses": ["enabled": true]])
-        #expect(noList.reminderOffsetsMinutes == [30])
-    }
-
     @Test("reminder_offsets_minutes is authoritative and complete, sub-hour offsets included")
     func resolveOffsetsPrefersMinutes() {
         let resolved = NotificationSettingsReconcile.resolveOffsets(
@@ -873,25 +791,6 @@ struct NotificationSettingsSyncTests {
             currentLocal: current
         )
         #expect(resolved == current)
-    }
-
-    @Test("a pull shows the smallest class reminder lead time on offer, and any list it adopts clears the pick")
-    func resolveClassReminderLeadShowsWhatThePageOffers() {
-        let rows: [(name: Comment, minutes: [Int]?, lead: Int, picked: Bool)] = [
-            ("one lead time on offer", [30], 30, false),
-            ("one the page does not offer: the current lead time stays", [45], 15, false),
-            ("several: the smallest shows, as it is on offer", [60, 10], 10, false),
-            ("several whose smallest is not on offer", [90, 45], 15, false),
-            ("an empty list, which no lead time shows", [], 15, false),
-            ("no list: nothing changes", nil, 15, true),
-        ]
-        for row in rows {
-            let resolved = NotificationSettingsReconcile.resolveClassReminderLead(
-                documentMinutes: row.minutes, currentMinutes: 15, currentPicked: true
-            )
-            #expect(resolved.minutes == row.lead, row.name)
-            #expect(resolved.picked == row.picked, row.name)
-        }
     }
 
     private struct OffsetShape {
@@ -1115,60 +1014,6 @@ struct NotificationSettingsApplyTests {
             #expect(store.showClassPreparingScenario)
             #expect(store.classPreparingLeadTime == 1800)
             #expect(store.assignmentLiveActivityLeadTime == 3600)
-        }
-    }
-
-    @Test("a pull adopts the class reminder switch and a lead time on offer, and a push writes them back")
-    func pullAdoptsClassReminders() async throws {
-        try await NotificationSettingsFixtures.withStore { store in
-            store.isClassReminderEnabled = true
-            store.classReminderLeadMinutes = 10
-
-            let document = NotificationSettingsDocument(courses: .init(enabled: false, reminderOffsetsMinutes: [30]))
-            NotificationSettingsReconcile.apply(document, to: store)
-
-            #expect(store.isClassReminderEnabled == false)
-            #expect(store.classReminderLeadMinutes == 30)
-            #expect(!store.hasPickedClassReminderLead)
-            let existing: [String: Any] = ["courses": ["enabled": false, "reminder_offsets_minutes": [30]]]
-            let updates = try NotificationSettingsSync.LocalPreferences(from: store).documentUpdates(existing: existing)
-            let courses = try #require(SettingsDocument.merging(updates, into: existing)["courses"] as? [String: Any])
-            #expect(courses["enabled"] as? Bool == false)
-            #expect(courses["reminder_offsets_minutes"] as? [Int] == [30])
-        }
-    }
-
-    @Test("a pull with class reminder offsets the page does not offer keeps them until the user picks a lead time")
-    func pullKeepsClassReminderOffsetsUntilAPick() async {
-        await NotificationSettingsFixtures.withStore { store in
-            store.classReminderLeadMinutes = 15
-            #expect(store.hasPickedClassReminderLead)
-            let existing: [String: Any] = ["courses": ["reminder_offsets_minutes": [45]]]
-
-            NotificationSettingsReconcile.apply(NotificationSettingsDocument(courses: .init(reminderOffsetsMinutes: [45])), to: store)
-
-            #expect(store.classReminderLeadMinutes == 15)
-            #expect(!store.hasPickedClassReminderLead)
-            #expect(NotificationSettingsSync.LocalPreferences(from: store)
-                .coursesSection(preservingOffsetsIn: existing).reminderOffsetsMinutes == nil)
-
-            #expect(Self.recordedPushDecisions { store.classReminderLeadMinutes = 5 } == [true])
-            #expect(store.hasPickedClassReminderLead)
-            #expect(NotificationSettingsSync.LocalPreferences(from: store)
-                .coursesSection(preservingOffsetsIn: existing).reminderOffsetsMinutes == [5])
-        }
-    }
-
-    @Test("resetting the Live Activity settings leaves the class reminders alone")
-    func resetLeavesClassRemindersAlone() async {
-        await NotificationSettingsFixtures.withStore { store in
-            store.isClassReminderEnabled = false
-            store.classReminderLeadMinutes = 30
-
-            store.resetToDefaults()
-
-            #expect(store.isClassReminderEnabled == false)
-            #expect(store.classReminderLeadMinutes == 30)
         }
     }
 
