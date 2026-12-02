@@ -87,8 +87,21 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
     static func anchor(at location: CGPoint, in view: UIView) -> ContextMenuAnchorView? {
         guard let window = view.window else { return nil }
         let point = view.convert(location, to: window)
-        guard let hit = window.hitTest(point, with: nil) else { return nil }
-        return hit.anchorsInDrawingOrder().last { $0.hostView === view && $0.contains(point, in: window) }
+        guard let hit = window.hitTest(point, with: nil), pressReaches(view, from: hit) else { return nil }
+        return view.anchorsInDrawingOrder().last { $0.hostView === view && $0.contains(point, in: window) }
+    }
+
+    /// iOS 18 hit tests SwiftUI content to a view inside the page that holds none of its anchors, so
+    /// the press counts when the hit view's responder chain reaches the page before any control or
+    /// text input, which takes its own long press.
+    private static func pressReaches(_ view: UIView, from hit: UIView) -> Bool {
+        var responder: UIResponder? = hit
+        while let current = responder {
+            if current === view { return true }
+            if current is UIControl || current is UITextInput { return false }
+            responder = current.next
+        }
+        return false
     }
 
     static func menu(_ sections: [ContextMenuSection]) -> UIMenu {
