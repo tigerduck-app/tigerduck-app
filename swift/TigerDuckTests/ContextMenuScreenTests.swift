@@ -130,6 +130,43 @@ struct ContextMenuScreenTests {
         }
     }
 
+    /// Draws at its own origin whatever rectangle it is given, as a conflict lane's shape does.
+    private struct LaneLikeShape: Shape {
+        func path(in rect: CGRect) -> Path { Path(CGRect(x: 0, y: 0, width: 120, height: 200)) }
+    }
+
+    @Test("a view cut off at the page's edge lifts in its own shape, moved with the crop")
+    func clippedPreviewKeepsItsShape() async throws {
+        let view = Color.blue.frame(width: 120, height: 200)
+            .appContextMenu(preview: LaneLikeShape()) {
+                [ContextMenuSection(rows: [ContextMenuRow("Rename", systemImage: "pencil") {}])]
+            }
+            .offset(y: -50)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
+        let window = try Self.show(view)
+        defer { window.isHidden = true }
+        let page = try #require(window.rootViewController?.view)
+        page.clipsToBounds = true
+        try await waitUntil { page.interactions.contains { $0 is UIContextMenuInteraction } }
+        let menus = try #require(page.interactions.compactMap { $0 as? UIContextMenuInteraction }.first)
+        let delegate = try #require(menus.delegate)
+        var configuration: UIContextMenuConfiguration?
+        try await waitUntil {
+            configuration = delegate.contextMenuInteraction(menus, configurationForMenuAtLocation: CGPoint(x: 60, y: 100))
+            return configuration != nil
+        }
+
+        let opened = try #require(configuration)
+        let preview = try #require(delegate.contextMenuInteraction?(
+            menus, configuration: opened, highlightPreviewForItemWithIdentifier: "lift" as NSString
+        ))
+
+        let outline = try #require(preview.parameters.visiblePath).bounds
+        #expect(outline.minY == -50)
+        #expect(outline.size == CGSize(width: 120, height: 200))
+    }
+
     @Test("VoiceOver offers the menu's rows as actions")
     func accessibilityActions() async throws {
         try await withAccessibilityAutomation {

@@ -165,9 +165,9 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
         let frame = anchor.convert(anchor.bounds, to: view)
         let parameters = UIPreviewParameters()
         parameters.backgroundColor = .clear
-        parameters.visiblePath = UIBezierPath(cgPath: anchor.shape.path(in: CGRect(
-            origin: CGPoint(x: frame.minX - visible.minX, y: frame.minY - visible.minY), size: frame.size
-        )).cgPath)
+        let crop = CGAffineTransform(translationX: frame.minX - visible.minX, y: frame.minY - visible.minY)
+        let outline = anchor.shape.path(in: CGRect(origin: .zero, size: frame.size)).applying(crop)
+        parameters.visiblePath = UIBezierPath(cgPath: outline.cgPath)
         let target = UIPreviewTarget(container: view, center: CGPoint(x: visible.midX, y: visible.midY))
         return UITargetedPreview(view: snapshot, parameters: parameters, target: target)
     }
