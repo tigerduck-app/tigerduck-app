@@ -203,6 +203,7 @@ struct LocationCardScreenTests {
 
             #expect(try await Copy.element(label, in: window).accessibilityActivate())
             try await waitUntil { (accessibilityElement(labeled: timeLabel, in: window)?.accessibilityFrame.minY ?? 0) > timeBefore.minY + 20 }
+            try await Task.sleep(for: .milliseconds(600))
             window.saveSnapshot(as: "location-card-open-stacked")
         }
     }
