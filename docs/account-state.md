@@ -114,6 +114,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `holidayOverridesAwaitingUpload` | school | `swift/TigerDuck/School/Calendar/AcademicCalendarStore.swift` `forgetHolidayOverrides` |
 | defaults | `homeAssignmentFilter` | device |  |
 | defaults | `homeSectionLayoutData` | device |  |
+| defaults | `ignoredClubActivities` | school | `swift/TigerDuck/Stores/Clubs/ClubActivities.swift` `forgetAccount` |
 | defaults | `invertSliderDirection` | device |  |
 | defaults | `isAssignmentReminderEnabled` | device |  |
 | defaults | `isClassReminderEnabled` | device |  |

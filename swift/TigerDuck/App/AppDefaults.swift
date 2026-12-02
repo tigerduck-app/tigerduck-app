@@ -267,6 +267,8 @@ nonisolated extension AccountKeys {
     static let holidayOverridesAwaitingUpload = AccountKey<[Int]>(
         "holidayOverridesAwaitingUpload", default: []
     )
+    /// The club activities ignored on this device, by activity id, with the `yyyy-MM-dd` day of each.
+    static let ignoredClubActivities = AccountKey<[String: String]>("ignoredClubActivities", default: [:])
     static let lastSeenCoursesResetAt = AccountKey<Date?>("lastSeenCoursesResetAt")
     static let libraryStoredPasswordRefusals = AccountKey<Int>("libraryStoredPasswordRefusals", default: 0)
     static let libraryStoredPasswordRefusedAt = AccountKey<Date?>("libraryStoredPasswordRefusedAt")

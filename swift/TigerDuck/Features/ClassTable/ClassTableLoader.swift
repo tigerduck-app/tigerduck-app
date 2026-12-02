@@ -51,7 +51,10 @@ final class ClassTableLoader {
     func warmCachesIfNeeded(authService: AuthService) async {
         guard !hasWarmedCaches else { return }
         hasWarmedCaches = true
-        await authService.session.withSignIn { await SchoolRefresh.missingTerms(authService: authService, for: $0) }
+        await authService.session.withSignIn { signIn in
+            owner?.grid.clubFeed.dropPassedIgnores(for: signIn)
+            await SchoolRefresh.missingTerms(authService: authService, for: signIn)
+        }
         guard let table = owner else { return }
         table.followNewestSemesterIfUnpicked()
         table.refreshSemesterOptions()
