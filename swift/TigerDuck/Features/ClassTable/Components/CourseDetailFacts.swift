@@ -114,14 +114,25 @@ struct EmphasisCards<Content: View>: View {
     @ViewBuilder let content: Content
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var width: CGFloat?
+
+    private static var aboveFollowingRows: Double { 1 }
 
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: TigerDuckTheme.Spacing.md))
             : AnyLayout(HStackLayout(spacing: TigerDuckTheme.Spacing.md))
         layout { content }
+            .environment(\.emphasisCardsWidth, width)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+            .zIndex(Self.aboveFollowingRows)
     }
+}
+
+extension EnvironmentValues {
+    /// The width the emphasis cards share, which an open location card spans.
+    @Entry var emphasisCardsWidth: CGFloat? = nil
 }
 
 struct EmphasisCard: View {
@@ -129,7 +140,13 @@ struct EmphasisCard: View {
     let value: String
     var spokenValue: String? = nil
     var isChanged = false
+    /// The whole value wrapped at full size, where it otherwise takes one line that shrinks to fit.
+    var showsWhole = false
+    /// Holds the one-line value this wide, so it stays in place while its card grows.
+    var lineWidth: CGFloat? = nil
     let policy: VisualStylePolicy
+
+    static let valueFont = Font.system(.title2, design: .rounded).weight(.semibold).monospacedDigit()
 
     var body: some View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
@@ -137,32 +154,129 @@ struct EmphasisCard: View {
                 .font(TigerDuckTheme.Typography.caption)
                 .foregroundStyle(Color.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(value)
-                .accessibilityLabel(spokenValue ?? value)
-                .font(.system(.title2, design: .rounded).weight(.semibold).monospacedDigit())
-                .foregroundStyle(isChanged ? Color.changeInk : Color.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .allowsTightening(true)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, alignment: .center)
+            ZStack(alignment: .leading) {
+                Self.fullSizeLine
+                if showsWhole {
+                    valueText
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .transition(.opacity)
+                } else {
+                    valueText
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .allowsTightening(true)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: lineWidth ?? .infinity)
+                        .transition(.opacity)
+                }
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(TigerDuckTheme.Spacing.md)
+        .clipShape(.rect(cornerRadius: TigerDuckTheme.CornerRadius.lg))
         .presetCard(policy: policy)
+    }
+
+    private static var fullSizeLine: some View { Text(verbatim: " ").font(valueFont).hidden() }
+
+    private var valueText: some View {
+        Text(value)
+            .accessibilityLabel(spokenValue ?? value)
+            .font(Self.valueFont)
+            .foregroundStyle(isChanged ? Color.changeInk : Color.textPrimary)
     }
 }
 
+/// A tap or a held press copies the location and, when it does not fit on one line, opens the
+/// card across the row to show all of it, under a `locationCardHost()`.
 struct LocationCard: View {
     let label: String
     let location: String
     var isChanged = false
     let policy: VisualStylePolicy
 
+    @Environment(LocationCardExpansion.self) private var expansion: LocationCardExpansion?
+    @Environment(\.emphasisCardsWidth) private var rowWidth
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var slot: CGSize = .zero
+    @State private var oneLineWidth: CGFloat = 0
+
     var body: some View {
-        CopyableValue(text: location, label: label, hint: "class_table_copy_location", toast: "class_table_location_copied") {
-            EmphasisCard(label: label, value: $0, isChanged: isChanged, policy: policy)
+        let isOpen = expansion?.isOpen == true
+        EmphasisCard(label: label, value: shown.isEmpty ? "—" : shown, isChanged: isChanged, policy: policy)
+            .hidden()
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { slot = $0 }
+            .background {
+                Text(shown).font(EmphasisCard.valueFont).fixedSize().hidden()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { oneLineWidth = $0 }
+            }
+            .overlay(alignment: .topLeading) {
+                CopyableValue(
+                    text: location, label: label, hint: "class_table_copy_location", toast: "class_table_location_copied",
+                    tap: tapped, holdDelay: .milliseconds(450)
+                ) { value in
+                    EmphasisCard(
+                        label: label, value: value, isChanged: isChanged, showsWhole: isOpen, lineWidth: lineWidth, policy: policy
+                    )
+                    .frame(width: isOpen ? rowWidth : nil)
+                    .fixedSize(horizontal: false, vertical: isOpen)
+                    .background(Color.backgroundPrimary, in: .rect(cornerRadius: TigerDuckTheme.CornerRadius.lg))
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(LocationCardExpansion.space)) } action: {
+                        expansion?.cardFrame = $0
+                    }
+                }
+                .animation(reduceMotion ? nil : .smoothSpring, value: isOpen)
+            }
+            .zIndex(isOpen ? 1 : 0)
+    }
+
+    private var shown: String { location.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var lineWidth: CGFloat? { slot.width > 0 ? slot.width - 2 * TigerDuckTheme.Spacing.md : nil }
+
+    private var isCut: Bool { oneLineWidth > (lineWidth ?? .infinity) + 0.5 }
+
+    /// VoiceOver reads the whole location, so its activation only copies.
+    private func tapped(_ copy: () -> Void) {
+        guard let expansion, !voiceOver else { return copy() }
+        if expansion.isOpen {
+            expansion.isOpen = false
+        } else {
+            copy()
+            expansion.isOpen = isCut
         }
+    }
+}
+
+/// Whether the sheet's location card is open, and where it is, so a tap elsewhere closes it.
+@Observable
+final class LocationCardExpansion {
+    static let space = "locationCardHost"
+
+    var isOpen = false
+    @ObservationIgnored var cardFrame: CGRect = .zero
+}
+
+extension View {
+    /// Lets the location card on this sheet open, and closes it on a tap anywhere else.
+    func locationCardHost() -> some View { modifier(LocationCardHost()) }
+}
+
+private struct LocationCardHost: ViewModifier {
+    @State private var expansion = LocationCardExpansion()
+
+    func body(content: Content) -> some View {
+        content
+            .environment(expansion)
+            .coordinateSpace(.named(LocationCardExpansion.space))
+            .simultaneousGesture(
+                SpatialTapGesture(coordinateSpace: .named(LocationCardExpansion.space)).onEnded { tap in
+                    if !expansion.cardFrame.contains(tap.location) { expansion.isOpen = false }
+                }
+            )
     }
 }
 
@@ -172,6 +286,8 @@ struct CopyableValue<Content: View>: View {
     let label: String
     let hint: LocalizedStringResource
     let toast: LocalizedStringResource
+    var tap: (_ copy: () -> Void) -> Void = { $0() }
+    var holdDelay: Duration? = nil
     @ViewBuilder let content: (String) -> Content
 
     var body: some View {
@@ -179,7 +295,9 @@ struct CopyableValue<Content: View>: View {
         if shown.isEmpty {
             content("—")
         } else {
-            content(shown).modifier(CopyOnTap(text: shown, label: label, hint: hint, toast: toast))
+            content(shown).modifier(
+                CopyOnTap(text: shown, label: label, hint: hint, toast: toast, tap: tap, holdDelay: holdDelay)
+            )
         }
     }
 }
@@ -189,9 +307,11 @@ private struct CopyOnTap: ViewModifier {
     let label: String
     let hint: LocalizedStringResource
     let toast: LocalizedStringResource
+    let tap: (_ copy: () -> Void) -> Void
+    let holdDelay: Duration?
 
     func body(content: Content) -> some View {
-        CopyButton(text: text, toast: toast) { content }
+        CopyButton(text: text, toast: toast, tap: tap, holdDelay: holdDelay) { content }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: "\(label), \(text)"))
             .accessibilityHint(Text(hint))

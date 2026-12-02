@@ -53,6 +53,7 @@ struct CourseDetailSheet: View {
                 .moodleSectionRefresh(moodle)
             }
             .background(Color.backgroundPrimary)
+            .locationCardHost()
             .moodleLinkOpening()
             #if os(iOS)
             .courseDetailRootBar()

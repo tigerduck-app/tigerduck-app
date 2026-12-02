@@ -83,6 +83,7 @@ jobs:
               TigerDuckTests/ClassTableWeekHeaderTests
               TigerDuckTests/ClubScreensTests
               TigerDuckTests/CopyToastScreenTests
+              TigerDuckTests/LocationCardScreenTests
               TigerDuckTests/CourseChangeScreensTests
               TigerDuckTests/ScoreCourseSheetScreenTests
               TigerDuckTests/SheetFlickTests

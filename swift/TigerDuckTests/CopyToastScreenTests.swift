@@ -84,6 +84,7 @@ struct CopyToastScreenTests {
                 .padding(.bottom, TigerDuckTheme.Spacing.lg)
             }
             .background(Color.backgroundPrimary)
+            .locationCardHost()
             .toastHost()
             .presentationDetents(detents)
         }
