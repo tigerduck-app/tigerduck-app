@@ -781,6 +781,25 @@ struct NotificationSettingsSyncTests {
         #expect(resolved == current)
     }
 
+    private struct OffsetShape {
+        let name: Comment
+        let section: String
+        var currentLocal: Set<AssignmentReminderOffset> = []
+        let expected: Set<AssignmentReminderOffset>
+    }
+
+    private static func resolve(_ shape: OffsetShape) throws -> Set<AssignmentReminderOffset> {
+        let document = try JSONDecoder().decode(
+            NotificationSettingsDocument.self,
+            from: Data(#"{"assignments":\#(shape.section)}"#.utf8)
+        )
+        return NotificationSettingsReconcile.resolveOffsets(
+            documentMinutes: document.assignments?.reminderOffsetsMinutes,
+            documentHours: document.assignments?.reminderOffsetsHours,
+            currentLocal: shape.currentLocal
+        )
+    }
+
     @Test("every shape the backend's reader distinguishes resolves to the same offsets here")
     func resolvesEveryShapeTheBackendDistinguishes() throws {
         let shapes: [OffsetShape] = [
