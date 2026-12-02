@@ -247,7 +247,7 @@ struct ClassTableSwitchingTests {
             #expect(viewModel.editor.dialogs.courseToRename == nil)
             #expect(viewModel.editor.dialogs.courseToRecolor == nil)
             #expect(!viewModel.editor.addCourse(Self.course("GE1010001", "Art", semester: "1151")))
-            viewModel.editor.deleteCourse(theirs)
+            viewModel.editor.deleteCourse(theirs, shownIn: viewModel.currentSemester)
             #expect(viewModel.courses.map(\.courseNo) == ["CS1010001"])
 
             Self.show(nil, in: people, on: viewModel)

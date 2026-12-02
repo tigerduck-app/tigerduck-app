@@ -70,7 +70,6 @@ struct ConflictLanesView: View {
                         .offset(x: label.minX, y: label.minY)
                 }
                 .contentShape(shape)
-                .contentShape(.contextMenuPreview, shape)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(
@@ -82,8 +81,8 @@ struct ConflictLanesView: View {
                             course, isAssessment: isAssessment, hasAssignment: hasBadge, ignoresAssignments: ignoresAssignments
                         )))
         )
-        .courseEditMenu(isEditable: cluster.viewModel.shownPerson == nil) {
-            TimetableCourseMenu(course: course, editor: cluster.viewModel.editor)
+        .appContextMenu(isEnabled: cluster.viewModel.shownPerson == nil, preview: shape) {
+            [ContextMenuSection(rows: TimetableCourseMenu.rows(course, editor: cluster.viewModel.editor))]
         }
     }
 

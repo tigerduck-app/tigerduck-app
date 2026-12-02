@@ -71,6 +71,8 @@ Each rule below has one home; call it instead of writing the rule again.
   (`Persistence/AppLanguageStore.swift`), where `WidgetSnapshotWriter` writes it, and hand it to
   their views with `.appLanguage(_:)` (`Shared/AppLanguageEnvironment.swift`).
 - Copying text to the pasteboard on iOS and macOS: `Support/Pasteboard.swift`.
+- A long-press or right-click menu: `appContextMenu` in `UI/ContextMenu/`, never SwiftUI's
+  `.contextMenu` (`docs/decisions/0032-app-context-menu.md`).
 
 ## Anti-patterns
 

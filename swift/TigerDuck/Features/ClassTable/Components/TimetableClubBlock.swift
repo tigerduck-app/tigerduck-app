@@ -73,17 +73,16 @@ struct TimetableClubBlock: View {
                         .padding(.trailing, 3)
                 }
             }
-            .contentShape(.contextMenuPreview, shape)
             .scrollSafeTapAction {
                 viewModel.selectClubs(ClassTableClubLayout.overlapping(club, among: columnActivities))
             }
             .accessibilityLabel(Text(Self.spoken(club)))
-            .courseEditMenu(isEditable: viewModel.shownPerson == nil) {
-                Button {
-                    viewModel.editor.dialogs.clubToRecolor = .init(id: club.clubID, name: club.clubName)
-                } label: {
-                    Label(String(localized: "class_table_club_color_picker_title"), systemImage: "paintpalette")
-                }
+            .appContextMenu(isEnabled: viewModel.shownPerson == nil, preview: shape) {
+                [ContextMenuSection(rows: [
+                    ContextMenuRow(String(localized: "class_table_club_color_picker_title"), systemImage: "paintpalette") {
+                        viewModel.editor.dialogs.clubToRecolor = .init(id: club.clubID, name: club.clubName)
+                    },
+                ])]
             }
     }
 

@@ -113,8 +113,10 @@ final class ClassTableEditor {
         return true
     }
 
-    func deleteCourse(_ course: CourseStore.Course) {
-        guard let table = owner, table.shownPerson == nil else { return }
+    /// `term` is the one the caller's menu showed: a menu can stay open while the table moves to
+    /// another term, and nothing is deleted then.
+    func deleteCourse(_ course: CourseStore.Course, shownIn term: String?) {
+        guard let table = owner, table.shownPerson == nil, table.currentSemester == term else { return }
         let courseNo = course.courseNo
         let semester = table.currentSemester
         table.courses.removeAll { $0.courseNo == courseNo }
@@ -222,8 +224,9 @@ final class ClassTableEditor {
         return table.shownPerson == nil && table.currentSemester == SchoolTerms.current
     }
 
-    func setIgnoresAssignments(_ ignore: Bool, for course: CourseStore.Course) {
-        guard let table = owner, offersIgnoreAssignments else { return }
+    /// `term` is the one the caller's menu showed, as in `deleteCourse`.
+    func setIgnoresAssignments(_ ignore: Bool, for course: CourseStore.Course, shownIn term: String?) {
+        guard let table = owner, offersIgnoreAssignments, table.currentSemester == term else { return }
         let semester = table.currentSemester
         AssignmentStore.shared.apply(.ignoreCourse(courseNo: course.courseNo, semester: semester, ignored: ignore), for: AccountSession.school.currentSignIn)
         ignoredAssignmentCourses = AssignmentStore.shared.loadIgnoredAssignmentCourses()

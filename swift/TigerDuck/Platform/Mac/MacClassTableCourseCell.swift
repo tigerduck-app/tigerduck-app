@@ -60,37 +60,35 @@ struct MacClassTableCourseCell: View {
         }
         .ignoredAssignmentsBadge(show: ignored, iconSize: Self.ignoredMarkSize, padding: 8)
         .contentShape(Rectangle())
-        .courseEditMenu(isEditable: viewModel.shownPerson == nil) {
-            if isViewingCurrentSemester {
-                Button {
-                    viewModel.editor.startRename(course)
-                } label: {
-                    Label(String(localized: "class_table_rename_title"), systemImage: "pencil")
-                }
-            }
-            Button {
-                viewModel.editor.startRecolor(course)
-            } label: {
-                Label(String(localized: "course_color_picker_title"), systemImage: "paintpalette")
-            }
-            if isViewingCurrentSemester {
-                Button {
-                    viewModel.editor.setIgnoresAssignments(!ignored, for: course)
-                } label: {
-                    if ignored {
-                        Label(String(localized: "class_table_ignore_assignments_undo"), systemImage: "arrow.uturn.backward")
-                    } else {
-                        Label(String(localized: "class_table_ignore_assignments"), systemImage: "archivebox")
-                    }
-                }
-                Divider()
-                Button(role: .destructive) {
-                    viewModel.editor.deleteCourse(course)
-                } label: {
-                    Label(String(localized: "class_table_delete"), systemImage: "trash")
-                }
-            }
+        .appContextMenu(isEnabled: viewModel.shownPerson == nil) { menu(ignored: ignored) }
+    }
+
+    private func menu(ignored: Bool) -> [ContextMenuSection] {
+        let editor = viewModel.editor
+        let term = viewModel.currentSemester
+        let recolor = ContextMenuRow(String(localized: "course_color_picker_title"), systemImage: "paintpalette") {
+            editor.startRecolor(course)
         }
+        guard isViewingCurrentSemester else { return [ContextMenuSection(rows: [recolor])] }
+        let ignore = ignored
+            ? ContextMenuRow(String(localized: "class_table_ignore_assignments_undo"), systemImage: "arrow.uturn.backward") {
+                editor.setIgnoresAssignments(false, for: course, shownIn: term)
+            }
+            : ContextMenuRow(String(localized: "class_table_ignore_assignments"), systemImage: "archivebox") {
+                editor.setIgnoresAssignments(true, for: course, shownIn: term)
+            }
+        return [
+            ContextMenuSection(rows: [
+                ContextMenuRow(String(localized: "class_table_rename_title"), systemImage: "pencil") { editor.startRename(course) },
+                recolor,
+                ignore,
+            ]),
+            ContextMenuSection(rows: [
+                ContextMenuRow(String(localized: "class_table_delete"), systemImage: "trash", isDestructive: true) {
+                    editor.deleteCourse(course, shownIn: term)
+                },
+            ]),
+        ]
     }
 }
 #endif

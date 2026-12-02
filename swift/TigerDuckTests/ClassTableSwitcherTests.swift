@@ -380,12 +380,14 @@ struct ClassTableSwitcherTests {
     }
 
     private struct CourseCells: View {
+        static let rename = [ContextMenuSection(rows: [ContextMenuRow("Rename", systemImage: "pencil") {}])]
+
         var body: some View {
             VStack(spacing: 0) {
                 Color.blue.frame(height: 200)
-                    .courseEditMenu(isEditable: true) { Button("Rename") {} }
+                    .appContextMenu(isEnabled: true) { Self.rename }
                 Color.red.frame(height: 200)
-                    .courseEditMenu(isEditable: false) { Button("Rename") {} }
+                    .appContextMenu(isEnabled: false) { Self.rename }
             }
             .ignoresSafeArea()
         }
@@ -399,20 +401,13 @@ struct ClassTableSwitcherTests {
         window.rootViewController = UIHostingController(rootView: CourseCells())
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        var interaction: UIContextMenuInteraction?
-        try await waitUntil {
-            interaction = Self.views(in: window).lazy.compactMap {
-                $0.interactions.compactMap { $0 as? UIContextMenuInteraction }.first
-            }.first
-            return interaction != nil
-        }
-        let menus = try #require(interaction)
-        let host = try #require(menus.view)
+        let page = try #require(window.rootViewController?.view)
+        try await waitUntil { page.interactions.contains { $0 is UIContextMenuInteraction } }
+        let menus = try #require(page.interactions.compactMap { $0 as? UIContextMenuInteraction }.first)
+        let menu = { (point: CGPoint) in menus.delegate?.contextMenuInteraction(menus, configurationForMenuAtLocation: point) }
 
-        let editable = window.convert(CGPoint(x: 195, y: 100), to: host)
-        let readOnly = window.convert(CGPoint(x: 195, y: 300), to: host)
-        #expect(menus.delegate?.contextMenuInteraction(menus, configurationForMenuAtLocation: editable) != nil)
-        #expect(menus.delegate?.contextMenuInteraction(menus, configurationForMenuAtLocation: readOnly) == nil)
+        try await waitUntil { menu(CGPoint(x: 195, y: 100)) != nil }
+        #expect(menu(CGPoint(x: 195, y: 300)) == nil)
     }
 
     /// Ming in the rotation, Hua in the long-press menu, and Wei and Lin in Other.
@@ -496,10 +491,6 @@ struct ClassTableSwitcherTests {
             #expect(Self.menuItem(String(localized: "class_table_import"), in: hosted.window) != nil)
             try finger.up(at: start)
         }
-    }
-
-    private static func views(in view: UIView) -> [UIView] {
-        [view] + view.subviews.flatMap(views)
     }
 }
 #endif

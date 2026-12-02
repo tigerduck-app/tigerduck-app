@@ -84,8 +84,8 @@ struct TimetableSoloCell: View {
                             )
                         ))
                     )
-                    .courseEditMenu(isEditable: viewModel.shownPerson == nil) {
-                        TimetableCourseMenu(course: course, editor: viewModel.editor)
+                    .appContextMenu(isEnabled: viewModel.shownPerson == nil) {
+                        [ContextMenuSection(rows: TimetableCourseMenu.rows(course, editor: viewModel.editor))]
                     }
             }
     }
