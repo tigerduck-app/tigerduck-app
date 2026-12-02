@@ -111,7 +111,6 @@ struct TimetableClubBlock: View {
     }
 
     static func spoken(_ club: ClubOccurrence) -> String {
-        let ignored = club.isIgnored ? [String(localized: "a11y_class_table_club_ignored")] : []
-        return ([club.clubName] + ignored + club.spokenDetails).joined(separator: ", ")
+        ([club.clubName] + club.spokenDetails).joined(separator: ", ")
     }
 }

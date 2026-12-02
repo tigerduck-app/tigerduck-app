@@ -80,7 +80,6 @@ struct TimeSliderSchedule {
         return !attended(clubs, on: days).isEmpty
     }
 
-    /// The activities Home shows: an ignored one is left out.
     private static func attended(_ clubs: ClubActivities, on days: [Date]) -> [ClubOccurrence] {
         clubs.occurrences(on: days).filter { !$0.isIgnored }
     }

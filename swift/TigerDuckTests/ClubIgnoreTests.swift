@@ -52,10 +52,34 @@ struct ClubIgnoreTests {
         }
     }
 
+    @Test("an ignore holds for its activity on its own day only")
+    func ignoreHoldsForItsDay() async throws {
+        try await withExclusiveRealDefaults {
+            let stores = try ClubMock.stores(dates: Self.week)
+            defer { ClubMock.reset(stores) }
+            let first = try #require(stores.feed.occurrences(on: Self.week).first { $0.id == 1 })
+            let later = TaipeiTime.dayKey(for: AppClock.now().addingTimeInterval(40 * 86_400))
+            #expect(first.day != later)
+            Defaults[.ignoredClubActivities, for: testSignIn] = ["1": later]
+
+            let reopened = Self.reopened(stores)
+
+            #expect(Self.ignoredIDs(reopened).isEmpty)
+            reopened.setIgnored(true, first, for: testSignIn)
+            #expect(Self.ignoredIDs(reopened) == [1])
+            #expect(Defaults[.ignoredClubActivities, for: testSignIn] == ["1": first.day])
+        }
+    }
+
     @Test("signing out of the school account forgets the ignored activities")
     func signOutForgets() async throws {
         try await withExclusiveRealDefaults {
-            Defaults[.ignoredClubActivities, for: testSignIn] = ["1": "2099-01-05"]
+            let seeded = ClubOccurrence(
+                id: 1, clubID: 101, clubName: "Club", color: 0, priority: 0, day: "2099-01-05", start: 1140, end: 1260,
+                location: "TR-412", kind: .meeting, name: "Meeting", content: ""
+            )
+            ClubActivities.shared.setIgnored(true, seeded, for: testSignIn)
+            #expect(ClubActivities.shared.ignored == [1: "2099-01-05"])
             let root = FileManager.default.temporaryDirectory.appending(path: "ClubIgnore-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: root) }
 
@@ -89,6 +113,7 @@ struct ClubIgnoreTests {
                 == String(localized: "class_table_club_ignore_activity_undo"))
             #expect(TimetableClubBlock.spoken(ignored)
                 .hasPrefix("\(ignored.clubName), \(String(localized: "a11y_class_table_club_ignored")), "))
+            #expect(ConflictPickerSheet.Row(club: ignored).spokenDetails?.first == String(localized: "a11y_class_table_club_ignored"))
 
             menu[1].rows[0].perform()
             #expect(!stores.subscriptions.subscribedIDs.contains(club.clubID))

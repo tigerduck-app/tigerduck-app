@@ -32,7 +32,6 @@ struct ClassTableClubMenuTests {
         try await Task.sleep(for: .milliseconds(600))
     }
 
-    /// The demo account's class table with its clubs, and the first club activity on it.
     private static func withClubTable(
         look: ClubScreensTests.Look = ClubScreensTests.looks[0],
         _ body: (ClassTableViewModel, UIWindow, ClubOccurrence) async throws -> Void

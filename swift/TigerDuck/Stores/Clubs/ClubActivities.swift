@@ -22,7 +22,6 @@ nonisolated struct ClubOccurrence: Identifiable, Equatable, Sendable {
     let kind: ClubActivityKind
     let name: String
     let content: String
-    /// The class table dims an ignored activity, and Home leaves it out.
     var isIgnored = false
 }
 
@@ -60,7 +59,7 @@ final class ClubActivities {
     }
 
     func setIgnored(_ ignore: Bool, _ activity: ClubOccurrence, for signIn: SignIn) {
-        guard signIn.isCurrent, (ignored[activity.id] != nil) != ignore else { return }
+        guard signIn.isCurrent, (ignored[activity.id] == activity.day) != ignore else { return }
         var next = Self.storedIgnored(from: AppClock.now())
         next[activity.id] = ignore ? activity.day : nil
         ignored = next
@@ -69,9 +68,8 @@ final class ClubActivities {
 
     private static func storedIgnored(from now: Date) -> [Int: String] {
         let today = TaipeiTime.dayKey(for: now)
-        return Dictionary(uniqueKeysWithValues: Defaults[.ignoredClubActivities].compactMap { id, day in
-            Int(id).flatMap { day >= today ? ($0, day) : nil }
-        })
+        let kept = Defaults[.ignoredClubActivities].compactMap { id, day in Int(id).flatMap { day >= today ? ($0, day) : nil } }
+        return Dictionary(kept, uniquingKeysWith: { first, _ in first })
     }
 
     func showStored() {
@@ -122,7 +120,7 @@ final class ClubActivities {
             on: Set(days.map(TaipeiTime.dayKey(for:))),
             clubs: subscriptions.subscribedIDs.map { ($0, subscriptions.color(of: $0)) },
             names: Dictionary(directory.clubs.map { ($0.id, directory.displayName(of: $0)) }, uniquingKeysWith: { first, _ in first }),
-            ignored: Set(ignored.keys)
+            ignored: ignored
         )
     }
 
@@ -130,7 +128,7 @@ final class ClubActivities {
     /// feed's Chinese name.
     nonisolated static func occurrences(
         of activities: [ClubActivity], on days: Set<String>, clubs: [(id: Int, color: UInt32)], names: [Int: String],
-        ignored: Set<Int> = []
+        ignored: [Int: String] = [:]
     ) -> [ClubOccurrence] {
         let priority = Dictionary(clubs.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         return activities.compactMap { activity -> ClubOccurrence? in
@@ -139,7 +137,7 @@ final class ClubActivities {
                 id: activity.id, clubID: activity.clubID, clubName: names[activity.clubID] ?? activity.clubName,
                 color: clubs[rank].color, priority: rank, day: placed.day, start: placed.start, end: placed.end,
                 location: activity.location, kind: activity.kind, name: activity.name, content: activity.content,
-                isIgnored: ignored.contains(activity.id)
+                isIgnored: ignored[activity.id] == placed.day
             )
         }
         .sorted { ($0.day, $0.start, $0.priority, $0.id) < ($1.day, $1.start, $1.priority, $1.id) }

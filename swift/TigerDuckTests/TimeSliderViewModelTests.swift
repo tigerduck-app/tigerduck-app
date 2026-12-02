@@ -403,6 +403,9 @@ struct TimeSliderViewModelTests {
             stores.feed.setIgnored(true, first, for: testSignIn)
 
             try await waitUntil { Self.mondayClubs(viewModel) == ["2 19:15-21:30"] }
+
+            for occurrence in stores.feed.occurrences(on: Self.week) { stores.feed.setIgnored(true, occurrence, for: testSignIn) }
+            #expect(!TimeSliderSchedule.hasClubActivities(from: AppClock.now(), in: stores.feed))
         }
     }
 
