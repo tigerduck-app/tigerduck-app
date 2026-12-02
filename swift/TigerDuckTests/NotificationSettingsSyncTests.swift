@@ -189,8 +189,8 @@ struct NotificationSettingsSyncTests {
         #expect(nested["nested"] as? Bool == true)
     }
 
-    @Test("a first-ever write sends the three sections this app owns, courses as the device has it")
-    func firstEverWriteSendsCourses() async throws {
+    @Test("a first-ever write sends the two sections this app owns, and no class reminders")
+    func firstEverWriteSendsOwnSections() async throws {
         let baseURL = SettingsAPIStub.uniqueBaseURL()
         let url = Self.documentURL(baseURL)
         let client = SettingsAPIStub.makeClient(baseURL: baseURL)
@@ -204,10 +204,7 @@ struct NotificationSettingsSyncTests {
         let sent = try Self.sentEnvelope(from: requests[1])
         #expect(sent["base_revision"] is NSNull)
         let sentDocument = try #require(sent["document"] as? [String: Any])
-        #expect(Set(sentDocument.keys) == ["assignments", "courses", "live_activity"])
-        let courses = try #require(sentDocument["courses"] as? [String: Any])
-        #expect(courses["enabled"] as? Bool == true)
-        #expect(courses["reminder_offsets_minutes"] as? [Int] == [10])
+        #expect(Set(sentDocument.keys) == ["assignments", "live_activity"])
     }
 
     @Test("a single conflict adopts the server's document + revision and retries once, then succeeds")
@@ -256,10 +253,8 @@ struct NotificationSettingsSyncTests {
         let url = Self.documentURL(baseURL)
         let client = SettingsAPIStub.makeClient(baseURL: baseURL)
 
-        let courses = NotificationSettingsDocument.Courses(enabled: true, reminderOffsetsMinutes: [])
         let doc = NotificationSettingsDocument(
             assignments: .init(enabled: true, reminderOffsetsHours: []),
-            courses: courses,
             liveActivity: nil
         )
 
@@ -541,7 +536,7 @@ struct NotificationSettingsSyncTests {
         #expect(!NotificationSettingsSync.shouldAdoptOnDeviceSwitchChange(old: true, new: false))
     }
 
-    @Test("a document with no assignments and no courses still pushes")
+    @Test("a document with no assignments still pushes")
     func pushToleratesMissingSections() async throws {
         let baseURL = SettingsAPIStub.uniqueBaseURL()
         let url = Self.documentURL(baseURL)
@@ -562,7 +557,7 @@ struct NotificationSettingsSyncTests {
         let requests = SettingsAPIStub.requests(for: url)
         #expect(requests.map(\.httpMethod) == ["GET", "PUT"])
         let sent = try Self.sentDocumentObject(from: requests[1])
-        #expect(Set(sent.keys) == ["assignments", "courses", "live_activity"])
+        #expect(Set(sent.keys) == ["assignments", "live_activity"])
         #expect(try Self.sentEnvelope(from: requests[1])["base_revision"] as? Int == 3)
     }
 
@@ -584,7 +579,7 @@ struct NotificationSettingsSyncTests {
 
         #expect(written == .landed)
         let sent = try Self.sentDocumentObject(from: SettingsAPIStub.requests(for: url)[1])
-        #expect(Set(sent.keys) == ["assignments", "courses", "live_activity"])
+        #expect(Set(sent.keys) == ["assignments", "live_activity"])
     }
 
     private static func sentAssignments(from request: URLRequest) throws -> [String: Any] {
@@ -784,44 +779,6 @@ struct NotificationSettingsSyncTests {
             currentLocal: current
         )
         #expect(resolved == current)
-    }
-
-    @Test("a pull shows the smallest class reminder lead time on offer, and any list it adopts clears the pick")
-    func resolveClassReminderLeadShowsWhatThePageOffers() {
-        let rows: [(name: Comment, minutes: [Int]?, lead: Int, picked: Bool)] = [
-            ("one lead time on offer", [30], 30, false),
-            ("one the page does not offer: the current lead time stays", [45], 15, false),
-            ("several: the smallest shows, as it is on offer", [60, 10], 10, false),
-            ("several whose smallest is not on offer", [90, 45], 15, false),
-            ("an empty list, which no lead time shows", [], 15, false),
-            ("no list: nothing changes", nil, 15, true),
-        ]
-        for row in rows {
-            let resolved = NotificationSettingsReconcile.resolveClassReminderLead(
-                documentMinutes: row.minutes, currentMinutes: 15, currentPicked: true
-            )
-            #expect(resolved.minutes == row.lead, row.name)
-            #expect(resolved.picked == row.picked, row.name)
-        }
-    }
-
-    private struct OffsetShape {
-        let name: Comment
-        let section: String
-        var currentLocal: Set<AssignmentReminderOffset> = []
-        let expected: Set<AssignmentReminderOffset>
-    }
-
-    private static func resolve(_ shape: OffsetShape) throws -> Set<AssignmentReminderOffset> {
-        let document = try JSONDecoder().decode(
-            NotificationSettingsDocument.self,
-            from: Data(#"{"assignments":\#(shape.section)}"#.utf8)
-        )
-        return NotificationSettingsReconcile.resolveOffsets(
-            documentMinutes: document.assignments?.reminderOffsetsMinutes,
-            documentHours: document.assignments?.reminderOffsetsHours,
-            currentLocal: shape.currentLocal
-        )
     }
 
     @Test("every shape the backend's reader distinguishes resolves to the same offsets here")
