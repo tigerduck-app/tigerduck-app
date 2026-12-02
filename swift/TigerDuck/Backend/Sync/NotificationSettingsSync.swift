@@ -127,12 +127,6 @@ nonisolated enum NotificationSettingsSync {
             .filter { NotificationSettingsReconcile.offset(forMinutes: $0) == nil }
     }
 
-    static func classReminderOffsets(in existing: [String: Any]) -> [Int]? {
-        let section: NotificationSettingsDocument.Courses? =
-            NotificationSettingsReconcile.decodedSection(existing[OwnedSection.courses.rawValue])
-        return section?.reminderOffsetsMinutes
-    }
-
     static func jsonObject<T: Encodable>(_ value: T) throws -> [String: Any] {
         let data = try JSONEncoder().encode(value)
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -216,7 +210,6 @@ nonisolated enum NotificationSettingsSync {
     enum OwnedSection: String, CaseIterable, Sendable {
         case assignments
         case liveActivity = "live_activity"
-        case courses
     }
 
     enum DocumentSource: Sendable {
