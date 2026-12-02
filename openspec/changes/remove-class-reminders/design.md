@@ -22,7 +22,8 @@ See proposal.md for why. Today, read on `tigerduck-backend` `origin/dev` and thi
 
 **Goals:**
 
-- No class reminder reaches any device after the backend deploys, including ones already queued.
+- No class reminder the backend sends reaches any device after it deploys, including ones already
+  queued. Android's own alarms stop with its removal release.
 - Apps that still send `courses` keep saving their settings without errors.
 - The Live Activity, its course-change hold and its copy behave exactly as before.
 

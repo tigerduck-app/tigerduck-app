@@ -494,6 +494,7 @@ struct NotificationSettingsReconcileTests {
             Self.setDeviceValues(store)
             NotificationSettingsSync.forget()
             NotificationSettingsSync.seedSyncedCopyOnSignIn(from: .init(from: store), for: testSignIn)
+            store.isAssignmentReminderEnabled = true
             let baseURL = SettingsAPIStub.uniqueBaseURL()
             let url = Fixtures.documentURL(baseURL)
             SettingsAPIStub.enqueue(try Fixtures.found(["courses": Self.serverCourses()], revision: 3), for: url)
@@ -521,7 +522,7 @@ struct NotificationSettingsReconcileTests {
             #expect(outcome == .settled(adopted: [], seeded: [.assignments]))
             #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET", "PUT"])
             #expect(NotificationSettingsSync.lastSyncedPreferences?.classPreparingLeadTime == 600)
-            #expect(NotificationSettingsSync.lastSyncedPreferences?.isAssignmentReminderEnabled == false)
+            #expect(NotificationSettingsSync.lastSyncedPreferences?.isAssignmentReminderEnabled == true)
         }
     }
 
