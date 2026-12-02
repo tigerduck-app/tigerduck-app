@@ -114,30 +114,42 @@ struct AppHomeTests {
         #expect(Greeting.draw(rules, at: Self.moment("2026-12-02", "12:00"), device: "d") == nil)
     }
 
-    @Test("the answer is fetched once a Taipei day, and a 304 keeps the copy for another day")
-    func theAnswerIsFetchedOnceADay() async throws {
+    @Test("every refresh revalidates, a 304 keeps the copy, and a portal change arrives the same day")
+    func everyRefreshRevalidates() async throws {
         try await withExclusiveRealDefaults {
             let saved = Defaults[.appHome]
             defer { Defaults[.appHome] = saved }
             Defaults[.appHome] = nil
             let baseURL = SettingsAPIStub.uniqueBaseURL()
             let url = try #require(Self.appHomeURL(baseURL))
-            let body = #"{"greetings":[],"icon_order":["TigerDuckChristmas"],"fetched_at":"2026-12-02T00:00:00Z"}"#
-            SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(body.utf8), headerFields: ["ETag": "\"v1\""]), for: url)
+            let first = #"{"greetings":[],"icon_order":["TigerDuckChristmas"],"fetched_at":"2026-12-02T00:00:00Z"}"#
+            let changed = #"{"greetings":[],"icon_order":["Naihu"],"fetched_at":"2026-12-02T00:02:00Z"}"#
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(first.utf8), headerFields: ["ETag": "\"v1\""]), for: url)
             SettingsAPIStub.enqueue(.init(statusCode: 304, body: Data()), for: url)
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(changed.utf8), headerFields: ["ETag": "\"v2\""]), for: url)
             let client = Self.client(baseURL)
             let morning = Date(timeIntervalSince1970: 1_796_169_600)
 
-            await AppHomeFetch.refreshIfStale(now: morning, client: client)
-            await AppHomeFetch.refreshIfStale(now: morning.addingTimeInterval(3600), client: client)
-            await AppHomeFetch.refreshIfStale(now: morning.addingTimeInterval(86_400), client: client)
+            await AppHomeFetch.refresh(now: morning, client: client)
+            await AppHomeFetch.refresh(now: morning.addingTimeInterval(60), client: client)
+            #expect(Defaults[.appHome]?.answer.iconOrder == ["TigerDuckChristmas"])
+            #expect(Defaults[.appHome]?.fetchedAt == morning.addingTimeInterval(60))
+            await AppHomeFetch.refresh(now: morning.addingTimeInterval(120), client: client)
 
             let sent = SettingsAPIStub.requests(for: url)
-            #expect(sent.count == 2)
-            #expect(sent.last?.value(forHTTPHeaderField: "If-None-Match") == "\"v1\"")
-            #expect(Defaults[.appHome]?.answer.iconOrder == ["TigerDuckChristmas"])
-            #expect(Defaults[.appHome]?.fetchedAt == morning.addingTimeInterval(86_400))
+            #expect(sent.count == 3)
+            #expect(sent.dropFirst().map { $0.value(forHTTPHeaderField: "If-None-Match") } == ["\"v1\"", "\"v1\""])
+            #expect(Defaults[.appHome]?.answer.iconOrder == ["Naihu"])
+            #expect(Defaults[.appHome]?.etag == "\"v2\"")
         }
+    }
+
+    @Test("a copy stored with the app version it was fetched for still decodes")
+    func aCopyWithTheOldVersionFieldDecodes() throws {
+        let stored = #"{"answer":{"greetings":[],"icon_order":["Naihu"]},"etag":"\"v1\"","fetchedAt":0,"appVersion":"4.1.1"}"#
+        let copy = try JSONDecoder().decode(AppHomeCopy.self, from: Data(stored.utf8))
+        #expect(copy.answer.iconOrder == ["Naihu"])
+        #expect(copy.etag == "\"v1\"")
     }
 
     @Test("a new endpoint drops the copy, a late answer from the old one is not kept, and the next refresh fetches")
@@ -156,35 +168,16 @@ struct AppHomeTests {
             SettingsAPIStub.enqueue(held, for: oldURL)
             SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(#"{"greetings":[],"icon_order":[]}"#.utf8)), for: newURL)
 
-            let pending = Task { await AppHomeFetch.refreshIfStale(now: morning, client: Self.client(old)) }
+            let pending = Task { await AppHomeFetch.refresh(now: morning, client: Self.client(old)) }
             try await waitUntil { SettingsAPIStub.requests(for: oldURL).count == 1 }
             AppHomeFetch.endpointDidChange()
             late.open()
             await pending.value
             #expect(Defaults[.appHome] == nil)
 
-            await AppHomeFetch.refreshIfStale(now: morning.addingTimeInterval(60), client: Self.client(new))
+            await AppHomeFetch.refresh(now: morning.addingTimeInterval(60), client: Self.client(new))
             #expect(SettingsAPIStub.requests(for: newURL).count == 1)
             #expect(Defaults[.appHome]?.answer.iconOrder == [])
-        }
-    }
-
-    @Test("an update fetches again the same day")
-    func anUpdateFetchesAgain() async throws {
-        try await withExclusiveRealDefaults {
-            let saved = Defaults[.appHome]
-            defer { Defaults[.appHome] = saved }
-            let morning = Date(timeIntervalSince1970: 1_796_169_600)
-            let answer = AppHomeAnswer(greetings: [], iconOrder: [])
-            Defaults[.appHome] = AppHomeCopy(answer: answer, etag: "\"v1\"", fetchedAt: morning, appVersion: "0.0.1")
-            let baseURL = SettingsAPIStub.uniqueBaseURL()
-            let url = try #require(Self.appHomeURL(baseURL))
-            SettingsAPIStub.enqueue(.init(statusCode: 304, body: Data()), for: url)
-
-            await AppHomeFetch.refreshIfStale(now: morning.addingTimeInterval(60), client: Self.client(baseURL))
-
-            #expect(SettingsAPIStub.requests(for: url).count == 1)
-            #expect(Defaults[.appHome]?.appVersion == (AppVersion.bundleShortVersion ?? "0"))
         }
     }
 }
