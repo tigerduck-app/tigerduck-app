@@ -16,7 +16,7 @@ Backend tests run on xs-mac with the backend's pytest script; app builds and tes
 - [x] 2.4 Add a test that a settings document with a `courses` section is stored by PUT and by the sync upload; verify it passes
 - [x] 2.5 Remove the `class_reminder` push-check kind and the portal's class reminder counts and labels, keeping the `course` channel's label for old rows; verify the portal tests and its web build pass
 - [x] 2.6 Update `server/AGENTS.md`, the READMEs, `docs/` and add the `MIGRATE.md` entry (migration once the old containers stop, rollback restores nothing); verify `rg -n 'course_reminder|class reminder|scan_course_reminders'` finds only history and the cancel migration
-- [ ] 2.7 Run the full backend suite; verify every result line in the pull request body
+- [x] 2.7 Run the full backend suite; verify every result line in the pull request body
 
 ## 3. Pull request 3 (TigerDuck): remove the setting from iOS
 
