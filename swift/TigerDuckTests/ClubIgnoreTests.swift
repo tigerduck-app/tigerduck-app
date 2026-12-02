@@ -56,6 +56,25 @@ struct ClubIgnoreTests {
         }
     }
 
+    @Test("a store kept open drops an ignore whose day has passed, as a reopened one does")
+    func passedDaysLeaveAnOpenStore() async throws {
+        try await withExclusiveRealDefaults {
+            let stores = try ClubMock.stores(dates: Self.week)
+            defer { ClubMock.reset(stores) }
+            let past = ClubOccurrence(
+                id: 1, clubID: 1, clubName: "", color: 0, priority: 0, day: "2020-01-06",
+                start: 600, end: 660, location: "", kind: .meeting, name: "", content: ""
+            )
+            stores.feed.setIgnored(true, past, for: testSignIn)
+            #expect(stores.feed.ignored == [1: "2020-01-06"])
+
+            stores.feed.dropPassedIgnores(for: testSignIn)
+
+            #expect(stores.feed.ignored.isEmpty)
+            #expect(Defaults[.ignoredClubActivities, for: testSignIn].isEmpty)
+        }
+    }
+
     @Test("an ignore holds for its activity on its own day only")
     func ignoreHoldsForItsDay() async throws {
         try await withExclusiveRealDefaults {
