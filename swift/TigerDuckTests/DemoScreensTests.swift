@@ -17,7 +17,7 @@ struct DemoScreensTests {
 
     /// Run inside `withExclusiveRealDefaults`.
     @MainActor
-    private struct Clubs {
+    struct Clubs {
         let root = FileManager.default.temporaryDirectory.appending(path: "DemoClubScreens-\(UUID().uuidString)")
         let subscriptions = ClubSubscriptions()
         let directory: ClubDirectory
