@@ -36,6 +36,6 @@ class table's layout; `swift/TigerDuckTests/ClassTableClubMenuTests.swift` fails
 
 - A menu opens only on the view the modifier is on; a list row's content fills the row.
 - A row acts on the values its view rendered at the press; each handler checks its target, as
-  before, and a class table course row also checks the table still shows its term.
+  before, and the class table editor's delete and ignore take the term the menu showed.
 - A SwiftUI view without a menu drawn over a view with one does not block that menu; it adds
   `appContextMenu` with no rows to do so.

@@ -135,8 +135,8 @@ menus, and `docs/decisions/` gets an ADR with D1 and the evidence above.
 - [iOS 18 draws menus differently from 26 and 27] → CI's iOS 18 job runs the menu's on-screen
   tests; xs-mac has no iOS 18 runtime.
 - [A row acts on data captured at the press, which may be stale] → every handler already re-checks
-  its target (D3), as SwiftUI's rows did; a class table course row also does nothing once the
-  table shows another term, since the editor acts on the term it shows.
+  its target (D3), as SwiftUI's rows did; the class table editor's delete and ignore take the term
+  the menu showed and do nothing once the table shows another.
 - [A SwiftUI view drawn over an anchor without a menu of its own does not block the anchor's
   menu, because D2 sees only UIKit views] → over the class table's course blocks lie only club blocks,
   whose own menus win, and the now-line, where the course's menu should open; a view that must

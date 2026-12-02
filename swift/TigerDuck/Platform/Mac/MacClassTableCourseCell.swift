@@ -65,16 +65,17 @@ struct MacClassTableCourseCell: View {
 
     private func menu(ignored: Bool) -> [ContextMenuSection] {
         let editor = viewModel.editor
+        let term = viewModel.currentSemester
         let recolor = ContextMenuRow(String(localized: "course_color_picker_title"), systemImage: "paintpalette") {
             editor.startRecolor(course)
         }
         guard isViewingCurrentSemester else { return [ContextMenuSection(rows: [recolor])] }
         let ignore = ignored
             ? ContextMenuRow(String(localized: "class_table_ignore_assignments_undo"), systemImage: "arrow.uturn.backward") {
-                editor.setIgnoresAssignments(false, for: course)
+                editor.setIgnoresAssignments(false, for: course, shownIn: term)
             }
             : ContextMenuRow(String(localized: "class_table_ignore_assignments"), systemImage: "archivebox") {
-                editor.setIgnoresAssignments(true, for: course)
+                editor.setIgnoresAssignments(true, for: course, shownIn: term)
             }
         return [
             ContextMenuSection(rows: [
@@ -84,7 +85,7 @@ struct MacClassTableCourseCell: View {
             ]),
             ContextMenuSection(rows: [
                 ContextMenuRow(String(localized: "class_table_delete"), systemImage: "trash", isDestructive: true) {
-                    editor.deleteCourse(course)
+                    editor.deleteCourse(course, shownIn: term)
                 },
             ]),
         ]

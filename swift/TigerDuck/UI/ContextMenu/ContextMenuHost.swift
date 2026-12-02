@@ -151,7 +151,7 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
         willEndFor configuration: UIContextMenuConfiguration,
         animator: (any UIContextMenuInteractionAnimating)?
     ) {
-        guard let animator else { return preview = nil }
+        guard let animator else { preview = nil; return }
         animator.addCompletion { [weak self] in self?.preview = nil }
     }
 

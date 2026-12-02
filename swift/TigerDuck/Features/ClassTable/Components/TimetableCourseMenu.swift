@@ -46,6 +46,7 @@ enum TimetableCourseMenu {
     static func rows(
         _ course: CourseStore.Course, editor: ClassTableEditor, showsColorDot: Bool = false
     ) -> [ContextMenuRow] {
+        let term = editor.owner?.currentSemester
         var rows = [
             ContextMenuRow(String(localized: "class_table_rename_title"), systemImage: "pencil") { editor.startRename(course) },
         ]
@@ -59,29 +60,22 @@ enum TimetableCourseMenu {
             })
         }
         if editor.offersIgnoreAssignments {
-            rows.append(ignoreRow(course, editor: editor))
+            rows.append(ignoreRow(course, editor: editor, term: term))
         }
         rows.append(ContextMenuRow(String(localized: "class_table_delete"), systemImage: "trash", isDestructive: true) {
-            editor.deleteCourse(course)
+            editor.deleteCourse(course, shownIn: term)
         })
-        // A menu can stay open while the table moves to another term, and the editor acts on the
-        // term it shows.
-        let term = editor.owner?.currentSemester
-        return rows.map { row in
-            ContextMenuRow(row.title, icon: row.icon, isDestructive: row.isDestructive) {
-                if editor.owner?.currentSemester == term { row.perform() }
-            }
-        }
+        return rows
     }
 
-    private static func ignoreRow(_ course: CourseStore.Course, editor: ClassTableEditor) -> ContextMenuRow {
+    private static func ignoreRow(_ course: CourseStore.Course, editor: ClassTableEditor, term: String?) -> ContextMenuRow {
         if editor.ignoresAssignments(of: course.courseNo) {
             return ContextMenuRow(String(localized: "class_table_ignore_assignments_undo"), systemImage: "arrow.uturn.backward") {
-                editor.setIgnoresAssignments(false, for: course)
+                editor.setIgnoresAssignments(false, for: course, shownIn: term)
             }
         }
         return ContextMenuRow(String(localized: "class_table_ignore_assignments"), systemImage: "archivebox") {
-            editor.setIgnoresAssignments(true, for: course)
+            editor.setIgnoresAssignments(true, for: course, shownIn: term)
         }
     }
 }
