@@ -24,7 +24,7 @@ extension View {
 
 /// the press lifecycle. Reading `isPressed` requires a `ButtonStyle`; there is
 /// no plain-modifier equivalent.
-private struct ScrollSafeButtonStyle: ButtonStyle {
+struct ScrollSafeButtonStyle: ButtonStyle {
     let onPressChanged: ((Bool) -> Void)?
 
     func makeBody(configuration: Configuration) -> some View {

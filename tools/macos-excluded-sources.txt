@@ -49,7 +49,6 @@ UITestFixtureApp.swift
 UIApplication+Keyboard.swift
 HostWindow.swift
 UINavigationController+Swipeback.swift
-View+ScrollSafeGesture.swift
 View+SheetFlick.swift
 
 # Features/Archive — the archive browser and its libarchive reader, which only the iOS app links;
