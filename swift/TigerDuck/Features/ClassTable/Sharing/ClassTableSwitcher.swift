@@ -156,14 +156,3 @@ struct ClassTableSwitcherMenuItems: View {
         ))
     }
 }
-
-extension View {
-    @ViewBuilder
-    func courseEditMenu(isEditable: Bool, @ViewBuilder items: () -> some View) -> some View {
-        if isEditable {
-            contextMenu(menuItems: items)
-        } else {
-            self
-        }
-    }
-}
