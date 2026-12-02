@@ -1,0 +1,178 @@
+#if os(iOS)
+import SwiftUI
+import Testing
+import UIKit
+@testable import TigerDuck
+
+@MainActor
+@Suite(.serialized)
+struct ContextMenuScreenTests {
+    @Observable
+    final class Taps {
+        var counts: [String: Int] = [:]
+    }
+
+    private struct Block: View {
+        let name: String
+        let taps: Taps
+
+        var body: some View {
+            Text("Block \(name)")
+                .frame(maxWidth: .infinity, minHeight: 90)
+                .background(Color.blue.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
+                .scrollSafeTapAction { taps.counts[name, default: 0] += 1 }
+                .accessibilityLabel(Text("Block \(name)"))
+                .appContextMenu {
+                    [ContextMenuSection(rows: [ContextMenuRow("Rename \(name)", systemImage: "pencil") {}])]
+                }
+        }
+    }
+
+    private struct Page: View {
+        let taps: Taps
+        @State private var text = ""
+
+        var body: some View {
+            ScrollView {
+                VStack(spacing: 40) {
+                    Block(name: "A", taps: taps)
+                    Block(name: "B", taps: taps)
+                    TextField("Field", text: $text)
+                        .frame(height: 60)
+                        .appContextMenu {
+                            [ContextMenuSection(rows: [ContextMenuRow("Field menu", systemImage: "pencil") {}])]
+                        }
+                    Color.clear.frame(height: 1600)
+                }
+                .padding(.horizontal, 20)
+            }
+            .padding(.top, 60)
+        }
+    }
+
+    private struct ListPage: View {
+        var body: some View {
+            List(1...30, id: \.self) { index in
+                Text("Row \(index)")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .appContextMenu {
+                        [ContextMenuSection(rows: [ContextMenuRow("Open \(index)", systemImage: "doc") {}])]
+                    }
+            }
+        }
+    }
+
+    /// The labels in every window of the scene: an open menu draws in a container of its own.
+    private static func labels(in window: UIWindow) -> [String] {
+        (window.windowScene?.windows ?? [window]).filter { !$0.isHidden }.flatMap { exposedAccessibilityLabels(in: $0) }
+    }
+
+    private static func center(of label: String, in window: UIWindow) throws -> CGPoint {
+        let frame = try #require(accessibilityElement(labeled: label, in: window)).accessibilityFrame
+        return window.convert(CGPoint(x: frame.midX, y: frame.midY), from: window.screen.coordinateSpace)
+    }
+
+    private static func longPress(_ label: String, in window: UIWindow) async throws {
+        try await fingerTap(at: center(of: label, in: window), in: window, holding: .milliseconds(1200))
+    }
+
+    private static func dismissMenu(in window: UIWindow, rows: [String]) async throws {
+        try await fingerTap(at: CGPoint(x: 8, y: 8), in: window)
+        try await waitUntil(timeout: .seconds(5)) { Set(labels(in: window)).isDisjoint(with: rows) }
+        try await Task.sleep(for: .milliseconds(600))
+    }
+
+    private static func show(_ view: some View) throws -> UIWindow {
+        try ClubScreensTests.show(view, look: ClubScreensTests.looks[0], height: 812)
+    }
+
+    @Test("a long press opens the pressed view's menu, and a tap still runs its tap action")
+    func ownMenuAndTap() async throws {
+        try await withAccessibilityAutomation {
+            let taps = Taps()
+            let window = try Self.show(Page(taps: taps))
+            defer { window.isHidden = true }
+            try await waitUntil { accessibilityElement(labeled: "Block B", in: window) != nil }
+            try await Task.sleep(for: .milliseconds(400))
+
+            try await Self.longPress("Block A", in: window)
+            try await waitUntil(timeout: .seconds(5)) { Self.labels(in: window).contains("Rename A") }
+            try await Self.dismissMenu(in: window, rows: ["Rename A"])
+            try await Self.longPress("Block B", in: window)
+            try await waitUntil(timeout: .seconds(5)) { Self.labels(in: window).contains("Rename B") }
+            #expect(!Self.labels(in: window).contains("Rename A"))
+            try await Self.dismissMenu(in: window, rows: ["Rename B"])
+
+            #expect(taps.counts.isEmpty)
+            try await fingerTap(at: Self.center(of: "Block A", in: window), in: window)
+            try await fingerTap(at: Self.center(of: "Block B", in: window), in: window)
+            try await waitUntil(timeout: .seconds(5)) { taps.counts == ["A": 1, "B": 1] }
+        }
+    }
+
+    @Test("VoiceOver offers the menu's rows as actions")
+    func accessibilityActions() async throws {
+        try await withAccessibilityAutomation {
+            let window = try Self.show(Page(taps: Taps()))
+            defer { window.isHidden = true }
+            try await waitUntil { accessibilityElement(labeled: "Block A", in: window) != nil }
+
+            let block = try #require(accessibilityElement(labeled: "Block A", in: window))
+            #expect(block.accessibilityCustomActions?.map(\.name) == ["Rename A"])
+        }
+    }
+
+    @Test("a long press in a text field leaves the app's menu closed")
+    func textField() async throws {
+        try await withAccessibilityAutomation {
+            let window = try Self.show(Page(taps: Taps()))
+            defer { window.isHidden = true }
+            let field = try await waitForTextField(in: window)
+
+            let point = field.convert(CGPoint(x: field.bounds.midX, y: field.bounds.midY), to: window)
+            try await fingerTap(at: point, in: window, holding: .milliseconds(1200))
+            try await Task.sleep(for: .seconds(1))
+
+            #expect(!Self.labels(in: window).contains("Field menu"))
+            field.resignFirstResponder()
+        }
+    }
+
+    @Test("a drag that starts on a block scrolls and opens no menu")
+    func dragScrolls() async throws {
+        try await withAccessibilityAutomation {
+            let window = try Self.show(Page(taps: Taps()))
+            defer { window.isHidden = true }
+            try await waitUntil { accessibilityElement(labeled: "Block B", in: window) != nil }
+            try await Task.sleep(for: .milliseconds(400))
+
+            let start = try Self.center(of: "Block B", in: window)
+            try await fingerDrag(from: start, to: CGPoint(x: start.x, y: start.y - 200), over: .milliseconds(400), in: window)
+            try await Task.sleep(for: .seconds(1))
+
+            #expect(try Self.center(of: "Block B", in: window).y < start.y - 50)
+            #expect(!Self.labels(in: window).contains("Rename B"))
+        }
+    }
+
+    @Test("a long press on a list row opens that row's menu")
+    func listRow() async throws {
+        try await withAccessibilityAutomation {
+            let window = try Self.show(ListPage())
+            defer { window.isHidden = true }
+            try await waitUntil { accessibilityElement(labeled: "Row 3", in: window) != nil }
+            try await Task.sleep(for: .milliseconds(400))
+
+            try await Self.longPress("Row 3", in: window)
+            try await waitUntil(timeout: .seconds(5)) { Self.labels(in: window).contains("Open 3") }
+            #expect(Set(Self.labels(in: window)).isDisjoint(with: ["Open 2", "Open 4"]))
+            try await Self.dismissMenu(in: window, rows: ["Open 3"])
+        }
+    }
+
+    private func waitForTextField(in window: UIWindow) async throws -> UITextField {
+        try await waitUntil { window.descendants(ofType: UITextField.self).first != nil }
+        return try #require(window.descendants(ofType: UITextField.self).first)
+    }
+}
+#endif
