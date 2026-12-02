@@ -71,12 +71,16 @@ struct TimeSliderSchedule {
         let slots = CourseTimeSlot.buildMultiDaySlots(from: courses, centerDate: center, dayRadius: radius)
             .filter { !isQuietDay($0.date) && !$0.isSkipped }
         let days = CourseTimeSlot.days(around: center, radius: radius)
-        return TimeSliderItem.timeline(courses: slots, clubs: clubs.occurrences(on: days), days: days)
+        return TimeSliderItem.timeline(courses: slots, clubs: Self.attended(clubs, on: days), days: days)
     }
 
     static func hasClubActivities(from now: Date, in clubs: ClubActivities) -> Bool {
         let today = TaipeiTime.calendar.startOfDay(for: now)
         let days = CourseTimeSlot.days(around: now, radius: TimeSliderMetrics.timelineDayRadius).filter { $0 >= today }
-        return !clubs.occurrences(on: days).isEmpty
+        return !attended(clubs, on: days).isEmpty
+    }
+
+    private static func attended(_ clubs: ClubActivities, on days: [Date]) -> [ClubOccurrence] {
+        clubs.occurrences(on: days).filter { !$0.isIgnored }
     }
 }

@@ -72,7 +72,10 @@ extension ConflictPickerSheet.Row {
 extension ClubOccurrence {
     var details: [String] { details(time: TimeRange.text(from: start, to: end)) }
 
-    var spokenDetails: [String] { details(time: TimeRange.spoken(from: start, to: end)) }
+    var spokenDetails: [String] {
+        (isIgnored ? [String(localized: "a11y_class_table_club_ignored")] : [])
+            + details(time: TimeRange.spoken(from: start, to: end))
+    }
 
     private func details(time: String) -> [String] {
         [name, time, location].filter { !$0.isEmpty }

@@ -19,13 +19,19 @@ struct TimetableCellMetrics {
     }
 }
 
+/// How far a block fades when its class is cancelled or its club activity ignored.
+enum TimetableFade {
+    static let fill = 0.4
+    static let text = 0.45
+}
+
 extension View {
     func timetableBlockName(
         metrics: TimetableCellMetrics, policy: VisualStylePolicy, lineLimit: Int, isCancelled: Bool = false
     ) -> some View {
         font(.system(size: metrics.courseNameSize, weight: policy.classTableCourseNameWeight))
             .strikethrough(isCancelled)
-            .foregroundStyle(policy.classTableCourseTextColor.opacity(isCancelled ? 0.45 : 1))
+            .foregroundStyle(policy.classTableCourseTextColor.opacity(isCancelled ? TimetableFade.text : 1))
             .lineLimit(lineLimit)
             .minimumScaleFactor(0.7)
             .multilineTextAlignment(.center)
