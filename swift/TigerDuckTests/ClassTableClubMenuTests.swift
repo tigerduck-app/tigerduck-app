@@ -13,12 +13,6 @@ struct ClassTableClubMenuTests {
     private static let stopIgnoring = String(localized: "class_table_ignore_assignments_undo")
     private static let clubColor = String(localized: "class_table_club_color_picker_title")
 
-    /// The labels in every window of the scene, since an open menu draws in its own container,
-    /// and rows it is about to cross-fade in count too.
-    private static func labels(in window: UIWindow) -> [String] {
-        (window.windowScene?.windows ?? [window]).filter { !$0.isHidden }.flatMap { exposedAccessibilityLabels(in: $0) }
-    }
-
     private static func longPress(_ element: NSObject, in window: UIWindow) async throws {
         let frame = element.accessibilityFrame
         let point = window.convert(CGPoint(x: frame.midX, y: frame.midY), from: window.screen.coordinateSpace)
@@ -28,7 +22,7 @@ struct ClassTableClubMenuTests {
     private static func dismissMenu(in window: UIWindow) async throws {
         try await fingerTap(at: CGPoint(x: 8, y: 8), in: window)
         try await waitUntil(timeout: .seconds(5)) {
-            let shown = labels(in: window)
+            let shown = exposedAccessibilityLabels(in: window)
             return !shown.contains(rename) && !shown.contains(clubColor)
         }
         try await Task.sleep(for: .milliseconds(600))
@@ -71,17 +65,18 @@ struct ClassTableClubMenuTests {
                 try await Task.sleep(for: .milliseconds(400))
 
                 try await Self.longPress(courseCell, in: window)
-                try await waitUntil(timeout: .seconds(5)) { Self.labels(in: window).contains(Self.rename) }
+                try await waitUntil(timeout: .seconds(5)) { exposedAccessibilityLabels(in: window).contains(Self.rename) }
                 try await Self.dismissMenu(in: window)
                 try await Self.longPress(clubBlock, in: window)
-                try await waitUntil(timeout: .seconds(5)) { Self.labels(in: window).contains(Self.clubColor) }
+                try await waitUntil(timeout: .seconds(5)) { exposedAccessibilityLabels(in: window).contains(Self.clubColor) }
                 window.saveSnapshot(as: "class-table-menu-club")
                 model.editor.ignoredAssignmentCourses.insert(
                     CourseStore.Tombstone.key(semester: model.currentSemester, courseNo: pressed.courseNo)
                 )
                 try await Task.sleep(for: .seconds(1))
 
-                let shown = Set(Self.labels(in: window))
+                // Rows an open menu is about to cross-fade in count too: hidden views are read.
+                let shown = Set(exposedAccessibilityLabels(in: window))
                 #expect(shown.contains(Self.clubColor))
                 #expect(shown.isDisjoint(with: [Self.rename, Self.delete, Self.stopIgnoring]), "\(shown)")
                 try await Self.dismissMenu(in: window)

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Holds a view's menu rows and preview shape behind it, where the window's `ContextMenuHost`
+/// Holds a view's menu rows and preview shape behind it, where the page's `ContextMenuHost`
 /// finds it on a long press.
 struct ContextMenuAnchor: UIViewRepresentable {
     let sections: [ContextMenuSection]
@@ -12,6 +12,7 @@ struct ContextMenuAnchor: UIViewRepresentable {
     func updateUIView(_ view: ContextMenuAnchorView, context: Context) {
         view.sections = sections
         view.shape = shape
+        view.installHost()
     }
 }
 
@@ -29,12 +30,17 @@ final class ContextMenuAnchorView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if let hostView { ContextMenuHost.install(on: hostView) }
+        installHost()
+    }
+
+    /// Also on every update: SwiftUI can move a view to another page without leaving the window.
+    func installHost() {
+        if window != nil, let hostView { ContextMenuHost.install(on: hostView) }
     }
 
     /// The root view of the view controller showing this view, which carries the menu interaction.
     var hostView: UIView? {
-        (sequence(first: self as UIResponder, next: \.next).first { $0 is UIViewController } as? UIViewController)?.view
+        nearestViewController?.view
     }
 
     /// The part of the view on screen, in window coordinates, or nil when it is hidden.
@@ -55,7 +61,7 @@ final class ContextMenuAnchorView: UIView {
     }
 }
 
-/// One menu interaction per window. A long press opens the menu of the topmost anchor under the
+/// One menu interaction per page. A long press opens the menu of the topmost anchor under the
 /// finger, built once from that anchor's rows; nothing updates a menu while it is open.
 final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
     /// UIContextMenuInteraction keeps its delegate weakly.
@@ -136,7 +142,17 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
         configuration: UIContextMenuConfiguration,
         dismissalPreviewForItemWithIdentifier identifier: any NSCopying
     ) -> UITargetedPreview? {
-        preview
+        preview?.target.container.window == nil ? nil : preview
+    }
+
+    /// The preview holds the page view, which holds this host through its interaction.
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        guard let animator else { return preview = nil }
+        animator.addCompletion { [weak self] in self?.preview = nil }
     }
 
     /// A still image of the pressed view in its own shape. A preview of the host view would hide

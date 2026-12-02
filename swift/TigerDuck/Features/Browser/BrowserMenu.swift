@@ -203,7 +203,7 @@ private struct BrowserPresentationFade: UIViewRepresentable {
     }
 
     func updateUIView(_ view: UIView, context: Context) {
-        let controller = sequence(first: view as UIResponder, next: \.next).lazy.compactMap { $0 as? UIViewController }.first
+        let controller = view.nearestViewController
         let presented = controller.flatMap { child in
             sequence(first: child, next: \UIViewController.parent).first { (ancestor: UIViewController) in ancestor.parent == nil }
         }

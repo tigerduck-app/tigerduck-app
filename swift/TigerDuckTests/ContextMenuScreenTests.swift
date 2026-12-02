@@ -62,11 +62,6 @@ struct ContextMenuScreenTests {
         }
     }
 
-    /// The labels in every window of the scene: an open menu draws in a container of its own.
-    private static func labels(in window: UIWindow) -> [String] {
-        (window.windowScene?.windows ?? [window]).filter { !$0.isHidden }.flatMap { exposedAccessibilityLabels(in: $0) }
-    }
-
     private static func center(of label: String, in window: UIWindow) throws -> CGPoint {
         let frame = try #require(accessibilityElement(labeled: label, in: window)).accessibilityFrame
         return window.convert(CGPoint(x: frame.midX, y: frame.midY), from: window.screen.coordinateSpace)
@@ -78,7 +73,7 @@ struct ContextMenuScreenTests {
 
     private static func dismissMenu(in window: UIWindow, rows: [String]) async throws {
         try await fingerTap(at: CGPoint(x: 8, y: 8), in: window)
-        try await waitUntil(timeout: .seconds(5)) { Set(labels(in: window)).isDisjoint(with: rows) }
+        try await waitUntil(timeout: .seconds(5)) { Set(exposedAccessibilityLabels(in: window)).isDisjoint(with: rows) }
         try await Task.sleep(for: .milliseconds(600))
     }
 
@@ -96,17 +91,42 @@ struct ContextMenuScreenTests {
             try await Task.sleep(for: .milliseconds(400))
 
             try await Self.longPress("Block A", in: window)
-            try await waitUntil(timeout: .seconds(5)) { Self.labels(in: window).contains("Rename A") }
+            try await waitUntil(timeout: .seconds(5)) { exposedAccessibilityLabels(in: window).contains("Rename A") }
             try await Self.dismissMenu(in: window, rows: ["Rename A"])
             try await Self.longPress("Block B", in: window)
-            try await waitUntil(timeout: .seconds(5)) { Self.labels(in: window).contains("Rename B") }
-            #expect(!Self.labels(in: window).contains("Rename A"))
+            try await waitUntil(timeout: .seconds(5)) { exposedAccessibilityLabels(in: window).contains("Rename B") }
+            #expect(!exposedAccessibilityLabels(in: window).contains("Rename A"))
             try await Self.dismissMenu(in: window, rows: ["Rename B"])
 
             #expect(taps.counts.isEmpty)
             try await fingerTap(at: Self.center(of: "Block A", in: window), in: window)
             try await fingerTap(at: Self.center(of: "Block B", in: window), in: window)
             try await waitUntil(timeout: .seconds(5)) { taps.counts == ["A": 1, "B": 1] }
+        }
+    }
+
+    @Test("a page whose menu was shown is freed once it is gone")
+    func pageIsFreed() async throws {
+        weak var page: UIView?
+        try await withAccessibilityAutomation {
+            let window = try Self.show(Page(taps: Taps()))
+            try await waitUntil { accessibilityElement(labeled: "Block A", in: window) != nil }
+            try await Task.sleep(for: .milliseconds(400))
+            try await Self.longPress("Block A", in: window)
+            try await waitUntil(timeout: .seconds(5)) { exposedAccessibilityLabels(in: window).contains("Rename A") }
+            try await Self.dismissMenu(in: window, rows: ["Rename A"])
+
+            page = window.rootViewController?.view
+            window.rootViewController = nil
+            window.isHidden = true
+        }
+        if #available(iOS 27, *) {
+            // UIKit on iOS 27 keeps a page whose context menu was shown, SwiftUI's own menus included.
+            await withKnownIssue(isIntermittent: true) {
+                try await waitUntil(timeout: .seconds(5)) { page == nil }
+            }
+        } else {
+            try await waitUntil(timeout: .seconds(5)) { page == nil }
         }
     }
 
@@ -133,7 +153,7 @@ struct ContextMenuScreenTests {
             try await fingerTap(at: point, in: window, holding: .milliseconds(1200))
             try await Task.sleep(for: .seconds(1))
 
-            #expect(!Self.labels(in: window).contains("Field menu"))
+            #expect(!exposedAccessibilityLabels(in: window).contains("Field menu"))
             field.resignFirstResponder()
         }
     }
@@ -151,7 +171,7 @@ struct ContextMenuScreenTests {
             try await Task.sleep(for: .seconds(1))
 
             #expect(try Self.center(of: "Block B", in: window).y < start.y - 50)
-            #expect(!Self.labels(in: window).contains("Rename B"))
+            #expect(!exposedAccessibilityLabels(in: window).contains("Rename B"))
         }
     }
 
@@ -164,8 +184,8 @@ struct ContextMenuScreenTests {
             try await Task.sleep(for: .milliseconds(400))
 
             try await Self.longPress("Row 3", in: window)
-            try await waitUntil(timeout: .seconds(5)) { Self.labels(in: window).contains("Open 3") }
-            #expect(Set(Self.labels(in: window)).isDisjoint(with: ["Open 2", "Open 4"]))
+            try await waitUntil(timeout: .seconds(5)) { exposedAccessibilityLabels(in: window).contains("Open 3") }
+            #expect(Set(exposedAccessibilityLabels(in: window)).isDisjoint(with: ["Open 2", "Open 4"]))
             try await Self.dismissMenu(in: window, rows: ["Open 3"])
         }
     }

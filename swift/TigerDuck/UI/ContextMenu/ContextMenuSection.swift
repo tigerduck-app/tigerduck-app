@@ -15,7 +15,6 @@ struct ContextMenuSection {
 struct ContextMenuRow {
     enum Icon {
         case symbol(String)
-        /// A filled circle in a course's color.
         case dot(Color)
     }
 

@@ -17,47 +17,54 @@ private struct AppContextMenu: ViewModifier {
     let sections: [ContextMenuSection]
     let shape: AnyShape
 
+    #if os(iOS)
     func body(content: Content) -> some View {
-        menu(on: content)
+        content
+            .background {
+                ContextMenuAnchor(sections: sections, shape: shape).accessibilityHidden(true)
+            }
             .accessibilityActions {
                 ForEach(Array(sections.accessibilityRows.enumerated()), id: \.offset) { _, item in
                     Button(item.name, action: item.row.perform)
                 }
             }
     }
-
-    #if os(iOS)
-    private func menu(on content: Content) -> some View {
-        content.background {
-            ContextMenuAnchor(sections: sections, shape: shape).accessibilityHidden(true)
-        }
-    }
     #else
-    /// AppKit builds the menu afresh on every right-click, so SwiftUI's menu is safe here.
-    private func menu(on content: Content) -> some View {
-        content.contextMenu {
-            ForEach(Array(sections.enumerated()), id: \.offset) { index, section in
-                if index > 0 { Divider() }
-                Section(section.title ?? "") {
-                    ForEach(Array(section.rows.enumerated()), id: \.offset) { _, row in MenuRow(row: row) }
+    /// AppKit builds the menu afresh on every right-click, so SwiftUI's menu is safe here, and
+    /// VoiceOver reaches it as the view's menu.
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if sections.hasRows {
+            content.contextMenu {
+                ForEach(Array(sections.enumerated()), id: \.offset) { index, section in
+                    if index > 0 { Divider() }
+                    if let title = section.title {
+                        Section(title) { MenuRows(rows: section.rows) }
+                    } else {
+                        MenuRows(rows: section.rows)
+                    }
                 }
             }
+        } else {
+            content
         }
     }
     #endif
 }
 
 #if os(macOS)
-private struct MenuRow: View {
-    let row: ContextMenuRow
+private struct MenuRows: View {
+    let rows: [ContextMenuRow]
 
     var body: some View {
-        Button(role: row.isDestructive ? .destructive : nil, action: row.perform) {
-            switch row.icon {
-            case let .symbol(name):
-                Label(row.title, systemImage: name)
-            case let .dot(color):
-                Label { Text(row.title) } icon: { Image(systemName: "circle.fill").foregroundStyle(color) }
+        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            Button(role: row.isDestructive ? .destructive : nil, action: row.perform) {
+                switch row.icon {
+                case let .symbol(name):
+                    Label(row.title, systemImage: name)
+                case let .dot(color):
+                    Label { Text(row.title) } icon: { Image(systemName: "circle.fill").foregroundStyle(color) }
+                }
             }
         }
     }

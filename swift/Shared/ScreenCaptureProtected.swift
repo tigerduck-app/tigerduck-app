@@ -137,7 +137,7 @@ private final class SecureCaptureHostView: UIView {
     /// unsupported'.
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        let resolvedParent = window != nil ? nearestParentViewController() : nil
+        let resolvedParent = window != nil ? nearestViewController : nil
         let currentParent = hostingController.parent
 
         if currentParent === resolvedParent { return }
@@ -150,15 +150,6 @@ private final class SecureCaptureHostView: UIView {
             resolvedParent.addChild(hostingController)
             hostingController.didMove(toParent: resolvedParent)
         }
-    }
-
-    private func nearestParentViewController() -> UIViewController? {
-        var responder: UIResponder? = self.next
-        while let current = responder {
-            if let vc = current as? UIViewController { return vc }
-            responder = current.next
-        }
-        return nil
     }
 
     func setRootView(_ view: AnyView) {
