@@ -236,8 +236,10 @@ struct LocationCard: View {
             .frame(width: isOpen ? rowWidth : nil)
             .fixedSize(horizontal: false, vertical: isOpen)
             .background(Color.backgroundPrimary, in: .rect(cornerRadius: TigerDuckTheme.CornerRadius.lg))
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(LocationCardExpansion.space)) } action: {
-                expansion?.cardFrame = $0
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(LocationCardExpansion.space)) } action: { frame in
+                expansion?.cardMoved(
+                    to: frame, overhang: dynamicTypeSize.stacksEmphasisCards ? 0 : max(0, frame.height - slot.height)
+                )
             }
         }
         .animation(reduceMotion ? nil : .smoothSpring, value: isOpen)
@@ -280,7 +282,15 @@ final class LocationCardExpansion {
     static let space = "locationCardHost"
 
     var isOpen = false
-    @ObservationIgnored var cardFrame: CGRect = .zero
+    /// How far an open card drawn over the rows reaches below its resting place, which the
+    /// sheet's scroll range takes in.
+    private(set) var overhang: CGFloat = 0
+    @ObservationIgnored private(set) var cardFrame: CGRect = .zero
+
+    func cardMoved(to frame: CGRect, overhang: CGFloat) {
+        cardFrame = frame
+        if self.overhang != overhang { self.overhang = overhang }
+    }
 }
 
 extension View {
@@ -295,6 +305,7 @@ private struct LocationCardHost: ViewModifier {
         content
             .environment(expansion)
             .coordinateSpace(.named(LocationCardExpansion.space))
+            .contentMargins(.bottom, expansion.overhang, for: .scrollContent)
             .simultaneousTapGesture(in: .named(LocationCardExpansion.space)) { location in
                 if !expansion.cardFrame.contains(location) { expansion.isOpen = false }
             }

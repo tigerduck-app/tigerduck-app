@@ -17,7 +17,7 @@ struct CopyButton<Label: View>: View {
     @State private var copies = 0
     @State private var isPressed = false
     @State private var hold: Task<Void, Never>?
-    @State private var pressEnd: Task<Void, Never>?
+    @State private var pressEnded: Date?
     @State private var actedOnHold = false
 
     var body: some View {
@@ -33,10 +33,7 @@ struct CopyButton<Label: View>: View {
             }
             .buttonStyle(ScrollSafeButtonStyle(onPressChanged: pressChanged))
             .sensoryFeedback(.success, trigger: copies)
-            .onDisappear {
-                hold?.cancel()
-                pressEnd?.cancel()
-            }
+            .onDisappear { hold?.cancel() }
         }
     }
 
@@ -48,37 +45,32 @@ struct CopyButton<Label: View>: View {
         showToast(toast)
     }
 
-    /// A scroll that takes a press ends it with no lift, so a held press that acted is over once
-    /// its lift has had `liftGrace` to arrive; a finger that slides out and back in sooner keeps it.
-    private static var liftGrace: Duration { .milliseconds(300) }
+    /// The lift that ends a press arrives within `liftGrace` of it, so an action later than that
+    /// is a new one, even when a scroll took the held press and no lift came.
+    private static var liftGrace: TimeInterval { 0.1 }
 
     private func pressChanged(_ pressed: Bool) {
         isPressed = pressed
-        if pressed {
-            pressEnd?.cancel()
-            guard !actedOnHold, let holdDelay else { return }
-            hold = Task {
-                do { try await AppClock.sleep(until: .now + holdDelay) } catch { return }
-                guard !Task.isCancelled else { return }
-                actedOnHold = true
-                act()
-            }
-        } else {
-            hold?.cancel()
-            pressEnd = Task {
-                do { try await AppClock.sleep(until: .now + Self.liftGrace) } catch { return }
-                guard !Task.isCancelled else { return }
-                actedOnHold = false
-            }
+        hold?.cancel()
+        guard pressed else {
+            pressEnded = AppClock.now()
+            return
+        }
+        actedOnHold = false
+        guard let holdDelay else { return }
+        hold = Task {
+            do { try await AppClock.sleep(until: .now + holdDelay) } catch { return }
+            guard !Task.isCancelled else { return }
+            actedOnHold = true
+            act()
         }
     }
 
     private func released() {
         hold?.cancel()
-        if actedOnHold {
-            actedOnHold = false
-        } else {
-            act()
-        }
+        let liftsHeldPress = actedOnHold
+            && (isPressed || pressEnded.map { AppClock.now().timeIntervalSince($0) < Self.liftGrace } == true)
+        actedOnHold = false
+        if !liftsHeldPress { act() }
     }
 }

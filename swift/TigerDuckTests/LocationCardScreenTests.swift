@@ -173,6 +173,54 @@ struct LocationCardScreenTests {
         }
     }
 
+    @Test("a tap soon after a held press slid off is a new tap and copies")
+    func tapSoonAfterSlideOff() async throws {
+        try await withAccessibilityAutomation {
+            let label = Self.label(Self.short, onClubSheet: true)
+            let window = try ClubScreensTests.show(
+                try Self.sheet(at: Self.short, onClubSheet: true), look: ClubScreensTests.looks[0], height: 874
+            )
+            defer { window.isHidden = true }
+            UIPasteboard.general.string = "before"
+            let rest = try await Self.settledFrame(label, in: window)
+            let point = window.convert(Self.center(rest), from: window.screen.coordinateSpace)
+
+            window.makeKeyAndVisible()
+            let finger = try Finger(in: window)
+            try finger.down(at: point)
+            try await waitUntil { UIPasteboard.general.string == Self.short }
+            // The slide ends the press at its first steps; the tap lands 100 to 300 ms after.
+            let off = CGPoint(x: window.bounds.maxX - 10, y: point.y)
+            try await finger.slide(from: point, to: off, steps: 3)
+            try finger.up(at: off)
+
+            UIPasteboard.general.string = "after"
+            try await Task.sleep(for: .milliseconds(90))
+            try await fingerTap(at: point, in: window)
+            try await waitUntil { UIPasteboard.general.string == Self.short }
+        }
+    }
+
+    @Test("the sheet scrolls far enough to show the bottom of an open card drawn over the rows")
+    func scrollReachesOpenCard() async throws {
+        try await withAccessibilityAutomation {
+            let location = Array(repeating: Self.long, count: 8).joined(separator: " ")
+            let label = Self.label(location, onClubSheet: true)
+            let window = try ClubScreensTests.show(
+                try Self.sheet(at: location, onClubSheet: true), look: ClubScreensTests.looks[0], height: 600
+            )
+            defer { window.isHidden = true }
+            let rest = try await Self.settledFrame(label, in: window)
+
+            #expect(try await Copy.element(label, in: window).accessibilityActivate())
+            try await waitUntil { (accessibilityElement(labeled: label, in: window)?.accessibilityFrame.height ?? 0) > rest.height + 100 }
+            let open = window.convert(try await Self.settledFrame(label, in: window), from: window.screen.coordinateSpace)
+            let scroll = try #require(window.descendants(ofType: UIScrollView.self).first { $0.convert($0.bounds, to: window).contains(open.origin) })
+            let bottom = scroll.convert(open, from: window).maxY
+            #expect(bottom <= scroll.contentSize.height + scroll.adjustedContentInset.bottom + 1, "card bottom \(bottom), content \(scroll.contentSize.height) + \(scroll.adjustedContentInset.bottom)")
+        }
+    }
+
     @Test("a location with a line break opens its card to show every line")
     func lineBreakOpens() async throws {
         try await withAccessibilityAutomation {
