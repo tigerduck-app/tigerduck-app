@@ -15,7 +15,6 @@ extension SettingsDestination {
         case .notificationPermissions: NotificationPermissionSettingsView()
         case .liveActivity: AppDestination { LiveActivitySettingsView(store: $0.liveActivity.preferences) }
         case .assignmentReminders: AppDestination { AssignmentReminderSettingsView(store: $0.liveActivity.preferences) }
-        case .classReminders: AppDestination { ClassReminderSettingsView(store: $0.liveActivity.preferences) }
         case .mailNotifications: MailNotificationSettingsView()
         case .tigerSync: CloudSyncSettingsView()
         case .syncContent: SyncContentSettingsView()

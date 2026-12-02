@@ -216,7 +216,6 @@ ScoreView.swift
 AboutOthersView.swift
 AppIconSettingsView.swift
 AssignmentReminderSettingsView.swift
-ClassReminderSettingsView.swift
 CloudSyncSettingsView.swift
 FontSizeSettingsView.swift
 LibrarySettingsView.swift

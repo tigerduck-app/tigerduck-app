@@ -2,7 +2,7 @@ import SwiftUI
 
 nonisolated enum SettingsDestination: Hashable, Sendable {
     case page(PageSettings)
-    case notificationPermissions, liveActivity, assignmentReminders, classReminders, mailNotifications
+    case notificationPermissions, liveActivity, assignmentReminders, mailNotifications
     case tigerSync, syncContent, appIcon, apiEndpoint, storage, tabEditor, courseNameSize
 }
 
@@ -54,7 +54,6 @@ nonisolated extension SettingsRow {
         case .notificationPermissions: .notificationPermissions
         case .liveActivity: .liveActivity
         case .assignmentReminders: .assignmentReminders
-        case .classReminders: .classReminders
         case .mailNotifications: .mailNotifications
         case .tigerSync: .tigerSync
         case .appIcon: .appIcon

@@ -84,8 +84,6 @@ final class DebugNotificationsViewModel {
 
     static let kinds: [Kind] = {
         var kinds = [
-            Kind(id: "Send class reminder", threadIdentifier: "course",
-                 title: "上課提醒：Preview Course", body: { "10 分鐘後上課 · TR-412" }),
             Kind(id: "Send homework reminder", threadIdentifier: "assignment",
                  title: "Assignment reminder: Preview Course",
                  body: { "24 hours left! Preview Course \"Preview Assignment\"" }),
