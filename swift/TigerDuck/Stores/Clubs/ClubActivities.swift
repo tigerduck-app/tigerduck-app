@@ -69,7 +69,6 @@ final class ClubActivities {
     func dropPassedIgnores(for signIn: SignIn) {
         guard signIn.isCurrent else { return }
         let kept = Self.storedIgnored(from: AppClock.now())
-        ignored = kept
         if kept.count != Defaults[.ignoredClubActivities, for: signIn].count {
             Defaults[.ignoredClubActivities, for: signIn] = Self.storable(kept)
         }
@@ -80,9 +79,13 @@ final class ClubActivities {
     }
 
     private static func storedIgnored(from now: Date) -> [Int: String] {
+        let read = Defaults[.ignoredClubActivities].compactMap { id, day in Int(id).map { ($0, day) } }
+        return unpassed(Dictionary(read, uniquingKeysWith: { first, _ in first }), at: now)
+    }
+
+    private static func unpassed(_ ignored: [Int: String], at now: Date) -> [Int: String] {
         let today = TaipeiTime.dayKey(for: now)
-        let kept = Defaults[.ignoredClubActivities].compactMap { id, day in Int(id).flatMap { day >= today ? ($0, day) : nil } }
-        return Dictionary(kept, uniquingKeysWith: { first, _ in first })
+        return ignored.filter { $0.value >= today }
     }
 
     func showStored() {
@@ -133,7 +136,7 @@ final class ClubActivities {
             on: Set(days.map(TaipeiTime.dayKey(for:))),
             clubs: subscriptions.subscribedIDs.map { ($0, subscriptions.color(of: $0)) },
             names: Dictionary(directory.clubs.map { ($0.id, directory.displayName(of: $0)) }, uniquingKeysWith: { first, _ in first }),
-            ignored: ignored
+            ignored: Self.unpassed(ignored, at: AppClock.now())
         )
     }
 
