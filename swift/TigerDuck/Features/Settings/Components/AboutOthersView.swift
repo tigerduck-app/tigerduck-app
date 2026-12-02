@@ -11,39 +11,48 @@ struct AboutOthersView: View {
         List {
             Section {
                 Button {
+                    openURL(AppURLs.serverStatus)
+                } label: {
+                    linkLabel(SettingsRow.serverStatus.titleKey)
+                }
+                .settingsRow(.serverStatus)
+                Button {
                     openURL(Self.feedbackURL)
                 } label: {
-                    linkLabel("settings_feedback_bug_report")
+                    linkLabel(SettingsRow.feedback.titleKey)
                 }
+                .settingsRow(.feedback)
                 Button {
                     openURL(Self.privacyURL)
                 } label: {
-                    linkLabel("settings_privacy_policy")
+                    linkLabel(SettingsRow.privacyPolicy.titleKey)
                 }
+                .settingsRow(.privacyPolicy)
                 Button {
                     openURL(Self.deleteAccountURL)
                 } label: {
-                    linkLabel("settings_delete_account")
+                    linkLabel(SettingsRow.deleteAccount.titleKey)
                 }
-                NavigationLink(String(localized: "settings_open_source_licenses")) {
+                .settingsRow(.deleteAccount)
+                NavigationLink(SettingsRow.licenses.label) {
                     OpenSourceLicensesView()
                 }
-                NavigationLink(String(localized: "settings_view_source_code")) {
+                .settingsRow(.licenses)
+                NavigationLink(SettingsRow.sourceCode.label) {
                     SourceCodePickerView()
                 }
+                .settingsRow(.sourceCode)
             }
         }
-        .navigationTitle(String(localized: "settings_about_others"))
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     /// A row that leaves this page: tinted, with the same trailing glyph
-    /// `SettingsView` puts on Official website and Check server status.
+    /// `SettingsAboutSection` puts on Official website.
     ///
     /// Not `.foregroundStyle(.primary)`, which renders a Button's label as
     /// ordinary settings text, so nothing would mark the row as tappable or as
     /// a web link.
-    private func linkLabel(_ key: String.LocalizationValue) -> some View {
+    private func linkLabel(_ key: LocalizedStringResource) -> some View {
         HStack {
             Text(String(localized: key))
                 .foregroundStyle(.tint)

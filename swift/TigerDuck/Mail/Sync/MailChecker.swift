@@ -1,23 +1,6 @@
 #if os(iOS)
 import Foundation
 
-nonisolated enum MailCheckTrigger: String, Codable, Sendable {
-    case page
-    case foreground, backgroundTask
-
-    var displayText: String {
-        switch self {
-        case .page: String(localized: "school_mail_check_trigger_page")
-        case .foreground: String(localized: "school_mail_check_trigger_foreground")
-        case .backgroundTask: String(localized: "school_mail_check_trigger_background")
-        }
-    }
-
-    static func displayText(forStored raw: String) -> String {
-        MailCheckTrigger(rawValue: raw)?.displayText ?? raw
-    }
-}
-
 nonisolated enum MailCheckOutcome: Equatable, Sendable {
     case skippedBusy, skippedSignedOut, skippedDisabled, skippedAuthFailed
     case baselineReset, noNewMail
@@ -31,56 +14,6 @@ nonisolated enum MailCheckOutcome: Equatable, Sendable {
         default: true
         }
     }
-
-    var diagnosticText: String {
-        switch self {
-        case .skippedBusy: "skipped: another check running"
-        case .skippedSignedOut: "skipped: signed out"
-        case .skippedDisabled: "skipped: notifications off"
-        case .skippedAuthFailed: "skipped: sign-in failed"
-        case .baselineReset: "baseline reset"
-        case .noNewMail: "no new mail"
-        case .newMail(let count): "\(count)\(Self.newMailSuffix)"
-        case .authFailed: "sign-in failed"
-        case .failed(let error): "\(Self.failurePrefix)\(error)"
-        }
-    }
-
-    static let failurePrefix = "failed: "
-    static let newMailSuffix = " new"
-
-    var displayText: String {
-        switch self {
-        case .skippedBusy: String(localized: "school_mail_check_skipped_busy")
-        case .skippedSignedOut: String(localized: "school_mail_check_skipped_signed_out")
-        case .skippedDisabled: String(localized: "school_mail_check_skipped_disabled")
-        case .skippedAuthFailed: String(localized: "school_mail_check_skipped_auth_failed")
-        case .baselineReset: String(localized: "school_mail_check_baseline_reset")
-        case .noNewMail: String(localized: "school_mail_check_no_new_mail")
-        case .newMail(let count): String(format: String(localized: "school_mail_new_mail_count"), String(count))
-        case .authFailed: String(localized: "school_mail_check_sign_in_failed")
-        case .failed(let error): String(format: String(localized: "school_mail_check_failed"), "\(error)")
-        }
-    }
-
-    static func displayText(forStored stored: String) -> String {
-        if let known = valuelessCases.first(where: { $0.diagnosticText == stored }) {
-            return known.displayText
-        }
-        if stored.hasPrefix(failurePrefix) {
-            return String(format: String(localized: "school_mail_check_failed"),
-                          String(stored.dropFirst(failurePrefix.count)))
-        }
-        if stored.hasSuffix(newMailSuffix), let count = Int(stored.dropLast(newMailSuffix.count)) {
-            return String(format: String(localized: "school_mail_new_mail_count"), String(count))
-        }
-        return stored
-    }
-
-    private static let valuelessCases: [MailCheckOutcome] = [
-        .skippedBusy, .skippedSignedOut, .skippedDisabled, .skippedAuthFailed,
-        .baselineReset, .noNewMail, .authFailed,
-    ]
 }
 
 actor MailChecker {
@@ -124,7 +57,7 @@ actor MailChecker {
         self.notificationsDenied = notificationsDenied
     }
 
-    func check(trigger: MailCheckTrigger) async -> MailCheckOutcome {
+    func check() async -> MailCheckOutcome {
         let signIn = await session.startingSignIn
         guard !isRunning else { return .skippedBusy }
         guard prefs.studentID != nil else { return .skippedSignedOut }
@@ -138,7 +71,6 @@ actor MailChecker {
         prefs.change(for: signIn) { $0.lastCheckAt = startedAt }
         let outcome = await run(for: signIn)
         guard let outcome, signIn.isCurrent else { return .skippedSignedOut }
-        record(trigger: trigger, outcome: outcome, for: signIn)
         return outcome
     }
 
@@ -239,12 +171,6 @@ actor MailChecker {
                 continue
             }
         }
-    }
-
-    private func record(trigger: MailCheckTrigger, outcome: MailCheckOutcome, for signIn: SignIn) {
-        var records = prefs.diagnostics
-        records.insert(MailCheckRecord(date: now(), trigger: trigger.rawValue, result: outcome.diagnosticText), at: 0)
-        prefs.change(for: signIn) { $0.diagnostics = Array(records.prefix(MailConstants.diagnosticsLimit)) }
     }
 }
 #endif

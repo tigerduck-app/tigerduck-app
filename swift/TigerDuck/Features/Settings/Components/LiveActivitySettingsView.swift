@@ -32,22 +32,34 @@ struct LiveActivitySettingsView: View {
             }
 
             Section {
-                Toggle(String(localized: "live_activity_settings_enable_toggle"), isOn: $store.isLiveActivityEnabled)
+                let enable = String(localized: "live_activity_settings_enable_toggle")
+                Toggle(enable, isOn: $store.isLiveActivityEnabled)
+                    .settingsItem(enable)
             } footer: {
                 Text(String(localized: "live_activity_settings_footer"))
             }
 
-            Section(String(localized: "live_activity_settings_section_display_scenarios")) {
-                Toggle(String(localized: "live_activity_status_in_class"), isOn: $store.showInClassScenario)
-                Toggle(String(localized: "live_activity_status_class_preparing"), isOn: $store.showClassPreparingScenario)
-                Toggle(String(localized: "live_activity_status_assignment_short"), isOn: $store.showAssignmentScenario)
+            let scenarios = String(localized: "live_activity_settings_section_display_scenarios")
+            Section(scenarios) {
+                let inClass = String(localized: "live_activity_status_in_class")
+                let preparing = String(localized: "live_activity_status_class_preparing")
+                let assignment = String(localized: "live_activity_status_assignment_short")
+                Toggle(inClass, isOn: $store.showInClassScenario)
+                    .settingsItem(inClass, section: scenarios)
+                Toggle(preparing, isOn: $store.showClassPreparingScenario)
+                    .settingsItem(preparing, section: scenarios)
+                Toggle(assignment, isOn: $store.showAssignmentScenario)
+                    .settingsItem(assignment, section: scenarios)
             }
             .disabled(!store.isLiveActivityEnabled)
 
-            Section(String(localized: "live_activity_settings_section_timing")) {
+            let timing = String(localized: "live_activity_settings_section_timing")
+            Section(timing) {
+                let warning = String(localized: "live_activity_settings_assignment_warning")
+                let preparing = String(localized: "live_activity_status_class_preparing")
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(String(localized: "live_activity_settings_assignment_warning"))
+                        Text(warning)
                         Spacer()
                         Text(Self.formatHoursAndMinutes(store.assignmentLiveActivityLeadTime))
                             .foregroundStyle(.secondary)
@@ -59,9 +71,10 @@ struct LiveActivitySettingsView: View {
                         step: 1800
                     )
                 }
+                .settingsItem(warning, section: timing)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(String(localized: "live_activity_status_class_preparing"))
+                        Text(preparing)
                         Spacer()
                         Text(Self.formatHoursAndMinutes(store.classPreparingLeadTime))
                             .foregroundStyle(.secondary)
@@ -74,11 +87,13 @@ struct LiveActivitySettingsView: View {
                         step: 5 * 60
                     )
                 }
+                .settingsItem(preparing, section: timing)
             }
             .disabled(!store.isLiveActivityEnabled)
 
             Section {
-                Button(String(localized: "live_activity_settings_reset_defaults"), role: .destructive) {
+                let reset = String(localized: "live_activity_settings_reset_defaults")
+                Button(reset, role: .destructive) {
                     showResetConfirmation = true
                 }
                 .confirmationDialog(
@@ -95,6 +110,7 @@ struct LiveActivitySettingsView: View {
                     Text(String(localized: "live_activity_settings_reset_confirm_message"))
                 }
                 .sensoryFeedback(.success, trigger: resetFeedbackTrigger)
+                .settingsItem(reset)
             }
         }
         .navigationTitle(String(localized: "live_activity_settings_nav_title"))

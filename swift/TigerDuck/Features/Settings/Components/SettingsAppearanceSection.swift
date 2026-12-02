@@ -24,15 +24,8 @@ struct SettingsAppearanceSection: View {
                 }
             }
             .settingsRow(.accentColor)
-            Group {
-                Toggle(SettingsRow.accentGradientOnWidgets.label, isOn: $preferences.accentGradientOnWidgets)
-                    .settingsRow(.accentGradientOnWidgets)
-                Toggle(SettingsRow.accentGradientOnWatch.label, isOn: $preferences.accentGradientOnWatch)
-                    .settingsRow(.accentGradientOnWatch)
-                Toggle(SettingsRow.accentGradientOnLiveActivities.label, isOn: $preferences.accentGradientOnLiveActivities)
-                    .settingsRow(.accentGradientOnLiveActivities)
-            }
-            .disabled(!preferences.accent.isGradient)
+            NavigationLink(String(localized: PageSettings.accentGradient.titleKey)) { PageSettings.accentGradient.view }
+                .disabled(!preferences.accent.isGradient)
             Picker(SettingsRow.visualPreset.label, selection: $preferences.visualPreset) {
                 ForEach(VisualPreset.allCases) { preset in
                     Text(preset.displayName).tag(preset)

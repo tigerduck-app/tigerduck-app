@@ -46,6 +46,16 @@ fails without the change:
 - a write that failed: it is sent again without waiting for the server's revision to move
 - a per-period course change: a meeting whose changes cover only some of its periods, beside a
   cancellation of some of them
+- another route that writes the same row, such as a form's save beside an approval or a batch:
+  it takes the same guard
+- a value read and then compared before a write, such as a stored switch before recording its
+  change, or shared data counted before an action deletes it: read again under the lock the
+  other writers take
+- a resent message or push: it gets a new id wherever the client drops one it has seen
+- a token that names a row deleted since, such as a device signed into another account: refused
+  before anything is inserted under it
+- a check that predicts what another component will do, such as a push check: it calls that
+  component's own predicates, its skip checks and delays included
 
 After every `await` that precedes a write, check `signIn.isCurrent` again before writing
 (`docs/decisions/0029-account-bound-writes.md`). A late result for an old sign-in writes nothing.
@@ -57,6 +67,10 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
   server rows. Test decoding a store the previous release wrote, and Keychain reads with the
   phone locked. One-time upgrade code goes in `swift/TigerDuck/Migrations/`.
 - `rg` the old function, key, comparison or literal, and change every call site.
+- A migration's statements run again after a rollback that kept the schema (`IF NOT EXISTS`,
+  `OR REPLACE`, backfills that skip rows already done), and its `MIGRATE.md` rollback keeps it.
+  What the older release writes meanwhile, such as edits and deletions, is recovered by the
+  rerun or named in that rollback.
 
 ## 5. Platforms and CI
 
@@ -87,6 +101,8 @@ a parser of outside input:
 - Normalize host names with `TLSPinMatcher.hostName` everywhere a host is compared.
 - Choose an allowlist over a denylist.
 - Feed each parser and loop empty, oversized and hostile input.
+- An endpoint a client can call in a loop caps what one device stores per day, and free text
+  it stores is capped wherever a list groups by it.
 - A parser of something the platform also reads, such as a `data:` URL, accepts every form the
   platform accepts (percent-escapes, whitespace), or the two disagree on the same input.
 - A time or date read from parts checks each part's range before combining them.
@@ -115,6 +131,9 @@ a parser of outside input:
   new control.
 - Portal web UI: render the changed component in headless Chromium at 1280 and 375 px with the
   most badges and the longest text a cell can hold, and measure that nothing is clipped.
+- A page that replaces another keeps what the old one did, or the pull request says why not:
+  its polling, its buttons and the routes they call, how it picks its term or filter.
+- A link into a page behind a feature flag is behind the same flag.
 
 ## Done when
 

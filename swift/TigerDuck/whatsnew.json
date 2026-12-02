@@ -948,5 +948,25 @@
         { "symbol": "calendar", "title": "Calendar", "body": "Fixed showing the wrong month." }
       ]
     }
+  },
+  "4.1.1": {
+    "zh-TW": {
+      "title": "4.1.1 更新內容",
+      "items": [
+        { "symbol": "magnifyingglass", "title": "搜尋設定", "body": "依名稱找到設定項目。" },
+        { "symbol": "rectangle.stack", "title": "設定分組", "body": "設定首頁重新分組。" },
+        { "symbol": "hand.wave", "title": "首頁問候", "body": "問候語隨時段與節日更換。" },
+        { "symbol": "app.gift", "title": "節日圖示", "body": "「預設」圖示隨節日更換。" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.1.1",
+      "items": [
+        { "symbol": "magnifyingglass", "title": "Search Settings", "body": "Find a setting by name." },
+        { "symbol": "rectangle.stack", "title": "Settings layout", "body": "The Settings screen is regrouped." },
+        { "symbol": "hand.wave", "title": "Home greetings", "body": "Greetings change with the time of day and holidays." },
+        { "symbol": "app.gift", "title": "Holiday icon", "body": "The Default icon changes with the holidays." }
+      ]
+    }
   }
 }

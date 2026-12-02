@@ -1,0 +1,83 @@
+import Foundation
+import TigerDuckCore
+
+/// The greeting Home shows: a portal rule that matches now, drawn by weight and kept for the day
+/// while the same rules match, else the built-in one. The portal's preview draws the same way
+/// (https://github.com/tigerduck-app/tigerduck-backend/blob/dev/portal/web/src/pages/home/greeting.ts),
+/// and `GreetingVectors.json` in the tests holds its answers.
+nonisolated enum Greeting {
+    enum Language: Equatable { case zh, en }
+
+    struct Moment: Equatable {
+        let day: String
+        let minute: Int
+
+        init(day: String, minute: Int) {
+            self.day = day
+            self.minute = minute
+        }
+
+        init(_ date: Date) {
+            self.init(day: TaipeiTime.dayKey(for: date), minute: TaipeiTime.minuteOfDay(date))
+        }
+    }
+
+    private static let minutesOfADay = 0..<(24 * 60)
+
+    static func text(at now: Date, home: AppHomeCopy?, device: String, language: Language?) -> String? {
+        guard let language, let home, AppHomeCopy.shown.isFresh(storedAt: home.fetchedAt, now: now),
+              let rule = draw(home.answer.greetings, at: Moment(now), device: device) else { return nil }
+        let text = language == .zh ? rule.textZh : rule.textEn
+        return text.isEmpty ? nil : text
+    }
+
+    /// Chinese and Cantonese show a rule's Chinese text, English its English text; any other
+    /// language keeps the built-in greeting.
+    static func language(ofTag tag: String) -> Language? {
+        switch Locale(identifier: tag).language.languageCode?.identifier {
+        case "zh", "yue": .zh
+        case "en": .en
+        default: nil
+        }
+    }
+
+    static func draw(_ rules: [GreetingRule], at moment: Moment, device: String) -> GreetingRule? {
+        let found = rules.filter { GreetingRule.weights.contains($0.weight) && matches($0, at: moment) }
+        let total = found.reduce(0) { $0 + $1.weight }
+        guard total > 0, let day = found.compactMap({ windowDay($0, at: moment) }).min() else { return nil }
+        let ids = found.map(\.id).sorted().map(String.init).joined(separator: ",")
+        var roll = Int(TigerDuckTheme.fnv1a("\(device)|\(day)|\(ids)") % UInt32(total))
+        for rule in found {
+            roll -= rule.weight
+            if roll < 0 { return rule }
+        }
+        return nil
+    }
+
+    static func matches(_ rule: GreetingRule, at moment: Moment) -> Bool {
+        guard let day = windowDay(rule, at: moment) else { return false }
+        if !rule.weekdays.isEmpty, !rule.weekdays.contains(TaipeiTime.day(fromKey: day).map(ClassTimeline.weekday(of:)) ?? 0) { return false }
+        if let from = rule.dateFrom, day < from { return false }
+        if let to = rule.dateTo, day > to { return false }
+        return true
+    }
+
+    /// The day the rule's window began, whose weekday and dates it is checked on; nil when the
+    /// moment is outside the window.
+    static func windowDay(_ rule: GreetingRule, at moment: Moment) -> String? {
+        guard let start = ClassTimeline.minutes(of: rule.start), let end = ClassTimeline.minutes(of: rule.end),
+              minutesOfADay.contains(start), minutesOfADay.contains(end) else { return nil }
+        let now = moment.minute
+        if start == end { return moment.day }
+        if start < end { return now >= start && now < end ? moment.day : nil }
+        if now >= start { return moment.day }
+        return now < end ? day(moment.day, plus: -1) : nil
+    }
+
+    private static func day(_ day: String, plus days: Int) -> String {
+        guard let date = TaipeiTime.day(fromKey: day), let moved = TaipeiTime.calendar.date(byAdding: .day, value: days, to: date) else {
+            return day
+        }
+        return TaipeiTime.dayKey(for: moved)
+    }
+}

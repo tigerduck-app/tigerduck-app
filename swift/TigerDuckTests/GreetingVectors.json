@@ -1,0 +1,1704 @@
+{
+ "source": "tigerduck-backend portal/web/src/pages/home/greeting.ts",
+ "rules": [
+  {
+   "id": 1,
+   "start": "06:00",
+   "end": "11:00",
+   "weight": 10,
+   "weekdays": [],
+   "date_from": null,
+   "date_to": null,
+   "text_zh": "zh1",
+   "text_en": "en1"
+  },
+  {
+   "id": 2,
+   "start": "06:00",
+   "end": "11:00",
+   "weight": 30,
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "date_from": null,
+   "date_to": null,
+   "text_zh": "zh2",
+   "text_en": "en2"
+  },
+  {
+   "id": 3,
+   "start": "22:00",
+   "end": "02:00",
+   "weight": 20,
+   "weekdays": [],
+   "date_from": null,
+   "date_to": null,
+   "text_zh": "zh3",
+   "text_en": "en3"
+  },
+  {
+   "id": 4,
+   "start": "22:00",
+   "end": "02:00",
+   "weight": 5,
+   "weekdays": [
+    5
+   ],
+   "date_from": null,
+   "date_to": null,
+   "text_zh": "zh4",
+   "text_en": "en4"
+  },
+  {
+   "id": 5,
+   "start": "00:00",
+   "end": "00:00",
+   "weight": 1,
+   "weekdays": [],
+   "date_from": "2026-12-24",
+   "date_to": "2026-12-25",
+   "text_zh": "zh5",
+   "text_en": "en5"
+  },
+  {
+   "id": 6,
+   "start": "12:00",
+   "end": "18:00",
+   "weight": 7,
+   "weekdays": [
+    6,
+    7
+   ],
+   "date_from": "2026-12-01",
+   "date_to": null,
+   "text_zh": "zh6",
+   "text_en": "en6"
+  }
+ ],
+ "cases": [
+  {
+   "date": "2026-12-02",
+   "time": "05:59",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "05:59",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "05:59",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "05:59",
+   "device": "device-1",
+   "lang": "en",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "05:59",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "05:59",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "06:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 2,
+   "days": [
+    "2026-12-02",
+    "2026-12-02",
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "06:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 2,
+   "days": [
+    "2026-12-02",
+    "2026-12-02",
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "06:00",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 1,
+   "days": [
+    "2026-12-02",
+    "2026-12-02",
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "06:00",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 1,
+   "days": [
+    "2026-12-02",
+    "2026-12-02",
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "06:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 2,
+   "days": [
+    "2026-12-02",
+    "2026-12-02",
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "06:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 2,
+   "days": [
+    "2026-12-02",
+    "2026-12-02",
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "10:59",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 2,
+   "days": [
+    "2026-12-02",
+    "2026-12-02",
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "10:59",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 2,
+   "days": [
+    "2026-12-02",
+    "2026-12-02",
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "10:59",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 1,
+   "days": [
+    "2026-12-02",
+    "2026-12-02",
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "10:59",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 1,
+   "days": [
+    "2026-12-02",
+    "2026-12-02",
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "10:59",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 2,
+   "days": [
+    "2026-12-02",
+    "2026-12-02",
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "10:59",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 2,
+   "days": [
+    "2026-12-02",
+    "2026-12-02",
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "11:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "11:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "11:00",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "11:00",
+   "device": "device-1",
+   "lang": "en",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "11:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "time": "11:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-02",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "07:30",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 1,
+   "days": [
+    "2026-12-05",
+    "2026-12-05",
+    null,
+    null,
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "07:30",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 1,
+   "days": [
+    "2026-12-05",
+    "2026-12-05",
+    null,
+    null,
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "07:30",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 1,
+   "days": [
+    "2026-12-05",
+    "2026-12-05",
+    null,
+    null,
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "07:30",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 1,
+   "days": [
+    "2026-12-05",
+    "2026-12-05",
+    null,
+    null,
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "07:30",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 1,
+   "days": [
+    "2026-12-05",
+    "2026-12-05",
+    null,
+    null,
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "07:30",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 1,
+   "days": [
+    "2026-12-05",
+    "2026-12-05",
+    null,
+    null,
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "13:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 6,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-05",
+    "2026-12-05"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "13:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 6,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-05",
+    "2026-12-05"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "13:00",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 6,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-05",
+    "2026-12-05"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "13:00",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 6,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-05",
+    "2026-12-05"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "13:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 6,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-05",
+    "2026-12-05"
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "13:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 6,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-05",
+    "2026-12-05"
+   ]
+  },
+  {
+   "date": "2026-11-29",
+   "time": "13:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-11-29",
+    "2026-11-29"
+   ]
+  },
+  {
+   "date": "2026-11-29",
+   "time": "13:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-11-29",
+    "2026-11-29"
+   ]
+  },
+  {
+   "date": "2026-11-29",
+   "time": "13:00",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-11-29",
+    "2026-11-29"
+   ]
+  },
+  {
+   "date": "2026-11-29",
+   "time": "13:00",
+   "device": "device-1",
+   "lang": "en",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-11-29",
+    "2026-11-29"
+   ]
+  },
+  {
+   "date": "2026-11-29",
+   "time": "13:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-11-29",
+    "2026-11-29"
+   ]
+  },
+  {
+   "date": "2026-11-29",
+   "time": "13:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-11-29",
+    "2026-11-29"
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "time": "17:59",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 6,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-06",
+    "2026-12-06"
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "time": "17:59",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 6,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-06",
+    "2026-12-06"
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "time": "17:59",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 6,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-06",
+    "2026-12-06"
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "time": "17:59",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 6,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-06",
+    "2026-12-06"
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "time": "17:59",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 6,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-06",
+    "2026-12-06"
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "time": "17:59",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 6,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-06",
+    "2026-12-06"
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "time": "22:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-04",
+    "2026-12-04",
+    "2026-12-04",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "time": "22:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-04",
+    "2026-12-04",
+    "2026-12-04",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "time": "22:00",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 4,
+   "days": [
+    null,
+    null,
+    "2026-12-04",
+    "2026-12-04",
+    "2026-12-04",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "time": "22:00",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 4,
+   "days": [
+    null,
+    null,
+    "2026-12-04",
+    "2026-12-04",
+    "2026-12-04",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "time": "22:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-04",
+    "2026-12-04",
+    "2026-12-04",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "time": "22:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-04",
+    "2026-12-04",
+    "2026-12-04",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "01:30",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-04",
+    "2026-12-04",
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "01:30",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-04",
+    "2026-12-04",
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "01:30",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 4,
+   "days": [
+    null,
+    null,
+    "2026-12-04",
+    "2026-12-04",
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "01:30",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 4,
+   "days": [
+    null,
+    null,
+    "2026-12-04",
+    "2026-12-04",
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "01:30",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-04",
+    "2026-12-04",
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "01:30",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-04",
+    "2026-12-04",
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "02:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "02:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "02:00",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "02:00",
+   "device": "device-1",
+   "lang": "en",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "02:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-05",
+   "time": "02:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": null,
+   "days": [
+    null,
+    null,
+    null,
+    null,
+    "2026-12-05",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "time": "01:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-05",
+    "2026-12-05",
+    "2026-12-06",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "time": "01:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-05",
+    "2026-12-05",
+    "2026-12-06",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "time": "01:00",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-05",
+    "2026-12-05",
+    "2026-12-06",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "time": "01:00",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-05",
+    "2026-12-05",
+    "2026-12-06",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "time": "01:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-05",
+    "2026-12-05",
+    "2026-12-06",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-06",
+   "time": "01:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-05",
+    "2026-12-05",
+    "2026-12-06",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "time": "00:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-23",
+    "2026-12-23",
+    "2026-12-24",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "time": "00:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-23",
+    "2026-12-23",
+    "2026-12-24",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "time": "00:00",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-23",
+    "2026-12-23",
+    "2026-12-24",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "time": "00:00",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-23",
+    "2026-12-23",
+    "2026-12-24",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "time": "00:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-23",
+    "2026-12-23",
+    "2026-12-24",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "time": "00:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-23",
+    "2026-12-23",
+    "2026-12-24",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "time": "08:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 2,
+   "days": [
+    "2026-12-24",
+    "2026-12-24",
+    null,
+    null,
+    "2026-12-24",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "time": "08:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 2,
+   "days": [
+    "2026-12-24",
+    "2026-12-24",
+    null,
+    null,
+    "2026-12-24",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "time": "08:00",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 2,
+   "days": [
+    "2026-12-24",
+    "2026-12-24",
+    null,
+    null,
+    "2026-12-24",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "time": "08:00",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 2,
+   "days": [
+    "2026-12-24",
+    "2026-12-24",
+    null,
+    null,
+    "2026-12-24",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "time": "08:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 2,
+   "days": [
+    "2026-12-24",
+    "2026-12-24",
+    null,
+    null,
+    "2026-12-24",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "time": "08:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 2,
+   "days": [
+    "2026-12-24",
+    "2026-12-24",
+    null,
+    null,
+    "2026-12-24",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "time": "23:30",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 4,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-25",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "time": "23:30",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 4,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-25",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "time": "23:30",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-25",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "time": "23:30",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-25",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "time": "23:30",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-25",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "time": "23:30",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-25",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "time": "01:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-26",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "time": "01:00",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-26",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "time": "01:00",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 4,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-26",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "time": "01:00",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 4,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-26",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "time": "01:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-26",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "time": "01:00",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-26",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "time": "00:30",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-26",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "time": "00:30",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-26",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "time": "00:30",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 4,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-26",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "time": "00:30",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 4,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-26",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "time": "00:30",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-26",
+    null
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "time": "00:30",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2026-12-25",
+    "2026-12-25",
+    "2026-12-26",
+    null
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "time": "23:59",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "zh",
+   "rule": 4,
+   "days": [
+    null,
+    null,
+    "2027-01-01",
+    "2027-01-01",
+    "2027-01-01",
+    null
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "time": "23:59",
+   "device": "8F14E45F-CEEA-467A-9575-6A5B1C2D3E4F",
+   "lang": "en",
+   "rule": 4,
+   "days": [
+    null,
+    null,
+    "2027-01-01",
+    "2027-01-01",
+    "2027-01-01",
+    null
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "time": "23:59",
+   "device": "device-1",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2027-01-01",
+    "2027-01-01",
+    "2027-01-01",
+    null
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "time": "23:59",
+   "device": "device-1",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2027-01-01",
+    "2027-01-01",
+    "2027-01-01",
+    null
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "time": "23:59",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "zh",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2027-01-01",
+    "2027-01-01",
+    "2027-01-01",
+    null
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "time": "23:59",
+   "device": "0D2C3B4A-1111-4222-8333-944455556666",
+   "lang": "en",
+   "rule": 3,
+   "days": [
+    null,
+    null,
+    "2027-01-01",
+    "2027-01-01",
+    "2027-01-01",
+    null
+   ]
+  }
+ ]
+}

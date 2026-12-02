@@ -7,7 +7,6 @@ struct MailNotificationSettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var notificationsDenied = false
-    @State private var records: [MailCheckRecord] = []
     @State private var editingRule: MailMuteRule?
     private let account: MailAccountManager
 
@@ -50,13 +49,9 @@ struct MailNotificationSettingsView: View {
         return calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day) ?? day
     }
 
-    static func minutes(of date: Date, calendar: Calendar = TaipeiTime.calendar) -> Int {
-        let parts = calendar.dateComponents([.hour, .minute], from: date)
-        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-    }
 
     private static func timeBinding(_ minutes: Binding<Int>) -> Binding<Date> {
-        Binding(get: { pickerDate(minutes: minutes.wrappedValue) }, set: { minutes.wrappedValue = Self.minutes(of: $0) })
+        Binding(get: { pickerDate(minutes: minutes.wrappedValue) }, set: { minutes.wrappedValue = TaipeiTime.minuteOfDay($0) })
     }
 
     private static func presetBinding(_ preset: MailMutePreset, in presets: Binding<Set<MailMutePreset>>) -> Binding<Bool> {
@@ -104,30 +99,16 @@ struct MailNotificationSettingsView: View {
 
             Group {
                 quietHoursSection(quietHours: mute.quietHours)
-                Section(String(localized: "school_mail_filters")) {
+                let filters = String(localized: "school_mail_filters")
+                Section(filters) {
                     ForEach(MailMutePreset.allCases, id: \.self) { preset in
                         Toggle(preset.title, isOn: Self.presetBinding(preset, in: mute.presets))
+                            .settingsItem(preset.title, section: filters)
                     }
                 }
                 customRulesSection
             }
             .disabled(!account.notificationsEnabled)
-
-            Section(String(localized: "school_mail_settings_diagnostics")) {
-                if records.isEmpty {
-                    Text(String(localized: "school_mail_settings_no_checks"))
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(Array(records.enumerated()), id: \.offset) { _, record in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(MailCheckOutcome.displayText(forStored: record.result))
-                            Text("\(record.date.fullDateString) \(record.date.timeString) · \(MailCheckTrigger.displayText(forStored: record.trigger))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
         }
         .sheet(item: $editingRule) { rule in
             MailMuteRuleSheet(rule: rule, isNew: !account.muteSettings.rules.contains { $0.id == rule.id }) {
@@ -135,7 +116,6 @@ struct MailNotificationSettingsView: View {
             }
         }
         .navigationTitle(SettingsRow.mailNotifications.label)
-        .onAppear { records = account.prefs.diagnostics }
         .task { notificationsDenied = await MailNotificationPermission.isDenied() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -144,34 +124,42 @@ struct MailNotificationSettingsView: View {
     }
 
     private func quietHoursSection(quietHours: Binding<MailQuietHours>) -> some View {
-        Section(String(localized: "school_mail_quiet_hours")) {
-            Toggle(String(localized: "school_mail_quiet_hours"), isOn: quietHours.isEnabled)
+        let title = String(localized: "school_mail_quiet_hours")
+        let start = String(localized: "school_mail_quiet_hours_start")
+        let end = String(localized: "school_mail_quiet_hours_end")
+        let days = String(localized: "school_mail_quiet_hours_days")
+        return Section(title) {
+            Toggle(title, isOn: quietHours.isEnabled)
+                .settingsItem(title)
             if quietHours.wrappedValue.isEnabled {
-                DatePicker(String(localized: "school_mail_quiet_hours_start"),
-                           selection: Self.timeBinding(quietHours.startMinute), displayedComponents: .hourAndMinute)
+                DatePicker(start, selection: Self.timeBinding(quietHours.startMinute), displayedComponents: .hourAndMinute)
                     .environment(\.timeZone, TaipeiTime.timeZone)
-                DatePicker(String(localized: "school_mail_quiet_hours_end"),
-                           selection: Self.timeBinding(quietHours.endMinute), displayedComponents: .hourAndMinute)
+                    .settingsItem(start, section: title)
+                DatePicker(end, selection: Self.timeBinding(quietHours.endMinute), displayedComponents: .hourAndMinute)
                     .environment(\.timeZone, TaipeiTime.timeZone)
+                    .settingsItem(end, section: title)
                 NavigationLink {
                     MailQuietDaysView(weekdays: quietHours.weekdays)
                 } label: {
-                    LabeledContent(String(localized: "school_mail_quiet_hours_days"),
-                                   value: MailQuietDaysView.summary(quietHours.wrappedValue.weekdays))
+                    LabeledContent(days, value: MailQuietDaysView.summary(quietHours.wrappedValue.weekdays))
                 }
+                .settingsItem(days, section: title)
             }
         }
     }
 
     private var customRulesSection: some View {
-        Section(String(localized: "school_mail_filter_custom")) {
+        let custom = String(localized: "school_mail_filter_custom")
+        let add = String(localized: "school_mail_filter_add")
+        return Section(custom) {
             ForEach(account.muteSettings.rules) { rule in
                 Button { editingRule = rule } label: { MailMuteRuleRow(rule: rule) }
             }
             .onDelete { Self.muteBinding(for: account).wrappedValue.rules.remove(atOffsets: $0) }
-            Button(String(localized: "school_mail_filter_add")) {
+            Button(add) {
                 editingRule = MailMuteRule(field: .from, op: .contains, value: "")
             }
+            .settingsItem(add, section: custom)
         }
     }
 }

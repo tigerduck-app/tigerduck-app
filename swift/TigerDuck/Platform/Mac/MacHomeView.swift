@@ -37,7 +37,7 @@ struct MacHomeView: View {
 
     private var greetingRow: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(AppClock.now().greetingText())
+            HomeGreetingText()
                 .font(.largeTitle.bold())
                 .foregroundStyle(.primary)
             Spacer()

@@ -3,6 +3,7 @@ import Defaults
 import Foundation
 import Observation
 import Testing
+import WatchConnectivity
 @testable import TigerDuck
 
 @MainActor
@@ -13,6 +14,13 @@ struct SettingsGateSourceTests {
     }
 
     private static let gates: [SettingsGate] = [.tigerSync, .schoolSignIn, .mailSignIn, .librarySignIn]
+
+    private static func observed(_ state: () -> SettingsState, _ change: () async throws -> Void) async throws {
+        let changes = Changes()
+        withObservationTracking { _ = state() } onChange: { changes.count += 1 }
+        try await change()
+        try await waitUntil { changes.count > 0 }
+    }
 
     @Test("each gate opens and closes on its own account, and each change reaches an observer")
     func eachGateFollowsItsOwnAccount() async throws {
@@ -26,19 +34,17 @@ struct SettingsGateSourceTests {
             school.markCredentialsChanged()
             let library = LibraryAccountStatus()
             let mail = MailAccountManagerTests.harness().manager
+            let watch = WatchSyncCoordinator(session: WatchSyncCoordinatorTests.StubSession())
             var isCloudSyncOn = false
 
             func state() -> SettingsState {
-                SettingsState(school: school, library: library, mail: mail, isCloudSyncOn: isCloudSyncOn)
+                SettingsState(school: school, library: library, mail: mail, watch: watch, isCloudSyncOn: isCloudSyncOn)
             }
             func open() -> [SettingsGate] {
                 Self.gates.filter { $0.isOpen(in: state()) }
             }
             func observed(_ change: () async throws -> Void) async throws {
-                let changes = Changes()
-                withObservationTracking { _ = state() } onChange: { changes.count += 1 }
-                try await change()
-                try await waitUntil { changes.count > 0 }
+                try await Self.observed(state, change)
             }
 
             #expect(open() == [.librarySignIn])
@@ -71,6 +77,30 @@ struct SettingsGateSourceTests {
 
             isCloudSyncOn = true
             #expect(open() == [.tigerSync])
+        }
+    }
+
+    @Test("a Watch pairing change from the session reaches an observer, and the Watch gradient switch shows only while paired")
+    func theWatchSwitchFollowsPairing() async throws {
+        try await LibrarySignInTests.withStoredAccount { _ in
+            let session = WatchSyncCoordinatorTests.StubSession()
+            let watch = WatchSyncCoordinator(session: session)
+            let school = AuthService(keychainHasCredentials: { false }, notificationCenter: NotificationCenter())
+            let library = LibraryAccountStatus()
+            let mail = MailAccountManagerTests.harness().manager
+            func state() -> SettingsState {
+                SettingsState(school: school, library: library, mail: mail, watch: watch, isCloudSyncOn: false)
+            }
+            #expect(!SettingsRow.accentGradientOnWatch.isShown(in: state()))
+
+            try await Self.observed(state) {
+                watch.session(.default, activationDidCompleteWith: .activated, error: nil)
+            }
+            #expect(SettingsRow.accentGradientOnWatch.isShown(in: state()))
+
+            session.isPaired = false
+            try await Self.observed(state) { watch.sessionWatchStateDidChange(.default) }
+            #expect(!SettingsRow.accentGradientOnWatch.isShown(in: state()))
         }
     }
 }

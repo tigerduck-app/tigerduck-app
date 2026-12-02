@@ -23,11 +23,6 @@ struct MailSettingsView: View {
     var body: some View {
         List {
             Section {
-                NavigationLink(SettingsRow.mailNotifications.label) { MailNotificationSettingsView() }
-                    .settingsRow(.mailNotifications)
-            }
-
-            Section {
                 TextField(SettingsRow.mailDisplayName.label, text: $draft.name)
                     .textContentType(.name)
                     .submitLabel(.done)
@@ -39,7 +34,7 @@ struct MailSettingsView: View {
                 Text(String(localized: "school_mail_settings_display_name_hint"))
             }
 
-            StorageKindSection(kinds: [.mailAttachments, .mailCache, .mail])
+            StorageKindSection(row: .mailStorage)
         }
         .onAppear { draft = DisplayNameDraft(of: account) }
         .onDisappear { if SettingsGate.mailSignIn.isOpen(in: state) { draft.save(to: account) } }

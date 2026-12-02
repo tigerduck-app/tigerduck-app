@@ -30,8 +30,5 @@ struct BulletinsToolbar: ToolbarContent {
                 Image(systemName: $0).symbolRenderingMode(.hierarchical)
             }
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            PageMenuButton(page: .bulletins, placement: .toolbar) { PageSettingsButton() }
-        }
     }
 }

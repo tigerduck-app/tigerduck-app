@@ -67,7 +67,7 @@ struct MoodleOpenInSettingTests {
         try await withAccessibilityAutomation {
             let (window, host) = try Self.show(hasMoodleApp: false, look: look)
             defer { window.isHidden = true }
-            try await waitUntil { Screen.shows(SettingsRow.moodleNotifications.label, in: host) }
+            try await waitUntil { Screen.shows(SettingsRow.pinMyself.label, in: host) }
             #expect(!Screen.shows(Self.row, in: host))
             try await Task.sleep(for: .milliseconds(400))
             window.saveSnapshot(as: "moodle-open-in-no-app-\(look.name)-\(Menus.language)")

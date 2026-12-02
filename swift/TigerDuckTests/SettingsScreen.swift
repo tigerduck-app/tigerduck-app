@@ -12,8 +12,14 @@ enum SettingsScreen {
         SettingsState(
             library: .init(isSignedIn: true, name: "B11000000"), mail: .init(isSignedIn: true, name: "B11000000"),
             isCloudSyncOn: true, usesEnglishClassroomNames: preferences.useEnglishClassroomAbbreviation,
-            hasFlipToLibrary: true, hasSchoolMail: true, hasWhatsNew: true, hasMoodleApp: true, hasImportedClassTables: true
+            hasFlipToLibrary: true, hasSchoolMail: true, hasWhatsNew: true, hasMoodleApp: true, hasPairedWatch: true,
+            hasImportedClassTables: true
         )
+    }
+
+    static func screen(of row: SettingsRow) -> AnyView {
+        guard case .page(let page) = row.place else { return AnyView(SettingsList(sheets: SettingsSheetState())) }
+        return AnyView(page.view)
     }
 
     struct ShowsToast: View {
@@ -114,7 +120,11 @@ enum SettingsScreen {
         let label = String(localized: page.titleKey)
         try await waitUntil { link(labeled: label, in: host) != nil }
         _ = try #require(link(labeled: label, in: host)).accessibilityActivate()
-        try await waitUntil { depth(in: host) == 2 }
+        // The root keeps its rows on screen until the push ends, and some carry the same hint as the page's.
+        try await waitUntil {
+            guard let stack = navigation(in: host)?.viewControllers, stack.count == 2 else { return false }
+            return stack[0].viewIfLoaded?.window == nil
+        }
     }
 }
 #endif

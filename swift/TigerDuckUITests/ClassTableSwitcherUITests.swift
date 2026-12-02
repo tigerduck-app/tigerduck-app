@@ -76,7 +76,7 @@ final class ClassTableSwitcherUITests: XCTestCase {
 
     @MainActor
     func testHandlesMovePeopleWithinAndBetweenSections() throws {
-        let rotation = "Double-Tap Rotation", longPress = "Long-Press Menu", other = "Other"
+        let rotation = "Double-tap rotation", longPress = "Long-press menu", other = "Other"
         XCTAssertTrue(labeled(longPress).waitForExistence(timeout: 10))
         save("list-before")
 

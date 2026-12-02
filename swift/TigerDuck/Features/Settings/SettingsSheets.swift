@@ -20,13 +20,14 @@ final class SettingsSheetState {
 
 struct SettingsSheets: ViewModifier {
     @Bindable var state: SettingsSheetState
+    var jump: SettingsJump?
 
     @Environment(AppEnvironment.self) private var app: AppEnvironment?
 
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: $state.showingTabEditor) {
-                TabEditorView()
+                SettingsDestination.tabEditor.view.environment(jump)
             }
             .sheet(isPresented: $state.showingAccentEditor) {
                 if let app { AccentGradientEditor(preferences: app.preferences) }

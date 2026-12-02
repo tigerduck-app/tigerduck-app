@@ -42,7 +42,7 @@ final class FakeAlternateIconHost: AlternateIconHost {
 @MainActor
 @Suite(.serialized)
 struct AppIconTests {
-    private static let primary = AppIcon.naihu
+    static let primary = AppIcon.naihu
     /// What is chosen, what iOS shows before, and what iOS is asked for.
     private static let choices: [(AppIcon?, String?, String?)] = [
         (nil, "TigerDuck", nil), (.naihu, "TigerDuck", nil), (.tigerDuck, nil, "TigerDuck"),
@@ -51,9 +51,10 @@ struct AppIconTests {
 
     private static func withStoredChoice(_ stored: AppIcon?, _ body: () async throws -> Void) async rethrows {
         try await withExclusiveRealDefaults {
-            let saved = Defaults[.appIcon]
-            defer { Defaults[.appIcon] = saved }
+            let saved = (Defaults[.appIcon], Defaults[.defaultAppIcon])
+            defer { (Defaults[.appIcon], Defaults[.defaultAppIcon]) = saved }
             Defaults[.appIcon] = stored
+            Defaults[.defaultAppIcon] = nil
             try await body()
         }
     }

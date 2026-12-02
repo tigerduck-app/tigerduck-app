@@ -75,6 +75,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `alwaysShowAllPeriods` | device |  |
 | defaults | `appAppearance` | device |  |
 | defaults | `appHasBeenInstalled` | device |  |
+| defaults | `appHome` | device |  |
 | defaults | `appIcon` | device |  |
 | defaults | `appLanguage` | device |  |
 | defaults | `assignmentLiveActivityLeadTime` | device |  |
@@ -98,8 +99,10 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `clubSubscriptionsPushPending` | school | `swift/TigerDuck/Stores/Clubs/ClubSubscriptions.swift` `forget` |
 | defaults | `configuredTabsData` | device |  |
 | defaults | `courseChangesCache` | device |  |
+| defaults | `crashLaunchAccounts` | device |  |
 | defaults | `courseChangesETag` | device |  |
 | defaults | `courseRowIdsSeen` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
+| defaults | `defaultAppIcon` | device |  |
 | defaults | `demoSignedIn` | school | `swift/TigerDuck/Account/Demo/DemoAccount.swift` `forgetAccount` and `swift/TigerDuck/Account/Demo/DemoAccount.swift` `leave` |
 | defaults | `emptyClassroomBuilding` | school | `swift/TigerDuck/Account/SchoolAccountKeys.swift` `forgetAccount` |
 | defaults | `flipToLibraryEnabled` | device |  |
@@ -126,6 +129,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `macConfiguredTabsData` | device |  |
 | defaults | `mailTextZoom` | device |  |
 | defaults | `moodleOpenTarget` | device |  |
+| defaults | `notificationPermissionReported` | device |  |
 | defaults | `notificationSettingsPushPending` | school | `swift/TigerDuck/Backend/Sync/NotificationSettingsSyncer.swift` `cancelPushes` |
 | defaults | `notificationSettingsPushSendsEveryField` | school | `swift/TigerDuck/Backend/Sync/NotificationSettingsSync.swift` `forget` |
 | defaults | `notificationSettingsSyncedPreferences` | school | `swift/TigerDuck/Backend/Sync/NotificationSettingsSync.swift` `forget` |
@@ -134,6 +138,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `ntustStoredPasswordRefusedAt` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
 | defaults | `outlineRequiredCourses` | device |  |
 | defaults | `pendingConflictCategories` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
+| defaults | `pendingCrashReports` | device |  |
 | defaults | `pinMyselfInCourseMembers` | device |  |
 | defaults | `pinTodayCoursesOnClassTable` | device |  |
 | defaults | `pushDeviceSecretRefused` | device |  |

@@ -74,7 +74,7 @@ struct AccentGradientScreenTests {
         String(localized: key)
     }
 
-    @Test("the accent row with a gradient saved, its switch beside it", arguments: Look.all)
+    @Test("the accent row with a gradient saved, its gradient usage link beside it", arguments: Look.all)
     func settingsRow(look: Look) async throws {
         try await withAccessibilityAutomation {
             try await Self.withAccent(Editing.linear.accent) { preferences in
@@ -85,10 +85,9 @@ struct AccentGradientScreenTests {
                 )
                 defer { window.isHidden = true }
                 if let size = look.size { window.traitOverrides.preferredContentSizeCategory = size }
-                try await waitUntil {
-                    [SettingsRow.accentGradientOnWidgets, .accentGradientOnWatch, .accentGradientOnLiveActivities]
-                        .allSatisfy { Screen.shows($0.label, in: host) }
-                }
+                let usage = String(localized: PageSettings.accentGradient.titleKey)
+                try await waitUntil { Screen.link(labeled: usage, in: host) != nil }
+                #expect(Screen.link(labeled: usage, in: host)?.accessibilityTraits.contains(.notEnabled) == false)
                 let custom = try #require(accessibilityElement(labeled: Self.label("settings_accent_gradient_custom"), in: host.view))
                 #expect(custom.accessibilityTraits.contains(.selected))
                 let blue = try #require(accessibilityElement(labeled: Self.label("color_name_blue"), in: host.view))
@@ -98,12 +97,25 @@ struct AccentGradientScreenTests {
         }
     }
 
-    @Test("the gradient switches are dimmed while the accent is one colour", arguments: [Editing.oneStop, .linear])
+    @Test("the gradient switches and the link to them are dimmed while the accent is one colour",
+          arguments: [Editing.oneStop, .linear])
     func switchesNeedAGradient(editing: Editing) async throws {
         try await withAccessibilityAutomation {
             try await Self.withAccent(editing.accent) { preferences in
+                let state = Screen.allOpenButSchool(preferences)
+                let (root, rootHost) = try Screen.show(
+                    SettingsList(sheets: SettingsSheetState()), state: state,
+                    preferences: preferences, width: 375, height: 812, style: .light
+                )
+                defer { root.isHidden = true }
+                let usage = String(localized: PageSettings.accentGradient.titleKey)
+                try await waitUntil { Screen.link(labeled: usage, in: rootHost) != nil }
+                let link = try #require(Screen.link(labeled: usage, in: rootHost))
+                #expect(link.accessibilityTraits.contains(.notEnabled) == !editing.accent.isGradient)
+                root.isHidden = true
+
                 let (window, host) = try Screen.show(
-                    SettingsList(sheets: SettingsSheetState()), state: Screen.allOpenButSchool(preferences),
+                    PageSettings.accentGradient.view, state: state,
                     preferences: preferences, width: 375, height: 812, style: .light
                 )
                 defer { window.isHidden = true }

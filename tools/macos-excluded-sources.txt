@@ -231,11 +231,15 @@ SettingsAccountSection.swift
 SettingsSheets.swift
 SettingsView.swift
 SettingsAppearanceSection.swift
+SettingsNotificationsSection.swift
 SettingsEnvironment.swift
 PageSettings+View.swift
+SettingsDestination+View.swift
+SettingsItems.swift  # what the iOS screens hold, for search
+SettingsSearch.swift
 HomePageSettingsView.swift
 ClassTablePageSettingsView.swift
-BulletinsPageSettingsView.swift
+AccentGradientPageSettingsView.swift
 BrowserPageSettingsView.swift
 MoodlePageSettingsView.swift
 PageMenu.swift
@@ -352,6 +356,10 @@ NotificationSettingsSyncedSeedMigration.swift
 # SharedSnapshotStore kept in the App Group defaults. Called from the `#if os(iOS)` block
 # in `runPendingMigrations()`; a Mac never wrote it.
 LiveActivitySnapshotPurgeMigration.swift
+
+# MailDiagnosticsPurgeMigration.swift: deletes the check log the iOS-only MailSettingsStore kept.
+# Called from the `#if os(iOS)` block in `runPendingMigrations()`; a Mac never wrote it.
+MailDiagnosticsPurgeMigration.swift
 
 # BulletinPushOptOutMigration.swift — the upgrade fix-up for the 2.1.0
 # bulletin-push opt-out (spec §6 item 5). Called from its own `#if os(iOS)`

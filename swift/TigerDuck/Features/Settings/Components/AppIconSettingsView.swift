@@ -4,6 +4,7 @@ import SwiftUI
 struct AppIconSettingsView: View {
     var host: any AlternateIconHost = UIApplication.shared
     @Default(.appIcon) private var choice
+    @Default(.defaultAppIcon) private var defaultIcon
     @State private var isChanging = false
 
     static let columnCount = 3
@@ -33,7 +34,7 @@ struct AppIconSettingsView: View {
         let label = String(localized: AppIcon.titleKey(of: icon))
         return Button { choose(icon) } label: {
             VStack(spacing: TigerDuckTheme.Spacing.sm) {
-                preview(icon ?? AppIcon.primary(), isSelected: isSelected)
+                preview(icon ?? defaultIcon ?? AppIcon.primary(), isSelected: isSelected)
                 // One line that shrinks, as the Home Screen labels icons: a third of the width breaks a
                 // single word mid-word at the accessibility sizes.
                 Text(label)
@@ -49,6 +50,7 @@ struct AppIconSettingsView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .settingsItem(label, tile: true)
     }
 
     private func preview(_ icon: AppIcon?, isSelected: Bool) -> some View {

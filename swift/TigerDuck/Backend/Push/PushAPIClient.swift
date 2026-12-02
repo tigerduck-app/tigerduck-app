@@ -74,6 +74,7 @@ final class PushAPIClient: Sendable {
         syncLiveActivity: Bool? = nil,
         cloudSyncEnabled: Bool? = nil,
         bulletinPushEnabled: Bool? = nil,
+        notificationPermission: String? = nil,
         for signIn: SignIn
     ) async throws -> PushAPI.DevicePreferencesResponse {
         let body = PushAPI.DevicePreferencesRequest(
@@ -85,7 +86,8 @@ final class PushAPIClient: Sendable {
             syncAssignmentReminders: syncAssignmentReminders,
             syncLiveActivity: syncLiveActivity,
             cloudSyncEnabled: cloudSyncEnabled,
-            bulletinPushEnabled: bulletinPushEnabled
+            bulletinPushEnabled: bulletinPushEnabled,
+            notificationPermission: notificationPermission
         )
         let request = try BackendRequest("PATCH", segments: ["devices", deviceId, "preferences"]).json(body).sent(for: signIn)
         return try await backend.send(request, as: PushAPI.DevicePreferencesResponse.self)

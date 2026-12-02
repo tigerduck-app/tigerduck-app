@@ -171,7 +171,7 @@ struct MailMuteRulesTests {
             Self.message(uid: 4, arrivedAt: Self.at(day: 23, 12)),
         ], marker: 3)
         h.prefs.muteSettings.presets = [.bulletin]
-        #expect(await h.checker.check(trigger: .backgroundTask) == .newMail(1))
+        #expect(await h.checker.check() == .newMail(1))
         #expect(h.center.requests.map(\.identifier) == ["school-mail-1-4"])
         #expect(h.prefs.inboxNextUID == 5)
     }
@@ -182,12 +182,12 @@ struct MailMuteRulesTests {
             Self.message(uid: 4, arrivedAt: Self.at(day: 24, 6, 50)),
         ], marker: 3)
         h.prefs.muteSettings.quietHours.isEnabled = true
-        #expect(await h.checker.check(trigger: .backgroundTask) == .noNewMail)
+        #expect(await h.checker.check() == .noNewMail)
         #expect(h.center.requests.isEmpty)
         #expect(h.prefs.inboxNextUID == 5)
 
         await h.fake.update { $0.folders["INBOX"]?.append(Self.message(uid: 5, arrivedAt: Self.at(day: 24, 7, 10))) }
-        #expect(await h.checker.check(trigger: .backgroundTask) == .newMail(1))
+        #expect(await h.checker.check() == .newMail(1))
         #expect(h.center.requests.map(\.identifier) == ["school-mail-1-5"])
     }
 
@@ -204,12 +204,12 @@ struct MailMuteRulesTests {
         let center = RejectingNotificationCenter(rejecting: ["school-mail-1-3"])
         let checker = MailChecker(prefs: prefs, session: AccountSession(), notifier: MailNotifier(center: center),
                                   openSession: { fake }, onAuthFailure: { _ in })
-        #expect(await checker.check(trigger: .backgroundTask) == .newMail(1))
+        #expect(await checker.check() == .newMail(1))
         #expect(prefs.inboxNextUID == 3)
 
         prefs.muteSettings.presets = []
         center.stopRejecting()
-        #expect(await checker.check(trigger: .backgroundTask) == .newMail(1))
+        #expect(await checker.check() == .newMail(1))
         #expect(center.accepted == ["school-mail-1-3"])
         #expect(prefs.inboxNextUID == 5)
     }
@@ -227,15 +227,15 @@ struct MailMuteRulesTests {
         let center = RejectingNotificationCenter(rejecting: ["school-mail-1-3"])
         let checker = MailChecker(prefs: prefs, session: AccountSession(), notifier: MailNotifier(center: center),
                                   openSession: { fake }, onAuthFailure: { _ in })
-        _ = await checker.check(trigger: .backgroundTask)
+        _ = await checker.check()
         await fake.update { $0.folders["INBOX"]?[1].summary.isSeen = true }
-        _ = await checker.check(trigger: .backgroundTask)
+        _ = await checker.check()
         #expect(prefs.inboxNextUID == 3)
 
         await fake.update { $0.folders["INBOX"]?[1].summary.isSeen = false }
         prefs.muteSettings.presets = []
         center.stopRejecting()
-        _ = await checker.check(trigger: .backgroundTask)
+        _ = await checker.check()
         #expect(center.accepted == ["school-mail-1-3"])
         #expect(prefs.inboxNextUID == 5)
     }

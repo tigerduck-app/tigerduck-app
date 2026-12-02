@@ -14,16 +14,12 @@ struct OngoingCourseInfo: Identifiable {
     var id: String { "\(course.courseNo)-\(weekday)-\(firstPeriodId)" }
 
     init(slot: CourseTimeSlot, course: SDCourse) {
-        func minute(_ date: Date) -> Int {
-            let parts = TaipeiTime.calendar.dateComponents([.hour, .minute], from: date)
-            return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-        }
         self.course = course
         weekday = slot.date.scheduleWeekday
         firstPeriodId = slot.periods.first ?? ""
         periods = slot.periods
-        startMinute = minute(slot.start)
-        endMinute = minute(slot.end)
+        startMinute = TaipeiTime.minuteOfDay(slot.start)
+        endMinute = TaipeiTime.minuteOfDay(slot.end)
         classroom = slot.room
         self.slot = slot
     }

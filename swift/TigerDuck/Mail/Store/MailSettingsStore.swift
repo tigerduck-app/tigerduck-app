@@ -16,7 +16,6 @@ nonisolated final class MailSettingsStore: MailPreferenceFields, @unchecked Send
         let demoActive: Defaults.Key<Bool>
         let lastCheckAt: Defaults.Key<Date?>
         let ownedDeleted: Defaults.Key<Data?>
-        let diagnostics: Defaults.Key<Data?>
         let cacheWipePending: Defaults.Key<Bool>
         let muteSettings: Defaults.Key<Data?>
         let inboxMutedUIDs: Defaults.Key<Data?>
@@ -31,7 +30,6 @@ nonisolated final class MailSettingsStore: MailPreferenceFields, @unchecked Send
             demoActive = Defaults.Key<Bool>("school_mail_demo_active", default: false, suite: defaults)
             lastCheckAt = Defaults.Key<Date?>("school_mail_last_check_at", suite: defaults)
             ownedDeleted = Defaults.Key<Data?>("school_mail_owned_deleted", suite: defaults)
-            diagnostics = Defaults.Key<Data?>("school_mail_diagnostics", suite: defaults)
             cacheWipePending = Defaults.Key<Bool>("school_mail_cache_wipe_pending", default: false, suite: defaults)
             muteSettings = Defaults.Key<Data?>("school_mail_mute_settings", suite: defaults)
             inboxMutedUIDs = Defaults.Key<Data?>("school_mail_inbox_muted_uids", suite: defaults)
@@ -82,13 +80,6 @@ nonisolated final class MailSettingsStore: MailPreferenceFields, @unchecked Send
         get { Defaults[keys.cacheWipePending] }
         set { Defaults[keys.cacheWipePending] = newValue }
     }
-    var diagnostics: [MailCheckRecord] {
-        get {
-            guard let data = Defaults[keys.diagnostics] else { return [] }
-            return (try? JSONDecoder().decode([MailCheckRecord].self, from: data)) ?? []
-        }
-        set { Defaults[keys.diagnostics] = try? JSONEncoder().encode(newValue) }
-    }
     var muteSettings: MailMuteSettings {
         get {
             guard let data = Defaults[keys.muteSettings] else { return MailMuteSettings() }
@@ -128,7 +119,7 @@ nonisolated final class MailSettingsStore: MailPreferenceFields, @unchecked Send
         Defaults.reset(
             keys.studentID, keys.displayName, keys.notificationsEnabled,
             keys.inboxUIDValidity, keys.inboxNextUID, keys.authFailed,
-            keys.demoActive, keys.lastCheckAt, keys.ownedDeleted, keys.diagnostics, keys.muteSettings,
+            keys.demoActive, keys.lastCheckAt, keys.ownedDeleted, keys.muteSettings,
             keys.inboxMutedUIDs
         )
     }

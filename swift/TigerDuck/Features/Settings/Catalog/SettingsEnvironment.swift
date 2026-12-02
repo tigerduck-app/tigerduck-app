@@ -8,7 +8,9 @@ extension View {
 
 extension SettingsState {
     init(app: AppEnvironment, isCloudSyncOn: Bool) {
-        self.init(school: app.authService, library: app.library, mail: .shared, isCloudSyncOn: isCloudSyncOn)
+        self.init(
+            school: app.authService, library: app.library, mail: .shared, watch: app.watchSync, isCloudSyncOn: isCloudSyncOn
+        )
         isChineseUI = !LanguageManager.isCurrentLanguageNonChinese(appLanguage: app.preferences.appLanguage)
         usesEnglishClassroomNames = app.preferences.useEnglishClassroomAbbreviation
         hasFlipToLibrary = LibrarySettingsView.isAvailable
@@ -17,16 +19,22 @@ extension SettingsState {
         hasMoodleApp = LinkRouting.isMoodleAppInstalled
         isCheckingForUpdate = app.updateNotifyCoordinator.isCheckingForUpdate
         hasImportedClassTables = ImportedClassTableStore.shared.hasImportedClassTables
+        tabs = app.preferences.configuredTabs
     }
 
-    init(school: AuthService, library: LibraryAccountStatus, mail: MailAccountManager, isCloudSyncOn: Bool) {
+    init(
+        school: AuthService, library: LibraryAccountStatus, mail: MailAccountManager, watch: WatchSyncCoordinator,
+        isCloudSyncOn: Bool
+    ) {
         self.init(
             school: Account(isSignedIn: school.hasStoredCredentials, name: school.storedStudentId),
             library: Account(isSignedIn: library.isLoggedIn, name: library.username),
             mail: Self.mailAccount(mail),
             mailSignInFailed: mail.authFailed,
-            isCloudSyncOn: isCloudSyncOn
+            isCloudSyncOn: isCloudSyncOn,
+            hasPairedWatch: watch.hasPairedWatch
         )
+        isMailQuietHoursOn = mail.muteSettings.quietHours.isEnabled
     }
 
     static func mailAccount(_ mail: MailAccountManager) -> Account {

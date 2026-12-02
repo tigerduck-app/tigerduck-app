@@ -10,10 +10,11 @@ struct TabEditorView: View {
     @State private var tabFingerOffset: CGSize = .zero
     @State private var tabFrames: [String: CGRect] = [:]
 
-    private var availableFeatures: [AppFeature] {
-        AppFeature.pinnableFeatures
-            .filter { $0 != .more }
-            .filter { !tabs.contains($0) }
+    static var addableTitle: String { String(localized: "tab_editor_section_available_tabs") }
+
+    static func addableFeatures(besides tabs: [AppFeature]) -> [AppFeature] {
+        guard tabs.count < AppFeature.maxTabs else { return [] }
+        return AppFeature.pinnableFeatures.filter { $0 != .more && !tabs.contains($0) }
     }
 
     var body: some View {
@@ -34,6 +35,7 @@ struct TabEditorView: View {
                                         }
                                     }
                                     .opacity(draggingTab == feature ? 0 : 1)
+                                    .settingsItem(feature.displayName, tile: true)
                                     .background(
                                         GeometryReader { geo in
                                             Color.clear.preference(
@@ -104,9 +106,10 @@ struct TabEditorView: View {
                         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                     }
 
-                    if tabs.count < AppFeature.maxTabs && !availableFeatures.isEmpty {
+                    let addable = Self.addableFeatures(besides: tabs)
+                    if !addable.isEmpty {
                         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.md) {
-                            Text(String(localized: "tab_editor_section_available_tabs"))
+                            Text(Self.addableTitle)
                                 .font(TigerDuckTheme.Typography.headline)
                                 .foregroundStyle(Color.textPrimary)
                                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
@@ -115,7 +118,7 @@ struct TabEditorView: View {
                                 columns: [GridItem(.flexible()), GridItem(.flexible())],
                                 spacing: TigerDuckTheme.Spacing.md
                             ) {
-                                ForEach(availableFeatures) { feature in
+                                ForEach(addable) { feature in
                                     Button {
                                         withAnimation(reduceMotion ? nil : .smoothSpring) {
                                             tabs.append(feature)
@@ -137,22 +140,26 @@ struct TabEditorView: View {
                                         .glassCard()
                                     }
                                     .buttonStyle(.plain)
+                                    .settingsItem(feature.displayName, section: Self.addableTitle, tile: true)
                                 }
                             }
                             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                         }
                     }
 
-                    Button(String(localized: "tab_editor_reset_default")) {
+                    let reset = String(localized: "tab_editor_reset_default")
+                    Button(reset) {
                         withAnimation(reduceMotion ? nil : .smoothSpring) {
                             tabs = AppFeature.defaultTabs
                         }
                     }
                     .foregroundStyle(.tint)
+                    .settingsItem(reset, tile: true)
                     .padding(.bottom)
                 }
                 .padding(.top, TigerDuckTheme.Spacing.lg)
             }
+            .settingsDestination(.tabEditor)
             .background(Color.backgroundPrimary)
             .navigationTitle(String(localized: "tab_editor_title"))
             .navigationBarTitleDisplayMode(.inline)

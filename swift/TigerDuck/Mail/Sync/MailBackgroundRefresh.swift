@@ -60,7 +60,7 @@ nonisolated enum MailBackgroundRefresh {
         prefs: any MailPreferences = MailSettingsStore.shared,
         notificationsDenied: () async -> Bool = { await MailNotificationPermission.isDenied() },
         schedule: () -> Void = { MailBackgroundRefresh.schedule() },
-        check: () async -> MailCheckOutcome = { await MailChecker.shared.check(trigger: .backgroundTask) }
+        check: () async -> MailCheckOutcome = { await MailChecker.shared.check() }
     ) async -> Bool {
         guard storedDataReadsBack() else {
             schedule()
@@ -104,7 +104,7 @@ nonisolated enum MailForegroundCheck {
 
     static func runIfDue(prefs: any MailPreferences = MailSettingsStore.shared, now: Date = Date()) async {
         guard SchoolMailAvailability.isEnabled, isDue(lastCheck: prefs.lastCheckAt, now: now) else { return }
-        _ = await MailChecker.shared.check(trigger: .foreground)
+        _ = await MailChecker.shared.check()
     }
 }
 

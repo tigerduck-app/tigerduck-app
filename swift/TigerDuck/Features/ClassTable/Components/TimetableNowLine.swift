@@ -47,9 +47,4 @@ struct TimetableNowLine: View {
         }
         return periods.isEmpty ? 0 : CGFloat(periods.count - 1) * rowPitch + cellHeight
     }
-
-    static func minuteOfDay(_ date: Date) -> Int {
-        let parts = TaipeiTime.calendar.dateComponents([.hour, .minute], from: date)
-        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-    }
 }

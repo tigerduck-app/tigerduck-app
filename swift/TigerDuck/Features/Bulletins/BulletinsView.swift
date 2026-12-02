@@ -129,7 +129,6 @@ struct BulletinsView: View {
                 readState: readState
             )
         }
-        .pageMenu(.bulletins)
     }
 
     private var filtersAvailable: [BulletinAPI.OrgLabel] {

@@ -10,12 +10,14 @@ struct DebugEndpointView: View {
 
     var body: some View {
         Form {
+            let effective = String(localized: "settings_api_endpoint_effective_title")
             Section {
                 Text(viewModel.effectiveURL)
                     .font(.system(.callout, design: .monospaced))
                     .textSelection(.enabled)
+                    .settingsItem(effective)
             } header: {
-                Text(String(localized: "settings_api_endpoint_effective_title"))
+                Text(effective)
             }
 
             if let stale = viewModel.staleOverride {
@@ -31,8 +33,10 @@ struct DebugEndpointView: View {
                 }
             }
 
+            let change = String(localized: "settings_api_endpoint_change_title")
             Section {
                 textField
+                    .settingsItem(change)
 
                 if let error = viewModel.validationError {
                     Text(error)
@@ -73,7 +77,7 @@ struct DebugEndpointView: View {
                     .disabled(viewModel.isChecking || viewModel.storedOverride == nil)
                 }
             } header: {
-                Text(String(localized: "settings_api_endpoint_change_title"))
+                Text(change)
             } footer: {
                 Text(String(localized: "settings_api_endpoint_https_note"))
             }
@@ -250,6 +254,7 @@ struct EndpointChangeSignOut {
     /// Does not wait for the sign-out's backend calls: each goes to the backend its session was
     /// issued by, whatever endpoint is stored meanwhile.
     func run() async {
+        CrashReportUploads.forgetBackend()
         if await endsSchoolAccount() { SignOutPlan.school(app).run() }
         if app.library.isLoggedIn { app.library.logout() }
         #if os(iOS)

@@ -1,27 +1,45 @@
 import Foundation
 
-nonisolated struct SettingsSearchResult: Identifiable, Equatable {
-    let row: SettingsRow
-    let path: [String]
-
-    var id: SettingsRow { row }
-    var text: String { path.joined(separator: " › ") }
-}
-
-nonisolated enum SettingsSearch {
+enum SettingsSearch {
     static func results(for query: String, in state: SettingsState) -> [SettingsSearchResult] {
         let words = query.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return [] }
-        return SettingsRow.allCases.compactMap { row in
-            guard row.isShown(in: state) else { return nil }
+        return SettingsRow.allCases.flatMap { row -> [SettingsSearchResult] in
+            guard row.isShown(in: state) else { return [] }
             let path = path(of: row)
-            guard words.allSatisfy({ word in path.contains { $0.containsSearchWord(word) } }) else { return nil }
-            return SettingsSearchResult(row: row, path: path)
+            let found = path.containSearchWords(words) ? [SettingsSearchResult(row: row, path: path, route: row.route, mark: .row(row))] : []
+            guard row.closedReason(in: state) == nil, let screen = row.itemsOn else { return found }
+            let route = row.route.last == screen ? row.route : row.route + [screen]
+            return found + itemResults(on: screen, of: row, after: path, route: route, words: words, state: state)
         }
     }
 
     static func path(of row: SettingsRow) -> [String] {
-        let names = [row.place.titleKey.map { String(localized: $0) }, row.label].compactMap { $0 }
-        return names.first == names.last ? [row.label] : names
+        let place: [LocalizedStringResource] = switch row.place {
+        case .section(let section): [section.titleKey]
+        case .page(let page): [page.section.titleKey, page.titleKey]
+        }
+        return said(place.map { String(localized: $0) } + [row.label])
+    }
+
+    private static func itemResults(
+        on screen: SettingsDestination, of row: SettingsRow, after path: [String], route: [SettingsDestination],
+        words: [Substring], state: SettingsState
+    ) -> [SettingsSearchResult] {
+        screen.items(in: state).flatMap { item -> [SettingsSearchResult] in
+            let own = [item.section, item.title].compactMap { $0 }
+            let itemPath = said(path + own)
+            let narrows = words.contains { !path.containSearchWords([$0]) && own.containSearchWords([$0]) }
+            let isFound = itemPath.count > path.count && (own.containSearchWords(words) || (itemPath.containSearchWords(words) && narrows))
+            let found = isFound ? [SettingsSearchResult(row: row, path: itemPath, route: route, mark: item.mark(on: screen))] : []
+            guard let next = item.opens else { return found }
+            return found + itemResults(on: next, of: row, after: itemPath, route: route + [next], words: words, state: state)
+        }
+    }
+
+    private static func said(_ names: [String]) -> [String] {
+        names.reduce(into: []) { said, name in
+            if said.last != name { said.append(name) }
+        }
     }
 }

@@ -32,6 +32,7 @@ nonisolated struct AuthRequests: Sendable {
             let client_device_id: String
             let platform: String
             let app_version: String?
+            let app_build: String?
             let os_version: String?
             let device_model: String?
         }
@@ -43,7 +44,8 @@ nonisolated struct AuthRequests: Sendable {
             device_info: DeviceInfo(
                 client_device_id: deviceUUID(),
                 platform: platform,
-                app_version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+                app_version: AppVersion.bundleShortVersion,
+                app_build: AppVersion.bundleBuild,
                 os_version: { let v = ProcessInfo.processInfo.operatingSystemVersion; return "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)" }(),
                 device_model: PushDeviceModel.current
             )

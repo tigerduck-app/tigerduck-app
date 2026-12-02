@@ -82,7 +82,8 @@ struct MoodleMembersPinMyselfTests {
     func foundBySettingsSearch() {
         #expect(SettingsRow.pinMyself.place == .page(.moodle))
         let result = SettingsSearch.results(for: SettingsRow.pinMyself.label, in: SettingsState()).first { $0.row == .pinMyself }
-        #expect(result?.path == [String(localized: PageSettings.moodle.titleKey), SettingsRow.pinMyself.label])
+        #expect(result?.path == [String(localized: SettingsSection.other.titleKey), String(localized: PageSettings.moodle.titleKey),
+                                 SettingsRow.pinMyself.label])
     }
 }
 

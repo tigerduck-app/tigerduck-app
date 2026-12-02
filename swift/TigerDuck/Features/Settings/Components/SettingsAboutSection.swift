@@ -10,8 +10,8 @@ struct SettingsAboutSection: View {
     private static let websiteURL = AppURLs.website
 
     private var appVersion: String {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        let version = AppVersion.bundleShortVersion ?? "1.0.0"
+        let build = AppVersion.bundleBuild ?? "1"
         return "\(version) (Build \(build))"
     }
 
@@ -22,8 +22,6 @@ struct SettingsAboutSection: View {
             #if os(iOS)
             checkForUpdatesRow
                 .settingsRow(.checkForUpdates)
-            serverStatusRow
-                .settingsRow(.serverStatus)
             if SettingsRow.whatsNew.isShown(in: state) {
                 whatsNewRow
                     .settingsRow(.whatsNew)
@@ -43,7 +41,7 @@ struct SettingsAboutSection: View {
             }
             .settingsRow(.website)
             NavigationLink(SettingsRow.aboutOthers.label) {
-                AboutOthersView()
+                PageSettings.aboutOthers.view
             }
             .settingsRow(.aboutOthers)
         }
@@ -72,21 +70,6 @@ struct SettingsAboutSection: View {
             }
         }
         .disabled(state.isCheckingForUpdate)
-    }
-
-    private var serverStatusRow: some View {
-        Button {
-            openURL(AppURLs.serverStatus)
-        } label: {
-            HStack {
-                Text(SettingsRow.serverStatus.label)
-                    .foregroundStyle(.primary)
-                Spacer()
-                Image(systemName: "arrow.up.right.square")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
     }
 
     private var whatsNewRow: some View {

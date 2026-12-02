@@ -24,7 +24,6 @@ struct LibrarySettingsView: View {
                     }
                 }
             }
-            LibrarySignOutSection()
         }
     }
 
@@ -47,20 +46,5 @@ struct LibrarySettingsView: View {
         #else
         false
         #endif
-    }
-}
-
-struct LibrarySignOutSection: View {
-    @Environment(AppEnvironment.self) private var app: AppEnvironment?
-    @Environment(\.settingsState) private var state
-
-    var body: some View {
-        if SettingsRow.librarySignOut.isShown(in: state) {
-            Section {
-                Button(SettingsRow.librarySignOut.label, role: .destructive) {
-                    app?.library.logout()
-                }
-            }
-        }
     }
 }
