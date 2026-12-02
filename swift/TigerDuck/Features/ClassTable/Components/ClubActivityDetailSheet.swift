@@ -40,6 +40,7 @@ struct ClubActivityDetailSheet: View {
             .padding(.bottom, TigerDuckTheme.Spacing.lg)
         }
         .background(Color.backgroundPrimary)
+        .locationCardHost()
         .flickClosesSheet(at: detent)
         .toastHost()
         .presentationDetents([.medium, .large], selection: $detent)

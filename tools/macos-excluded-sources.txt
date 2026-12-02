@@ -49,7 +49,6 @@ UITestFixtureApp.swift
 UIApplication+Keyboard.swift
 HostWindow.swift
 UINavigationController+Swipeback.swift
-View+ScrollSafeGesture.swift
 View+SheetFlick.swift
 
 # UI/ContextMenu — the iOS menu interaction; the Mac renders the same rows through SwiftUI

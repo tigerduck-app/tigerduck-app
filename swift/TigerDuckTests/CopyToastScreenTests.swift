@@ -69,21 +69,26 @@ struct CopyToastScreenTests {
         let course: CourseStore.Course
         var meeting: CourseTimeSlot?
         var detents: Set<PresentationDetent> = [.medium, .large]
+        /// The height of a black block where the course's Moodle section goes.
+        var moodleHeight: CGFloat?
 
         var body: some View {
             ScrollView {
-                VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.lg) {
+                CourseDetailStack {
                     DetailSheetHeader(title: course.displayName, subtitle: nil, color: course.color)
                     CourseDetailRoomAndTime(
                         course: course, times: nil, weekday: 1, periods: nil, meeting: meeting,
                         policy: CopyToastScreenTests.policy
                     )
                     CourseDetailInfoRows(course: course)
+                } below: {
+                    if let moodleHeight { Color.black.frame(height: moodleHeight) }
                 }
                 .padding(.top, TigerDuckTheme.Spacing.xl)
                 .padding(.bottom, TigerDuckTheme.Spacing.lg)
             }
             .background(Color.backgroundPrimary)
+            .locationCardHost()
             .toastHost()
             .presentationDetents(detents)
         }
