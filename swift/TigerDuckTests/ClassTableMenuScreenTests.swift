@@ -2,6 +2,7 @@
 import Defaults
 import SwiftUI
 import Testing
+import TigerDuckCore
 import UIKit
 @testable import TigerDuck
 
@@ -17,8 +18,7 @@ struct ClassTableMenuScreenTests {
         )
     }
 
-    /// A course in period 1, a pair in periods 3 and 4, and three courses in lanes over periods 6 to
-    /// 9, in a store of the test's own, since the table reloads from its store on any data change.
+    /// The table reloads from its store on any data change, so the test gives it a store of its own.
     private static func withTable(_ body: (ClassTableViewModel) async throws -> Void) async throws {
         try await withExclusiveRealDefaults {
             try await withAccessibilityAutomation {
@@ -61,17 +61,12 @@ struct ClassTableMenuScreenTests {
         exposedAccessibilityElements(in: window).first { $0.accessibilityLabel?.contains(name) == true }
     }
 
-    /// Every course and lane drawn, with its menu anchor in place.
     private static func waitForTable(in window: UIWindow) async throws {
         try await waitUntil {
             element(naming: "Botany", in: window) != nil && element(naming: "Economics", in: window) != nil
                 && window.descendants(ofType: ContextMenuAnchorView.self).count >= 4
         }
         try await Task.sleep(for: .milliseconds(400))
-    }
-
-    private static func labels(in window: UIWindow) -> [String] {
-        (window.windowScene?.windows ?? [window]).filter { !$0.isHidden }.flatMap { exposedAccessibilityLabels(in: $0) }
     }
 
     @Test("a course's menu: rename, recolor, ignore assignments and delete", arguments: ClubScreensTests.looks.prefix(2))
@@ -86,12 +81,12 @@ struct ClassTableMenuScreenTests {
             try await fingerTap(at: center, in: window, holding: .milliseconds(1200))
             let rows = ["class_table_rename_title", "course_color_picker_title", "class_table_ignore_assignments", "class_table_delete"]
                 .map { String(localized: String.LocalizationValue($0)) }
-            try await waitUntil(timeout: .seconds(5)) { Set(Self.labels(in: window)).isSuperset(of: rows) }
+            try await waitUntil(timeout: .seconds(5)) { Set(exposedAccessibilityLabels(in: window)).isSuperset(of: rows) }
             try await Task.sleep(for: .milliseconds(500))
             window.saveSnapshot(as: "class-table-menu-course-\(look.testDescription)")
 
             try await fingerTap(at: CGPoint(x: 8, y: 8), in: window)
-            try await waitUntil(timeout: .seconds(5)) { Set(Self.labels(in: window)).isDisjoint(with: rows) }
+            try await waitUntil(timeout: .seconds(5)) { Set(exposedAccessibilityLabels(in: window)).isDisjoint(with: rows) }
         }
     }
 
@@ -105,14 +100,27 @@ struct ClassTableMenuScreenTests {
             let center = window.convert(CGPoint(x: frame.midX, y: frame.midY), from: window.screen.coordinateSpace)
 
             try await fingerTap(at: center, in: window, holding: .milliseconds(1200))
-            try await waitUntil(timeout: .seconds(5)) { Self.labels(in: window).contains(Self.pickColor) }
+            try await waitUntil(timeout: .seconds(5)) { exposedAccessibilityLabels(in: window).contains(Self.pickColor) }
             try await Task.sleep(for: .milliseconds(500))
             window.saveSnapshot(as: "class-table-menu-pair-\(look.testDescription)")
 
-            let shown = Self.labels(in: window)
+            let shown = exposedAccessibilityLabels(in: window)
             #expect(Set(shown).isSuperset(of: ["Algebra", "Botany", Self.pickColor]), "\(shown)")
             try await fingerTap(at: CGPoint(x: 8, y: 8), in: window)
-            try await waitUntil(timeout: .seconds(5)) { !Self.labels(in: window).contains(Self.pickColor) }
+            try await waitUntil(timeout: .seconds(5)) { !exposedAccessibilityLabels(in: window).contains(Self.pickColor) }
+        }
+    }
+
+    @Test("a course row from a menu opened before the table moved to another term does nothing")
+    func rowKeepsItsTerm() async throws {
+        try await Self.withTable { model in
+            let course = try #require(model.courses.first { $0.courseNo == "TEST0600" })
+            let delete = try #require(TimetableCourseMenu.rows(course, editor: model.editor).last)
+
+            model.pickSemester(AcademicTerm.previousRegularCode(model.currentSemester), for: testSignIn)
+            delete.perform()
+
+            #expect(!model.editor.deletedCourseNos.contains { $0.contains("TEST0600") })
         }
     }
 

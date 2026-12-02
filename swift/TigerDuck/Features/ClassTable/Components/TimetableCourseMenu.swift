@@ -46,24 +46,42 @@ enum TimetableCourseMenu {
     static func rows(
         _ course: CourseStore.Course, editor: ClassTableEditor, showsColorDot: Bool = false
     ) -> [ContextMenuRow] {
-        let recolor = showsColorDot
-            ? ContextMenuRow(String(localized: "class_table_pick_color"), icon: .dot(course.color)) { editor.startRecolor(course) }
-            : ContextMenuRow(String(localized: "course_color_picker_title"), systemImage: "paintpalette") { editor.startRecolor(course) }
-        let ignored = editor.ignoresAssignments(of: course.courseNo)
-        let ignore = ignored
-            ? ContextMenuRow(String(localized: "class_table_ignore_assignments_undo"), systemImage: "arrow.uturn.backward") {
+        var rows = [
+            ContextMenuRow(String(localized: "class_table_rename_title"), systemImage: "pencil") { editor.startRename(course) },
+        ]
+        if showsColorDot {
+            rows.append(ContextMenuRow(String(localized: "class_table_pick_color"), icon: .dot(course.color)) {
+                editor.startRecolor(course)
+            })
+        } else {
+            rows.append(ContextMenuRow(String(localized: "course_color_picker_title"), systemImage: "paintpalette") {
+                editor.startRecolor(course)
+            })
+        }
+        if editor.offersIgnoreAssignments {
+            rows.append(ignoreRow(course, editor: editor))
+        }
+        rows.append(ContextMenuRow(String(localized: "class_table_delete"), systemImage: "trash", isDestructive: true) {
+            editor.deleteCourse(course)
+        })
+        // A menu can stay open while the table moves to another term, and the editor acts on the
+        // term it shows.
+        let term = editor.owner?.currentSemester
+        return rows.map { row in
+            ContextMenuRow(row.title, icon: row.icon, isDestructive: row.isDestructive) {
+                if editor.owner?.currentSemester == term { row.perform() }
+            }
+        }
+    }
+
+    private static func ignoreRow(_ course: CourseStore.Course, editor: ClassTableEditor) -> ContextMenuRow {
+        if editor.ignoresAssignments(of: course.courseNo) {
+            return ContextMenuRow(String(localized: "class_table_ignore_assignments_undo"), systemImage: "arrow.uturn.backward") {
                 editor.setIgnoresAssignments(false, for: course)
             }
-            : ContextMenuRow(String(localized: "class_table_ignore_assignments"), systemImage: "archivebox") {
-                editor.setIgnoresAssignments(true, for: course)
-            }
-        return [
-            ContextMenuRow(String(localized: "class_table_rename_title"), systemImage: "pencil") { editor.startRename(course) },
-            recolor,
-        ] + (editor.offersIgnoreAssignments ? [ignore] : []) + [
-            ContextMenuRow(String(localized: "class_table_delete"), systemImage: "trash", isDestructive: true) {
-                editor.deleteCourse(course)
-            },
-        ]
+        }
+        return ContextMenuRow(String(localized: "class_table_ignore_assignments"), systemImage: "archivebox") {
+            editor.setIgnoresAssignments(true, for: course)
+        }
     }
 }
