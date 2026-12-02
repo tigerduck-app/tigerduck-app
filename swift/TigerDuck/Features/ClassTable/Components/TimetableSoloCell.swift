@@ -84,8 +84,8 @@ struct TimetableSoloCell: View {
                             )
                         ))
                     )
-                    .courseEditMenu(isEditable: viewModel.shownPerson == nil) {
-                        TimetableCourseMenu(course: course, editor: viewModel.editor)
+                    .appContextMenu(isEnabled: viewModel.shownPerson == nil) {
+                        [ContextMenuSection(rows: TimetableCourseMenu.rows(course, editor: viewModel.editor))]
                     }
             }
     }
@@ -192,7 +192,7 @@ struct TimetableSoloCell: View {
         leavesTopLine: Bool = false, isCancelled: Bool = false
     ) -> some View {
         RoundedRectangle(cornerRadius: cornerRadius)
-            .fill(policy.classTableCourseFill(course.color).opacity(isCancelled ? 0.4 : 1))
+            .fill(policy.classTableCourseFill(course.color).opacity(isCancelled ? TimetableFade.fill : 1))
             .overlay {
                 if outlineRequiredCourses, course.isRequired {
                     RoundedRectangle(cornerRadius: cornerRadius)

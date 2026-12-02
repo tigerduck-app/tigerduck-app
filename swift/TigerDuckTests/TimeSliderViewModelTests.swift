@@ -390,6 +390,25 @@ struct TimeSliderViewModelTests {
         }
     }
 
+    @Test("an ignored club activity leaves Home")
+    func ignoredActivityLeavesHome() async throws {
+        try await withExclusiveRealDefaults {
+            let stores = try ClubMock.stores(dates: Self.week)
+            defer { ClubMock.reset(stores) }
+            let viewModel = TimeSliderViewModel(clubs: stores.feed)
+            viewModel.configure(courses: ClubMock.tableCourses(semester: "1151"))
+            #expect(Self.mondayClubs(viewModel) == ["1 19:15-21:00", "2 21:00-21:30"])
+            let first = try #require(stores.feed.occurrences(on: Self.week).first { $0.id == 1 })
+
+            stores.feed.setIgnored(true, first, for: testSignIn)
+
+            try await waitUntil { Self.mondayClubs(viewModel) == ["2 19:15-21:30"] }
+
+            for occurrence in stores.feed.occurrences(on: Self.week) { stores.feed.setIgnored(true, occurrence, for: testSignIn) }
+            #expect(!TimeSliderSchedule.hasClubActivities(from: AppClock.now(), in: stores.feed))
+        }
+    }
+
     @Test("out of term, Home keeps the time machine only for a subscribed club's activity from today on")
     func outOfTermKeepsTheTimeMachineForComingClubs() async throws {
         try await withExclusiveRealDefaults {
