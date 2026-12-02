@@ -75,6 +75,7 @@ struct ClassTableClubMenuTests {
                 try await Self.dismissMenu(in: window)
                 try await Self.longPress(clubBlock, in: window)
                 try await waitUntil(timeout: .seconds(5)) { Self.labels(in: window).contains(Self.clubColor) }
+                window.saveSnapshot(as: "class-table-menu-club")
                 model.editor.ignoredAssignmentCourses.insert(
                     CourseStore.Tombstone.key(semester: model.currentSemester, courseNo: pressed.courseNo)
                 )
