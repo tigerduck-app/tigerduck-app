@@ -221,6 +221,25 @@ struct LocationCardScreenTests {
         }
     }
 
+    @Test("an open card on the course sheet is drawn over the Moodle section below the rows")
+    func drawnOverMoodle() async throws {
+        try await withAccessibilityAutomation {
+            let location = Array(repeating: Self.long, count: 8).joined(separator: " ")
+            let label = Self.label(location, onClubSheet: false)
+            let sheet = Copy.CourseSheet(course: Copy.course(classroom: location), moodleHeight: 800)
+            let window = try ClubScreensTests.show(AnyView(sheet), look: ClubScreensTests.looks[0], height: 1000)
+            defer { window.isHidden = true }
+            let rest = try await Self.settledFrame(label, in: window)
+
+            #expect(try await Copy.element(label, in: window).accessibilityActivate())
+            try await waitUntil { (accessibilityElement(labeled: label, in: window)?.accessibilityFrame.height ?? 0) > rest.height + 100 }
+            let open = window.convert(try await Self.settledFrame(label, in: window), from: window.screen.coordinateSpace)
+            let picture = window.picture()
+            #expect((picture.brightness(at: CGPoint(x: open.minX + 30, y: open.maxY + 6)) ?? 1) < 0.1, "the card reaches the Moodle section")
+            #expect((picture.brightness(at: CGPoint(x: open.minX + 30, y: open.maxY - 4)) ?? 0) > 0.99)
+        }
+    }
+
     @Test("a location with a line break opens its card to show every line")
     func lineBreakOpens() async throws {
         try await withAccessibilityAutomation {

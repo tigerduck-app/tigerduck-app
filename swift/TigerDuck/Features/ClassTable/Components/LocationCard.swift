@@ -84,7 +84,6 @@ struct LocationCard: View {
     }
 }
 
-/// Whether the sheet's location card is open, and where it is, so a tap elsewhere closes it.
 @Observable
 final class LocationCardExpansion {
     static let space = "locationCardHost"

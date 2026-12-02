@@ -31,19 +31,18 @@ struct CourseDetailSheet: View {
     var body: some View {
         NavigationStack(path: routes) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.lg) {
-                        headerSection
-                        CourseDetailRoomAndTime(
-                            course: course, times: times, weekday: weekday, periods: periods, meeting: shownMeeting,
-                            policy: app.preferences.visualStylePolicy
-                        )
-                        CourseDetailInfoRows(course: course)
-                        if date != nil {
-                            CourseDetailChanges(course: course, meetingOnCards: shownMeeting, changes: changes)
-                        }
-                        CourseDetailAssignments(assignments: assignments, open: openListed)
+                CourseDetailStack {
+                    headerSection
+                    CourseDetailRoomAndTime(
+                        course: course, times: times, weekday: weekday, periods: periods, meeting: shownMeeting,
+                        policy: app.preferences.visualStylePolicy
+                    )
+                    CourseDetailInfoRows(course: course)
+                    if date != nil {
+                        CourseDetailChanges(course: course, meetingOnCards: shownMeeting, changes: changes)
                     }
+                    CourseDetailAssignments(assignments: assignments, open: openListed)
+                } below: {
                     if let moodle {
                         MoodleCourseSection(store: moodle, policy: app.preferences.visualStylePolicy)
                     }
@@ -224,6 +223,19 @@ struct DetailSheetHeader<Trailing: View>: View {
                 .frame(height: 6)
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+    }
+}
+
+struct CourseDetailStack<Rows: View, Below: View>: View {
+    @ViewBuilder let rows: Rows
+    @ViewBuilder let below: Below
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.lg) { rows }
+                .drawnOverFollowingRows()
+            below
+        }
     }
 }
 

@@ -116,8 +116,6 @@ struct EmphasisCards<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var width: CGFloat?
 
-    private static var aboveFollowingRows: Double { 1 }
-
     var body: some View {
         let layout = dynamicTypeSize.stacksEmphasisCards
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: TigerDuckTheme.Spacing.md))
@@ -126,7 +124,7 @@ struct EmphasisCards<Content: View>: View {
             .environment(\.emphasisCardsWidth, width)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-            .zIndex(Self.aboveFollowingRows)
+            .drawnOverFollowingRows()
     }
 }
 
@@ -137,6 +135,12 @@ extension EnvironmentValues {
 
 extension DynamicTypeSize {
     var stacksEmphasisCards: Bool { isAccessibilitySize }
+}
+
+extension View {
+    /// Lets an open location card inside cover the views after this one. `zIndex` orders only
+    /// siblings, so each stack between the card and those views needs it.
+    func drawnOverFollowingRows() -> some View { zIndex(1) }
 }
 
 struct EmphasisCard: View {
