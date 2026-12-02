@@ -120,6 +120,12 @@ struct LocationCardScreenTests {
             try await Task.sleep(for: .milliseconds(600))
             #expect(Self.isClosed(rest, in: window))
             #expect(UIPasteboard.general.string == "after")
+
+            if !onClubSheet {
+                let instructor = try await Copy.element("\(Copy.instructorLabel), \(Copy.course().instructor)", in: window)
+                try await Self.tap(Self.center(instructor.accessibilityFrame), in: window)
+                try await waitUntil { UIPasteboard.general.string == Copy.course().instructor }
+            }
         }
     }
 
@@ -137,6 +143,67 @@ struct LocationCardScreenTests {
             #expect(UIPasteboard.general.string == Self.short)
             try await Task.sleep(for: .milliseconds(800))
             #expect(Self.isClosed(rest, in: window))
+        }
+    }
+
+    @Test("a press held until it copies, then dragged away, leaves the next activation copying")
+    func heldThenDraggedAway() async throws {
+        try await withAccessibilityAutomation {
+            let label = Self.label(Self.short, onClubSheet: true)
+            let window = try ClubScreensTests.show(
+                try Self.sheet(at: Self.short, onClubSheet: true), look: ClubScreensTests.looks[0], height: 874
+            )
+            defer { window.isHidden = true }
+            UIPasteboard.general.string = "before"
+            let rest = try await Self.settledFrame(label, in: window)
+            let point = window.convert(Self.center(rest), from: window.screen.coordinateSpace)
+
+            window.makeKeyAndVisible()
+            let finger = try Finger(in: window)
+            try finger.down(at: point)
+            try await waitUntil { UIPasteboard.general.string == Self.short }
+            let away = CGPoint(x: point.x, y: point.y + 200)
+            try await finger.slide(from: point, to: away)
+            try finger.up(at: away)
+            try await Task.sleep(for: .milliseconds(600))
+
+            UIPasteboard.general.string = "after"
+            #expect(try await Copy.element(label, in: window).accessibilityActivate())
+            try await waitUntil { UIPasteboard.general.string == Self.short }
+        }
+    }
+
+    @Test("a location with a line break opens its card to show every line")
+    func lineBreakOpens() async throws {
+        try await withAccessibilityAutomation {
+            let location = "TR-313\n2F"
+            let label = Self.label(location, onClubSheet: true)
+            let window = try ClubScreensTests.show(
+                try Self.sheet(at: location, onClubSheet: true), look: ClubScreensTests.looks[0], height: 874
+            )
+            defer { window.isHidden = true }
+            let rest = try await Self.settledFrame(label, in: window)
+
+            try await Copy.tap(try await Copy.element(label, in: window), in: window, until: Copy.locationCopied)
+            try await waitUntil { Self.isOpen(rest, in: window) }
+        }
+    }
+
+    @Test("at the largest text sizes, where the cards stack, an open card pushes the time card down")
+    func stackedCardPushes() async throws {
+        try await withAccessibilityAutomation {
+            let label = Self.label(Self.long, onClubSheet: true)
+            let window = try ClubScreensTests.show(
+                try Self.sheet(at: Self.long, onClubSheet: true), look: ClubScreensTests.looks[2], height: 874
+            )
+            defer { window.isHidden = true }
+            let timeLabel = String(localized: "class_table_club_time_label")
+            _ = try await Self.settledFrame(label, in: window)
+            let timeBefore = try await Self.frame(timeLabel, in: window)
+
+            #expect(try await Copy.element(label, in: window).accessibilityActivate())
+            try await waitUntil { (accessibilityElement(labeled: timeLabel, in: window)?.accessibilityFrame.minY ?? 0) > timeBefore.minY + 20 }
+            window.saveSnapshot(as: "location-card-open-stacked")
         }
     }
 

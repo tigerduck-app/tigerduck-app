@@ -20,6 +20,11 @@ extension View {
     func simultaneousTapGesture(_ action: @escaping () -> Void) -> some View {
         simultaneousGesture(TapGesture().onEnded(action))
     }
+
+    /// Hands the action the tap's location in `space`.
+    func simultaneousTapGesture(in space: NamedCoordinateSpace, _ action: @escaping (CGPoint) -> Void) -> some View {
+        simultaneousGesture(SpatialTapGesture(coordinateSpace: space).onEnded { action($0.location) })
+    }
 }
 
 /// the press lifecycle. Reading `isPressed` requires a `ButtonStyle`; there is

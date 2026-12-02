@@ -119,7 +119,7 @@ struct EmphasisCards<Content: View>: View {
     private static var aboveFollowingRows: Double { 1 }
 
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
+        let layout = dynamicTypeSize.stacksEmphasisCards
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: TigerDuckTheme.Spacing.md))
             : AnyLayout(HStackLayout(spacing: TigerDuckTheme.Spacing.md))
         layout { content }
@@ -133,6 +133,10 @@ struct EmphasisCards<Content: View>: View {
 extension EnvironmentValues {
     /// The width the emphasis cards share, which an open location card spans.
     @Entry var emphasisCardsWidth: CGFloat? = nil
+}
+
+extension DynamicTypeSize {
+    var stacksEmphasisCards: Bool { isAccessibilitySize }
 }
 
 struct EmphasisCard: View {
@@ -190,7 +194,8 @@ struct EmphasisCard: View {
 }
 
 /// A tap or a held press copies the location and, when it does not fit on one line, opens the
-/// card across the row to show all of it, under a `locationCardHost()`.
+/// card under a `locationCardHost()` to show all of it: across the row over the time card, or,
+/// where the cards stack, taller in place, pushing the time card down.
 struct LocationCard: View {
     let label: String
     let location: String
@@ -199,54 +204,72 @@ struct LocationCard: View {
 
     @Environment(LocationCardExpansion.self) private var expansion: LocationCardExpansion?
     @Environment(\.emphasisCardsWidth) private var rowWidth
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var slot: CGSize = .zero
     @State private var oneLineWidth: CGFloat = 0
 
     var body: some View {
-        let isOpen = expansion?.isOpen == true
-        EmphasisCard(label: label, value: shown.isEmpty ? "—" : shown, isChanged: isChanged, policy: policy)
-            .hidden()
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { slot = $0 }
-            .background {
-                Text(shown).font(EmphasisCard.valueFont).fixedSize().hidden()
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { oneLineWidth = $0 }
+        if dynamicTypeSize.stacksEmphasisCards {
+            card.background { oneLineMeasure }
+        } else {
+            EmphasisCard(label: label, value: shown.isEmpty ? "—" : shown, isChanged: isChanged, policy: policy)
+                .hidden()
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { slot = $0 }
+                .background { oneLineMeasure }
+                .overlay(alignment: .topLeading) { card }
+                .zIndex(Self.overTheTimeCard)
+        }
+    }
+
+    private static let overTheTimeCard: Double = 1
+
+    private var card: some View {
+        CopyableValue(
+            text: location, label: label, hint: "class_table_copy_location", toast: "class_table_location_copied",
+            tap: tapped, holdDelay: .milliseconds(450)
+        ) { value in
+            EmphasisCard(
+                label: label, value: value, isChanged: isChanged, showsWhole: isOpen, lineWidth: lineWidth, policy: policy
+            )
+            .frame(width: isOpen ? rowWidth : nil)
+            .fixedSize(horizontal: false, vertical: isOpen)
+            .background(Color.backgroundPrimary, in: .rect(cornerRadius: TigerDuckTheme.CornerRadius.lg))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(LocationCardExpansion.space)) } action: {
+                expansion?.cardFrame = $0
             }
-            .overlay(alignment: .topLeading) {
-                CopyableValue(
-                    text: location, label: label, hint: "class_table_copy_location", toast: "class_table_location_copied",
-                    tap: tapped, holdDelay: .milliseconds(450)
-                ) { value in
-                    EmphasisCard(
-                        label: label, value: value, isChanged: isChanged, showsWhole: isOpen, lineWidth: lineWidth, policy: policy
-                    )
-                    .frame(width: isOpen ? rowWidth : nil)
-                    .fixedSize(horizontal: false, vertical: isOpen)
-                    .background(Color.backgroundPrimary, in: .rect(cornerRadius: TigerDuckTheme.CornerRadius.lg))
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(LocationCardExpansion.space)) } action: {
-                        expansion?.cardFrame = $0
-                    }
-                }
-                .animation(reduceMotion ? nil : .smoothSpring, value: isOpen)
-            }
-            .zIndex(isOpen ? 1 : 0)
+        }
+        .animation(reduceMotion ? nil : .smoothSpring, value: isOpen)
+    }
+
+    private var oneLineMeasure: some View {
+        Text(shown).font(EmphasisCard.valueFont).fixedSize().hidden()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { oneLineWidth = $0 }
     }
 
     private var shown: String { location.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private var lineWidth: CGFloat? { slot.width > 0 ? slot.width - 2 * TigerDuckTheme.Spacing.md : nil }
+    private var restingWidth: CGFloat? {
+        dynamicTypeSize.stacksEmphasisCards ? rowWidth : (slot.width > 0 ? slot.width : nil)
+    }
 
-    private var isCut: Bool { oneLineWidth > (lineWidth ?? .infinity) + 0.5 }
+    private var lineWidth: CGFloat? { restingWidth.map { $0 - 2 * TigerDuckTheme.Spacing.md } }
 
-    /// VoiceOver reads the whole location, so its activation only copies.
+    private var isCut: Bool {
+        shown.contains(where: \.isNewline) || oneLineWidth > (lineWidth ?? .infinity) + 0.5
+    }
+
+    /// VoiceOver reads the whole location, so with it on the card only copies.
+    private var isOpen: Bool { expansion?.isOpen == true && isCut && !voiceOver }
+
     private func tapped(_ copy: () -> Void) {
-        guard let expansion, !voiceOver else { return copy() }
-        if expansion.isOpen {
+        guard let expansion else { return copy() }
+        if isOpen {
             expansion.isOpen = false
         } else {
             copy()
-            expansion.isOpen = isCut
+            expansion.isOpen = isCut && !voiceOver
         }
     }
 }
@@ -272,11 +295,9 @@ private struct LocationCardHost: ViewModifier {
         content
             .environment(expansion)
             .coordinateSpace(.named(LocationCardExpansion.space))
-            .simultaneousGesture(
-                SpatialTapGesture(coordinateSpace: .named(LocationCardExpansion.space)).onEnded { tap in
-                    if !expansion.cardFrame.contains(tap.location) { expansion.isOpen = false }
-                }
-            )
+            .simultaneousTapGesture(in: .named(LocationCardExpansion.space)) { location in
+                if !expansion.cardFrame.contains(location) { expansion.isOpen = false }
+            }
     }
 }
 
