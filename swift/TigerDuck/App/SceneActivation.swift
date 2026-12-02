@@ -22,6 +22,7 @@ final class SceneActivation {
     }
 
     func becameActive() {
+        Task { await CrashReportUploads.send() }
         #if os(iOS)
         Task { await AppIconSwitch.reconcile() }
         #endif

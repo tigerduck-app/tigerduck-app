@@ -177,14 +177,17 @@ private struct SettingsSearchResults: View {
                     Text(result.text).foregroundStyle(Color.primary)
                     if let first = result.route.first, first != .tabEditor {
                         Spacer()
-                        // A Button cannot show a NavigationLink's disclosure indicator, so this draws it.
-                        Image(systemName: "chevron.forward")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color(uiColor: .tertiaryLabel))
-                            .accessibilityHidden(true)
+                        disclosureIndicatorForButton
                     }
                 }
             }
         }
+    }
+
+    private var disclosureIndicatorForButton: some View {
+        Image(systemName: "chevron.forward")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color(uiColor: .tertiaryLabel))
+            .accessibilityHidden(true)
     }
 }

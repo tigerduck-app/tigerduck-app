@@ -16,10 +16,13 @@ nonisolated enum NotificationPermissionReport {
         }
     }
 
+    /// What a register that carried no permission leaves stored, so the first known one is sent.
+    static let notAsked = "not_asked"
+
     @MainActor private static var queue: Task<Void, Never>?
 
     /// Sends the permission when it differs from the one the last register or report carried. Before
-    /// a register has carried one, the next register sends it.
+    /// any register, the next register sends it.
     @MainActor
     static func sendIfChanged(by requests: PushDeviceRequests, for signIn: SignIn) async {
         let previous = queue
