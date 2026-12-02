@@ -1,7 +1,4 @@
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
 
 extension Shape {
     func innerOutline(_ color: Color) -> some View {
@@ -22,13 +19,19 @@ struct TimetableCellMetrics {
     }
 }
 
+/// How far a block fades when its class is cancelled or its club activity ignored.
+enum TimetableFade {
+    static let fill = 0.4
+    static let text = 0.45
+}
+
 extension View {
     func timetableBlockName(
         metrics: TimetableCellMetrics, policy: VisualStylePolicy, lineLimit: Int, isCancelled: Bool = false
     ) -> some View {
         font(.system(size: metrics.courseNameSize, weight: policy.classTableCourseNameWeight))
             .strikethrough(isCancelled)
-            .foregroundStyle(policy.classTableCourseTextColor.opacity(isCancelled ? 0.45 : 1))
+            .foregroundStyle(policy.classTableCourseTextColor.opacity(isCancelled ? TimetableFade.text : 1))
             .lineLimit(lineLimit)
             .minimumScaleFactor(0.7)
             .multilineTextAlignment(.center)
@@ -43,64 +46,42 @@ extension View {
     }
 }
 
-struct TimetableCourseMenu: View {
-    let course: CourseStore.Course
-    let editor: ClassTableEditor
-    var showsColorDot = false
-
-    var body: some View {
-        Button {
-            editor.startRename(course)
-        } label: {
-            Label(String(localized: "class_table_rename_title"), systemImage: "pencil")
-        }
-        Button {
-            editor.startRecolor(course)
-        } label: {
-            if showsColorDot {
-                Label {
-                    Text(String(localized: "class_table_pick_color"))
-                } icon: {
-                    Self.colorDot(course.color)
-                }
-            } else {
-                Label(String(localized: "course_color_picker_title"), systemImage: "paintpalette")
-            }
+enum TimetableCourseMenu {
+    /// A conflict menu titles each course's group; UIKit draws an inline group's title alone and
+    /// drops any image on it, so the course's color dot goes on its recolor row instead.
+    static func rows(
+        _ course: CourseStore.Course, editor: ClassTableEditor, showsColorDot: Bool = false
+    ) -> [ContextMenuRow] {
+        let term = editor.owner?.currentSemester
+        var rows = [
+            ContextMenuRow(String(localized: "class_table_rename_title"), systemImage: "pencil") { editor.startRename(course) },
+        ]
+        if showsColorDot {
+            rows.append(ContextMenuRow(String(localized: "class_table_pick_color"), icon: .dot(course.color)) {
+                editor.startRecolor(course)
+            })
+        } else {
+            rows.append(ContextMenuRow(String(localized: "course_color_picker_title"), systemImage: "paintpalette") {
+                editor.startRecolor(course)
+            })
         }
         if editor.offersIgnoreAssignments {
-            let ignored = editor.ignoresAssignments(of: course.courseNo)
-            Button {
-                editor.setIgnoresAssignments(!ignored, for: course)
-            } label: {
-                if ignored {
-                    Label(String(localized: "class_table_ignore_assignments_undo"), systemImage: "arrow.uturn.backward")
-                } else {
-                    Label(String(localized: "class_table_ignore_assignments"), systemImage: "archivebox")
-                }
-            }
+            rows.append(ignoreRow(course, editor: editor, term: term))
         }
-        Button(role: .destructive) {
-            editor.deleteCourse(course)
-        } label: {
-            Label(String(localized: "class_table_delete"), systemImage: "trash")
-        }
+        rows.append(ContextMenuRow(String(localized: "class_table_delete"), systemImage: "trash", isDestructive: true) {
+            editor.deleteCourse(course, shownIn: term)
+        })
+        return rows
     }
 
-    /// Drawn into a bitmap and marked `.alwaysOriginal` because UIKit retints
-    /// template images, SF Symbols included, to the menu's own tint, so
-    /// `Image(systemName: "circle.fill").foregroundStyle(...)` arrives grey.
-    /// It rides on the "Pick color" row because UIKit renders an inline menu's
-    /// section header from its title alone and drops any image it carries.
-    private static func colorDot(_ color: Color) -> Image {
-        #if canImport(UIKit)
-        let side: CGFloat = 16
-        let rendered = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { ctx in
-            UIColor(color).setFill()
-            ctx.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: side, height: side))
+    private static func ignoreRow(_ course: CourseStore.Course, editor: ClassTableEditor, term: String?) -> ContextMenuRow {
+        if editor.ignoresAssignments(of: course.courseNo) {
+            return ContextMenuRow(String(localized: "class_table_ignore_assignments_undo"), systemImage: "arrow.uturn.backward") {
+                editor.setIgnoresAssignments(false, for: course, shownIn: term)
+            }
         }
-        return Image(uiImage: rendered.withRenderingMode(.alwaysOriginal))
-        #else
-        return Image(systemName: "circle.fill")
-        #endif
+        return ContextMenuRow(String(localized: "class_table_ignore_assignments"), systemImage: "archivebox") {
+            editor.setIgnoresAssignments(true, for: course, shownIn: term)
+        }
     }
 }

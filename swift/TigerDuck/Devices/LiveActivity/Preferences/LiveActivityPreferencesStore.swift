@@ -15,8 +15,6 @@ final class LiveActivityPreferencesStore {
     nonisolated static let minimumClassPreparingLeadTime: TimeInterval = 5 * 60
     nonisolated static let maximumClassPreparingLeadTime: TimeInterval = 4 * 3600
     nonisolated static let maximumAssignmentLeadTime: TimeInterval = 8 * 3600
-    nonisolated static let classReminderLeadChoices: [AssignmentReminderOffset] = [.min5, .min10, .min15, .min30, .hr1]
-    nonisolated static let defaultClassReminderLeadMinutes = 10
 
     var assignmentReminderOffsets: Set<AssignmentReminderOffset> {
         didSet {
@@ -31,24 +29,6 @@ final class LiveActivityPreferencesStore {
             guard !isApplyingRemoteUpdate else { return }
             notifyChange(isRemoteOrigin: false)
         }
-    }
-    var isClassReminderEnabled: Bool {
-        didSet {
-            Defaults[.isClassReminderEnabled] = isClassReminderEnabled
-            guard !isApplyingRemoteUpdate else { return }
-            notifyChange(isRemoteOrigin: false)
-        }
-    }
-    var classReminderLeadMinutes: Int {
-        didSet {
-            Defaults[.classReminderLeadMinutes] = classReminderLeadMinutes
-            guard !isApplyingRemoteUpdate else { return }
-            hasPickedClassReminderLead = true
-            notifyChange(isRemoteOrigin: false)
-        }
-    }
-    private(set) var hasPickedClassReminderLead: Bool {
-        didSet { Defaults[.hasPickedClassReminderLead] = hasPickedClassReminderLead }
     }
     var isLiveActivityEnabled: Bool {
         didSet {
@@ -103,9 +83,6 @@ final class LiveActivityPreferencesStore {
         }
 
         isAssignmentReminderEnabled = Defaults[.isAssignmentReminderEnabled]
-        isClassReminderEnabled = Defaults[.isClassReminderEnabled]
-        classReminderLeadMinutes = Defaults[.classReminderLeadMinutes]
-        hasPickedClassReminderLead = Defaults[.hasPickedClassReminderLead]
         isLiveActivityEnabled = Defaults[.isLiveActivityEnabled]
 
         let rawAssignmentLead = Defaults[.assignmentLiveActivityLeadTime]
@@ -137,10 +114,7 @@ final class LiveActivityPreferencesStore {
         showInClassScenario: Bool,
         showAssignmentScenario: Bool,
         classPreparingLeadTime: TimeInterval,
-        assignmentLiveActivityLeadTime: TimeInterval,
-        isClassReminderEnabled: Bool,
-        classReminderLeadMinutes: Int,
-        hasPickedClassReminderLead: Bool
+        assignmentLiveActivityLeadTime: TimeInterval
     ) {
         let before = NotificationSettingsSync.LocalPreferences(from: self)
 
@@ -158,10 +132,6 @@ final class LiveActivityPreferencesStore {
 
         let resolvedAssignmentLead = assignmentLiveActivityLeadTime > 0 ? assignmentLiveActivityLeadTime : Self.defaultAssignmentLeadTime
         self.assignmentLiveActivityLeadTime = min(resolvedAssignmentLead, Self.maximumAssignmentLeadTime)
-
-        self.isClassReminderEnabled = isClassReminderEnabled
-        self.classReminderLeadMinutes = classReminderLeadMinutes
-        self.hasPickedClassReminderLead = hasPickedClassReminderLead
 
         isApplyingRemoteUpdate = false
 

@@ -6,7 +6,7 @@
 <br>
 
 [![License](https://img.shields.io/github/license/tigerduck-app/tigerduck-app?style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-v4.1.1-00BB00?style=for-the-badge)](https://github.com/tigerduck-app/tigerduck-app/releases/tag/v4.1.1)
+[![Version](https://img.shields.io/badge/Version-v4.1.2-00BB00?style=for-the-badge)](https://github.com/tigerduck-app/tigerduck-app/releases/tag/v4.1.2)
 [![iOS](https://img.shields.io/badge/iOS-18%2B-black?style=for-the-badge&logo=apple&logoColor=white)](https://apple.com/ios)
 [![macOS](https://img.shields.io/badge/macOS-14%2B-black?style=for-the-badge&logo=apple&logoColor=white)](https://apple.com/macos)
 [![watchOS](https://img.shields.io/badge/watchOS-11%2B-black?style=for-the-badge&logo=apple&logoColor=white)](https://apple.com/watchos)
@@ -32,10 +32,10 @@ It was created to solve common pain points: scattered resources, delayed notific
 ### 📋 **Class Table**
 - Synced from the course selection system for the latest term, with custom names, colors, hand-added courses and a TAT grid style
 - Share, import and switch class tables by QR code, or export one as an image
-- Class reminders, plus the Dynamic Island and Live Activities showing where your next class is
+- The Dynamic Island and Live Activities showing where your next class is
 
 ### 🗓️ **Calendar & Bulletins**
-- School events, holidays and Moodle deadlines in one calendar, with no class reminders on holidays
+- School events, holidays and Moodle deadlines in one calendar
 - Bulletins classified, cleaned up and de-duplicated by an LLM on the server, with category subscriptions, an unread filter and push for what matters
 
 ### 📊 **GPA & Rankings**

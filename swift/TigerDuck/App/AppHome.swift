@@ -1,6 +1,5 @@
 import Defaults
 import Foundation
-import TigerDuckCore
 import os
 
 /// The Home settings the portal sets for this app and version (`GET /v4/app-home`): the greeting
@@ -40,13 +39,11 @@ nonisolated struct GreetingRule: Codable, Equatable, Sendable {
     }
 }
 
-/// The last answer, its ETag, and when and for which app version this device last fetched it, a
-/// 304 included.
+/// The last answer, its ETag, and when this device last fetched it, a 304 included.
 nonisolated struct AppHomeCopy: Codable, Equatable, Sendable {
     var answer: AppHomeAnswer
     var etag: String?
     var fetchedAt: Date
-    var appVersion: String?
 
     /// A copy not fetched for this long is no longer shown.
     static let shown = FreshnessPolicy(lifetime: 7 * 24 * 3600)
@@ -58,14 +55,13 @@ enum AppHomeFetch {
     private static var endpointGeneration = 0
     private static var version: String { AppVersion.bundleShortVersion ?? "0" }
 
-    /// Fetches once a Taipei day and after an update, at launch or on a return to the app.
-    static func refreshIfStale(
+    /// Revalidates at launch and on every return to the app, so a portal change shows on the next
+    /// return; an unchanged answer costs a 304.
+    static func refresh(
         now: Date = AppClock.now(), client: BackendClient = BackendClient(session: .shared)
     ) async {
         if let running { return await running.value }
         let stored = Defaults[.appHome]
-        if let stored, stored.appVersion == version,
-           TaipeiTime.dayKey(for: stored.fetchedAt) == TaipeiTime.dayKey(for: now) { return }
         let task = Task { await fetch(over: stored, now: now, client: client) }
         running = task
         await task.value
@@ -93,13 +89,12 @@ enum AppHomeFetch {
             guard let answer else {
                 if var stored {
                     stored.fetchedAt = now
-                    stored.appVersion = version
                     Defaults[.appHome] = stored
                 }
                 return
             }
             let decoded = try JSONDecoder().decode(AppHomeAnswer.self, from: answer.copy.body)
-            Defaults[.appHome] = AppHomeCopy(answer: decoded, etag: answer.copy.etag, fetchedAt: now, appVersion: version)
+            Defaults[.appHome] = AppHomeCopy(answer: decoded, etag: answer.copy.etag, fetchedAt: now)
         } catch {
             AppLogger.network.info("app-home fetch failed: \(error, privacy: .private)")
         }

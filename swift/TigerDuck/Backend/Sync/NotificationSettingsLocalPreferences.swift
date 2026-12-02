@@ -9,9 +9,6 @@ nonisolated struct NotificationSettingsLocalPreferences: Equatable, Sendable, Co
     var showAssignmentScenario: Bool
     var classPreparingLeadTime: TimeInterval
     var assignmentLiveActivityLeadTime: TimeInterval
-    var isClassReminderEnabled: Bool
-    var classReminderLeadMinutes: Int
-    var hasPickedClassReminderLead: Bool
 
     init(
         isAssignmentReminderEnabled: Bool,
@@ -20,10 +17,7 @@ nonisolated struct NotificationSettingsLocalPreferences: Equatable, Sendable, Co
         showInClassScenario: Bool,
         showAssignmentScenario: Bool,
         classPreparingLeadTime: TimeInterval,
-        assignmentLiveActivityLeadTime: TimeInterval,
-        isClassReminderEnabled: Bool,
-        classReminderLeadMinutes: Int,
-        hasPickedClassReminderLead: Bool
+        assignmentLiveActivityLeadTime: TimeInterval
     ) {
         self.isAssignmentReminderEnabled = isAssignmentReminderEnabled
         self.assignmentReminderOffsets = assignmentReminderOffsets
@@ -32,9 +26,6 @@ nonisolated struct NotificationSettingsLocalPreferences: Equatable, Sendable, Co
         self.showAssignmentScenario = showAssignmentScenario
         self.classPreparingLeadTime = classPreparingLeadTime
         self.assignmentLiveActivityLeadTime = assignmentLiveActivityLeadTime
-        self.isClassReminderEnabled = isClassReminderEnabled
-        self.classReminderLeadMinutes = classReminderLeadMinutes
-        self.hasPickedClassReminderLead = hasPickedClassReminderLead
     }
 
     @MainActor
@@ -46,10 +37,7 @@ nonisolated struct NotificationSettingsLocalPreferences: Equatable, Sendable, Co
             showInClassScenario: store.showInClassScenario,
             showAssignmentScenario: store.showAssignmentScenario,
             classPreparingLeadTime: store.classPreparingLeadTime,
-            assignmentLiveActivityLeadTime: store.assignmentLiveActivityLeadTime,
-            isClassReminderEnabled: store.isClassReminderEnabled,
-            classReminderLeadMinutes: store.classReminderLeadMinutes,
-            hasPickedClassReminderLead: store.hasPickedClassReminderLead
+            assignmentLiveActivityLeadTime: store.assignmentLiveActivityLeadTime
         )
     }
 
@@ -65,10 +53,6 @@ nonisolated struct NotificationSettingsLocalPreferences: Equatable, Sendable, Co
             copy.showAssignmentScenario = other.showAssignmentScenario
             copy.classPreparingLeadTime = other.classPreparingLeadTime
             copy.assignmentLiveActivityLeadTime = other.assignmentLiveActivityLeadTime
-        case .courses:
-            copy.isClassReminderEnabled = other.isClassReminderEnabled
-            copy.classReminderLeadMinutes = other.classReminderLeadMinutes
-            copy.hasPickedClassReminderLead = other.hasPickedClassReminderLead
         }
         return copy
     }
@@ -77,7 +61,7 @@ nonisolated struct NotificationSettingsLocalPreferences: Equatable, Sendable, Co
         let sent = { (section: NotificationSettingsSync.OwnedSection) in
             Set((fields[section.rawValue] as? [String: Any] ?? [:]).keys)
         }
-        let assignments = sent(.assignments), liveActivity = sent(.liveActivity), courses = sent(.courses)
+        let assignments = sent(.assignments), liveActivity = sent(.liveActivity)
         var copy = self
         if assignments.contains("enabled") {
             copy.isAssignmentReminderEnabled = other.isAssignmentReminderEnabled
@@ -95,11 +79,6 @@ nonisolated struct NotificationSettingsLocalPreferences: Equatable, Sendable, Co
         }
         if liveActivity.contains("assignment_lead_seconds") {
             copy.assignmentLiveActivityLeadTime = other.assignmentLiveActivityLeadTime
-        }
-        if courses.contains("enabled") { copy.isClassReminderEnabled = other.isClassReminderEnabled }
-        if courses.contains("reminder_offsets_minutes") {
-            copy.classReminderLeadMinutes = other.classReminderLeadMinutes
-            copy.hasPickedClassReminderLead = other.hasPickedClassReminderLead
         }
         return copy
     }
@@ -132,23 +111,11 @@ nonisolated struct NotificationSettingsLocalPreferences: Equatable, Sendable, Co
         )
     }
 
-    func coursesSection(
-        preservingOffsetsIn existing: [String: Any]
-    ) -> NotificationSettingsDocument.Courses {
-        let writesLead = hasPickedClassReminderLead
-            || NotificationSettingsSync.classReminderOffsets(in: existing) == nil
-        return .init(
-            enabled: isClassReminderEnabled,
-            reminderOffsetsMinutes: writesLead ? [classReminderLeadMinutes] : nil
-        )
-    }
-
     func documentUpdates(
         existing: [String: Any],
         since base: NotificationSettingsSync.PushBase = .everyField,
         includeAssignments: Bool = true,
-        includeLiveActivity: Bool = true,
-        includeCourses: Bool = true
+        includeLiveActivity: Bool = true
     ) throws -> [String: Any] {
         var updates: [String: Any] = [:]
         if includeAssignments {
@@ -159,17 +126,11 @@ nonisolated struct NotificationSettingsLocalPreferences: Equatable, Sendable, Co
         if includeLiveActivity {
             updates["live_activity"] = try NotificationSettingsSync.jsonObject(liveActivitySection)
         }
-        if includeCourses {
-            updates["courses"] = try NotificationSettingsSync.jsonObject(
-                coursesSection(preservingOffsetsIn: existing)
-            )
-        }
         guard case .since(let synced) = base else { return updates }
         let before = try synced.documentUpdates(
             existing: existing,
             includeAssignments: includeAssignments,
-            includeLiveActivity: includeLiveActivity,
-            includeCourses: includeCourses
+            includeLiveActivity: includeLiveActivity
         )
         return NotificationSettingsSync.changes(in: updates, since: before, over: existing)
     }

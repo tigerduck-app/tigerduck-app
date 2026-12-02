@@ -6,7 +6,7 @@
 <br>
 
 [![License](https://img.shields.io/github/license/tigerduck-app/tigerduck-app?style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-v4.1.1-00BB00?style=for-the-badge)](https://github.com/tigerduck-app/tigerduck-app/releases/tag/v4.1.1)
+[![Version](https://img.shields.io/badge/Version-v4.1.2-00BB00?style=for-the-badge)](https://github.com/tigerduck-app/tigerduck-app/releases/tag/v4.1.2)
 [![iOS](https://img.shields.io/badge/iOS-18%2B-black?style=for-the-badge&logo=apple&logoColor=white)](https://apple.com/ios)
 [![macOS](https://img.shields.io/badge/macOS-14%2B-black?style=for-the-badge&logo=apple&logoColor=white)](https://apple.com/macos)
 [![watchOS](https://img.shields.io/badge/watchOS-11%2B-black?style=for-the-badge&logo=apple&logoColor=white)](https://apple.com/watchos)
@@ -32,10 +32,10 @@ TigerDuck 是由一群學生共同開發的校園助手
 ### 📋 **課表**
 - 從選課系統同步最新學期，可自訂課名、顏色與手動加課，也有 TAT 格狀風格
 - 用 QR Code 分享、匯入並切換朋友的課表，或匯出成圖片
-- 上課前提醒，動態島與即時動態告訴你下一節課在哪
+- 動態島與即時動態告訴你下一節課在哪
 
 ### 🗓️ **行事曆與公告**
-- 行事曆整合校方行程、放假日與 Moodle 截止日，放假日不會提醒上課
+- 行事曆整合校方行程、放假日與 Moodle 截止日
 - 公告由後端 LLM 自動分類、整理、去重複，可訂閱類別、篩選未讀，重要公告即時推播
 
 ### 📊 **歷年成績**

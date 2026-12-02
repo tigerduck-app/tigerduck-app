@@ -20,11 +20,16 @@ extension View {
     func simultaneousTapGesture(_ action: @escaping () -> Void) -> some View {
         simultaneousGesture(TapGesture().onEnded(action))
     }
+
+    /// Hands the action the tap's location in `space`.
+    func simultaneousTapGesture(in space: NamedCoordinateSpace, _ action: @escaping (CGPoint) -> Void) -> some View {
+        simultaneousGesture(SpatialTapGesture(coordinateSpace: space).onEnded { action($0.location) })
+    }
 }
 
 /// the press lifecycle. Reading `isPressed` requires a `ButtonStyle`; there is
 /// no plain-modifier equivalent.
-private struct ScrollSafeButtonStyle: ButtonStyle {
+struct ScrollSafeButtonStyle: ButtonStyle {
     let onPressChanged: ((Bool) -> Void)?
 
     func makeBody(configuration: Configuration) -> some View {

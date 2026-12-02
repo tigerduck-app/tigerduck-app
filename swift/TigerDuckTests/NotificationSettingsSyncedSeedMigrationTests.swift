@@ -35,10 +35,7 @@ struct NotificationSettingsSyncedSeedMigrationTests {
             showInClassScenario: showInClass,
             showAssignmentScenario: false,
             classPreparingLeadTime: 1800,
-            assignmentLiveActivityLeadTime: 7200,
-            isClassReminderEnabled: true,
-            classReminderLeadMinutes: 15,
-            hasPickedClassReminderLead: true
+            assignmentLiveActivityLeadTime: 7200
         )
     }
 

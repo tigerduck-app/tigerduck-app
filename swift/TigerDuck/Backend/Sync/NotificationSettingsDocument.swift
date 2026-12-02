@@ -18,16 +18,6 @@ nonisolated struct NotificationSettingsDocument: Codable, Equatable, Sendable {
         }
     }
 
-    nonisolated struct Courses: Codable, Equatable, Sendable {
-        var enabled: Bool?
-        var reminderOffsetsMinutes: [Int]?
-
-        enum CodingKeys: String, CodingKey {
-            case enabled
-            case reminderOffsetsMinutes = "reminder_offsets_minutes"
-        }
-    }
-
     nonisolated struct LiveActivity: Codable, Equatable, Sendable {
         var showClassPreparing: Bool?
         var showInClass: Bool?
@@ -45,12 +35,10 @@ nonisolated struct NotificationSettingsDocument: Codable, Equatable, Sendable {
     }
 
     var assignments: Assignments? = nil
-    var courses: Courses? = nil
     var liveActivity: LiveActivity? = nil
 
     enum CodingKeys: String, CodingKey {
         case assignments
-        case courses
         case liveActivity = "live_activity"
     }
 }
@@ -60,14 +48,6 @@ nonisolated extension NotificationSettingsDocument.Assignments {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         enabled = try? container.decodeIfPresent(Bool.self, forKey: .enabled)
         reminderOffsetsHours = wholeNumberList(in: container, forKey: .reminderOffsetsHours)
-        reminderOffsetsMinutes = wholeNumberList(in: container, forKey: .reminderOffsetsMinutes)
-    }
-}
-
-nonisolated extension NotificationSettingsDocument.Courses {
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        enabled = try? container.decodeIfPresent(Bool.self, forKey: .enabled)
         reminderOffsetsMinutes = wholeNumberList(in: container, forKey: .reminderOffsetsMinutes)
     }
 }

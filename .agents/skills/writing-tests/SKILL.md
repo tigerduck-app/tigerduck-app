@@ -49,6 +49,9 @@ unrelated tests with "Time limit was exceeded".
 - An on-screen action that also scrolls or animates (clearing a search field scrolls the list
   back to it) can take the view the test watches off screen first. Set the scene up so the
   motion cannot change what is asserted, for example a window tall enough that nothing scrolls.
+- A test of where an animated view ends up reads the drawn picture
+  (`window.picture().brightness(at:)`): a SwiftUI element's `accessibilityFrame` can keep a value
+  from the middle of the animation.
 
 ## The test environment
 

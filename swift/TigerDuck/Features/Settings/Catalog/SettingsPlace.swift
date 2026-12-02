@@ -61,7 +61,7 @@ nonisolated extension SettingsRow {
         case .schoolAccount, .libraryAccount, .mailAccount: .section(.account)
         case .accentColor, .visualPreset, .colorTheme, .tabBar: .section(.appearance)
         case .accentGradientOnWidgets, .accentGradientOnWatch, .accentGradientOnLiveActivities: .page(.accentGradient)
-        case .notificationPermissions, .liveActivity, .assignmentReminders, .classReminders, .bulletinPush,
+        case .notificationPermissions, .liveActivity, .assignmentReminders, .bulletinPush,
              .mailNotifications, .moodleNotifications: .section(.notifications)
         case .tigerSync: .section(.tigerSync)
         case .language: .section(.language)
@@ -81,7 +81,7 @@ nonisolated extension SettingsRow {
 
     var gate: SettingsGate? {
         switch self {
-        case .assignmentReminders, .liveActivity, .classReminders: .tigerSync
+        case .assignmentReminders, .liveActivity: .tigerSync
         case .bulletinPush, .moodleNotifications: .schoolSignIn
         case .mailNotifications, .mailDisplayName: .mailSignIn
         case .flipToLibrary: .librarySignIn

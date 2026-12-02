@@ -106,11 +106,11 @@ struct ConflictPairView: View {
                             }
                             .joined(separator: ", ")))
             )
-            .courseEditMenu(isEditable: cluster.viewModel.shownPerson == nil) {
-                ForEach(cluster.segments) { segment in
-                    Section(segment.course.displayName) {
-                        TimetableCourseMenu(course: segment.course, editor: cluster.viewModel.editor, showsColorDot: true)
-                    }
+            .appContextMenu(isEnabled: cluster.viewModel.shownPerson == nil) {
+                cluster.segments.map { segment in
+                    ContextMenuSection(segment.course.displayName, rows: TimetableCourseMenu.rows(
+                        segment.course, editor: cluster.viewModel.editor, showsColorDot: true
+                    ))
                 }
             }
         }

@@ -16,8 +16,6 @@ struct NotificationSettingsReconcileTests {
         store.showAssignmentScenario = true
         store.classPreparingLeadTime = 1800
         store.assignmentLiveActivityLeadTime = 5400
-        store.isClassReminderEnabled = false
-        store.classReminderLeadMinutes = 30
     }
 
     private static func serverAssignments() -> [String: Any] {
@@ -34,6 +32,8 @@ struct NotificationSettingsReconcileTests {
         ]
     }
 
+    /// A class reminder section an older Android build still writes, which the app neither reads
+    /// nor writes.
     private static func serverCourses() -> [String: Any] {
         ["enabled": true, "reminder_offsets_minutes": [5]]
     }
@@ -76,12 +76,12 @@ struct NotificationSettingsReconcileTests {
 
             let outcome = try await Self.reconcile(store, client: SettingsAPIStub.makeClient(baseURL: baseURL))
 
-            #expect(outcome == .settled(adopted: [], seeded: [.assignments, .liveActivity, .courses]))
+            #expect(outcome == .settled(adopted: [], seeded: [.assignments, .liveActivity]))
             let requests = SettingsAPIStub.requests(for: url)
             try #require(requests.map(\.httpMethod) == ["GET", "PUT"])
             #expect(try Fixtures.sentEnvelope(requests[1])["base_revision"] is NSNull)
             let document = try Fixtures.sentDocument(requests[1])
-            #expect(Set(document.keys) == ["assignments", "courses", "live_activity"])
+            #expect(Set(document.keys) == ["assignments", "live_activity"])
 
             let assignments = try #require(document["assignments"] as? [String: Any])
             #expect(assignments["enabled"] as? Bool == false)
@@ -94,10 +94,6 @@ struct NotificationSettingsReconcileTests {
             #expect(liveActivity["show_assignment"] as? Bool == true)
             #expect(liveActivity["class_preparing_lead_seconds"] as? Int == 1800)
             #expect(liveActivity["assignment_lead_seconds"] as? Int == 5400)
-
-            let courses = try #require(document["courses"] as? [String: Any])
-            #expect(courses["enabled"] as? Bool == false)
-            #expect(courses["reminder_offsets_minutes"] as? [Int] == [30])
 
             #expect(NotificationSettingsSync.LocalPreferences(from: store) == before)
         }
@@ -114,7 +110,7 @@ struct NotificationSettingsReconcileTests {
 
             let outcome = try await Self.reconcile(store, client: SettingsAPIStub.makeClient(baseURL: baseURL))
 
-            #expect(outcome == .settled(adopted: [.assignments, .liveActivity, .courses], seeded: []))
+            #expect(outcome == .settled(adopted: [.assignments, .liveActivity], seeded: []))
             #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
             #expect(store.isAssignmentReminderEnabled == true)
             #expect(store.assignmentReminderOffsets == [.hr24, .hr2, .min15])
@@ -123,12 +119,10 @@ struct NotificationSettingsReconcileTests {
             #expect(store.showAssignmentScenario == false)
             #expect(store.classPreparingLeadTime == 900)
             #expect(store.assignmentLiveActivityLeadTime == 7200)
-            #expect(store.isClassReminderEnabled == true)
-            #expect(store.classReminderLeadMinutes == 5)
         }
     }
 
-    @Test("the server lacks one section: the rest are adopted, only it is written, and every other key survives")
+    @Test("the server lacks one section: the rest are adopted, only it is written, and every other key survives, an older app's class reminders included")
     func partialDocumentAdoptsOneAndSeedsTheOther() async throws {
         try await Fixtures.withStore { store in
             Self.setDeviceValues(store)
@@ -144,7 +138,7 @@ struct NotificationSettingsReconcileTests {
 
             let outcome = try await Self.reconcile(store, client: SettingsAPIStub.makeClient(baseURL: baseURL))
 
-            #expect(outcome == .settled(adopted: [.assignments, .courses], seeded: [.liveActivity]))
+            #expect(outcome == .settled(adopted: [.assignments], seeded: [.liveActivity]))
             let requests = SettingsAPIStub.requests(for: url)
             try #require(requests.map(\.httpMethod) == ["GET", "PUT"])
             #expect(try Fixtures.sentEnvelope(requests[1])["base_revision"] as? Int == 3)
@@ -164,8 +158,6 @@ struct NotificationSettingsReconcileTests {
             #expect(store.showInClassScenario == true)
             #expect(store.assignmentLiveActivityLeadTime == 5400)
 
-            #expect(store.isClassReminderEnabled == true)
-            #expect(store.classReminderLeadMinutes == 10)
             #expect((sent["courses"] as? [String: Any])?["reminder_offsets_minutes"] as? [Int] == [10])
             #expect((sent["future_section"] as? [String: Any])?["x"] as? Int == 1)
         }
@@ -273,7 +265,7 @@ struct NotificationSettingsReconcileTests {
                 store, client: SettingsAPIStub.makeClient(baseURL: baseURL), syncLiveActivity: false
             )
 
-            #expect(outcome == .settled(adopted: [.assignments, .courses], seeded: []))
+            #expect(outcome == .settled(adopted: [.assignments], seeded: []))
             #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
             #expect(store.isAssignmentReminderEnabled == true)
             #expect(store.showInClassScenario == true)
@@ -291,7 +283,7 @@ struct NotificationSettingsReconcileTests {
                 store, client: SettingsAPIStub.makeClient(baseURL: missingBaseURL), syncLiveActivity: false
             )
 
-            #expect(missingOutcome == .settled(adopted: [.assignments, .courses], seeded: []))
+            #expect(missingOutcome == .settled(adopted: [.assignments], seeded: []))
             #expect(SettingsAPIStub.requests(for: missingURL).map(\.httpMethod) == ["GET"])
         }
     }
@@ -313,8 +305,8 @@ struct NotificationSettingsReconcileTests {
         }
     }
 
-    @Test("with both device switches off, class reminders still settle, as they have no switch")
-    func bothDeviceSwitchesOffStillSettleCourses() async throws {
+    @Test("with both device switches off, nothing is adopted or written")
+    func bothDeviceSwitchesOffSettleNothing() async throws {
         try await Fixtures.withStore { store in
             Self.setDeviceValues(store)
             let baseURL = SettingsAPIStub.uniqueBaseURL()
@@ -329,14 +321,9 @@ struct NotificationSettingsReconcileTests {
                 syncLiveActivity: false
             )
 
-            #expect(outcome == .settled(adopted: [], seeded: [.courses]))
-            let requests = SettingsAPIStub.requests(for: url)
-            try #require(requests.map(\.httpMethod) == ["GET", "PUT"])
-            let sent = try Fixtures.sentDocument(requests[1])
-            #expect(Set(sent.keys) == ["assignments", "courses"])
-            #expect((sent["courses"] as? [String: Any])?["enabled"] as? Bool == false)
+            #expect(outcome == .settled(adopted: [], seeded: []))
+            #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
             #expect(store.isAssignmentReminderEnabled == false)
-            #expect((sent["assignments"] as? [String: Any])?["enabled"] as? Bool == true)
         }
     }
 
@@ -358,7 +345,7 @@ struct NotificationSettingsReconcileTests {
 
             let outcome = try await Self.reconcile(store, client: SettingsAPIStub.makeClient(baseURL: baseURL))
 
-            #expect(outcome == .settled(adopted: [.assignments, .courses], seeded: [.liveActivity]))
+            #expect(outcome == .settled(adopted: [.assignments], seeded: [.liveActivity]))
             let requests = SettingsAPIStub.requests(for: url)
             try #require(requests.map(\.httpMethod) == ["GET", "PUT", "PUT"])
             #expect(try Fixtures.sentEnvelope(requests[2])["base_revision"] as? Int == 5)
@@ -371,8 +358,6 @@ struct NotificationSettingsReconcileTests {
             #expect(store.assignmentReminderOffsets == [.hr24, .hr2, .min15])
 
             #expect((retry["courses"] as? [String: Any])?["reminder_offsets_minutes"] as? [Int] == [5])
-            #expect(store.isClassReminderEnabled == true)
-            #expect(store.classReminderLeadMinutes == 5)
 
             let liveActivity = try #require(retry["live_activity"] as? [String: Any])
             #expect(liveActivity["assignment_lead_seconds"] as? Int == 5400)
@@ -388,21 +373,18 @@ struct NotificationSettingsReconcileTests {
             let existing: [String: Any] = [
                 "assignments": ["enabled": "yes", "reminder_offsets_minutes": [60]],
                 "live_activity": ["show_in_class": "no", "assignment_lead_seconds": 3600],
-                "courses": ["enabled": "on", "reminder_offsets_minutes": [15]],
             ]
             SettingsAPIStub.enqueue(try Fixtures.found(existing, revision: 1), for: url)
             SettingsAPIStub.enqueue(try Fixtures.written(revision: 2), for: url)
 
             let outcome = try await Self.reconcile(store, client: SettingsAPIStub.makeClient(baseURL: baseURL))
 
-            #expect(outcome == .settled(adopted: [.assignments, .liveActivity, .courses], seeded: []))
+            #expect(outcome == .settled(adopted: [.assignments, .liveActivity], seeded: []))
             #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
             #expect(store.isAssignmentReminderEnabled == false)
             #expect(store.assignmentReminderOffsets == [.hr1])
             #expect(store.showInClassScenario == true)
             #expect(store.assignmentLiveActivityLeadTime == 3600)
-            #expect(store.isClassReminderEnabled == false)
-            #expect(store.classReminderLeadMinutes == 15)
         }
     }
 
@@ -419,7 +401,7 @@ struct NotificationSettingsReconcileTests {
             let outcome = try await Self.reconcile(store, client: SettingsAPIStub.makeClient(baseURL: baseURL))
 
             #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
-            #expect(outcome == .settled(adopted: [.assignments, .liveActivity, .courses], seeded: []))
+            #expect(outcome == .settled(adopted: [.assignments, .liveActivity], seeded: []))
             #expect(store.isAssignmentReminderEnabled == true)
             #expect(store.assignmentReminderOffsets == [.hr24, .hr2, .min15])
             #expect(store.assignmentLiveActivityLeadTime == 7200)
@@ -449,7 +431,7 @@ struct NotificationSettingsReconcileTests {
                 source: .snapshot(.stored(document: document, revision: 7))
             )
 
-            #expect(outcome == .settled(adopted: [.assignments, .liveActivity, .courses], seeded: []))
+            #expect(outcome == .settled(adopted: [.assignments, .liveActivity], seeded: []))
             #expect(SettingsAPIStub.requests(for: Fixtures.documentURL(baseURL)).isEmpty)
             #expect(store.isAssignmentReminderEnabled == true)
             #expect(store.classPreparingLeadTime == 900)
@@ -468,7 +450,7 @@ struct NotificationSettingsReconcileTests {
                 store, client: SettingsAPIStub.makeClient(baseURL: baseURL), source: .snapshot(.neverWritten)
             )
 
-            #expect(outcome == .settled(adopted: [], seeded: [.assignments, .liveActivity, .courses]))
+            #expect(outcome == .settled(adopted: [], seeded: [.assignments, .liveActivity]))
             let requests = SettingsAPIStub.requests(for: url)
             try #require(requests.map(\.httpMethod) == ["PUT"])
             #expect(try Fixtures.sentEnvelope(requests[0])["base_revision"] is NSNull)
@@ -496,12 +478,11 @@ struct NotificationSettingsReconcileTests {
 
             let outcome = try await Self.reconcile(store, client: client, recordSynced: { copy, _ in recorded = copy })
 
-            #expect(outcome == .settled(adopted: [.assignments, .courses], seeded: [.liveActivity]))
+            #expect(outcome == .settled(adopted: [.assignments], seeded: [.liveActivity]))
             #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET", "PUT"])
             #expect(store.classPreparingLeadTime == 600)
             #expect(recorded?.classPreparingLeadTime == 1800)
             #expect(recorded?.isAssignmentReminderEnabled == true)
-            #expect(recorded?.classReminderLeadMinutes == 5)
         }
     }
 
@@ -513,9 +494,10 @@ struct NotificationSettingsReconcileTests {
             Self.setDeviceValues(store)
             NotificationSettingsSync.forget()
             NotificationSettingsSync.seedSyncedCopyOnSignIn(from: .init(from: store), for: testSignIn)
+            store.isAssignmentReminderEnabled = true
             let baseURL = SettingsAPIStub.uniqueBaseURL()
             let url = Fixtures.documentURL(baseURL)
-            SettingsAPIStub.enqueue(try Fixtures.found(["assignments": Self.serverAssignments()], revision: 3), for: url)
+            SettingsAPIStub.enqueue(try Fixtures.found(["courses": Self.serverCourses()], revision: 3), for: url)
             SettingsAPIStub.enqueue(try Fixtures.written(revision: 4), for: url)
             let client = SettingsAPIStub.makeClient(baseURL: baseURL, authHeaderProvider: {
                 await MainActor.run {
@@ -537,7 +519,7 @@ struct NotificationSettingsReconcileTests {
                 }
             )
 
-            #expect(outcome == .settled(adopted: [.assignments], seeded: [.courses]))
+            #expect(outcome == .settled(adopted: [], seeded: [.assignments]))
             #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET", "PUT"])
             #expect(NotificationSettingsSync.lastSyncedPreferences?.classPreparingLeadTime == 600)
             #expect(NotificationSettingsSync.lastSyncedPreferences?.isAssignmentReminderEnabled == true)

@@ -95,9 +95,6 @@ nonisolated enum AppConstants {
 
         static let assignmentReminderOffsets = "assignmentReminderOffsets"
         static let isAssignmentReminderEnabled = "isAssignmentReminderEnabled"
-        static let isClassReminderEnabled = "isClassReminderEnabled"
-        static let classReminderLeadMinutes = "classReminderLeadMinutes"
-        static let hasPickedClassReminderLead = "hasPickedClassReminderLead"
         static let isLiveActivityEnabled = "isLiveActivityEnabled"
         static let assignmentLiveActivityLeadTime = "assignmentLiveActivityLeadTime"
         static let classPreparingLeadTime = "classPreparingLeadTime"
