@@ -106,6 +106,10 @@ struct ClassTableClubMenuTests {
         try await Self.withClubTable(look: look) { _, window, club in
             let block = try #require(accessibilityElement(labeled: TimetableClubBlock.spoken(club), in: window))
             try await Task.sleep(for: .milliseconds(400))
+            let frame = window.convert(block.accessibilityFrame, from: window.screen.coordinateSpace)
+            let bar = CGPoint(x: frame.minX + TimetableClubBlock.barWidth / 2, y: frame.midY)
+            let shown = try #require(window.picture().brightness(at: bar))
+            let towardPage: CGFloat = look.style == .dark ? -1 : 1
             try await Self.longPress(block, in: window)
             try await waitUntil(timeout: .seconds(5)) { accessibilityElement(labeled: Self.ignoreActivity, in: window) != nil }
             window.saveSnapshot(as: "class-table-club-menu-\(look.testDescription)")
@@ -116,7 +120,16 @@ struct ClassTableClubMenuTests {
             var ignored = club
             ignored.isIgnored = true
             try await waitUntil { accessibilityElement(labeled: TimetableClubBlock.spoken(ignored), in: window) != nil }
-            try await Task.sleep(for: .milliseconds(600))
+            // UIKit lays the lift's still image back over the block for a while after the menu closes.
+            var faded = false
+            for _ in 0..<40 where !faded {
+                let first = window.picture().brightness(at: bar)
+                try await Task.sleep(for: .milliseconds(300))
+                if let first, let second = window.picture().brightness(at: bar) {
+                    faded = abs(second - first) < 0.005 && (second - shown) * towardPage > 0.1
+                }
+            }
+            #expect(faded)
             window.saveSnapshot(as: "class-table-club-ignored-\(look.testDescription)")
         }
     }
