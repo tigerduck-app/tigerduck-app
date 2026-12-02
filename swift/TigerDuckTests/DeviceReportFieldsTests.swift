@@ -77,6 +77,23 @@ struct DeviceReportFieldsTests {
 
             let sent = try #require(try Self.sentBodies(to: url).first)
             #expect(sent["notification_permission"] == nil)
+            #expect(Defaults[.notificationPermissionReported] == NotificationPermissionReport.notAsked)
+        }
+    }
+
+    @Test("after a register that carried no permission, a return to the app sends the first one known")
+    func theFirstKnownPermissionIsSent() async throws {
+        try await Self.withReportedPermission(NotificationPermissionReport.notAsked) {
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let url = baseURL.appendingPathComponent("devices/test-device/preferences")
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(Self.preferences.utf8)), for: url)
+            let requests = Self.requests(baseURL: baseURL, permission: "allowed")
+
+            await NotificationPermissionReport.sendIfChanged(by: requests, for: testSignIn)
+
+            let sent = try Self.sentBodies(to: url)
+            #expect(sent.first?["notification_permission"] as? String == "allowed")
+            #expect(Defaults[.notificationPermissionReported] == "allowed")
         }
     }
 

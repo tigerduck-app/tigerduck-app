@@ -86,7 +86,9 @@ nonisolated struct PushDeviceRequests: Sendable {
             let response = try await apiClient.registerDevice(request, for: signIn)
             logger.info("registered device (\(token.token_kind, privacy: .public)) device_id=\(response.device_id, privacy: .private)")
         }
-        if let permission, !tokens.isEmpty, signIn.isCurrent { Defaults[.notificationPermissionReported] = permission }
+        if !tokens.isEmpty, signIn.isCurrent {
+            Defaults[.notificationPermissionReported] = permission ?? NotificationPermissionReport.notAsked
+        }
     }
 
     #if os(macOS)
@@ -95,7 +97,7 @@ nonisolated struct PushDeviceRequests: Sendable {
         let permission = await notificationPermission()
         let request = try registerRequest(pushToken: nil, cloudSync: Defaults[.cloudSyncEnabled], permission: permission)
         let response = try await apiClient.registerDevice(request, for: signIn)
-        if let permission, signIn.isCurrent { Defaults[.notificationPermissionReported] = permission }
+        if signIn.isCurrent { Defaults[.notificationPermissionReported] = permission ?? NotificationPermissionReport.notAsked }
         logger.info("registered passive macOS device device_id=\(response.device_id, privacy: .private)")
     }
     #endif
