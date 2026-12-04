@@ -349,7 +349,6 @@ jobs:
       # start-up and 33 to 96 s of package graph. bootstatus prints a line a second.
       - name: Boot the simulator
         if: steps.changes.outputs.test == 'true'
-        id: boot
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -431,6 +430,8 @@ jobs:
       # log shows each test and any slow launch.
       - name: On-screen tests
         if: steps.changes.outputs.test == 'true' && matrix.screens != ''
+        # Fails a hung run while the job still has time to upload its results.
+        timeout-minutes: 35
         env:
           UDID: ${{ steps.sim.outputs.udid }}
           ON_SCREEN_TESTS: ${{ env.on_screen_tests }}
