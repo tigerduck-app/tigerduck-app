@@ -28,33 +28,45 @@ struct Finger {
     }
 
     func down(at point: CGPoint) throws {
-        try digitizer.send(touch: touch, at: point, phase: .down, to: window)
+        try digitizer.send(touch: touch, at: point, phase: .down, time: mach_absolute_time(), to: window)
     }
 
-    func up(at point: CGPoint) throws {
-        try digitizer.send(touch: touch, at: point, phase: .up, to: window)
+    func up(at point: CGPoint, time: UInt64 = mach_absolute_time()) throws {
+        try digitizer.send(touch: touch, at: point, phase: .up, time: time, to: window)
     }
 
     /// Slides in small steps, as a finger reports its way across the glass, and ends on its last
-    /// step, so a lift right after it leaves with the speed of the slide.
-    func slide(from start: CGPoint, to end: CGPoint, steps: Int = 12, pause: Duration = .milliseconds(16)) async throws {
+    /// step, so a lift right after it leaves with the speed of the slide. An `even` slide's steps
+    /// carry times `pause` apart however long each sleep lasted, and it returns how far behind
+    /// the clock they ended.
+    @discardableResult
+    func slide(
+        from start: CGPoint, to end: CGPoint, steps: Int = 12, pause: Duration = .milliseconds(16), even: Bool = false
+    ) async throws -> UInt64 {
+        var late: UInt64 = 0
         for step in 1...steps {
+            let due = mach_absolute_time() + Digitizer.ticks(in: pause)
             try await Task.sleep(for: pause)
+            let now = mach_absolute_time()
+            if even, now > due { late += now - due }
             let progress = CGFloat(step) / CGFloat(steps)
             let point = CGPoint(x: start.x + (end.x - start.x) * progress, y: start.y + (end.y - start.y) * progress)
-            try digitizer.send(touch: touch, at: point, phase: .moved, to: window)
+            try digitizer.send(touch: touch, at: point, phase: .moved, time: now - late, to: window)
         }
+        return late
     }
 }
 
 /// Moves a finger from `start` to `end` in even steps over `duration` and lifts it at once, so the
-/// speed it ends with is the distance over the duration.
+/// speed it ends with is the distance over the duration. UIKit and SwiftUI work a drag's speed out
+/// from the times its events carry, and a sleep on a busy machine lasts several times what was
+/// asked, so the events carry the times of the even drag, not the clock's.
 @MainActor
 func fingerDrag(from start: CGPoint, to end: CGPoint, over duration: Duration, in window: UIWindow, steps: Int = 12) async throws {
     let finger = try Finger(in: window)
     try finger.down(at: start)
-    try await finger.slide(from: start, to: end, steps: steps, pause: duration / steps)
-    try finger.up(at: end)
+    let late = try await finger.slide(from: start, to: end, steps: steps, pause: duration / steps, even: true)
+    try finger.up(at: end, time: mach_absolute_time() - late)
 }
 
 @MainActor
@@ -111,8 +123,15 @@ private struct Digitizer {
 
     enum Phase { case down, moved, up }
 
-    func send(touch id: UInt32, at point: CGPoint, phase: Phase, to window: UIWindow) throws {
-        let time = mach_absolute_time()
+    /// A duration in the units of `mach_absolute_time`, which an event's time is in.
+    static func ticks(in duration: Duration) -> UInt64 {
+        var timebase = mach_timebase_info_data_t()
+        mach_timebase_info(&timebase)
+        let nanoseconds = UInt64(duration.components.seconds) * 1_000_000_000 + UInt64(duration.components.attoseconds / 1_000_000_000)
+        return nanoseconds * UInt64(timebase.denom) / UInt64(timebase.numer)
+    }
+
+    func send(touch id: UInt32, at point: CGPoint, phase: Phase, time: UInt64, to window: UIWindow) throws {
         let isDown = phase != .up
         let changed = phase == .moved ? Self.positionMask : Self.touchMask
         let hand = createHandEvent(
