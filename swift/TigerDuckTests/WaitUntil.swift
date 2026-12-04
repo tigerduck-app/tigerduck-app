@@ -18,8 +18,8 @@ func waitUntil<C: Clock<Duration>>(
     let step = Duration.milliseconds(5)
     var spent = Duration.zero
     while spent < timeout {
-        if condition() { return }
         let start = clock.now
+        if condition() { return }
         try await clock.sleep(for: step)
         spent += max(step, start.duration(to: clock.now) / 10)
     }

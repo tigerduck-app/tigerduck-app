@@ -42,7 +42,8 @@ unrelated tests with "Time limit was exceeded".
 ## Wait on a condition
 
 - `waitUntil { ... }` for state that arrives later, with its 60-second default, which only
-  bounds a real failure.
+  bounds a real failure. A slow runner gets up to ten times the timeout, so a condition that
+  draws the window (`picture()`) takes a short one, as `LocationCardScreenTests.pictureWait`.
 - `ManualSleeper` or an injected clock for code that sleeps; the test fires it.
 - Callers that must reach a point first count themselves there, as `SharedAssignmentRoundTests`
   does with `entered`, and the test waits for the count.
