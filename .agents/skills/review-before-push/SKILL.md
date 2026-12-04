@@ -82,6 +82,10 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
   operators and conversions that Xcode 27 accepts: split such arithmetic into typed `let`s.
 - Tests follow the `writing-tests` skill. A test that starts a scroll or an animation waits for
   the outcome it asserts, not for the motion to end.
+- CI's screens legs run the on-screen tests one at a time in the order of their names. Run the
+  touched on-screen suites that way after the suites that sort before them
+  (`-parallel-testing-enabled NO`): a leftover such as an open menu fails a later suite only in
+  that order, and a parallel run or the suite alone passes.
 - A CI job, checker or script change is tried against its bypasses: a renamed or commented-out
   target, a non-ASCII path, a docs-only commit pushed after a code commit. A new macOS job uses
   the Xcode the phone job uses, checked against the runner image's README. A script resolves a

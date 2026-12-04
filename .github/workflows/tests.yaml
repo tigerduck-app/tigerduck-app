@@ -1,7 +1,8 @@
 name: Tests
 
-# Unit tests only: simulator UI automation flakes, so TigerDuckUITests stays out. The phone and
-# watch suites run as parallel jobs, next to a build of the macOS app, whose tests are not run.
+# Unit tests only: simulator UI automation flakes, so TigerDuckUITests stays out. The phone suite,
+# its on-screen tests in two halves and the watch suite run as parallel jobs, next to a build of
+# the macOS app, whose tests are not run.
 
 
 on:
@@ -19,6 +20,106 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # The tests that make a window key or bring up the keyboard, a view service, accessibility
+  # or WebKit. The phone leg skips them and the screens legs run half each. A Swift Testing
+  # function's identifier carries its argument labels.
+  on_screen_tests: >-
+    TigerDuckTests/MailComposeSuggestionScreenTests
+    TigerDuckTests/MailHTMLViewTests
+    TigerDuckTests/MailMessageScreenTests
+    TigerDuckTests/MailHTMLSanitizerTests/aFixedImageBoxKeepsItsRatioOnThePage(pageWidth:)
+    TigerDuckTests/MailMuteSettingsScreenTests
+    TigerDuckTests/MailSwipeScreenTests
+    TigerDuckTests/MailRouteSignOutTests
+    TigerDuckTests/MailSearchFooterScreenTests
+    TigerDuckTests/MailMessageViewModelTests/aLightModeSwitchReusesTheInstalledRules()
+    TigerDuckTests/MailMessageViewModelTests/inlineImagesThatArriveLaterReachThePage()
+    TigerDuckTests/MailMessageViewModelTests/theWebViewIsLockedDown()
+    TigerDuckTests/MailReadableHTMLTests/theLinkColourIsWebKitsOwn(theme:)
+    TigerDuckTests/AccentGradientScreenTests
+    TigerDuckTests/AppIconSettingsScreenTests
+    TigerDuckTests/ArchiveScreensTests
+    TigerDuckTests/MailSendHoldScreenTests
+    TigerDuckTests/BrowserAddressSheetTests
+    TigerDuckTests/BrowserAtRiskTests
+    TigerDuckTests/BrowserPinnedHostsTests
+    TigerDuckTests/BrowserContentRulesTests
+    TigerDuckTests/BrowserDemoPageLoadTests
+    TigerDuckTests/BrowserDownloadsScreenTests
+    TigerDuckTests/BrowserFindPageTests
+    TigerDuckTests/BrowserPageScriptsTests
+    TigerDuckTests/BrowserPageUITests
+    TigerDuckTests/BrowserSiteSignInPageTests
+    TigerDuckTests/CalendarDayListScreenTests
+    TigerDuckTests/CalendarMonthSwipeScreenTests
+    TigerDuckTests/ClassTableCalendarMenuTests
+    TigerDuckTests/ClassTableClubMenuTests
+    TigerDuckTests/ClassTableListTests
+    TigerDuckTests/ClassTableMenuScreenTests
+    TigerDuckTests/ClassTableShareSheetTests
+    TigerDuckTests/ClassTableSwitcherTests
+    TigerDuckTests/ClassTableWeekHeaderTests
+    TigerDuckTests/ClubScreensTests
+    TigerDuckTests/ContextMenuScreenTests
+    TigerDuckTests/CopyToastScreenTests
+    TigerDuckTests/LocationCardScreenTests
+    TigerDuckTests/CourseChangeScreensTests
+    TigerDuckTests/ScoreCourseSheetScreenTests
+    TigerDuckTests/SheetFlickTests
+    TigerDuckTests/CourseColorPickerSheetTests
+    TigerDuckTests/CourseDetailRootBarTests
+    TigerDuckTests/CourseSyllabusPageTests
+    TigerDuckTests/DemoScreensTests
+    TigerDuckTests/EmptyClassroomLayoutTests
+    TigerDuckTests/ForwardPagingLockTests
+    TigerDuckTests/HomeAssignmentFilterSwitchTests
+    TigerDuckTests/HomeEditPageTests
+    TigerDuckTests/HomeScrollAnchorTests
+    TigerDuckTests/InformationSystemPageTests
+    TigerDuckTests/LibraryWaitLayoutTests
+    TigerDuckTests/ModalClosingTests
+    TigerDuckTests/MoodleAssignmentPageStateTests
+    TigerDuckTests/MoodleAssignmentPageTests/fetchesOnReturn()
+    TigerDuckTests/MoodleAssignmentPageTests/switchedPageFetches()
+    TigerDuckTests/MoodleCourseStoreTests/sectionFetchesGrades()
+    TigerDuckTests/MoodleCourseMembersTests/aKeyThatMatchesNobodyKeepsTheSearchField()
+    TigerDuckTests/MoodleCourseMembersTests/aMembersOwnPictureOpensFromTheirPage()
+    TigerDuckTests/MoodleCourseMembersTests/aRowTellsTheDepartmentAfterTheStudentId()
+    TigerDuckTests/MoodleCourseMembersTests/onlyRowsOnScreenAskForTheirPictures()
+    TigerDuckTests/MoodleCourseSearchPageTests
+    TigerDuckTests/MoodleFileRowScreenTests
+    TigerDuckTests/MoodleMaterialsWeekPageTests
+    TigerDuckTests/MoodleMemberCommonCoursesScreenTests
+    TigerDuckTests/MoodleMembersPinMyselfScreenTests
+    TigerDuckTests/MoodleNotificationSettingsScreenTests
+    TigerDuckTests/MoodleOpenInSettingTests
+    TigerDuckTests/MoodleOwnProfileTests/doneUploadsOnce()
+    TigerDuckTests/MoodleOwnProfileTests/theCameraButtonFollowsTheSite()
+    TigerDuckTests/MoodleOwnProfileTests/theOwnRowSaysMe()
+    TigerDuckTests/MoodleRefreshFailureNoteTests/noteShowsOnlyOverContent()
+    TigerDuckTests/MoreHomeLayoutTests
+    TigerDuckTests/NavigationBarSearchTests
+    TigerDuckTests/PageMenuScreenTests
+    TigerDuckTests/PagerTests
+    TigerDuckTests/PasswordFieldAutoFillTests
+    TigerDuckTests/PullToRevealSearchTests
+    TigerDuckTests/ScrollPositionOriginTests
+    TigerDuckTests/SearchDrawerFirstOpenTests
+    TigerDuckTests/SettingsScreenTests
+    TigerDuckTests/SettingsSearchScreenTests
+    TigerDuckTests/SettingsSnapshotTests
+    TigerDuckTests/StorageSettingsScreenTests
+    TigerDuckTests/SyncStatusDotDetailsTests
+    TigerDuckTests/TigerSyncLinksSectionTests
+    TigerDuckTests/TimeSliderAccessibilityTests
+    TigerDuckTests/TLSPinPromptTests
+    TigerDuckTests/TodayCourseCardLayoutTests
+    TigerDuckTests/UndatedAssignmentRowScreenTests
+    TigerDuckTests/WidgetAppLanguageTests
+    TigerDuckTests/WidgetLayoutTests
+    TigerDuckTests/WidgetSnapshotPictureTests
+
 jobs:
   unit-tests:
     # The Xcode and simulators the maintainers test on before pushing: Xcode 27.1, an iPhone 18 Pro
@@ -34,7 +135,7 @@ jobs:
       contents: read
       actions: write
     strategy:
-      # Let both legs report: a phone failure must not cancel the watch run
+      # Let every leg report: a phone failure must not cancel the watch run
       # and hide whatever it would have found.
       fail-fast: false
       matrix:
@@ -44,104 +145,24 @@ jobs:
             runtime: iOS
             device: iPhone 18 Pro
             only_testing: TigerDuckTests
-            # The tests that make a window key or bring up the keyboard, a view service, accessibility
-            # or WebKit, which run in a step of their own. A Swift Testing function's identifier
-            # carries its argument labels.
-            on_screen_tests: >-
-              TigerDuckTests/MailComposeSuggestionScreenTests
-              TigerDuckTests/MailHTMLViewTests
-              TigerDuckTests/MailMessageScreenTests
-              TigerDuckTests/MailHTMLSanitizerTests/aFixedImageBoxKeepsItsRatioOnThePage(pageWidth:)
-              TigerDuckTests/MailMuteSettingsScreenTests
-              TigerDuckTests/MailSwipeScreenTests
-              TigerDuckTests/MailRouteSignOutTests
-              TigerDuckTests/MailSearchFooterScreenTests
-              TigerDuckTests/MailMessageViewModelTests/aLightModeSwitchReusesTheInstalledRules()
-              TigerDuckTests/MailMessageViewModelTests/inlineImagesThatArriveLaterReachThePage()
-              TigerDuckTests/MailMessageViewModelTests/theWebViewIsLockedDown()
-              TigerDuckTests/MailReadableHTMLTests/theLinkColourIsWebKitsOwn(theme:)
-              TigerDuckTests/AccentGradientScreenTests
-              TigerDuckTests/AppIconSettingsScreenTests
-              TigerDuckTests/ArchiveScreensTests
-              TigerDuckTests/MailSendHoldScreenTests
-              TigerDuckTests/BrowserAddressSheetTests
-              TigerDuckTests/BrowserAtRiskTests
-              TigerDuckTests/BrowserPinnedHostsTests
-              TigerDuckTests/BrowserContentRulesTests
-              TigerDuckTests/BrowserDemoPageLoadTests
-              TigerDuckTests/BrowserDownloadsScreenTests
-              TigerDuckTests/BrowserFindPageTests
-              TigerDuckTests/BrowserPageScriptsTests
-              TigerDuckTests/BrowserPageUITests
-              TigerDuckTests/BrowserSiteSignInPageTests
-              TigerDuckTests/CalendarDayListScreenTests
-              TigerDuckTests/CalendarMonthSwipeScreenTests
-              TigerDuckTests/ClassTableCalendarMenuTests
-              TigerDuckTests/ClassTableClubMenuTests
-              TigerDuckTests/ClassTableListTests
-              TigerDuckTests/ClassTableMenuScreenTests
-              TigerDuckTests/ClassTableShareSheetTests
-              TigerDuckTests/ClassTableSwitcherTests
-              TigerDuckTests/ClassTableWeekHeaderTests
-              TigerDuckTests/ClubScreensTests
-              TigerDuckTests/ContextMenuScreenTests
-              TigerDuckTests/CopyToastScreenTests
-              TigerDuckTests/LocationCardScreenTests
-              TigerDuckTests/CourseChangeScreensTests
-              TigerDuckTests/ScoreCourseSheetScreenTests
-              TigerDuckTests/SheetFlickTests
-              TigerDuckTests/CourseColorPickerSheetTests
-              TigerDuckTests/CourseDetailRootBarTests
-              TigerDuckTests/CourseSyllabusPageTests
-              TigerDuckTests/DemoScreensTests
-              TigerDuckTests/EmptyClassroomLayoutTests
-              TigerDuckTests/ForwardPagingLockTests
-              TigerDuckTests/HomeAssignmentFilterSwitchTests
-              TigerDuckTests/HomeEditPageTests
-              TigerDuckTests/HomeScrollAnchorTests
-              TigerDuckTests/InformationSystemPageTests
-              TigerDuckTests/LibraryWaitLayoutTests
-              TigerDuckTests/ModalClosingTests
-              TigerDuckTests/MoodleAssignmentPageStateTests
-              TigerDuckTests/MoodleAssignmentPageTests/fetchesOnReturn()
-              TigerDuckTests/MoodleAssignmentPageTests/switchedPageFetches()
-              TigerDuckTests/MoodleCourseStoreTests/sectionFetchesGrades()
-              TigerDuckTests/MoodleCourseMembersTests/aKeyThatMatchesNobodyKeepsTheSearchField()
-              TigerDuckTests/MoodleCourseMembersTests/aMembersOwnPictureOpensFromTheirPage()
-              TigerDuckTests/MoodleCourseMembersTests/aRowTellsTheDepartmentAfterTheStudentId()
-              TigerDuckTests/MoodleCourseMembersTests/onlyRowsOnScreenAskForTheirPictures()
-              TigerDuckTests/MoodleCourseSearchPageTests
-              TigerDuckTests/MoodleFileRowScreenTests
-              TigerDuckTests/MoodleMaterialsWeekPageTests
-              TigerDuckTests/MoodleMemberCommonCoursesScreenTests
-              TigerDuckTests/MoodleMembersPinMyselfScreenTests
-              TigerDuckTests/MoodleNotificationSettingsScreenTests
-              TigerDuckTests/MoodleOpenInSettingTests
-              TigerDuckTests/MoodleOwnProfileTests/doneUploadsOnce()
-              TigerDuckTests/MoodleOwnProfileTests/theCameraButtonFollowsTheSite()
-              TigerDuckTests/MoodleOwnProfileTests/theOwnRowSaysMe()
-              TigerDuckTests/MoodleRefreshFailureNoteTests/noteShowsOnlyOverContent()
-              TigerDuckTests/MoreHomeLayoutTests
-              TigerDuckTests/NavigationBarSearchTests
-              TigerDuckTests/PageMenuScreenTests
-              TigerDuckTests/PagerTests
-              TigerDuckTests/PasswordFieldAutoFillTests
-              TigerDuckTests/PullToRevealSearchTests
-              TigerDuckTests/ScrollPositionOriginTests
-              TigerDuckTests/SearchDrawerFirstOpenTests
-              TigerDuckTests/SettingsScreenTests
-              TigerDuckTests/SettingsSearchScreenTests
-              TigerDuckTests/SettingsSnapshotTests
-              TigerDuckTests/StorageSettingsScreenTests
-              TigerDuckTests/SyncStatusDotDetailsTests
-              TigerDuckTests/TigerSyncLinksSectionTests
-              TigerDuckTests/TimeSliderAccessibilityTests
-              TigerDuckTests/TLSPinPromptTests
-              TigerDuckTests/TodayCourseCardLayoutTests
-              TigerDuckTests/UndatedAssignmentRowScreenTests
-              TigerDuckTests/WidgetAppLanguageTests
-              TigerDuckTests/WidgetLayoutTests
-              TigerDuckTests/WidgetSnapshotPictureTests
+            build: phone
+            screens: ""
+          # One at a time the on-screen tests take over twenty minutes on the runner, so two legs
+          # share them. Each builds from the phone leg's cache and saves none.
+          - leg: screens-1
+            scheme: TigerDuck
+            runtime: iOS
+            device: iPhone 18 Pro
+            only_testing: TigerDuckTests
+            build: phone
+            screens: "1"
+          - leg: screens-2
+            scheme: TigerDuck
+            runtime: iOS
+            device: iPhone 18 Pro
+            only_testing: TigerDuckTests
+            build: phone
+            screens: "2"
           # The watch app is a companion app with its own scheme and destination; Xcode pairs the
           # watch simulator with a phone one. The scheme builds the phone app for running only:
           # built for testing on a watch destination it compiled twice the phone leg's code.
@@ -150,7 +171,8 @@ jobs:
             runtime: watchOS
             device: Apple Watch Series 12 (46mm)
             only_testing: ""
-            on_screen_tests: ""
+            build: watch
+            screens: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -171,6 +193,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          SCREENS: ${{ matrix.screens }}
         run: |
           run=true
           base=HEAD^1
@@ -184,7 +207,13 @@ jobs:
             echo "Documentation-only change: skipping the build and tests."
           fi
           test=$run
-          if [ "$EVENT" != pull_request ]; then test=false; fi
+          if [ "$EVENT" != pull_request ]; then
+            test=false
+            if [ -n "$SCREENS" ]; then
+              run=false
+              echo "A push only saves the phone leg's build: a screens leg has nothing to do."
+            fi
+          fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "test=$test" >> "$GITHUB_OUTPUT"
 
@@ -231,14 +260,14 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         uses: irgaly/xcode-cache@4141f139f00e335c6e1031fb93e667181f86146f  # v1.9.2
         with:
-          key: xcode27-${{ matrix.leg }}-${{ github.sha }}
-          restore-keys: xcode27-${{ matrix.leg }}-
+          key: xcode27-${{ matrix.build }}-${{ github.sha }}
+          restore-keys: xcode27-${{ matrix.build }}-
           # Outside the checkout, so the action's mtime scan does not walk into them.
           deriveddata-directory: ${{ runner.temp }}/DerivedData
           sourcepackages-directory: ${{ runner.temp }}/SourcePackages
-          # Per leg: DerivedData remembers the mtimes of the package clone it compiled, so a clone
-          # shared by both legs made the other leg rebuild every package.
-          swiftpm-cache-key: xcode-packages-${{ matrix.leg }}-${{ hashFiles('swift/TigerDuck.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          # Per build: DerivedData remembers the mtimes of the package clone it compiled, so a
+          # clone the phone and watch builds shared made the other rebuild every package.
+          swiftpm-cache-key: xcode-packages-${{ matrix.build }}-${{ hashFiles('swift/TigerDuck.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           # The action skips Icon Composer bundles unless listed, and actool then re-renders the icon.
           # It skips module maps too: with a new mtime on libarchive's and xz's, both C packages
           # recompiled, and after them every file of the app and the tests that import them.
@@ -320,6 +349,7 @@ jobs:
       # start-up and 33 to 96 s of package graph. bootstatus prints a line a second.
       - name: Boot the simulator
         if: steps.changes.outputs.test == 'true'
+        id: boot
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -333,12 +363,12 @@ jobs:
       # lists the tests that started and did not end, samples the test host, keeps both with the
       # simulator's log in hang/ and fails.
       - name: Unit tests (${{ matrix.leg }})
-        if: steps.changes.outputs.test == 'true'
+        if: steps.changes.outputs.test == 'true' && matrix.screens == ''
         id: tests
         env:
           UDID: ${{ steps.sim.outputs.udid }}
           ONLY_TESTING: ${{ matrix.only_testing }}
-          ON_SCREEN_TESTS: ${{ matrix.on_screen_tests }}
+          ON_SCREEN_TESTS: ${{ matrix.leg == 'phone' && env.on_screen_tests || '' }}
         run: |
           xctestrun=$(ls -t "$RUNNER_TEMP"/DerivedData/Build/Products/*.xctestrun | head -n 1)
           echo "$xctestrun"
@@ -396,18 +426,32 @@ jobs:
 
       # On a simulator that has just booted, a window becoming key, the keyboard coming up or WebKit
       # starting can hold the main thread for a minute, and every test waiting on the main actor
-      # meanwhile times out (#333, #530). After the rest the simulator has settled, and run one at a
-      # time a slow call holds up only the test that made it. Not quiet: the log shows each test and
-      # any slow launch.
+      # meanwhile times out (#333, #530). Run one at a time, a slow call holds up only the test
+      # that made it. Leg 1 takes the list's odd entries and leg 2 its even ones. Not quiet: the
+      # log shows each test and any slow launch.
       - name: On-screen tests
-        if: ${{ !cancelled() && matrix.on_screen_tests != '' && steps.tests.outcome != 'skipped' }}
+        if: steps.changes.outputs.test == 'true' && matrix.screens != ''
         env:
           UDID: ${{ steps.sim.outputs.udid }}
-          ON_SCREEN_TESTS: ${{ matrix.on_screen_tests }}
+          ON_SCREEN_TESTS: ${{ env.on_screen_tests }}
+          SCREENS: ${{ matrix.screens }}
         run: |
           xctestrun=$(ls -t "$RUNNER_TEMP"/DerivedData/Build/Products/*.xctestrun | head -n 1)
           only=()
-          for id in $ON_SCREEN_TESTS; do only+=("-only-testing:$id"); done
+          n=0
+          for id in $ON_SCREEN_TESTS; do
+            n=$((n + 1))
+            if [ $((n % 2)) -eq $((SCREENS % 2)) ]; then only+=("-only-testing:$id"); fi
+          done
+          echo "${#only[@]} of the $n on-screen entries"
+          # The slow first launch and the first key window, keyboard or WebKit start land on a run
+          # of one entry whose result nothing reads.
+          xcodebuild test-without-building \
+            -xctestrun "$xctestrun" \
+            -destination "id=$UDID" \
+            "${only[0]}" \
+            -parallel-testing-enabled NO > "$RUNNER_TEMP/warm-up.log" 2>&1 || true
+          tail -n 3 "$RUNNER_TEMP/warm-up.log"
           xcodebuild test-without-building \
             -xctestrun "$xctestrun" \
             -destination "id=$UDID" \
