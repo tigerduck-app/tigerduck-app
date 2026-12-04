@@ -302,39 +302,69 @@ struct LocationCardScreenTests {
         }
     }
 
-    @Test("temporary: what a touch and an activation each leave on iOS 18")
+    @Observable
+    final class ProbeSpace {
+        var bottom: CGFloat = 0
+    }
+
+    struct ProbeScroll: View {
+        let space: ProbeSpace
+        let variant: Int
+
+        var body: some View {
+            let scroll = ScrollView {
+                VStack { ForEach(0..<4, id: \.self) { Text(verbatim: "Probe row \($0)").frame(maxWidth: .infinity, minHeight: 60) } }
+            }
+            switch variant {
+            case 0: scroll.contentMargins(.bottom, space.bottom, for: .scrollContent)
+            case 1: scroll.safeAreaPadding(.bottom, space.bottom)
+            case 2: scroll.safeAreaInset(edge: .bottom) { Color.clear.frame(height: space.bottom) }
+            default: scroll.contentMargins(.bottom, space.bottom)
+            }
+        }
+    }
+
+    @Test("temporary: what moves the sheet's content on iOS 18")
     func probe() async throws {
         try await withAccessibilityAutomation {
-            for byTouch in [true, false] {
-                let label = Self.label(Self.long, onClubSheet: true)
+            @MainActor func scrollState(_ window: UIWindow) -> String {
+                guard let scroll = window.descendants(ofType: UIScrollView.self).first else { return "no scroll view" }
+                return "offset=\(scroll.contentOffset.y) adjusted=\(scroll.adjustedContentInset) inset=\(scroll.contentInset) safe=\(scroll.safeAreaInsets.top)"
+            }
+            for (location, onClubSheet) in [(Self.short, true), (Self.long, true), (Self.long, false)] {
+                let label = Self.label(location, onClubSheet: onClubSheet)
                 let window = try ClubScreensTests.show(
-                    try Self.sheet(at: Self.long, onClubSheet: true), look: ClubScreensTests.looks[0], height: 874
+                    try Self.sheet(at: location, onClubSheet: onClubSheet), look: ClubScreensTests.looks[0], height: 874
                 )
                 defer { window.isHidden = true }
-                UIPasteboard.general.string = "before"
-                let rest = try await Self.settledFrame(label, in: window)
+                _ = try await Self.settledFrame(label, in: window)
                 @MainActor func read(_ tag: String) {
                     let frame = accessibilityElement(labeled: label, in: window)?.accessibilityFrame ?? .zero
-                    let picture = window.picture()
-                    let points = Self.openOnlyPoints(of: rest, in: window).map { picture.brightness(at: $0) ?? -1 }
-                    let toast = accessibilityElement(labeled: Copy.locationCopied, in: window) != nil
-                    print("PROBE touch=\(byTouch) \(tag) frame=\(frame) points=\(points) paste=\(UIPasteboard.general.string == Self.long) toast=\(toast) vo=\(UIAccessibility.isVoiceOverRunning)")
+                    print("PROBE sheet long=\(location == Self.long) club=\(onClubSheet) \(tag) y=\(frame.minY) w=\(frame.width) \(scrollState(window))")
                 }
                 read("rest")
-                let element = try await Copy.element(label, in: window)
-                let point = window.convert(element.accessibilityActivationPoint, from: window.screen.coordinateSpace)
-                for round in 1...2 {
-                    if byTouch {
-                        window.makeKeyAndVisible()
-                        try await fingerTap(at: point, in: window)
-                    } else {
-                        _ = element.accessibilityActivate()
-                    }
-                    var last = 0
-                    for ms in [100, 300, 700, 1500, 3000, 6000] {
-                        try await Task.sleep(for: .milliseconds(ms - last))
-                        last = ms
-                        read("round\(round) t+\(ms)")
+                _ = try await Copy.element(label, in: window).accessibilityActivate()
+                for ms in [100, 600] {
+                    try await Task.sleep(for: .milliseconds(ms))
+                    read("after+\(ms)")
+                }
+            }
+            for variant in 0..<4 {
+                let space = ProbeSpace()
+                let window = try ClubScreensTests.show(ProbeScroll(space: space, variant: variant), look: ClubScreensTests.looks[0], height: 874)
+                defer { window.isHidden = true }
+                _ = try await Copy.element("Probe row 0", in: window)
+                try await Task.sleep(for: .milliseconds(500))
+                @MainActor func read(_ tag: String) {
+                    let frame = accessibilityElement(labeled: "Probe row 0", in: window)?.accessibilityFrame ?? .zero
+                    print("PROBE variant=\(variant) \(tag) y=\(frame.minY) \(scrollState(window))")
+                }
+                read("rest")
+                for (step, bottom) in [(1, CGFloat(28)), (2, 0)] {
+                    space.bottom = bottom
+                    for ms in [100, 600] {
+                        try await Task.sleep(for: .milliseconds(ms))
+                        read("set\(step)=\(Int(bottom))+\(ms)")
                     }
                 }
             }
