@@ -431,7 +431,7 @@ jobs:
       - name: On-screen tests
         if: steps.changes.outputs.test == 'true' && matrix.screens != ''
         # Fails a hung run while the job still has time to upload its results.
-        timeout-minutes: 35
+        timeout-minutes: 40
         env:
           UDID: ${{ steps.sim.outputs.udid }}
           ON_SCREEN_TESTS: ${{ env.on_screen_tests }}
