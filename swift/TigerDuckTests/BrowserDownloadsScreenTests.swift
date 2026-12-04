@@ -140,9 +140,15 @@ struct BrowserDownloadsScreenTests {
                 .accessibilityActivate())
             let sheet = try await Self.sheet(in: window, showing: String(localized: "browser_download_cancel"))
             let saved = String(format: String(localized: "browser_download_done"), "12.6 MB")
-            try await waitUntil { exposedAccessibilityTexts(in: sheet).contains { $0.contains(saved) } }
-            // At the largest text the saved rows start below the screen.
+            // At the largest text the saved rows start at the screen's bottom edge or below it, where
+            // the list has not made them yet.
             let list = try #require(sheet.descendants(ofType: UICollectionView.self).first)
+            try await waitUntil {
+                if exposedAccessibilityTexts(in: sheet).contains(where: { $0.contains(saved) }) { return true }
+                let end = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
+                if end > list.contentOffset.y { list.contentOffset.y = end }
+                return false
+            }
             let below = try #require(Self.element(containing: saved, in: sheet)).accessibilityFrame
             list.scrollRectToVisible(list.convert(below, from: window.screen.coordinateSpace), animated: false)
             let screenFrame = window.convert(window.bounds, to: window.screen.coordinateSpace)
