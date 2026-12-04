@@ -59,6 +59,9 @@ unrelated tests with "Time limit was exceeded".
 - A test of where an animated view ends up reads the drawn picture
   (`window.picture().brightness(at:)`): a SwiftUI element's `accessibilityFrame` can keep a value
   from the middle of the animation.
+- Two frames that touch can overlap by a fraction of a point: a list header reached a third of a
+  point into the row under it once another row changed the layout. Compare the same edge of both,
+  or allow half a point.
 
 ## The test environment
 
