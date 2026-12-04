@@ -34,7 +34,7 @@ last commit.
 ### Requirement: Pushes build without testing
 A push to `dev` or `main` SHALL build the phone and watch legs and the macOS app, to save the
 caches pull requests start from, and SHALL NOT run the tests the pull request already ran. The
-screens legs, which save no cache, SHALL skip their steps on a push.
+screens legs, which save no cache, SHALL skip their build and tests on a push.
 
 #### Scenario: A pull request merges into dev
 - **WHEN** a pull request that changed Swift code merges into `dev`
