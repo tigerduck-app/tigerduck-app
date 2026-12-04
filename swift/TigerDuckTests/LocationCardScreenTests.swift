@@ -301,5 +301,44 @@ struct LocationCardScreenTests {
             #expect(Self.isOpen(rest, in: window))
         }
     }
+
+    @Test("temporary: what a touch and an activation each leave on iOS 18")
+    func probe() async throws {
+        try await withAccessibilityAutomation {
+            for byTouch in [true, false] {
+                let label = Self.label(Self.long, onClubSheet: true)
+                let window = try ClubScreensTests.show(
+                    try Self.sheet(at: Self.long, onClubSheet: true), look: ClubScreensTests.looks[0], height: 874
+                )
+                defer { window.isHidden = true }
+                UIPasteboard.general.string = "before"
+                let rest = try await Self.settledFrame(label, in: window)
+                @MainActor func read(_ tag: String) {
+                    let frame = accessibilityElement(labeled: label, in: window)?.accessibilityFrame ?? .zero
+                    let picture = window.picture()
+                    let points = Self.openOnlyPoints(of: rest, in: window).map { picture.brightness(at: $0) ?? -1 }
+                    let toast = accessibilityElement(labeled: Copy.locationCopied, in: window) != nil
+                    print("PROBE touch=\(byTouch) \(tag) frame=\(frame) points=\(points) paste=\(UIPasteboard.general.string == Self.long) toast=\(toast) vo=\(UIAccessibility.isVoiceOverRunning)")
+                }
+                read("rest")
+                let element = try await Copy.element(label, in: window)
+                let point = window.convert(element.accessibilityActivationPoint, from: window.screen.coordinateSpace)
+                for round in 1...2 {
+                    if byTouch {
+                        window.makeKeyAndVisible()
+                        try await fingerTap(at: point, in: window)
+                    } else {
+                        _ = element.accessibilityActivate()
+                    }
+                    var last = 0
+                    for ms in [100, 300, 700, 1500, 3000, 6000] {
+                        try await Task.sleep(for: .milliseconds(ms - last))
+                        last = ms
+                        read("round\(round) t+\(ms)")
+                    }
+                }
+            }
+        }
+    }
 }
 #endif
