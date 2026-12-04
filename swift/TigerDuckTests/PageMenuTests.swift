@@ -260,7 +260,7 @@ struct PageMenuScreenTests {
             let items = try await Self.openMenu(labeled: Page.library.menuLabel, in: window)
             #expect(items.compactMap(\.accessibilityLabel) == [String(localized: "settings_library_sign_out")])
 
-            window.isHidden = true
+            window.hideClosingMenus()
             state.library.isSignedIn = false
             let (signedOut, _) = try Self.show(header, state: state, preferences: preferences)
             defer { signedOut.hideClosingMenus() }

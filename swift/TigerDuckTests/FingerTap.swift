@@ -127,8 +127,10 @@ private struct Digitizer {
     static func ticks(in duration: Duration) -> UInt64 {
         var timebase = mach_timebase_info_data_t()
         mach_timebase_info(&timebase)
-        let nanoseconds = UInt64(duration.components.seconds) * 1_000_000_000 + UInt64(duration.components.attoseconds / 1_000_000_000)
-        return nanoseconds * UInt64(timebase.denom) / UInt64(timebase.numer)
+        let seconds: UInt64 = UInt64(duration.components.seconds) * 1_000_000_000
+        let fraction: UInt64 = UInt64(duration.components.attoseconds / 1_000_000_000)
+        let scaled: UInt64 = (seconds + fraction) * UInt64(timebase.denom)
+        return scaled / UInt64(timebase.numer)
     }
 
     func send(touch id: UInt32, at point: CGPoint, phase: Phase, time: UInt64, to window: UIWindow) throws {

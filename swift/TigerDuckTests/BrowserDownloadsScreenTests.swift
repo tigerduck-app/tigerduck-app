@@ -66,8 +66,8 @@ struct BrowserDownloadsScreenTests {
     }
 
     private static func close(_ window: UIWindow) {
+        window.hideClosingMenus()
         window.rootViewController?.dismiss(animated: false)
-        window.isHidden = true
     }
 
     private static func name(_ shot: String, _ screen: Screen) -> String {
