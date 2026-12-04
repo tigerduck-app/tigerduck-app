@@ -32,8 +32,12 @@ unrelated tests with "Time limit was exceeded".
 - A suite that calls main-actor app API is `@MainActor` as a whole.
 - A test that makes a window key or brings up the keyboard, a view service, accessibility or
   WebKit goes in `on_screen_tests` in `.github/workflows/tests.yaml`. On a just-booted simulator
-  such a call can hold the main thread for a minute, so CI runs those after the rest, one at a
-  time.
+  such a call can hold the main thread for a minute, so CI runs those in two legs of their own,
+  one at a time and in the order of their names. Before pushing, run the touched on-screen suites
+  that way too (`raw test ... -parallel-testing-enabled NO`) after the suites that sort before
+  them: one test's leftover shows only in that order.
+- A test that opens a system menu hides its window with `hideClosingMenus()`. A menu left open
+  in a hidden window keeps a later test's text field from becoming first responder.
 
 ## Wait on a condition
 
@@ -49,6 +53,9 @@ unrelated tests with "Time limit was exceeded".
 - An on-screen action that also scrolls or animates (clearing a search field scrolls the list
   back to it) can take the view the test watches off screen first. Set the scene up so the
   motion cannot change what is asserted, for example a window tall enough that nothing scrolls.
+- A drag whose speed decides the outcome goes through `fingerDrag`, whose events carry the times
+  of an even drag. A drag stepped with `Task.sleep` and stamped by the clock is several times
+  slower on CI's 3-core runner than on a Mac.
 - A test of where an animated view ends up reads the drawn picture
   (`window.picture().brightness(at:)`): a SwiftUI element's `accessibilityFrame` can keep a value
   from the middle of the animation.
