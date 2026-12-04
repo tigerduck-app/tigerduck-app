@@ -683,31 +683,56 @@ jobs:
   # location card inside a scroll view meet iOS 18's gesture arbitration
   # (swift/TigerDuck/UI/ViewHelpers/View+ScrollSafeGesture.swift), and the phone leg runs iOS 27. This job
   # stays on macos-26 to download the iOS 18.6 runtime, the last of iOS 18, and runs those tests
-  # there on a cold build: there is no cache to restore. macos-15 still ships iOS 18 runtimes, but
-  # its newest Xcode, 26.3, cannot build the app.
+  # there. macos-15 still ships iOS 18 runtimes, but its newest Xcode, 26.3, cannot build the app.
+  # A push builds without testing, as in `unit-tests`, to save the build those pull requests
+  # start from: a cold build took 11 to 17 minutes.
   ios18:
     name: iOS 18
-    if: github.event_name == 'pull_request'
     runs-on: macos-26
     timeout-minutes: 60
+    # As in `unit-tests`: a push run deletes the cache it started from once it saved a newer one.
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           submodules: true
           fetch-depth: 2
 
-      # The tests run only for a change to the search bridge, the pages that use it, the calendar's
-      # grid and pager, the context menu, the location card, their tests or this file.
+      # On a pull request the build and tests run only for a change to the search bridge, the pages
+      # that use it, the calendar's grid and pager, the context menu, the location card, their
+      # tests or this file. A push builds unless it changed only documentation, as `unit-tests`
+      # decides it.
       - name: Changed paths
         id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
         run: |
           run=true
-          files=$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)
-          if ! printf '%s\n' "$files" | grep -qE '^(swift/TigerDuck/UI/ViewHelpers/View\+NavigationBarSearch|swift/TigerDuck/Features/InformationSystem/InformationSystemView|swift/TigerDuck/Features/Bulletins/BulletinsView|swift/TigerDuckTests/SearchDrawerFirstOpenTests|swift/TigerDuckTests/NavigationBarSearchTests|swift/TigerDuck/Features/Calendar/Components/MonthCalendarView|swift/TigerDuck/Features/Calendar/CalendarViewModel|swift/TigerDuck/UI/SharedUI/Pager|swift/TigerDuckTests/CalendarMonthSwipeTests|swift/TigerDuck/Features/Settings/SettingsView|swift/TigerDuck/Features/Settings/Catalog/SettingsJump|swift/TigerDuck/Features/Settings/Pages/SettingsDestination\+View|swift/TigerDuckTests/SettingsSearchScreenTests|swift/TigerDuck/UI/ContextMenu/[A-Za-z]+|swift/Shared/NearestViewController|swift/TigerDuck/Features/ClassTable/Components/(TimetableCourseMenu|TimetableSoloCell|TimetableClubBlock|ConflictLanesView|ConflictPairView)|swift/TigerDuckTests/ContextMenuScreenTests|swift/TigerDuckTests/ClassTableClubMenuTests|swift/TigerDuckTests/ClassTableMenuScreenTests|swift/TigerDuck/UI/SharedUI/CopyButton|swift/TigerDuck/UI/ViewHelpers/View\+ScrollSafeGesture|swift/TigerDuck/Features/ClassTable/Components/CourseDetailFacts|swift/TigerDuck/Features/ClassTable/Components/LocationCard|swift/TigerDuckTests/LocationCardScreenTests)\.swift$|^\.github/workflows/tests\.yaml$'; then
-            run=false
-            echo "No change to the navigation bar search, the calendar grid, Settings search, the context menu, the location card or tests.yaml: skipping the build and tests."
+          test=false
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)
+            if ! printf '%s\n' "$files" | grep -qE '^(swift/TigerDuck/UI/ViewHelpers/View\+NavigationBarSearch|swift/TigerDuck/Features/InformationSystem/InformationSystemView|swift/TigerDuck/Features/Bulletins/BulletinsView|swift/TigerDuckTests/SearchDrawerFirstOpenTests|swift/TigerDuckTests/NavigationBarSearchTests|swift/TigerDuck/Features/Calendar/Components/MonthCalendarView|swift/TigerDuck/Features/Calendar/CalendarViewModel|swift/TigerDuck/UI/SharedUI/Pager|swift/TigerDuckTests/CalendarMonthSwipeTests|swift/TigerDuck/Features/Settings/SettingsView|swift/TigerDuck/Features/Settings/Catalog/SettingsJump|swift/TigerDuck/Features/Settings/Pages/SettingsDestination\+View|swift/TigerDuckTests/SettingsSearchScreenTests|swift/TigerDuck/UI/ContextMenu/[A-Za-z]+|swift/Shared/NearestViewController|swift/TigerDuck/Features/ClassTable/Components/(TimetableCourseMenu|TimetableSoloCell|TimetableClubBlock|ConflictLanesView|ConflictPairView)|swift/TigerDuckTests/ContextMenuScreenTests|swift/TigerDuckTests/ClassTableClubMenuTests|swift/TigerDuckTests/ClassTableMenuScreenTests|swift/TigerDuck/UI/SharedUI/CopyButton|swift/TigerDuck/UI/ViewHelpers/View\+ScrollSafeGesture|swift/TigerDuck/Features/ClassTable/Components/CourseDetailFacts|swift/TigerDuck/Features/ClassTable/Components/LocationCard|swift/TigerDuckTests/LocationCardScreenTests)\.swift$|^\.github/workflows/tests\.yaml$'; then
+              run=false
+              echo "No change to the navigation bar search, the calendar grid, Settings search, the context menu, the location card or tests.yaml: skipping the build and tests."
+            fi
+            test=$run
+          else
+            base=HEAD^1
+            if [ -n "${BEFORE//0/}" ] && git fetch -q --depth=1 origin "$BEFORE"; then
+              base=$BEFORE
+            fi
+            files=$(git -c core.quotePath=false diff --no-renames --name-only "$base" HEAD)
+            if [ -n "$files" ] && ! printf '%s\n' "$files" \
+                | grep -qvE '\.md$|^(docs|openspec|api-poc|\.claude|\.agents|\.greptile|\.github/ISSUE_TEMPLATE)/|^LICENSE'; then
+              run=false
+              echo "Documentation-only change: skipping the build."
+            fi
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "test=$test" >> "$GITHUB_OUTPUT"
 
       # Xcode 27 downloads no runtime older than iOS 26 (https://developer.apple.com/forums/thread/847134).
       - name: iOS 18.6 simulator
@@ -724,6 +749,23 @@ jobs:
           xcrun simctl list devices available | grep -E "$udid"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
 
+      # As in `unit-tests`, with a key of its own: this job builds with Xcode 26.
+      - name: Restore the last build
+        if: steps.changes.outputs.run == 'true'
+        uses: irgaly/xcode-cache@4141f139f00e335c6e1031fb93e667181f86146f  # v1.9.2
+        with:
+          key: xcode26-ios18-${{ github.sha }}
+          restore-keys: xcode26-ios18-
+          deriveddata-directory: ${{ runner.temp }}/DerivedData
+          sourcepackages-directory: ${{ runner.temp }}/SourcePackages
+          swiftpm-cache-key: xcode-packages-ios18-${{ hashFiles('swift/TigerDuck.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-mtime-targets: |
+            swift/**/*.icon
+            swift/**/*.icon/**/*
+            swift/**/*.modulemap
+          cache-read-only: ${{ github.event_name != 'push' }}
+          delete-used-deriveddata-cache: ${{ github.event_name == 'push' }}
+
       # Signing stays on, as in `unit-tests`. The errors print in the order the compiler hit them.
       - name: Build for testing
         if: steps.changes.outputs.run == 'true'
@@ -737,6 +779,7 @@ jobs:
               -destination "id=$UDID" \
               -only-testing:TigerDuckTests \
               -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+              -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
               COMPILER_INDEX_STORE_ENABLE=NO \
               > "$log" 2>&1; then
             grep -E "error:" "$log" | awk '!seen[$0]++' | head -50
@@ -748,7 +791,7 @@ jobs:
       # as many tests as the suites' files declare, plus the single tests: it counts a parameterized
       # test once.
       - name: Tests
-        if: steps.changes.outputs.run == 'true'
+        if: steps.changes.outputs.test == 'true'
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
