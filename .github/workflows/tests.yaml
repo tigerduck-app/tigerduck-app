@@ -240,9 +240,12 @@ jobs:
           # shared by both legs made the other leg rebuild every package.
           swiftpm-cache-key: xcode-packages-${{ matrix.leg }}-${{ hashFiles('swift/TigerDuck.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           # The action skips Icon Composer bundles unless listed, and actool then re-renders the icon.
+          # It skips module maps too: with a new mtime on libarchive's and xz's, both C packages
+          # recompiled, and after them every file of the app and the tests that import them.
           restore-mtime-targets: |
             swift/**/*.icon
             swift/**/*.icon/**/*
+            swift/**/*.modulemap
           # Only pushes save, and a push that saved a newer build deletes the one it restored, so
           # each leg keeps one cache per branch; per-PR caches would crowd the 10 GB limit.
           cache-read-only: ${{ github.event_name != 'push' }}
@@ -529,6 +532,7 @@ jobs:
           restore-mtime-targets: |
             swift/**/*.icon
             swift/**/*.icon/**/*
+            swift/**/*.modulemap
           cache-read-only: ${{ github.event_name != 'push' }}
           delete-used-deriveddata-cache: ${{ github.event_name == 'push' }}
 
