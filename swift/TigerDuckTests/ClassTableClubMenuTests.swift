@@ -61,7 +61,7 @@ struct ClassTableClubMenuTests {
                     .padding(.top, 60)
                     .environment(AppPreferences())
                 let window = try ClubScreensTests.show(table, look: look, height: 1100)
-                defer { window.isHidden = true }
+                defer { window.hideClosingMenus() }
                 let club = try #require(model.grid.clubs.values.joined().first)
                 try await waitUntil { accessibilityElement(labeled: TimetableClubBlock.spoken(club), in: window) != nil }
                 try await body(model, window, club)

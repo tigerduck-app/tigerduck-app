@@ -86,7 +86,7 @@ struct ContextMenuScreenTests {
         try await withAccessibilityAutomation {
             let taps = Taps()
             let window = try Self.show(Page(taps: taps))
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
             try await waitUntil { accessibilityElement(labeled: "Block B", in: window) != nil }
             try await Task.sleep(for: .milliseconds(400))
 
@@ -145,7 +145,7 @@ struct ContextMenuScreenTests {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .ignoresSafeArea()
         let window = try Self.show(view)
-        defer { window.isHidden = true }
+        defer { window.hideClosingMenus() }
         let page = try #require(window.rootViewController?.view)
         page.clipsToBounds = true
         try await waitUntil { page.interactions.contains { $0 is UIContextMenuInteraction } }
@@ -171,7 +171,7 @@ struct ContextMenuScreenTests {
     func accessibilityActions() async throws {
         try await withAccessibilityAutomation {
             let window = try Self.show(Page(taps: Taps()))
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
             try await waitUntil { accessibilityElement(labeled: "Block A", in: window) != nil }
 
             let block = try #require(accessibilityElement(labeled: "Block A", in: window))
@@ -183,7 +183,7 @@ struct ContextMenuScreenTests {
     func textField() async throws {
         try await withAccessibilityAutomation {
             let window = try Self.show(Page(taps: Taps()))
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
             let field = try await waitForTextField(in: window)
 
             let point = field.convert(CGPoint(x: field.bounds.midX, y: field.bounds.midY), to: window)
@@ -199,7 +199,7 @@ struct ContextMenuScreenTests {
     func dragScrolls() async throws {
         try await withAccessibilityAutomation {
             let window = try Self.show(Page(taps: Taps()))
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
             try await waitUntil { accessibilityElement(labeled: "Block B", in: window) != nil }
             try await Task.sleep(for: .milliseconds(400))
 
@@ -216,7 +216,7 @@ struct ContextMenuScreenTests {
     func listRow() async throws {
         try await withAccessibilityAutomation {
             let window = try Self.show(ListPage())
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
             try await waitUntil { accessibilityElement(labeled: "Row 3", in: window) != nil }
             try await Task.sleep(for: .milliseconds(400))
 

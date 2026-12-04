@@ -71,17 +71,6 @@ struct MailMessageScreenTests {
         return web
     }
 
-    /// A menu left open, its window hidden, keeps a later test's text field from becoming first
-    /// responder.
-    static func close(_ window: UIWindow) {
-        var views: [UIView] = [window]
-        while let view = views.popLast() {
-            view.interactions.compactMap { $0 as? UIContextMenuInteraction }.forEach { $0.dismissMenu() }
-            views += view.subviews
-        }
-        window.isHidden = true
-    }
-
     static func save(_ window: UIWindow, as name: String) {
         window.saveSnapshot(as: "mail-text-size-\(name)-\(PageMenuScreenTests.language)")
     }
@@ -142,7 +131,7 @@ struct MailMessageScreenTests {
                 let h = Self.harness()
                 await h.model.load()
                 let window = try Self.show(h.model, style: .dark)
-                defer { Self.close(window) }
+                defer { window.hideClosingMenus() }
                 let web = try await Self.settledBody(in: window)
                 let standardHeight = web.frame.height
 
@@ -170,7 +159,7 @@ struct MailMessageScreenTests {
                 let h = Self.harness()
                 await h.model.load()
                 let window = try Self.show(h.model, style: .dark)
-                defer { Self.close(window) }
+                defer { window.hideClosingMenus() }
                 _ = try await Self.settledBody(in: window)
 
                 let items = try await PageMenuScreenTests.openMenu(labeled: Self.menuLabel, in: window)

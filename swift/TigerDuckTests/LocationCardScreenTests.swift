@@ -54,6 +54,9 @@ struct LocationCardScreenTests {
             .map { window.convert($0, from: window.screen.coordinateSpace) }
     }
 
+    /// Each poll draws the window, so a wait that fails takes ten times this on a slow runner.
+    static let pictureWait = Duration.seconds(10)
+
     static func isOpen(_ rest: CGRect, in window: UIWindow) -> Bool {
         let picture = window.picture()
         return openOnlyPoints(of: rest, in: window).allSatisfy { (picture.brightness(at: $0) ?? 0) > 0.99 }
@@ -106,7 +109,7 @@ struct LocationCardScreenTests {
 
             try await Copy.tap(try await Copy.element(label, in: window), in: window, until: Copy.locationCopied)
             #expect(UIPasteboard.general.string == Self.long)
-            try await waitUntil { Self.isOpen(rest, in: window) }
+            try await waitUntil(timeout: Self.pictureWait) { Self.isOpen(rest, in: window) }
             try await Task.sleep(for: .milliseconds(600))
             window.saveSnapshot(as: "location-card-open-\(onClubSheet ? "club" : "course")")
             #expect(Self.rowInkUnderOpenCard(rest, in: window) == 0)
@@ -116,7 +119,7 @@ struct LocationCardScreenTests {
             let elsewhere = CGPoint(x: screen.midX, y: screen.maxY - 40)
             let openCenter = CGPoint(x: screen.midX, y: rest.midY)
             try await Self.tap(closesOnCard ? openCenter : elsewhere, in: window)
-            try await waitUntil { Self.isClosed(rest, in: window) }
+            try await waitUntil(timeout: Self.pictureWait) { Self.isClosed(rest, in: window) }
             try await Task.sleep(for: .milliseconds(600))
             #expect(Self.isClosed(rest, in: window))
             #expect(UIPasteboard.general.string == "after")
@@ -252,7 +255,7 @@ struct LocationCardScreenTests {
             let rest = try await Self.settledFrame(label, in: window)
 
             try await Copy.tap(try await Copy.element(label, in: window), in: window, until: Copy.locationCopied)
-            try await waitUntil { Self.isOpen(rest, in: window) }
+            try await waitUntil(timeout: Self.pictureWait) { Self.isOpen(rest, in: window) }
         }
     }
 
@@ -296,6 +299,75 @@ struct LocationCardScreenTests {
             #expect(openedWhileHeld)
             try await Task.sleep(for: .milliseconds(600))
             #expect(Self.isOpen(rest, in: window))
+        }
+    }
+
+    @Observable
+    final class ProbeSpace {
+        var bottom: CGFloat = 0
+    }
+
+    struct ProbeScroll: View {
+        let space: ProbeSpace
+        let variant: Int
+
+        var body: some View {
+            let scroll = ScrollView {
+                VStack { ForEach(0..<4, id: \.self) { Text(verbatim: "Probe row \($0)").frame(maxWidth: .infinity, minHeight: 60) } }
+            }
+            switch variant {
+            case 0: scroll.contentMargins(.bottom, space.bottom, for: .scrollContent)
+            case 1: scroll.safeAreaPadding(.bottom, space.bottom)
+            case 2: scroll.safeAreaInset(edge: .bottom) { Color.clear.frame(height: space.bottom) }
+            default: scroll.contentMargins(.bottom, space.bottom)
+            }
+        }
+    }
+
+    @Test("temporary: what moves the sheet's content on iOS 18")
+    func probe() async throws {
+        try await withAccessibilityAutomation {
+            @MainActor func scrollState(_ window: UIWindow) -> String {
+                guard let scroll = window.descendants(ofType: UIScrollView.self).first else { return "no scroll view" }
+                return "offset=\(scroll.contentOffset.y) adjusted=\(scroll.adjustedContentInset) inset=\(scroll.contentInset) safe=\(scroll.safeAreaInsets.top)"
+            }
+            for (location, onClubSheet) in [(Self.short, true), (Self.long, true), (Self.long, false)] {
+                let label = Self.label(location, onClubSheet: onClubSheet)
+                let window = try ClubScreensTests.show(
+                    try Self.sheet(at: location, onClubSheet: onClubSheet), look: ClubScreensTests.looks[0], height: 874
+                )
+                defer { window.isHidden = true }
+                _ = try await Self.settledFrame(label, in: window)
+                @MainActor func read(_ tag: String) {
+                    let frame = accessibilityElement(labeled: label, in: window)?.accessibilityFrame ?? .zero
+                    print("PROBE sheet long=\(location == Self.long) club=\(onClubSheet) \(tag) y=\(frame.minY) w=\(frame.width) \(scrollState(window))")
+                }
+                read("rest")
+                _ = try await Copy.element(label, in: window).accessibilityActivate()
+                for ms in [100, 600] {
+                    try await Task.sleep(for: .milliseconds(ms))
+                    read("after+\(ms)")
+                }
+            }
+            for variant in 0..<4 {
+                let space = ProbeSpace()
+                let window = try ClubScreensTests.show(ProbeScroll(space: space, variant: variant), look: ClubScreensTests.looks[0], height: 874)
+                defer { window.isHidden = true }
+                _ = try await Copy.element("Probe row 0", in: window)
+                try await Task.sleep(for: .milliseconds(500))
+                @MainActor func read(_ tag: String) {
+                    let frame = accessibilityElement(labeled: "Probe row 0", in: window)?.accessibilityFrame ?? .zero
+                    print("PROBE variant=\(variant) \(tag) y=\(frame.minY) \(scrollState(window))")
+                }
+                read("rest")
+                for (step, bottom) in [(1, CGFloat(28)), (2, 0)] {
+                    space.bottom = bottom
+                    for ms in [100, 600] {
+                        try await Task.sleep(for: .milliseconds(ms))
+                        read("set\(step)=\(Int(bottom))+\(ms)")
+                    }
+                }
+            }
         }
     }
 }

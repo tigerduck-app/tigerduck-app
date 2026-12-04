@@ -161,7 +161,7 @@ struct MoodleMembersPinMyselfScreenTests {
                 let root = Self.temporaryRoot()
                 defer { try? FileManager.default.removeItem(at: root) }
                 let window = try await Self.showList(look: look, pinsMyself: startsOn, root: root)
-                defer { window.isHidden = true }
+                defer { window.hideClosingMenus() }
                 let name = "\(startsOn ? "on" : "off")-\(look.name)-\(Menu.language)"
                 window.saveSnapshot(as: "members-pin-myself-list-\(name)")
 
@@ -195,7 +195,7 @@ struct MoodleMembersPinMyselfScreenTests {
                 let root = Self.temporaryRoot()
                 defer { try? FileManager.default.removeItem(at: root) }
                 let window = try await Self.showList(look: look, pinsMyself: true, root: root)
-                defer { window.isHidden = true }
+                defer { window.hideClosingMenus() }
                 let name = "\(look.name)-\(Menu.language)"
                 func pixels(_ picture: UIImage) -> Data? { picture.cgImage?.dataProvider?.data as Data? }
                 @MainActor func move(pinsMyself: Bool) async throws {

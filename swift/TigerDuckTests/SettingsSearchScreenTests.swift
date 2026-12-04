@@ -183,7 +183,8 @@ struct SettingsSearchScreenTests {
             for page in pages {
                 let title = String(localized: page.titleKey)
                 let link = try #require(Screen.link(labeled: title, in: host))
-                let header = headers.filter { $0.accessibilityFrame.maxY <= link.accessibilityFrame.minY }
+                // Tops, not the header's bottom: a list header can reach a third of a point into the row under it.
+                let header = headers.filter { $0.accessibilityFrame.minY < link.accessibilityFrame.minY }
                     .max { $0.accessibilityFrame.minY < $1.accessibilityFrame.minY }
                 #expect(header?.accessibilityLabel == String(localized: page.section.titleKey), "\(page)")
             }

@@ -8,6 +8,19 @@ extension UIView {
 }
 
 extension UIWindow {
+    /// A menu left open, its window hidden, keeps a later test's text field from becoming first
+    /// responder.
+    func hideClosingMenus() {
+        closeMenus()
+        isHidden = true
+    }
+
+    func closeMenus() {
+        for view in [self] + descendants(ofType: UIView.self) {
+            for case let menu as UIContextMenuInteraction in view.interactions { menu.dismissMenu() }
+        }
+    }
+
     func saveSnapshot(as name: String) {
         picture().saveSnapshot(as: name)
     }

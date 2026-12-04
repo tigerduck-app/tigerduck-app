@@ -127,7 +127,7 @@ struct ClassTableCalendarMenuTests {
             let shown = try Self.show(table, in: folder)
             let box = Box()
             let window = try Self.window(shown, box: box, term: Self.term(shown.model.currentSemester), look: Menus.Look.all[0])
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
 
             let items = try await Menus.openMenu(labeled: Self.menuLabel, in: window)
             #expect(items.compactMap(\.accessibilityLabel) == table.items)
@@ -160,7 +160,7 @@ struct ClassTableCalendarMenuTests {
         try await withAccessibilityAutomation {
             let folder = Folder()
             let window = try Self.window(try Self.show(.own, in: folder), box: Box(), term: nil, look: Menus.Look.all[0])
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
 
             let items = try await Menus.openMenu(labeled: Self.menuLabel, in: window)
             let item = try #require(items.first { $0.accessibilityLabel == Self.exportItem })
@@ -175,7 +175,7 @@ struct ClassTableCalendarMenuTests {
             let folder = Folder()
             let shown = try Self.show(table, in: folder)
             let window = try Self.window(shown, box: Box(), term: Self.term(shown.model.currentSemester), look: look)
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
 
             let items = try await Menus.openMenu(labeled: Self.menuLabel, in: window)
             #expect(items.allSatisfy { $0.accessibilityFrame.maxX <= window.frame.maxX + 0.5 })
