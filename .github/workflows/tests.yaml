@@ -445,6 +445,8 @@ jobs:
             if [ $((n % 2)) -eq $((SCREENS % 2)) ]; then only+=("-only-testing:$id"); fi
           done
           echo "${#only[@]} of the $n on-screen entries"
+          # Without an -only-testing, xcodebuild would run the whole target.
+          if [ ${#only[@]} -eq 0 ]; then exit 0; fi
           # The slow first launch and the first key window, keyboard or WebKit start land on a run
           # of one entry whose result nothing reads.
           xcodebuild test-without-building \
