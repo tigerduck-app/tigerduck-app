@@ -79,6 +79,8 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
   Tests step names; where iOS 26 or iOS 18 behavior is not run, say why in the pull request.
 - A change to a suite the iOS 18 job runs, or to the code its path check names, runs on an
   iOS 18.6 simulator before pushing, and a suite joins that job only once it has passed there.
+  Xcode 27 downloads no runtime older than iOS 26, so that simulator takes Xcode 26
+  (`xcodebuild -downloadPlatform iOS -buildVersion 18.6`), as the job's own steps show.
   iOS 18 differs in ways iOS 26 does not show: a change of a scroll view's `contentMargins`
   scrolls its content to offset zero there.
 - CI's iOS 18 job builds with Xcode 26, which gives up type-checking a long expression mixing
