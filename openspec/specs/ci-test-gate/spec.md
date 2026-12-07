@@ -10,33 +10,44 @@ every required check reporting, and make test timing independent of the machine.
 A pull request or a push to `dev` or `main` whose changed paths all match `*.md`, `docs/**`,
 `openspec/**`, `api-poc/**`, `.claude/**`, `.agents/**`, `.greptile/**`,
 `.github/ISSUE_TEMPLATE/**` or `LICENSE*` SHALL get a passing `unit-tests (phone)`,
-`unit-tests (watch)` and `macOS build` without compiling or running tests. Each skipped leg SHALL
+`unit-tests (screens-1)`, `unit-tests (screens-2)`, `unit-tests (watch)` and `macOS build`
+without compiling or running tests. Each skipped leg SHALL
 log that it skipped and why. A push SHALL be compared with the commit it replaced, not only its
 last commit.
 
 #### Scenario: Documentation only
 - **WHEN** a pull request changes only `AGENTS.md` and files under `openspec/`
-- **THEN** both unit-test legs pass without running xcodebuild, and the log says the leg skipped for a documentation-only change
+- **THEN** every unit-test leg passes without running xcodebuild, and the log says the leg skipped for a documentation-only change
 
 #### Scenario: Mixed change
 - **WHEN** a pull request changes a Markdown file and a Swift file
-- **THEN** both legs build and test as before
+- **THEN** every leg builds and tests as before
 
 #### Scenario: Workflow change
 - **WHEN** a pull request changes anything under `.github/workflows/`
-- **THEN** both legs build and test
+- **THEN** every leg builds and tests
 
 #### Scenario: Documentation commit after a code commit
 - **WHEN** one push to `dev` carries a Swift change and then a Markdown change
 - **THEN** the push builds
 
 ### Requirement: Pushes build without testing
-A push to `dev` or `main` SHALL build each Xcode leg and the macOS app, to save the caches pull
-requests start from, and SHALL NOT run the tests the pull request already ran.
+A push to `dev` or `main` SHALL build the phone and watch legs, the Xcode 26 build and the macOS
+app, to save the caches pull requests start from, and SHALL NOT run the tests the pull request already ran. The
+screens legs, which save no cache, SHALL skip their build and tests on a push.
 
 #### Scenario: A pull request merges into dev
 - **WHEN** a pull request that changed Swift code merges into `dev`
 - **THEN** the push run builds and saves the caches, and runs no tests
+
+### Requirement: On-screen tests run apart from the unit tests
+The tests listed in the workflow's `on_screen_tests` SHALL run one at a time, the list's odd
+entries in `unit-tests (screens-1)` and its even entries in `unit-tests (screens-2)`, and
+`unit-tests (phone)` SHALL skip them.
+
+#### Scenario: A suite joins the list
+- **WHEN** a pull request adds a suite to `on_screen_tests`
+- **THEN** exactly one screens leg runs it, one test at a time, and the phone leg does not
 
 ### Requirement: Required checks never wait on skipped work
 Skipping SHALL happen inside the jobs, so every check name a branch rule may require reports a

@@ -112,7 +112,11 @@ private struct LocationCardHost: ViewModifier {
         content
             .environment(expansion)
             .coordinateSpace(.named(LocationCardExpansion.space))
-            .contentMargins(.bottom, expansion.overhang, for: .scrollContent)
+            // Not `contentMargins` for the content: on iOS 18 a change of them scrolls the content
+            // to offset zero. Safe area padding also shortens the scroll indicator's track, which
+            // the indicators' margin gives back.
+            .safeAreaPadding(.bottom, expansion.overhang)
+            .contentMargins(.bottom, -expansion.overhang, for: .scrollIndicators)
             .simultaneousTapGesture(in: .named(LocationCardExpansion.space)) { location in
                 if !expansion.cardFrame.contains(location) { expansion.isOpen = false }
             }

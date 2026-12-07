@@ -40,7 +40,7 @@ struct MoodleOpenInSettingTests {
                 Defaults.reset(.moodleOpenTarget)
                 defer { Defaults.reset(.moodleOpenTarget) }
                 let (window, host) = try Self.show(hasMoodleApp: true, look: look)
-                defer { window.isHidden = true }
+                defer { window.hideClosingMenus() }
                 try await waitUntil { Self.rowShows(Self.choices[0], in: host) }
                 try await Task.sleep(for: .milliseconds(400))
                 window.saveSnapshot(as: "moodle-open-in-\(look.name)-\(Menus.language)")
@@ -66,7 +66,7 @@ struct MoodleOpenInSettingTests {
     func noRowWithoutTheApp(look: Menus.Look) async throws {
         try await withAccessibilityAutomation {
             let (window, host) = try Self.show(hasMoodleApp: false, look: look)
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
             try await waitUntil { Screen.shows(SettingsRow.pinMyself.label, in: host) }
             #expect(!Screen.shows(Self.row, in: host))
             try await Task.sleep(for: .milliseconds(400))

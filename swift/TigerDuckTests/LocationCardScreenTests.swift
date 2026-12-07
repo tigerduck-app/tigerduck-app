@@ -54,6 +54,9 @@ struct LocationCardScreenTests {
             .map { window.convert($0, from: window.screen.coordinateSpace) }
     }
 
+    /// Each poll draws the window, so a wait that fails takes ten times this on a slow runner.
+    static let pictureWait = Duration.seconds(10)
+
     static func isOpen(_ rest: CGRect, in window: UIWindow) -> Bool {
         let picture = window.picture()
         return openOnlyPoints(of: rest, in: window).allSatisfy { (picture.brightness(at: $0) ?? 0) > 0.99 }
@@ -106,7 +109,7 @@ struct LocationCardScreenTests {
 
             try await Copy.tap(try await Copy.element(label, in: window), in: window, until: Copy.locationCopied)
             #expect(UIPasteboard.general.string == Self.long)
-            try await waitUntil { Self.isOpen(rest, in: window) }
+            try await waitUntil(timeout: Self.pictureWait) { Self.isOpen(rest, in: window) }
             try await Task.sleep(for: .milliseconds(600))
             window.saveSnapshot(as: "location-card-open-\(onClubSheet ? "club" : "course")")
             #expect(Self.rowInkUnderOpenCard(rest, in: window) == 0)
@@ -116,7 +119,7 @@ struct LocationCardScreenTests {
             let elsewhere = CGPoint(x: screen.midX, y: screen.maxY - 40)
             let openCenter = CGPoint(x: screen.midX, y: rest.midY)
             try await Self.tap(closesOnCard ? openCenter : elsewhere, in: window)
-            try await waitUntil { Self.isClosed(rest, in: window) }
+            try await waitUntil(timeout: Self.pictureWait) { Self.isClosed(rest, in: window) }
             try await Task.sleep(for: .milliseconds(600))
             #expect(Self.isClosed(rest, in: window))
             #expect(UIPasteboard.general.string == "after")
@@ -201,7 +204,7 @@ struct LocationCardScreenTests {
         }
     }
 
-    @Test("the sheet scrolls far enough to show the bottom of an open card drawn over the rows")
+    @Test("the sheet scrolls far enough to show the bottom of an open card drawn over the rows, its scroll indicator's track as long as before")
     func scrollReachesOpenCard() async throws {
         try await withAccessibilityAutomation {
             let location = Array(repeating: Self.long, count: 8).joined(separator: " ")
@@ -211,11 +214,15 @@ struct LocationCardScreenTests {
             )
             defer { window.isHidden = true }
             let rest = try await Self.settledFrame(label, in: window)
+            let origin = window.convert(rest, from: window.screen.coordinateSpace).origin
+            let scroll = try #require(window.descendants(ofType: UIScrollView.self).first { $0.convert($0.bounds, to: window).contains(origin) })
+            let indicatorInset = { scroll.safeAreaInsets.bottom + scroll.verticalScrollIndicatorInsets.bottom }
+            let closedIndicatorInset = indicatorInset()
 
             #expect(try await Copy.element(label, in: window).accessibilityActivate())
             try await waitUntil { (accessibilityElement(labeled: label, in: window)?.accessibilityFrame.height ?? 0) > rest.height + 100 }
             let open = window.convert(try await Self.settledFrame(label, in: window), from: window.screen.coordinateSpace)
-            let scroll = try #require(window.descendants(ofType: UIScrollView.self).first { $0.convert($0.bounds, to: window).contains(open.origin) })
+            #expect(indicatorInset() == closedIndicatorInset)
             let bottom = scroll.convert(open, from: window).maxY
             #expect(bottom <= scroll.contentSize.height + scroll.adjustedContentInset.bottom + 1, "card bottom \(bottom), content \(scroll.contentSize.height) + \(scroll.adjustedContentInset.bottom)")
         }
@@ -252,7 +259,7 @@ struct LocationCardScreenTests {
             let rest = try await Self.settledFrame(label, in: window)
 
             try await Copy.tap(try await Copy.element(label, in: window), in: window, until: Copy.locationCopied)
-            try await waitUntil { Self.isOpen(rest, in: window) }
+            try await waitUntil(timeout: Self.pictureWait) { Self.isOpen(rest, in: window) }
         }
     }
 

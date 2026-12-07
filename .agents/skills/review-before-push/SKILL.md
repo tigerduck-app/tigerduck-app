@@ -75,13 +75,25 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
 ## 5. Platforms and CI
 
 - Run the touched on-screen and UIKit-bridged suites on an iOS 26 simulator and an iOS 27 one
-  before pushing. CI's phone job runs iOS 27.0 only, and its iOS 18 job runs only the search
-  suites and the calendar's VoiceOver tests; where iOS 26 or iOS 18 behavior is not run, say why
-  in the pull request.
-- CI's iOS 18 job builds with Xcode 26, which gives up type-checking a long expression mixing
-  operators and conversions that Xcode 27 accepts: split such arithmetic into typed `let`s.
+  before pushing. CI's phone job runs iOS 27.0 only; where iOS 26 or iOS 18 behavior is not
+  run, say why in the pull request.
+- CI runs nothing on iOS 18. `ios18-tests.txt` beside this file lists the suites and tests
+  whose code behaves differently there: the navigation bar search, the calendar's VoiceOver
+  page scroll, Settings search, the context menu and the location card. A change to one of
+  them or to that code runs the list on an iOS 18.6 simulator before pushing, and a suite joins
+  the list once it has passed there. Xcode 27 downloads no runtime older than iOS 26, so that
+  simulator takes Xcode 26 (`xcodebuild -downloadPlatform iOS -buildVersion 18.6`).
+  iOS 18 differs in ways iOS 26 does not show: a change of a scroll view's `contentMargins`
+  scrolls its content to offset zero there.
+- CI's `Xcode 26 build` job compiles with Xcode 26, which gives up type-checking a long
+  expression mixing operators and conversions that Xcode 27 accepts: split such arithmetic into
+  typed `let`s.
 - Tests follow the `writing-tests` skill. A test that starts a scroll or an animation waits for
   the outcome it asserts, not for the motion to end.
+- CI's screens legs run the on-screen tests one at a time in the order of their names. Run the
+  touched on-screen suites that way after the suites that sort before them
+  (`-parallel-testing-enabled NO`): a leftover such as an open menu fails a later suite only in
+  that order, and a parallel run or the suite alone passes.
 - A CI job, checker or script change is tried against its bypasses: a renamed or commented-out
   target, a non-ASCII path, a docs-only commit pushed after a code commit. A new macOS job uses
   the Xcode the phone job uses, checked against the runner image's README. A script resolves a
