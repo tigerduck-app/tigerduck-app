@@ -1,8 +1,10 @@
 name: Tests
 
-# Unit tests only: simulator UI automation flakes, so TigerDuckUITests stays out. The phone suite,
-# its on-screen tests in two halves and the watch suite run as parallel jobs, next to a build of
-# the macOS app, whose tests are not run.
+# Unit tests only: simulator UI automation flakes, so TigerDuckUITests stays out. The phone suite
+# and the watch suite run as parallel jobs, next to a build of the macOS app, whose tests are not
+# run. The on-screen tests run in two halves only when someone starts this workflow by hand
+# (Actions, Tests, Run workflow, on a branch): they took 33 to 46 minutes a pull request, and the
+# author runs the touched ones before pushing.
 
 
 on:
@@ -12,6 +14,7 @@ on:
   # pull request already ran the tests. A documentation-only push builds nothing.
   push:
     branches: [main, dev]
+  workflow_dispatch:
 
 concurrency:
   group: tests-${{ github.ref }}
@@ -22,8 +25,8 @@ permissions:
 
 env:
   # The tests that make a window key or bring up the keyboard, a view service, accessibility
-  # or WebKit. The phone leg skips them and the screens legs run half each. A Swift Testing
-  # function's identifier carries its argument labels.
+  # or WebKit. The phone leg skips them, and on a run started by hand the screens legs run half
+  # each. A Swift Testing function's identifier carries its argument labels.
   on_screen_tests: >-
     TigerDuckTests/MailComposeSuggestionScreenTests
     TigerDuckTests/MailHTMLViewTests
@@ -148,7 +151,8 @@ jobs:
             build: phone
             screens: ""
           # One at a time the on-screen tests take over twenty minutes on the runner, so two legs
-          # share them. Each builds from the phone leg's cache and saves none.
+          # share them. Each builds from the phone leg's cache and saves none, and runs only on a
+          # run started by hand.
           - leg: screens-1
             scheme: TigerDuck
             runtime: iOS
@@ -187,7 +191,8 @@ jobs:
       # job never reports `unit-tests (phone)` to a required check. `test` is false on a push,
       # which only builds. A push compares against the commit it replaced, so a code commit
       # followed by a documentation commit still builds. The diff lists both sides of a rename,
-      # and non-ASCII paths unquoted, as every path check in this file does.
+      # and non-ASCII paths unquoted, as every path check in this file does. A run started by
+      # hand runs the screens legs whatever changed, and only them.
       - name: Changed paths
         id: changes
         env:
@@ -195,6 +200,14 @@ jobs:
           BEFORE: ${{ github.event.before }}
           SCREENS: ${{ matrix.screens }}
         run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            run=false
+            [ -n "$SCREENS" ] && run=true
+            [ "$run" = true ] || echo "A run started by hand tests only the on-screen tests."
+            echo "run=$run" >> "$GITHUB_OUTPUT"
+            echo "test=$run" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           run=true
           base=HEAD^1
           if [ "$EVENT" = push ] && [ -n "${BEFORE//0/}" ] && git fetch -q --depth=1 origin "$BEFORE"; then
@@ -209,10 +222,11 @@ jobs:
           test=$run
           if [ "$EVENT" != pull_request ]; then
             test=false
-            if [ -n "$SCREENS" ]; then
-              run=false
-              echo "A push only saves the phone leg's build: a screens leg has nothing to do."
-            fi
+          fi
+          if [ -n "$SCREENS" ]; then
+            run=false
+            test=false
+            echo "The on-screen tests run only when this workflow is started by hand."
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "test=$test" >> "$GITHUB_OUTPUT"
@@ -526,6 +540,7 @@ jobs:
   # of their simulator and test steps. It runs nothing, so it builds unsigned.
   mac-build:
     name: macOS build
+    if: github.event_name != 'workflow_dispatch'
     runs-on: xcode-27
     timeout-minutes: 60
     # As in `unit-tests`: a push run deletes the cache it started from once it saved a newer one.
@@ -680,6 +695,7 @@ jobs:
   # requests start from: a cold build took 11 to 17 minutes.
   xcode26:
     name: Xcode 26 build
+    if: github.event_name != 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 40
     # As in `unit-tests`: a push run deletes the cache it started from once it saved a newer one.

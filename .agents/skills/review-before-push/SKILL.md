@@ -90,10 +90,12 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
   typed `let`s.
 - Tests follow the `writing-tests` skill. A test that starts a scroll or an animation waits for
   the outcome it asserts, not for the motion to end.
-- CI's screens legs run the on-screen tests one at a time in the order of their names. Run the
-  touched on-screen suites that way after the suites that sort before them
-  (`-parallel-testing-enabled NO`): a leftover such as an open menu fails a later suite only in
-  that order, and a parallel run or the suite alone passes.
+- CI runs the on-screen tests (`on_screen_tests` in `.github/workflows/tests.yaml`) only when
+  someone starts the Tests workflow by hand on the branch, so the author runs the touched ones
+  before pushing: one at a time in the order of their names, after the suites that sort before
+  them (`-parallel-testing-enabled NO`). A leftover such as an open menu fails a later suite only
+  in that order, and a parallel run or the suite alone passes. Say in the pull request which
+  on-screen suites ran; a reviewer who wants more starts the workflow by hand.
 - A CI job, checker or script change is tried against its bypasses: a renamed or commented-out
   target, a non-ASCII path, a docs-only commit pushed after a code commit. A new macOS job uses
   the Xcode the phone job uses, checked against the runner image's README. A script resolves a
