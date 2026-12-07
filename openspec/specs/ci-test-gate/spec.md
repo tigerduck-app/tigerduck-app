@@ -10,8 +10,7 @@ every required check reporting, and make test timing independent of the machine.
 A pull request or a push to `dev` or `main` whose changed paths all match `*.md`, `docs/**`,
 `openspec/**`, `api-poc/**`, `.claude/**`, `.agents/**`, `.greptile/**`,
 `.github/ISSUE_TEMPLATE/**` or `LICENSE*` SHALL get a passing `unit-tests (phone)`,
-`unit-tests (screens-1)`, `unit-tests (screens-2)`, `unit-tests (watch)` and `macOS build`
-without compiling or running tests. Each skipped leg SHALL
+`unit-tests (watch)` and `macOS build` without compiling or running tests. Each skipped leg SHALL
 log that it skipped and why. A push SHALL be compared with the commit it replaced, not only its
 last commit.
 
@@ -21,11 +20,11 @@ last commit.
 
 #### Scenario: Mixed change
 - **WHEN** a pull request changes a Markdown file and a Swift file
-- **THEN** every leg builds and tests as before
+- **THEN** the phone and watch legs build and test, and the screens legs pass without building, as on every pull request
 
 #### Scenario: Workflow change
 - **WHEN** a pull request changes anything under `.github/workflows/`
-- **THEN** every leg builds and tests
+- **THEN** the phone and watch legs build and test, and the screens legs pass without building, as on every pull request
 
 #### Scenario: Documentation commit after a code commit
 - **WHEN** one push to `dev` carries a Swift change and then a Markdown change
@@ -41,13 +40,19 @@ screens legs, which save no cache, SHALL skip their build and tests on a push.
 - **THEN** the push run builds and saves the caches, and runs no tests
 
 ### Requirement: On-screen tests run apart from the unit tests
-The tests listed in the workflow's `on_screen_tests` SHALL run one at a time, the list's odd
-entries in `unit-tests (screens-1)` and its even entries in `unit-tests (screens-2)`, and
-`unit-tests (phone)` SHALL skip them.
+`unit-tests (phone)` SHALL skip the tests listed in the workflow's `on_screen_tests`. They SHALL
+run only when someone starts the Tests workflow by hand on a branch, one at a time, the list's
+odd entries in `unit-tests (screens-1)` and its even entries in `unit-tests (screens-2)`, and
+such a run SHALL run nothing else. On a pull request or a push both screens legs SHALL pass
+without building, and log why.
 
 #### Scenario: A suite joins the list
 - **WHEN** a pull request adds a suite to `on_screen_tests`
-- **THEN** exactly one screens leg runs it, one test at a time, and the phone leg does not
+- **THEN** the phone leg does not run it, and a run started by hand on the pull request's branch runs it in exactly one screens leg
+
+#### Scenario: A reviewer wants the on-screen tests
+- **WHEN** a reviewer starts the Tests workflow by hand on a pull request's branch
+- **THEN** only the two screens legs build and test, and the other jobs are skipped
 
 ### Requirement: Required checks never wait on skipped work
 Skipping SHALL happen inside the jobs, so every check name a branch rule may require reports a

@@ -32,10 +32,11 @@ unrelated tests with "Time limit was exceeded".
 - A suite that calls main-actor app API is `@MainActor` as a whole.
 - A test that makes a window key or brings up the keyboard, a view service, accessibility or
   WebKit goes in `on_screen_tests` in `.github/workflows/tests.yaml`. On a just-booted simulator
-  such a call can hold the main thread for a minute, so CI runs those in two legs of their own,
-  one at a time and in the order of their names. Before pushing, run the touched on-screen suites
-  that way too (`raw test ... -parallel-testing-enabled NO`) after the suites that sort before
-  them: one test's leftover shows only in that order.
+  such a call can hold the main thread for a minute, so CI runs those only when the Tests
+  workflow is started by hand, in two legs of their own, one at a time and in the order of their
+  names. Before pushing, run the touched on-screen suites that way
+  (`raw test ... -parallel-testing-enabled NO`) after the suites that sort before them: one
+  test's leftover shows only in that order.
 - A test that opens a system menu hides its window with `hideClosingMenus()`. A menu left open
   in a hidden window keeps a later test's text field from becoming first responder.
 
