@@ -32,7 +32,7 @@ last commit.
 - **THEN** the push builds
 
 ### Requirement: Pushes build without testing
-A push to `dev` or `main` SHALL build the phone and watch legs, the iOS 18 job and the macOS
+A push to `dev` or `main` SHALL build the phone and watch legs, the Xcode 26 build and the macOS
 app, to save the caches pull requests start from, and SHALL NOT run the tests the pull request already ran. The
 screens legs, which save no cache, SHALL skip their build and tests on a push.
 
