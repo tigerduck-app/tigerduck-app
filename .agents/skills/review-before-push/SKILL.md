@@ -75,9 +75,12 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
 ## 5. Platforms and CI
 
 - Run the touched on-screen and UIKit-bridged suites on an iOS 26 simulator and an iOS 27 one
-  before pushing. CI's phone job runs iOS 27.0 only, and its iOS 18 job runs only the search
-  suites and the calendar's VoiceOver tests; where iOS 26 or iOS 18 behavior is not run, say why
-  in the pull request.
+  before pushing. CI's phone job runs iOS 27.0 only, and its iOS 18 job runs only the suites its
+  Tests step names; where iOS 26 or iOS 18 behavior is not run, say why in the pull request.
+- A change to a suite the iOS 18 job runs, or to the code its path check names, runs on an
+  iOS 18.6 simulator before pushing, and a suite joins that job only once it has passed there.
+  The location card's suite joined it unseen and failed every run: on iOS 18 a change of a
+  scroll view's `contentMargins` scrolls its content to offset zero.
 - CI's iOS 18 job builds with Xcode 26, which gives up type-checking a long expression mixing
   operators and conversions that Xcode 27 accepts: split such arithmetic into typed `let`s.
 - Tests follow the `writing-tests` skill. A test that starts a scroll or an animation waits for
