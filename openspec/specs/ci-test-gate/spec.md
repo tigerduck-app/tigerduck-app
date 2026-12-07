@@ -20,11 +20,11 @@ last commit.
 
 #### Scenario: Mixed change
 - **WHEN** a pull request changes a Markdown file and a Swift file
-- **THEN** every leg builds and tests as before
+- **THEN** the phone and watch legs build and test, and the screens legs pass without building, as on every pull request
 
 #### Scenario: Workflow change
 - **WHEN** a pull request changes anything under `.github/workflows/`
-- **THEN** every leg builds and tests
+- **THEN** the phone and watch legs build and test, and the screens legs pass without building, as on every pull request
 
 #### Scenario: Documentation commit after a code commit
 - **WHEN** one push to `dev` carries a Swift change and then a Markdown change
