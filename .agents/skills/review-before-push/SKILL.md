@@ -95,7 +95,7 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
   before pushing: one at a time in the order of their names, after the suites that sort before
   them (`-parallel-testing-enabled NO`). A leftover such as an open menu fails a later suite only
   in that order, and a parallel run or the suite alone passes. Say in the pull request which
-  on-screen suites ran; a reviewer who wants more starts the workflow by hand.
+  on-screen suites ran; a reviewer who wants more runs `gh workflow run tests.yaml --ref <branch>`.
 - A CI job, checker or script change is tried against its bypasses: a renamed or commented-out
   target, a non-ASCII path, a docs-only commit pushed after a code commit. A new macOS job uses
   the Xcode the phone job uses, checked against the runner image's README. A script resolves a

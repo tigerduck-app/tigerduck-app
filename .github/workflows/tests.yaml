@@ -2,9 +2,10 @@ name: Tests
 
 # Unit tests only: simulator UI automation flakes, so TigerDuckUITests stays out. The phone suite
 # and the watch suite run as parallel jobs, next to a build of the macOS app, whose tests are not
-# run. The on-screen tests run in two halves only when someone starts this workflow by hand
-# (Actions, Tests, Run workflow, on a branch): they took 33 to 46 minutes a pull request, and the
-# author runs the touched ones before pushing.
+# run. The on-screen tests run in two halves only when someone starts this workflow by hand on a
+# branch (`gh workflow run tests.yaml --ref <branch>`; GitHub shows a Run workflow button once the
+# default branch has this trigger): they took 33 to 46 minutes a pull request, and the author
+# runs the touched ones before pushing.
 
 
 on:
