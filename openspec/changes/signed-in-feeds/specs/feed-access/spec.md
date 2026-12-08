@@ -49,19 +49,19 @@ course's changes from a caller.
 
 ### Requirement: A session's course changes are cached for that caller only
 
-The response SHALL be marked private, SHALL carry an ETag over the term, the kinds and the listed
-courses, and the request SHALL be answered 304 when it sends that ETag and nothing it would return
-changed.
+The response SHALL be marked private and SHALL carry a version over the term, the kinds, the
+listed courses and their changes. A request that names that version in its body SHALL be answered
+200 with `unchanged` and no changes when nothing it would return changed.
 
 #### Scenario: A course joins the list
-- **WHEN** a student sends the ETag of an earlier response on a request that lists one more
+- **WHEN** a student names the version of an earlier response on a request that lists one more
   course, and that course has changes
-- **THEN** the response is 200 with that course's changes, not 304
+- **THEN** the response holds that course's changes, not `unchanged`
 
 #### Scenario: Nothing changed
-- **WHEN** a student sends the ETag of their last response with the same term and list and no
+- **WHEN** a student names the version of their last response with the same term and list and no
   change was edited
-- **THEN** the response is 304
+- **THEN** the response is `unchanged`, with no changes in it
 
 ### Requirement: A bad session is refused, never served as no session
 
@@ -92,8 +92,8 @@ answer of each route SHALL vary by that header.
 
 While enforcement is on, `GET /calendar/course-changes`, `GET /bulletins`, `GET /bulletins/{id}`
 and `GET /bulletins/taxonomy` SHALL answer 401 to a request without a session, on every API
-version that serves them, once a copy a shared cache stored before enforcement has aged out, at
-most five minutes. `GET /calendar/course-changes` SHALL then list no change to a session either:
+version that serves them, within six minutes of the setting being turned on: the time for every
+backend process to read it and for a copy a shared cache stored just before to age out. `GET /calendar/course-changes` SHALL then list no change to a session either:
 course changes are asked for by course.
 
 #### Scenario: A stranger
@@ -202,8 +202,8 @@ signed-out state.
 ### Requirement: Stored course changes belong to one account
 
 The course changes the app keeps SHALL be the signed-in student's. On sign-out, and when another
-student signs in, the app SHALL drop them and their ETag.
+student signs in, the app SHALL drop them and their version.
 
 #### Scenario: Another student signs in
 - **WHEN** student A signs out and student B signs in on the same device
-- **THEN** no course change fetched for A is shown to B, and B's first request carries no ETag
+- **THEN** no course change fetched for A is shown to B, and B's first request names no version

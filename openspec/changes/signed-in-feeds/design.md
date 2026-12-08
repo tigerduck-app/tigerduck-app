@@ -55,7 +55,8 @@ Lost: the backend's courses plus a list for the rest. Two rules where one does t
 The backend logs each request's address. A list in the address would put, beside the caller's
 session, the courses of every class table the caller holds, an imported one's included, into those
 logs; in a body it is not logged, and its length is no proxy's concern. The route answers a POST
-as a read: it changes nothing, may be sent again, and honours `If-None-Match` with the ETag of D4.
+as a read: it changes nothing and may be sent again. HTTP gives a conditional POST no "not
+modified" answer, so the body names the version the app holds and the answer says `unchanged`.
 
 The cap is 2000 course numbers, far past fifty pen pals of ten courses each, and bounds a
 request's size and nothing else: the school's course numbers are public, so a signed-in caller who
@@ -67,7 +68,7 @@ Lost: a `courses` parameter on the GET. The list would be logged, and 500 number
 characters do not fit a request line.
 
 Lost: splitting a longer list over several requests. Each part needs its own stored answer and
-ETag, for a case no student is expected to reach.
+version, for a case no student is expected to reach.
 
 ### D3. One setting turns enforcement on
 
@@ -90,8 +91,8 @@ version to compare.
 
 ### D4. Per-caller caching
 
-The POST's response carries `Cache-Control: private, no-cache` and an ETag over the term, the
-listed kinds, the sorted list of courses and each returned change. The four GET routes' answers
+The POST's response carries `Cache-Control: private, no-store` and, in its body, a version over
+the term, the listed kinds, the sorted list of courses and each returned change. The four GET routes' answers
 carry `Vary: Authorization`, so a shared cache in front of the backend never hands the public copy
 to a request with a session or the reverse.
 
@@ -100,8 +101,9 @@ to a request with a session or the reverse.
 The app builds the list from the course numbers, in the current term of its academic calendar, of
 the student's own class table, every imported class table and every shared class table, sorted and
 without repeats, and names that term in the request, so a phone whose calendar is a term behind is
-answered for the term it asked about. It stores the term and the list's hash beside the ETag and
-sends the ETag only when both match, so another term or a longer list always gets a full answer. The stored feed and its keys move to per-account keys, written
+answered for the term it asked about. It stores the term and the list's hash beside the version
+and names the version only when both match, so another term or a longer list always gets a full
+answer. The stored feed and its keys move to per-account keys, written
 with the `SignIn` they were read for (decision record 0029), and are dropped on sign-out with the
 rest of the account's data (`Account/SignOutPlan.swift`). The old device-wide keys are deleted by
 an entry in `Migrations/`, and `docs/account-state.md` gets the new rows.
@@ -162,8 +164,8 @@ that finds no session leaves what the app has, and runs again when the session a
 - [A signed-out user loses bulletins] → intended; the signed-out state says to sign in.
 - [The setting is turned on early] → turning it off restores the feeds for apps without a
   session; the minimum app versions are a second control and are lowered separately.
-- [A shared cache serves a copy from before enforcement] → for at most the five minutes the public
-  answer allows.
+- [A shared cache serves a copy from before enforcement] → for the five minutes the public answer
+  allows, after the up to a minute a backend process takes to read the setting.
 - [An imported class table's current courses reach the backend in the list] → without its student
   and mixed with the viewer's own; the owner chose course changes on imported class tables.
 

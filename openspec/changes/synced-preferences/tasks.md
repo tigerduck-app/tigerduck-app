@@ -20,4 +20,4 @@
 
 ## Workflow follow-up
 
-- Archive the change after group 4: `openspec archive synced-preferences`.
+- Archive the change after group 3: `openspec archive synced-preferences`.

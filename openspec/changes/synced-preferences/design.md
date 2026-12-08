@@ -98,8 +98,13 @@ replace what the phone changed last week.
 
 ## Risks / Trade-offs
 
-- [A device with a fast clock] → its changes win until its time has passed, as with club
-  subscriptions today, which accept a time in the future. Not made worse here and not fixed here.
+- [A device with a fast clock] → as with club subscriptions today: a time in the future is
+  accepted, and a device stamps its next change after the latest time it has seen, so a device
+  that has read the fast one's change can still change the value. One that has not, cannot until
+  that time has passed. Not made worse here and not fixed here.
+- [The device's values at the update were set by an earlier student] → the keys are device-wide
+  today, so the student signed in at the update already sees and uses them; they become that
+  student's. A custom section title typed by the earlier student goes with them.
 - [A phone and a tablet want different tabs] → the owner chose to sync them; the Mac keeps its own.
 - [A student who updates while signed out loses their display settings and layout] → once, and
   only then; the other choice is the next student's account carrying them.
@@ -108,5 +113,5 @@ replace what the phone changed last week.
 
 ## Migration Plan
 
-Backend first: one namespace, nothing else. Then the app. Rollback of the app leaves the documents
-on the backend, unread.
+The app only; the backend already has the three namespaces. Rollback of the app leaves the
+documents on the backend, unread.

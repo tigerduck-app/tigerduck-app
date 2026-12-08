@@ -43,7 +43,7 @@ See proposal.md for why. What shapes the approach:
 ### D1. Both students agree, each seeing who the other is
 
 The student who shows a code has not yet agreed to anyone. The student who scans it or opens its
-link reads who it is from (`GET /pen-pals/codes/{code}`), sees that name and student ID and asks to
+link reads who it is from (`POST /pen-pals/codes/look`), sees that name and student ID and asks to
 pair by confirming. The student showing the code then sees who asks and accepts or refuses. The
 backend creates the pairing on the accept and not before. A code lives 10 minutes, takes one
 request and dies when its student asks for another or takes it back, which the app does on leaving
@@ -114,9 +114,10 @@ who asked reads `refused` for every ending that is not a pairing: a refusal, the
 or replaced by a second one, or an accept that found the two already paired, one of them at 50 or
 one's course sync off. Everyone else gets 404, as for a code that never existed.
 
-A request stands only while both are there. Each read of the outcome by the student who asked
-renews it; unread for 10 seconds it lapses, and that student's leaving the waiting screen
-withdraws it. Accepting a request that is gone answers 409 `request_gone`. Without this, the
+A request stands only while both are there. It is shown to the code's student from the first
+read of its outcome by the student who asked, so a request that reaches the backend after its own
+withdrawal, and is therefore never read, is never shown. Each such read renews it; unread for 10
+seconds it lapses, and that student's leaving the waiting screen withdraws it. Accepting a request that is gone answers 409 `request_gone`. Without this, the
 student showing the code could accept minutes after the other walked away, and pair them unseen.
 
 On the code's own screen, closing it takes the code back; leaving the app to send the link does
@@ -131,6 +132,9 @@ A pen pal in the list:
  "paused": false,
  "versions": {"class_table": "9f2c…", "clubs": "0", "assignments": "41ab…"}}
 ```
+
+`PATCH` changes the switches its body names and no other; an app sends the one the student
+toggled, so a device showing an older state of another switch cannot put it back.
 
 Lost: one route returning everything of a pen pal. Assignments change often and carry text; the
 class table changes a few times a term; and each of the three switches must be able to refuse on
@@ -157,7 +161,9 @@ reads the list with its ETag and then every route whose version differs from the
 applied, kept per pen pal, so a read that failed is tried again even when the list itself answers
 304. An answer is applied only if the newest list still holds that pen pal, still shows them
 allowing it and carries the version it was asked for, so an answer that comes back late cannot
-restore what a newer list removed. Both pairing screens poll the code every 2 seconds while they
+restore what a newer list removed. Each read names the version it answers with and the app
+records that one, not the list's, so a change between the list and the read cannot be filed under
+the older version. Both pairing screens poll the code every 2 seconds while they
 show; that reads one row and no pen pal's data.
 
 Lost: an ETag per pen pal route alone. Fifty pen pals would cost a hundred conditional requests on
@@ -187,7 +193,8 @@ the school says. It would also be a second way to draw the same table.
 ### D7. Assignments
 
 `{assignments: [{id, semester, course_no, title, due_at, cutoff_at, description, done}]}`.
-`due_at` is the student's own due time when the teacher gave them an extension. `description` is
+`due_at` and `cutoff_at` are the assignment's own, as the backend read them; a student's extension
+is not served, since it can come from what the app uploaded. `description` is
 `intro_html` reduced to text with the HTML parser the backend already uses (`selectolax`), images
 and links dropped. `done` is true when Moodle has a submission or the student marked it done. The
 grade, grading status, note, Moodle link and raw payload are not in the response model at all, so
@@ -220,13 +227,14 @@ student's devices that are not deleted has both `cloud_sync_enabled` and `sync_c
 when either account is not active. A phone a student stopped using without signing out keeps
 counting, as it does for every other sync rule. Paused is answered before frozen. It is read from the devices' switches, not from which rows exist: the iPhone app
 uploads the roster for reminders with course sync off (`SyncPolicy.uploadsCourses`), and the
-backend deletes courses only when a device's switches change
-(`_cleanup_orphaned_sync_data`), so rows can be there while the student shares nothing, and
-missing while they do. It is a fact about the student, not about one device. The list says so and
+backend deletes courses when a device's switches change (`_cleanup_orphaned_sync_data`) or an
+operator deletes a student's synced data, so rows can be there while the student shares nothing,
+and missing while they do. It is a fact about the student, not about one device. The list says so and
 the three data routes answer 409 `paused`, never rows kept for another purpose and never an empty
 class table that would replace the copy a pen pal holds. With `live_class_table` off the class table route answers 403
 `class_table_frozen`. The app keeps the class table it last read in both cases and shows which it
-is; clubs and assignments it keeps only while the list says they are allowed.
+is; clubs it keeps only while it could read them now (allowed, not paused), and assignments only
+while allowed, not paused and not frozen.
 
 The app turns TigerSync and course sync off through preference requests whose failure it only
 logs today (`PushRegistrationService.updateCloudSyncEnabled`, `updateSyncPreferences`), so the
@@ -257,7 +265,13 @@ the backend reads into, after `notification`. An
 operator's ending does the same and writes the audit log (`server/admin_audit.py`). Every ending
 also leaves one line, the two students' backend IDs and the time, in the log a restore from a
 backup replays, as account deletions do; without it a restore would bring back a pairing its
-students ended. Those two are the records that stay.
+students ended. Those two are the records that stay. A restore also turns every switch of every
+pairing off, since a switch turned off after the backup would otherwise be on again, and logging
+every switch change to replay it is more record than the feature should keep.
+
+Ending a pairing and writing a `pen_pals` document for either of its students take that student's
+sync lock (`lock_sync_state`), so a first write of the document cannot slip between the ending's
+check and its cleaning.
 
 Lost: keeping ended pairings. The student who ends one is taking their data back.
 
