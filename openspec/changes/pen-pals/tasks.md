@@ -1,0 +1,64 @@
+# Tasks
+
+## 1. Backend PR: pairing (tigerduck-backend)
+
+- [ ] 1.1 Add `pen_pal_pairings` and `pen_pal_codes` with an Alembic migration that runs twice safely, and delete a student's rows with their account; verify with a migration test and a test that deregistering a student removes their pairings
+- [ ] 1.2 Add `POST /v4/pen-pals/codes`: a 130-bit code stored as a hash, 10 minutes, replacing the caller's earlier unused code, 409 `sync_off` and `pen_pal_limit`; verify with tests for each case
+- [ ] 1.3 Add `POST /v4/pen-pals`: pair both ways under a lock on both students, 404 `code_not_found` for used, expired and unknown codes alike, 409 `own_code`, `pen_pal_unavailable`, `pen_pal_limit`, the existing pen pal for a pair already made, 429 after 10 tries a minute; verify with tests for each case and for two redemptions of one code at once
+- [ ] 1.4 Add `GET /v4/pen-pals` (without versions yet), `PATCH /v4/pen-pals/{id}` for the caller's own switches only, and `DELETE /v4/pen-pals/{id}`; verify with tests that a third student gets 404 on another pairing's ID and that ending removes the row
+- [ ] 1.5 Document the routes in `docs/api-v4.md` and the rules in `server/AGENTS.md`; verify the full server suite passes on xs-mac
+
+## 2. Backend PR: what a pen pal reads (tigerduck-backend)
+
+- [ ] 2.1 Add `GET /v4/pen-pals/{id}/class-table`: every term's course numbers and colours from enrolled and hand-added courses that have a course number and are not hidden, clubs from the owner's `club_subscriptions` document when allowed, 403 `class_table_frozen`, 409 `paused`, an ETag; verify with tests for a dropped course, a hidden one, one without a number, a custom name never sent, clubs off, frozen and paused
+- [ ] 2.2 Add `GET /v4/pen-pals/{id}/assignments` with a response model of exactly the fields of the design's D7, the description reduced to text, no assignment of an ignored course or of a course not on the shared class table, 403 `not_allowed`; verify with tests, one of which fails if the grade, note, link or an image reaches the response
+- [ ] 2.3 Add `paused`, `versions` and the list's ETag to `GET /v4/pen-pals`; verify with tests that a version changes exactly when the matching route's response does, and measure a list read with 50 pen pals
+- [ ] 2.4 Add the `pen_pals` settings namespace with its migration, as `club_subscriptions` was added; verify with the settings and initial-upload tests
+- [ ] 2.5 Update `docs/api-v4.md` and `server/AGENTS.md`; verify the full server suite passes on xs-mac
+
+## 3. Backend PR: the portal (tigerduck-backend)
+
+- [ ] 3.1 Add an operator route that lists a student's pen pals and ends one pairing with a reason, written to the audit log; verify with tests for the list, the ending and the audit row
+- [ ] 3.2 Show the list and the ending on the portal's student page, without switches or nicknames; verify with the portal's tests and its checks
+
+## 4. Backend release and deploy
+
+- [ ] 4.1 Bump the minor version, release and deploy with backup; verify on production that two test students pair, read each other's class table and end the pairing
+
+## 5. Share page PR (tigerduck-app/web-share)
+
+- [ ] 5.1 Give the `PENPAL` type a page that says what the link is and shows no code, and add its path to the associated domains file; verify the link opens the app on a device and the page in a browser
+
+## 6. Mock (before any iOS screen is built)
+
+- [ ] 6.1 Publish an artifact mock of the class table list (both kinds, the imported mark, the nickname button, the paused and frozen marks), the pen pal's switches, the pairing code screen, the confirmation after pairing and the question before turning TigerSync off, at phone width in light and dark; verify the owner approves it
+
+## 7. iOS PR: data (tigerduck-app)
+
+- [ ] 7.1 Add the pen pal API client and types, and let the class table list's store hold a pen pal beside an imported class table without changing the stored imports; verify with unit tests that a file written by 4.1.2 loads unchanged
+- [ ] 7.2 Add the list refresh: one conditional read on launch, return and pull to refresh, then only the changed class tables and assignments; delete a pen pal the list no longer holds; keep what was last read when the backend answers frozen or paused; verify with unit tests for 304, one changed version, an ended pairing, frozen and paused
+- [ ] 7.3 Draw a pen pal's terms through the lookup and `ShownPersonModel` an imported class table uses, with the owner's colours, and add its current-term courses to the course change list of `signed-in-feeds`; verify with unit tests and that the widgets' snapshot carries a pen pal
+- [ ] 7.4 Add the `pen_pals` settings document, with nickname, section, the pen pals' order and the own nickname; delete it and every pen pal's data in the sign-out plan; move the value-by-value merge and the one-run-at-a-time syncer out of the club subscriptions' types into one shared place both documents use, not a second copy; verify the club subscriptions' tests pass unchanged, with document, merge and sync tests for `pen_pals` and a test that order merges around imported class tables
+- [ ] 7.5 Run the touched suites and the whole phone target on xs-mac, the macOS build, `check_comments.py`, `check_architecture.py` and `check_macos_sources.py`
+
+## 8. iOS PR: screens (tigerduck-app, after 6.1 is approved)
+
+- [ ] 8.1 Add the pairing code screen (QR, link to send, a new code when it expires, the 2-second read while it shows), pairing from a scanned code or an opened `PENPAL` link, and the confirmation with name, student ID and nickname; replace an imported class table of the same student keeping its nickname, place and section; verify with unit tests and on-screen tests
+- [ ] 8.2 Rebuild the class table list as approved: one order for both kinds, the imported mark, the nickname button on every row with the name-and-ID placeholder, a tap on a pen pal opening its three switches and ending the pairing; verify with on-screen tests in light, dark and the largest text, and VoiceOver actions for each
+- [ ] 8.3 Show the owner's clubs on a shared class table, and their assignments in the course sheet with the grid's mark, reusing the existing rows and mark; verify with unit tests and on-screen tests for allowed and not allowed
+- [ ] 8.4 Show frozen with its date and paused, list pen pals as paused while the student's own TigerSync is off, and ask before turning TigerSync off while there are pen pals; verify with on-screen tests
+- [ ] 8.5 Show shared class tables on the Mac without pairing or switches, and give the demo account its made-up pen pal and a code that pairs nobody; verify with the macOS build, a demo account test offline and the App Store screenshot script's class table shots
+- [ ] 8.6 Give the owner every new user-facing string as files for approval before pushing, and add the What's New page; verify the approved keys are in `app-translation` and `check_keys.py` passes
+- [ ] 8.7 Run the touched on-screen suites one at a time, the whole phone target, the iOS 18 list in the VM, the macOS build and the repository's checks on xs-mac
+
+## 9. iOS release
+
+- [ ] 9.1 Ship groups 7 and 8 in the next minor release; verify on released builds that two students pair by QR and by link, each sees the other's class table follow a dropped course, and ending removes it for both
+
+## 10. Android (its maintainer)
+
+- [ ] 10.1 Implement the same routes and the `pen_pals` document on `feat/friends` when scheduled; verify an iOS student and an Android student pair and read each other's class table
+
+## Workflow follow-up
+
+- Archive the change after group 9: `openspec archive pen-pals`. Group 10 is tracked in the Android repository.

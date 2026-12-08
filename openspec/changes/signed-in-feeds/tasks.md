@@ -1,0 +1,38 @@
+# Tasks
+
+## 1. Backend PR: sessions and listed courses on the feeds (tigerduck-backend, 4.12.0)
+
+- [ ] 1.1 Add the `feeds_require_session` setting, off by default, and a dependency that returns the session when `Authorization` is sent (through `require_user`), nothing when it is absent and the setting is off, and 401 when it is absent and the setting is on; verify with tests for the four cases and for an expired token before enforcement
+- [ ] 1.2 Give `GET /calendar/course-changes` the `courses` parameter: with a session, only the listed courses' changes, none without the parameter, 400 `too_many_courses` over 500; without a session and the setting off, the whole term as today; verify with tests that fail on `dev`, on `/v3` and `/v4`
+- [ ] 1.3 Send `Cache-Control: private, no-cache` and an ETag over the sorted list to a session, and `Vary: Authorization` on both kinds of response; verify with tests for a longer list (200) and an unchanged one (304)
+- [ ] 1.4 Put the three bulletin routes behind the same dependency; verify with tests for both states of the setting
+- [ ] 1.5 Make the anonymous bulletin fan-out send nothing while the setting is on; verify with a test that a signed-out device gets a push with it off and none with it on
+- [ ] 1.6 Update the two route modules' descriptions, `docs/api-v4.md` and `server/AGENTS.md`, and add the setting to `.env.example` and `MIGRATE.md`; verify the full server suite passes on xs-mac
+
+## 2. Backend release and deploy
+
+- [ ] 2.1 Bump to 4.12.0, release and deploy with the setting off; verify production answers a request without a session as before, and a request with a session and `courses` with only those courses
+
+## 3. iOS PR: ask signed in (tigerduck-app)
+
+- [ ] 3.1 Send the session and the `courses` list on the course change feed, built from the current term's course numbers of the student's own class table and every imported class table; ask again when the list grows; do not ask signed out; verify with unit tests on the list and the request, and a test that an imported class table's course is listed
+- [ ] 3.2 Keep the stored feed, its ETag and the list's hash per account and drop them in the sign-out plan; verify with a test that a second account starts without the first one's feed or ETag
+- [ ] 3.3 Send the session on the bulletin routes and stop sending without one; show the signed-out state on the bulletins screens and for a bulletin notification opened signed out, reusing the app's signed-out component; verify with unit tests and on-screen tests in light, dark and the largest text
+- [ ] 3.4 Give the owner the user-facing text of 3.3 as files for approval before pushing; verify the approved keys are in `app-translation`
+- [ ] 3.5 Run the touched suites and the whole phone target on xs-mac, the iOS 18 list in the VM, the macOS build, `check_comments.py`, `check_architecture.py`, `check_keys.py` and `check_macos_sources.py`
+
+## 4. iOS release
+
+- [ ] 4.1 Ship group 3 in iOS 4.2.0; verify on a released build that course changes show for the student's own and an imported class table with TigerSync on and off
+
+## 5. Android (its maintainer)
+
+- [ ] 5.1 Send the session and `courses` on the course change feed and the session on the bulletin routes from the next minor release, and leave both out of the F-Droid flavour; verify with the maintainer's own checks and tell the iOS side the store date
+
+## 6. Enforce (two weeks after groups 4 and 5 are in the stores, on the owner's word)
+
+- [ ] 6.1 Raise the minimum app versions to the versions of groups 4 and 5, then turn `feeds_require_session` on; verify a request without a session gets 401 on all four routes, `GET /calendar/semesters` still answers, and a signed-out device gets no bulletin push
+
+## Workflow follow-up
+
+- Archive the change after group 6: `openspec archive signed-in-feeds`.
