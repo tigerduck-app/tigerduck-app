@@ -79,7 +79,7 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
   run, say why in the pull request.
 - CI runs nothing on iOS 18. `ios18-tests.txt` beside this file lists the suites and tests
   whose code behaves differently there: the navigation bar search, the calendar's VoiceOver
-  page scroll, Settings search, the context menu and the location card. A change to one of
+  page scroll, Settings search, the context menu, the location card and More's bar title. A change to one of
   them or to that code runs the list on an iOS 18.6 simulator before pushing, and a suite joins
   the list once it has passed there. Xcode 27 downloads no runtime older than iOS 26, so that
   simulator takes Xcode 26 (`xcodebuild -downloadPlatform iOS -buildVersion 18.6`).
