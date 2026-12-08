@@ -33,3 +33,21 @@ _Avoid_: Remark, memo
 **Demo account** (示範帳號):
 The made-up student App Review signs in with; it works offline and shows the same data on iOS and Android.
 _Avoid_: Test account, guest account, 測試帳號
+
+## Pen pals
+
+**Pen pal** (筆友):
+Another student the signed-in student has paired with. Pairing is always mutual, and each of the two then chooses what the other may see.
+_Avoid_: Friend, 好友, contact
+
+**Shared class table** (共享課表):
+A pen pal's class table as the student sees it; it follows what the pen pal lets the student see.
+_Avoid_: Added class table, 加入的課表
+
+**Imported class table** (匯入課表):
+A copy of someone's class table taken from a share code. It does not change by itself and is not tied to a pen pal.
+_Avoid_: Shared class table (for a copy), friend's table
+
+**Nickname** (暱稱):
+The name a student gives a pen pal or themselves in the class table list. The apps and the portal show it to nobody else; without one the list shows the school's name and student ID.
+_Avoid_: Display name, alias, 備註名稱
