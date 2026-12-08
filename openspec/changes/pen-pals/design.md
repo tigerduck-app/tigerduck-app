@@ -342,6 +342,22 @@ the view model returns none of them while another person's class table is shown
 fed from the pen pal's assignments, and a tap opens the description, the one new view, because the
 viewer is not in the course on Moodle.
 
+The class table's share action opens the pairing code, whose screen carries the scanner. The
+share code's screen moves to the class table's settings as exporting the class table, and the
+menu's import item goes (the owner's decision, 2026-12-09): sharing then means the class table
+that stays current, and the menu is one item shorter instead of one longer. The scanner reads both
+kinds, so a student handed an old share code imports it from the same place, and the switcher
+keeps its own way into the scanner. The Mac, which pairs nobody, keeps its share code and its
+import where they are.
+
+Under the QR code stands the school's name and the student ID, so a screenshot says whose code it
+is. The QR code carries the app's current icon in a circle at its centre and is made at error
+correction level H for it; `LibraryQRRenderer` makes the library's at M. The two confirmations and
+the nickname step are alerts over the screen they interrupt, which a sheet would cover.
+
+Lost: a pen pal item of its own in the menu beside sharing and importing. Three items for one
+idea, in a menu the owner finds too long already.
+
 After a sign-out the next sign-in starts with TigerSync off on that device, so its pen pals come
 back when the student turns it on there, while the pairings themselves never stopped if another
 device kept syncing.

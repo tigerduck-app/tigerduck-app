@@ -491,6 +491,20 @@ both confirmed SHALL each see the step for a nickname.
 - **WHEN** B opens a pairing link and closes the confirmation without confirming
 - **THEN** nobody is asked, nobody is paired and A reads nothing of B
 
+### Requirement: Sharing a class table opens the pairing code
+
+The class table's share action SHALL open the pairing code's screen. Under the QR code that screen
+SHALL show the student's school name and student ID, never a nickname, and it SHALL hold the
+scanner, which reads a pairing code and a class table share code alike.
+
+#### Scenario: Sharing from the class table
+- **WHEN** 王小明 B11234567, who named their own row 小明, picks the class table's share action
+- **THEN** the pairing code's screen opens, and under its QR code stands 王小明 B11234567
+
+#### Scenario: A share code under the same scanner
+- **WHEN** a student opens the scanner on the code's screen and scans a class table share code
+- **THEN** the class table is imported as before
+
 ### Requirement: Leaving the code's screen takes the code back
 
 On closing the code's screen the app SHALL take the code back; switching to another app to send
@@ -727,9 +741,16 @@ the backend once TigerSync is on on that device.
 
 ### Requirement: Share codes and imported class tables stay as they are
 
-The app SHALL keep sharing and importing class tables by share code as before this change, with
-TigerSync on or off. An imported class table SHALL not change by itself; importing a newer code of
-the same student replaces it, as before.
+The app SHALL keep importing class tables by share code as before this change, with TigerSync on
+or off. It SHALL show a student's own share code from the class table's settings, as exporting the
+class table, and no longer from the class table's menu, which SHALL hold no import item either:
+the scanner is on the pairing code's screen and in the class table switcher. An imported class
+table SHALL not change by itself; importing a newer code of the same student replaces it, as
+before.
+
+#### Scenario: Exporting a share code
+- **WHEN** a student opens the class table's settings and picks exporting the class table
+- **THEN** the share code's screen opens as it did from the menu before this change
 
 #### Scenario: A share code with TigerSync off
 - **WHEN** a student with TigerSync off scans a class table share code
