@@ -120,9 +120,11 @@ endings, and the screen offers a new code. Once a code has paired, taking it bac
 and asking for another code change nothing of the pairing.
 
 The 10 minutes bound asking and accepting. The code's row, with its state, the owner's name, the
-requester and the pairing's ID, is kept an hour and then purged, so a requester whose read comes
-just after the 10 minutes still learns of `paired`, and a retry of a call is answered from the
-row: the same answer while the request stands, the request's ending once it has ended.
+requester and the pairing's ID, answers its two students for an hour, so a requester whose read
+comes just after the 10 minutes still learns of `paired`, and a retry of a call is answered from the
+row: the same answer while the request stands, the request's ending once it has ended. After the
+hour it answers nobody, and the nightly purge deletes it a day after the code expired; a code
+nobody asked with is deleted as soon as its owner asks for another.
 
 An accept checks, in this order: the code exists and has not expired (404), its request is still
 there (409 `request_gone`), the two are not pen pals already (409 `already_pen_pals`), the owner's
@@ -196,13 +198,16 @@ a change nobody waits on.
 The route returns `{terms: [{semester, courses: [{course_no, color}]}]}`, from the owner's courses
 that are enrolled or added by hand, have a course number and have no tombstone: hiding deletes the
 row and writes a tombstone, but a device that was offline can upload the row again beside it
-(`server/sync/upload.py`), so the tombstone is checked. The clubs route returns `{clubs: [{id, color}]}` from the owner's
-`club_subscriptions` document. The app feeds the terms to the lookup an imported class table uses.
+(`server/sync/upload.py`), so the tombstone is checked, by the course's key and by its term and
+number, since a first upload stores a row under any key. A removed hand-add stored again as one is
+left out the same way; the school's row beside a removal shows, as on the owner's own devices. The clubs route returns `{clubs: [{id, color}]}` from the owner's
+`club_subscriptions` document, the clubs it marks subscribed. The app feeds the terms to the lookup an imported class table uses.
 
 A course number added by hand is free text of up to 64 characters on the backend, a term 16, a
 colour 16, and the clubs come from an app-written document, so the routes pass only terms the
-academic calendar lists, course numbers of upper-case letters and digits, colours of the form
-`#RRGGBB` and whole-number club IDs. Nothing else of what
+academic calendar lists, course numbers of at most 12 upper-case letters and digits, colours of the form
+`#RRGGBB` and whole-number club IDs. A club or a colour of that document counts only with the time
+it was set beside it, as the apps read it. Nothing else of what
 an owner's app stored can reach a pen pal's screen or the school's course lookup.
 
 Lost: sending names, times and rooms from `user_courses`. They are what the owner's app uploaded,
@@ -225,6 +230,8 @@ upload of an account stores the app's title and description. Only rows the backe
 written are served, with the text of that read, so nothing an app sent reaches a pen pal as text.
 A row does not say today who wrote its text, so a column records the backend's last read of it;
 the migration leaves existing rows unmarked, and they are served after the backend's next read.
+The stored `due_at` and `cutoff_at` hold the student's extension, so that read also stores the
+two times Moodle listed in columns of their own, and those are the ones served.
 The response's `id` is Moodle's assignment ID, not the row's.
 
 The route answers an empty list unless one of the owner's devices syncs assignments, read from the
@@ -271,20 +278,24 @@ stop serving; a new device of the pen pal then shows the pen pal without a class
 
 Ending removes the pairing row and, in the same transaction, the pairing's entry and its place
 in `order` from both students' `pen_pals` documents, with a new revision and a change log line
-for each. One function does it for every way a pairing ends: a student's `DELETE`, an operator's
-ending and the deletion of an account, where the surviving student's document is cleaned. The
-portal deletes an account with SQL of its own (`portal/app/routes/deregister.py`) and the backend
-replays deletions after a restore (`server/auth/deletions.py`); both go through that function or
-repeat exactly what it does, with a test for each.
+for each. A delete trigger on the row does it, so every way a pairing ends is the same one: a
+student's `DELETE`, an operator's ending and the deletion of an account, where the foreign key
+removes the row and the surviving student's document is cleaned. The portal deletes an account
+with SQL of its own (`portal/app/routes/deregister.py`) and the backend replays deletions after
+a restore (`server/auth/deletions.py`); neither needs code of its own for pen pals.
 Every write of the document, the `PUT` and the first upload of an account
 (`server/sync/upload.py`) alike, drops entries whose pairing is not the writer's, so a device that
 was offline cannot put them back. The apps never remove an entry themselves, since a device with an older list would
 then delete what another device just wrote for a new pen pal. This is the second settings document
 the backend reads into, after `notification`. An
 operator's ending does the same and writes the audit log (`server/admin_audit.py`). Every ending
-also leaves one line, the two students' backend IDs and the time, in the log a restore from a
-backup replays, as account deletions do; without it a restore would bring back a pairing its
-students ended. Those two are the records that stay. A restore also turns every switch of every
+also leaves one line, the pairing's ID and the time, in the log a restore from a backup replays,
+as account deletions do; without it a restore would bring back a pairing its students ended. The
+line names no student: a replay by the two students and the time would end a pairing they made
+again later, and the line would keep for good who a deleted account was paired with. The trigger
+queues the ending in the database and the portal, which alone can write the log, copies the queue
+into it every five minutes; the host's backup stores the log off the machine. That line and the
+audit row are the records that stay. A restore also turns every switch of every
 pairing off, since a switch turned off after the backup would otherwise be on again, and logging
 every switch change to replay it is more record than the feature should keep.
 
