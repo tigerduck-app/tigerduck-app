@@ -49,6 +49,6 @@ only text from the school, from the backend's record of it, or of their own typi
   offline keeps it after the pairing ended until it is next online.
 - Pairing shows each student the other's name as the school has it.
 - An operator can list a student's pen pals and end a pairing.
-- An ended pairing leaves one line on the backend, the two students' backend IDs and the time, so
-  that a restore from a backup ends it again; nothing else of it is kept.
+- An ended pairing leaves one line on the backend, the pairing's ID and the time and neither
+  student's ID, so that a restore from a backup ends it again; nothing else of it is kept.
 - "TigerSync on" means its course sync too: a student who syncs no courses shares none.
