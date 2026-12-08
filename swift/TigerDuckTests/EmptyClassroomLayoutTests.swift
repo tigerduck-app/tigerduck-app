@@ -25,30 +25,44 @@ struct EmptyClassroomLayoutTests {
         #expect(Self.fixedWidth(row, at: size) <= Self.rowWidth - Self.barWidth)
     }
 
-    private static func idleModel() -> EmptyClassroomViewModel {
+    private static func model(siteFailed: Bool, in session: AccountSession) async -> EmptyClassroomViewModel {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SettingsAPIStub.self]
-        let service = ClassroomUsageService(
-            session: URLSession(configuration: config),
-            queryURL: URL(string: "https://cour01.stub.invalid/\(UUID().uuidString)/classroom_usecondition.aspx")!,
-            signIn: { _, _ in true }
-        )
+        let url = URL(string: "https://cour01.stub.invalid/\(UUID().uuidString)/classroom_usecondition.aspx")!
+        let service = ClassroomUsageService(session: URLSession(configuration: config), queryURL: url, signIn: { _, _ in true })
+        if siteFailed {
+            for _ in 0..<4 {
+                SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(ClassroomPageFixtures.errorPage.utf8)), for: url)
+            }
+            _ = try? await service.usage(
+                on: Date(), isToday: true, force: true,
+                credentials: .init(
+                    studentId: "B00000000", password: "not-a-password", signIn: session.signIns.currentSignIn
+                )
+            )
+        }
+        let loader = EmptyClassroomLoader(service: service)
+        loader.noteSiteStatus()
         return EmptyClassroomViewModel(
             calendar: EmptyClassroomCalendar(
                 holidays: { _ in [] }, isInSession: { _ in true }, isClassDay: { _ in true }, courses: { [] }, rawRoom: { $0 }
             ),
-            loader: EmptyClassroomLoader(service: service)
+            loader: loader
         )
     }
 
     private static func titleBarFrames(
-        showsStatus: Bool, size: DynamicTypeSize = .large
+        showsStatus: Bool, siteFailed: Bool = true, size: DynamicTypeSize = .large
     ) async throws -> (title: CGRect, dot: CGRect?) {
-        try await withAccessibilityAutomation {
+        let session = AccountSession()
+        let model = await model(siteFailed: siteFailed, in: session)
+        #expect(model.siteStatus == (siteFailed ? .failed : .unknown))
+        defer { withExtendedLifetime(session) {} }
+        return try await withAccessibilityAutomation {
             let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
             let window = UIWindow(windowScene: scene)
             window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
-            let bar = EmptyClassroomTitleBar(viewModel: idleModel(), showsStatus: showsStatus)
+            let bar = EmptyClassroomTitleBar(viewModel: model, showsStatus: showsStatus)
             let host = UIHostingController(rootView: VStack(spacing: 0) { bar; Spacer() }
                 .environment(\.dynamicTypeSize, size))
             window.rootViewController = host
@@ -58,7 +72,7 @@ struct EmptyClassroomLayoutTests {
             let title = String(localized: "feature_empty_classroom")
             try await waitUntil { accessibilityElement(labeled: title, in: host.view) != nil }
             let titleFrame = try #require(accessibilityElement(labeled: title, in: host.view)).accessibilityFrame
-            let dot = accessibilityElement(labeled: SyncStatusDot.statusText(.unknown), in: host.view)
+            let dot = accessibilityElement(labeled: SyncStatusDot.statusText(model.siteStatus), in: host.view)
             return (titleFrame, dot?.accessibilityFrame)
         }
     }
@@ -80,6 +94,11 @@ struct EmptyClassroomLayoutTests {
     @Test("signed out the header has no dot")
     func titleBarSignedOut() async throws {
         #expect(try await Self.titleBarFrames(showsStatus: false).dot == nil)
+    }
+
+    @Test("the header has no dot until the site fails")
+    func titleBarWithoutAFailure() async throws {
+        #expect(try await Self.titleBarFrames(showsStatus: true, siteFailed: false).dot == nil)
     }
 
     @Test("at the largest text sizes the title stays clear of the dot and on screen", arguments: [

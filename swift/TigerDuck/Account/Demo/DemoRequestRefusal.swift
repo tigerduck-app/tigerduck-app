@@ -5,8 +5,11 @@ import Foundation
 nonisolated class DemoRequestRefusal: URLProtocol {
     class var signIns: SignInSeries { AccountSession.schoolSignIns }
 
+    /// Every request fails here as offline now, so asking again cannot help.
+    class var isRefusing: Bool { signIns.currentSignIn.isDemo }
+
     override class func canInit(with request: URLRequest) -> Bool {
-        ["http", "https"].contains(request.url?.scheme?.lowercased()) && signIns.currentSignIn.isDemo
+        ["http", "https"].contains(request.url?.scheme?.lowercased()) && isRefusing
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }

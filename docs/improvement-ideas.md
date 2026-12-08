@@ -253,7 +253,7 @@ PR #237 刻意沒做三件事：revision 變動時的 delta sync、revision poll
 - **現況**：
   - 作業列的完成、忽略與復原只能用自訂的拖曳手勢（`swift/TigerDuck/Features/Home/Components/UpcomingAssignmentsView.swift:295-404`），沒有 `accessibilityActions`，VoiceOver、Voice Control 和鍵盤使用者都無法操作。
   - 課表格子的 VoiceOver 標籤把「週一」代進 `"週%1$@ 第%2$@節：%3$@"`，中文會唸成「週週一 第3節」（`swift/TigerDuck/Features/ClassTable/Components/TimetableGridView.swift:13-30`）；formatter 也只在第一次建立時抓 locale，切換 App 語言後不會變。
-  - 同步狀態點只用紅綠色區分（`swift/TigerDuck/UI/SharedUI/SyncStatusDot.swift`）；主題色與課程顏色的色票沒有標籤；作業 badge 對 VoiceOver 隱藏；月曆日期數字固定 32 pt，大字級時會被截斷；幾處動畫沒有遵守「減少動態效果」。
+  - 同步狀態點的失敗只用紅色區分（`swift/TigerDuck/UI/SharedUI/SyncStatusDot.swift`）；主題色與課程顏色的色票沒有標籤；作業 badge 對 VoiceOver 隱藏；月曆日期數字固定 32 pt，大字級時會被截斷；幾處動畫沒有遵守「減少動態效果」。
 - **建議**：作業列加 `.accessibilityActions`；課表標籤改用現有的星期字串；其餘逐項補上標籤、圖示與 Reduce Motion 判斷。
 - **評估**：效益中；成本各 S；風險低；配合：不需要；信心：前兩項高，其餘中。
 

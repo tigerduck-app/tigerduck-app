@@ -15,8 +15,8 @@ struct SyncStatusDotDetailsTests {
             let window = UIWindow(windowScene: scene)
             window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
             let dot = SyncStatusDot(
-                status: .ok, label: name, icon: "books.vertical.fill",
-                text: SyncStatusDot.statusText(.ok), lastSynced: lastSynced
+                status: .failed, label: name, icon: "books.vertical.fill",
+                text: SyncStatusDot.statusText(.failed), lastSynced: lastSynced
             )
             let host = UIHostingController(rootView: VStack { HStack { Spacer(); dot }; Spacer() })
             window.rootViewController = host
@@ -26,7 +26,7 @@ struct SyncStatusDotDetailsTests {
                 window.isHidden = true
             }
 
-            let status = SyncStatusDot.statusText(.ok)
+            let status = SyncStatusDot.statusText(.failed)
             try await waitUntil { accessibilityElement(labeled: status, in: host.view) != nil }
             _ = try #require(accessibilityElement(labeled: status, in: host.view)).accessibilityActivate()
             try await waitUntil { host.presentedViewController != nil }
@@ -52,6 +52,24 @@ struct SyncStatusDotDetailsTests {
 
             let label = "\(String(localized: "sync_status_syncing")), 20/61"
             try await waitUntil(timeout: .seconds(10)) { accessibilityElement(labeled: label, in: host.view) != nil }
+        }
+    }
+
+    @Test("a page whose source answered, or was not asked yet, shows no dot", arguments: [ServerStatus.ok, .unknown])
+    func anAnsweredPageShowsNothing(status: ServerStatus) async throws {
+        try await withAccessibilityAutomation {
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
+            let text = SyncStatusDot.statusText(status)
+            let dot = SyncStatusDot(status: status, label: Self.name, icon: "envelope.fill", text: text, lastSynced: .hidden)
+            let host = UIHostingController(rootView: HStack { Text(verbatim: "beside"); dot })
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+
+            try await waitUntil { accessibilityElement(labeled: "beside", in: host.view) != nil }
+            #expect(accessibilityElement(labeled: text, in: host.view) == nil)
         }
     }
 

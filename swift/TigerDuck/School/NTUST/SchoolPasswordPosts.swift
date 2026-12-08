@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 nonisolated enum SchoolPasswordPosts {
     static var storedPasswordRefusals: (count: Int, last: Date?) { StoredPasswordLockoutBackoff.ntust.refusals }
@@ -34,6 +35,15 @@ nonisolated enum SchoolPasswordPosts {
 
     static func forgetStoredPasswordRefusals(for signIn: SignIn) {
         StoredPasswordLockoutBackoff.ntust.setRefusals((0, nil), for: signIn)
+    }
+
+    private static let storedPasswordPostsSent = OSAllocatedUnfairLock(initialState: 0)
+
+    /// How many times this launch posted the stored password to the school.
+    static var storedPasswordPostCount: Int { storedPasswordPostsSent.withLock { $0 } }
+
+    static func noteStoredPasswordPosted() {
+        storedPasswordPostsSent.withLock { $0 += 1 }
     }
 
     private static let storedPasswordPosts = AsyncSerialLock()

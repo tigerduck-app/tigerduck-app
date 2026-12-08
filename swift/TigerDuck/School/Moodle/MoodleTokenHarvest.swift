@@ -199,6 +199,7 @@ nonisolated enum MoodleTokenHarvest {
                 ("ReturnUrl", fields.returnUrl),
                 ("Uri", fields.uri),
             ])
+            SchoolPasswordPosts.noteStoredPasswordPosted()
             let (nextData, nextResp) = try await dataTask(
                 session: session,
                 request: postReq,
