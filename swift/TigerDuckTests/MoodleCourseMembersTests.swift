@@ -950,6 +950,8 @@ struct MoodleCourseMembersTests {
         #expect(Self.member(1, "B11399001 @ 王小明").name == "王小明")
         #expect(Self.member(1, "B11399001 @ 王小明").studentId == "B11399001")
         #expect(Self.member(1, "B11399001 @ 王小明", idNumber: "B11399009").studentId == "B11399009")
+        #expect(Self.member(1, "B11399001 @ 王小明", idNumber: "b11399009").studentId == "B11399009")
+        #expect(Self.member(1, "m11399001 @ 王小明").studentId == "M11399001")
         #expect(Self.member(1, "Tiger Teacher").name == "Tiger Teacher")
         #expect(Self.member(1, "Tiger Teacher").studentId == nil)
         #expect(Self.member(1, " @ 王小明").studentId == nil)
