@@ -41,8 +41,12 @@ Another student the signed-in student has paired with. Pairing is always mutual,
 _Avoid_: Friend, 好友, contact
 
 **Shared class table** (共享課表):
-A pen pal's class table as the student sees it.
-_Avoid_: Imported class table, added class table, 加入的課表
+A pen pal's class table as the student sees it; it follows what the pen pal lets the student see.
+_Avoid_: Added class table, 加入的課表
+
+**Imported class table** (匯入課表):
+A copy of someone's class table taken from a share code. It never changes after the import and is not tied to a pen pal.
+_Avoid_: Shared class table (for a copy), friend's table
 
 **Nickname** (暱稱):
 The name a student gives a pen pal or themselves in the class table list. Only that student sees it; without one the list shows the school's name and student ID.
