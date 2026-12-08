@@ -451,14 +451,15 @@ be discarded.
 
 A shared class table the backend no longer serves SHALL stay on the device as last read, shown
 with the date it was read when its owner turned the live class table off and as paused when its
-owner's TigerSync is off. While the student's own TigerSync is off, the app SHALL list pen pals as
-paused and SHALL show no shared class table. While the student has pen pals the app SHALL ask
-before turning TigerSync or its course sync off on the last device that has them on, and SHALL
-turn it off only once the backend has confirmed it.
+owner's pairings are paused.
 
 #### Scenario: Frozen
 - **WHEN** a pen pal turned their live class table off last week
 - **THEN** their class table shows as it was then, with that date
+
+#### Scenario: Paused
+- **WHEN** a pen pal turned TigerSync off
+- **THEN** their class table shows as last read, marked as paused
 
 ### Requirement: The apps drop what a pen pal stopped allowing
 
@@ -468,6 +469,13 @@ what it kept of them at once, whether or not the class table is frozen or paused
 #### Scenario: Clubs turned off after freezing
 - **WHEN** a pen pal turns the live class table off and clubs off, and the student's app refreshes
 - **THEN** the class table stays as last read and the pen pal's clubs are no longer drawn
+
+### Requirement: Turning one's own course sync off pauses pen pals, with the backend's word
+
+While the student's own course sync is off, the app SHALL list pen pals as paused and SHALL show
+no shared class table. While the student has pen pals the app SHALL ask before turning TigerSync
+or its course sync off on the last device that has them on, and SHALL turn it off only once the
+backend has confirmed it.
 
 #### Scenario: Turning TigerSync off
 - **WHEN** a student with pen pals turns TigerSync off
