@@ -7,8 +7,9 @@ See proposal.md for why. What shapes the approach:
 - An imported class table (decision record 0023) is a share code's content kept in
   `imported_class_tables.json`: a student ID, a nickname, a placement (`rotation`, `longPressMenu`,
   `other`) and per term the course numbers, whose names, times and rooms the app looks up at the
-  school (`School/Courses/CourseDetails.swift`). It never reaches the backend, is left out of
-  backups and is deleted on sign-out. `ShownPersonModel` and the widgets' snapshot writer draw it.
+  school (`School/Courses/CourseDetails.swift`). It never reaches the backend, apart from its
+  current term's course numbers in the list `signed-in-feeds` asks course changes with, is left
+  out of backups and is deleted on sign-out. `ShownPersonModel` and the widgets' snapshot writer draw it.
 - The backend holds, while a student's TigerSync is on, their courses per term (`user_courses`,
   with `course_no`, `enrollment_status` and `source`), their hidden courses as tombstones, their
   colours and custom names (`user_course_overrides`) and, with assignment sync on, their
@@ -76,7 +77,9 @@ short code would rest on that limit alone.
 
 `pen_pal_pairings`: an ID of its own (a UUID, the `{id}` of the routes), the two students in a
 fixed order with a unique constraint, the pairing time and three booleans for each student.
-`pen_pal_codes`: the code's hash, its student, when it expires and when it was used.
+`pen_pal_codes`: an ID of its own, the code's hash, its owner, when it expires, its state
+(`waiting`, `asked`, `paired`, `spent`), the requester, when the requester last read the outcome,
+and the pairing it made.
 
 Lost: one row per direction. Ending and counting would then touch two rows that must agree.
 
@@ -90,12 +93,12 @@ All on `/v4`, behind `require_user`.
 | Route | Does |
 |---|---|
 | `POST /pen-pals/codes` | issues a code: `{id, code, link, expires_at}` |
-| `GET /pen-pals/codes/{id}` | for its asker: `waiting`, `asked` with who asks, or `paired` with the pairing |
-| `POST /pen-pals/codes/{id}/accept` | its asker accepts; creates the pairing and returns the pen pal |
-| `DELETE /pen-pals/codes/{id}` | its asker takes it back or refuses |
-| `POST /pen-pals/codes/look` with `{code}` | for a holder: who asked for it and when it expires; for the student who asked to pair: `asked`, `paired` with the pen pal, or `refused` |
+| `GET /pen-pals/codes/{id}` | for its owner: `waiting`, `asked` with who asks, `paired` with the pairing, or `gone` |
+| `POST /pen-pals/codes/{id}/accept` | its owner accepts; creates the pairing and returns the pen pal |
+| `DELETE /pen-pals/codes/{id}` | its owner takes it back or refuses |
+| `POST /pen-pals/codes/look` with `{code}` | for a holder: who asked for it and when it expires; for the requester: `asked`, `paired` with the pen pal, or `refused` |
 | `POST /pen-pals/codes/ask` with `{code}` | the holder asks to pair; answered `asked` |
-| `POST /pen-pals/codes/withdraw` with `{code}` | the student who asked takes the request back |
+| `POST /pen-pals/codes/withdraw` with `{code}` | the requester takes the request back |
 | `GET /pen-pals` | the list, with an ETag |
 | `PATCH /pen-pals/{id}` with `{allow: {...}}` | changes the caller's own switches |
 | `DELETE /pen-pals/{id}` | ends the pairing |
@@ -104,18 +107,25 @@ All on `/v4`, behind `require_user`.
 | `GET /pen-pals/{id}/assignments` | the assignments |
 
 The code is a secret for 10 minutes, and the backend logs each request's address, so the code
-travels only in a body; its asker uses the code's `id`, which opens nothing for anyone else. The
+travels only in a body; its owner uses the code's `id`, which opens nothing for anyone else. The
 link on the share host does carry the code in its address, as it must to be a link; whoever reads
-it there can learn the asker's name and student ID with a session of their own, and can ask, which
-the asker sees by name and refuses.
+it there can learn the owner's name and student ID with a session of their own, and can ask, which
+the owner sees by name and refuses.
 
 The code's row is kept until its 10 minutes are over, with its state and who asked. The student
 who asked reads `refused` for every ending that is not a pairing: a refusal, the code taken back
 or replaced by a second one, or an accept that found the two already paired, one of them at 50 or
-one's course sync off. Everyone else gets 404, as for a code that never existed.
+one's course sync off. Everyone else gets 404, as for a code that never existed. The owner reads `gone` for the same
+endings, and the screen offers a new code. Taking back a code that has paired changes nothing.
 
-A request stands only while both are there. It is shown to the code's student from the first
-read of its outcome by the student who asked, so a request that reaches the backend after its own
+An accept checks, in this order: the code exists and has not expired (404), its request is still
+there (409 `request_gone`), the two are not pen pals already (409 `already_pen_pals`), the owner's
+course sync (409 `sync_off`), the requester's (409 `pen_pal_unavailable`), and room for one more on
+both sides (409 `pen_pal_limit`). An ask checks the same from the requester's side. `paused_by` in
+the list is `me`, `them` or `both` when `paused` is true.
+
+A request stands only while both are there. It is shown to the code's owner from the first
+read of its outcome by the requester, so a request that reaches the backend after its own
 withdrawal, and is therefore never read, is never shown. Each such read renews it; unread for 10
 seconds it lapses, and that student's leaving the waiting screen withdraws it. Accepting a request that is gone answers 409 `request_gone`. Without this, the
 student showing the code could accept minutes after the other walked away, and pair them unseen.
@@ -129,7 +139,7 @@ A pen pal in the list:
 {"id": "…", "student_id": "B11234567", "name": "王小明", "paired_at": "…Z",
  "allows_me": {"live_class_table": true, "clubs": false, "assignments": true},
  "i_allow": {"live_class_table": true, "clubs": false, "assignments": false},
- "paused": false,
+ "paused": false, "paused_by": null,
  "versions": {"class_table": "9f2c…", "clubs": "0", "assignments": "41ab…"}}
 ```
 
@@ -137,8 +147,8 @@ A pen pal in the list:
 toggled, so a device showing an older state of another switch cannot put it back.
 
 Lost: one route returning everything of a pen pal. Assignments change often and carry text; the
-class table changes a few times a term; and each of the three switches must be able to refuse on
-its own, the class table while frozen included.
+class table changes a few times a term; and clubs must be readable while the class table is
+frozen.
 
 Asking, accepting and ending are safe to send twice: the second answer is the first one's. A code
 row is locked while it is asked with or accepted, so two students asking at once cannot both be

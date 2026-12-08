@@ -30,8 +30,8 @@ body, never in its address.
 
 ### Requirement: A code can be read without using it
 
-A signed-in student holding a live code SHALL be able to read who asked for it, by school name and
-student ID, and when it expires, without asking to pair. The student who asked for the code SHALL
+A signed-in student holding a live code SHALL be able to read who its owner is, by school name and
+student ID, and when it expires, without asking to pair. The code's owner SHALL
 be able to read whether someone has asked to pair with it, who, and what became of it.
 
 #### Scenario: Before asking
@@ -40,10 +40,11 @@ be able to read whether someone has asked to pair with it, who, and what became 
 
 ### Requirement: Two students are paired only when both have agreed
 
-A student holding a live code SHALL be able to ask to pair with the student who showed it. That
-student SHALL then be told who asks, by name and student ID, and the two SHALL become each other's
-pen pals only when that student accepts. Refusing, taking the code back or letting it expire SHALL
-pair nobody. Once someone has asked, the code SHALL take no second request.
+A student holding a live code, the requester, SHALL be able to ask to pair with the student the
+code was issued to, its owner. The owner SHALL then be told who asks, by name and student ID, and
+the two SHALL become each other's pen pals only when the owner accepts. Refusing, taking the code
+back or letting it expire SHALL pair nobody. Once someone has asked, the code SHALL take no second
+request.
 
 #### Scenario: Both agree
 - **WHEN** B asks to pair with the code A is showing and A accepts
@@ -55,16 +56,16 @@ pair nobody. Once someone has asked, the code SHALL take no second request.
 
 #### Scenario: Nobody answers
 - **WHEN** B asks to pair and A does nothing until the code expires
-- **THEN** nobody is paired and A has read nothing of B
+- **THEN** nobody is paired, and A has learned B's name and student ID and nothing else of B
 
-### Requirement: A request to pair stands only while the student who asked is there
+### Requirement: A request to pair stands only while the requester is there
 
-A student who asked to pair SHALL be able to withdraw. A request SHALL be shown to the code's
-student only from the first time the student who asked reads its outcome, SHALL lapse when that
+A requester SHALL be able to withdraw. A request SHALL be shown to the code's
+student only from the first time the requester reads its outcome, SHALL lapse when that
 student has not read it for 10 seconds, and accepting a request that was withdrawn, lapsed or
 never read SHALL pair nobody and answer 409 `request_gone`.
 
-#### Scenario: The one who asked walked away
+#### Scenario: The requester walked away
 - **WHEN** B confirms, then closes the app, and A accepts a minute later
 - **THEN** A gets 409 `request_gone` and nobody is paired
 
@@ -77,23 +78,43 @@ never read SHALL pair nobody and answer 409 `request_gone`.
 - **WHEN** B confirms and then backs out of the waiting screen
 - **THEN** A's screen stops showing B's request, and the code no longer works
 
-### Requirement: Every other outcome of a request is told as refused
+### Requirement: A code that took a request is spent, and both are told how it ended
 
-When a request cannot end in a pairing, because the code's student refused, took the code back or
-asked for another, or because accepting found the two already paired, one of them at 50 or one's
-course sync off, the student who asked SHALL read `refused`.
+A code SHALL be spent once its request ends without a pairing: refused, withdrawn, lapsed, the
+code taken back or replaced by a second one, or an accept that found the two already paired, one
+of them at 50 or one's course sync off. Until its 10 minutes are over the requester SHALL read
+`refused` and the owner SHALL read `gone`; accepting it SHALL answer 409 `request_gone`, and asking
+with it again SHALL answer `refused`.
 
-#### Scenario: Paired another way meanwhile
-- **WHEN** B asked with A's code, and before A accepts the two pair through a code B showed
-- **THEN** A's accept gets 409 `already_pen_pals`, B reads `refused` for the first request, and
-  there is one pairing
+#### Scenario: The owner's screen after a withdrawal
+- **WHEN** B withdraws while A's screen shows B's request
+- **THEN** A's next read is `gone`, and A's screen offers a new code
+
+#### Scenario: Back after a lapse
+- **WHEN** B's app was in the background for a minute after asking, and B returns
+- **THEN** B reads `refused`
+
+#### Scenario: Taken back after it paired
+- **WHEN** A accepts and closes the code's screen, which takes the code back, before B has read
+  the outcome
+- **THEN** the pairing stands and B reads `paired`
+
+#### Scenario: Course sync turned off while waiting
+- **WHEN** B turns course sync off after asking, and A accepts
+- **THEN** A gets 409 `pen_pal_unavailable`, B reads `refused` and nobody is paired
+
+#### Scenario: Each asks with the other's code
+- **WHEN** A and B each show a code on one device and ask with the other's on a second, and both
+  owners accept
+- **THEN** the first accept pairs them, the second gets 409 `already_pen_pals`, and there is one
+  pairing
 
 #### Scenario: Full at the last moment
 - **WHEN** A reaches 50 pen pals on another device after B asked
 - **THEN** A's accept gets 409 `pen_pal_limit` and B reads `refused`
 
 #### Scenario: A spent, expired or unknown code
-- **WHEN** a student other than the one who asked reads or asks with a code that already took a
+- **WHEN** a student other than the requester reads or asks with a code that already took a
   request, is older than 10 minutes or never existed
 - **THEN** the response is 404 `code_not_found` in all three cases
 
@@ -160,8 +181,8 @@ change SHALL name the switches it changes and SHALL leave the others as the back
 - **THEN** `clubs` is on and `assignments` stays off
 
 #### Scenario: Not one's own
-- **WHEN** A sends a change to what B lets A see
-- **THEN** it is refused and B's switches are unchanged
+- **WHEN** A's change names anything but A's own three switches
+- **THEN** it is refused with 422 and B's switches are unchanged
 
 ### Requirement: Only a pen pal reads a student's shared data
 
@@ -268,9 +289,9 @@ whatever `assignments` says.
 ### Requirement: A pen pal's assignments carry what the teacher set and whether it is done
 
 While a student's `assignments` is on for a pen pal, the backend SHALL serve that student's
-assignments of courses on their shared class table: the course number, title, due and cut-off
-times, the description as plain text, and whether it is done, by submission or by the student's own
-mark. It SHALL send no attachment, grade, grading status, note of the student's or Moodle link.
+assignments of courses on their shared class table: Moodle's ID for it, the term, the course
+number, title, due and cut-off times, the description as plain text, and whether it is done, by
+submission or by the student's own mark. It SHALL send no attachment, grade, grading status, note of the student's or Moodle link.
 
 #### Scenario: What is sent
 - **WHEN** A has an assignment with a description holding an image and a file link, a grade and a
@@ -449,7 +470,7 @@ removes an ended pairing's.
 
 The iOS and iPadOS app SHALL show a pairing code as a QR code and as a link to send, and while a
 code is on screen SHALL ask the backend every 2 seconds what became of it. A user who scans such a
-code or opens such a link SHALL first see who asked for it, by name and student ID, and a
+code or opens such a link SHALL first see who its owner is, by name and student ID, and a
 confirmation; the student showing the code SHALL then see who asks, and a confirmation. Only after
 both confirmed SHALL each see the step for a nickname.
 
@@ -635,14 +656,20 @@ backend has confirmed it.
 ### Requirement: Pairing replaces an imported class table of the same student
 
 When the list holds a pen pal whose class table the device holds as an imported one, the app
-SHALL replace the imported entry with the pen pal, keeping its nickname, place and section. The
-imported copy is then gone for good, also after the pairing ends. Importing a share code of a
+SHALL replace the imported entry with the pen pal, keeping its place and section and, unless the
+`pen_pals` document already has a nickname for that pen pal, its nickname. The imported copy is
+then gone for good, also after the pairing ends. Importing a share code of a
 student who is a pen pal SHALL add nothing and leave the pen pal as it is.
 
 #### Scenario: Paired and ended before the other looked
 - **WHEN** A accepts and ends the pairing before B's app reads the outcome, so B reads `paired`
   for a pairing the list does not hold
 - **THEN** B's app shows no nickname step and keeps the imported class table it had of A
+
+#### Scenario: Paired on the phone, imported on the tablet
+- **WHEN** a student pairs on the phone with someone whose class table the tablet holds as an
+  imported one named 阿明, and the phone gave the pen pal no nickname
+- **THEN** after the tablet's next refresh its row is the pen pal, still 阿明 and in its place
 
 #### Scenario: An old share code of a pen pal
 - **WHEN** a student scans a share code of someone who is already their pen pal
@@ -660,6 +687,11 @@ refresh and SHALL stop showing it everywhere: a class table screen showing it re
 student's own, and widgets and the Watch are written again without it. On sign-out it SHALL delete
 every pen pal's data from the device, and after the next sign-in SHALL restore the pen pals from
 the backend once TigerSync is on on that device.
+
+#### Scenario: Signing out and in again
+- **WHEN** a student with pen pals signs out, signs in again and turns TigerSync on
+- **THEN** nothing of a pen pal was on the device in between, and the pen pals come back with their
+  nicknames, order and sections
 
 #### Scenario: Ended while it is on screen
 - **WHEN** the refresh that finds the pairing ended runs while that shared class table is shown
