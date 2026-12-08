@@ -17,6 +17,12 @@ See proposal.md for why. What shapes the approach:
   its day); skipped days are on the course record (`SDCourse.skippedDates`); the display settings
   and the layouts are plain defaults keys, the layouts as encoded data.
 
+- The display settings and the layouts are device-wide keys today (`device` in
+  `docs/account-state.md`), and the Mac keeps its own tabs (`macConfiguredTabs`).
+- `Backend/AGENTS.md` keeps device times away from edits the backend stamps. These documents the
+  backend only stores, and their times are the device's, as decision record 0030 set for club
+  subscriptions.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -65,6 +71,14 @@ An ignore whose day has passed in Taipei and a skip of a term that ended are rem
 device writes next. Every device applies the same rule to the same data, so two cannot disagree.
 Because the sync step keeps keys left out, the `ignored` map and the skips are written whole, not
 spliced.
+
+### D4a. Synced settings become the account's
+
+A value that follows a student cannot stay device-wide, or the next student to sign in on the
+phone would get it and send it on as their own. The five display settings and the two layouts move
+to per-account keys, written with the `SignIn`; an entry in `Migrations/` gives the device's
+current values to the student signed in at the update, and `docs/account-state.md` gets the rows.
+The Mac's tabs stay as they are.
 
 ### D5. The first sync
 

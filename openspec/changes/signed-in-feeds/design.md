@@ -67,9 +67,15 @@ non-idempotent method.
 
 ### D3. One setting turns enforcement on
 
-`feeds_require_session`, off by default, read per request. Off: a request without `Authorization`
-is served as before this change. On: it gets 401, and the anonymous bulletin fan-out sends nothing.
-A request that carries `Authorization` goes through `require_user` in both states.
+`feeds_require_session`, off by default, a row of `system_settings` read through a short cache as
+the minimum app versions are, so turning it on or off needs no restart. Off: a request without
+`Authorization`, and a request without `courses`, are served as before this change. On: the first
+gets 401, the second an empty list, and no bulletin push goes to a device without a live session.
+A request that carries `Authorization` goes through `require_user` in both states, by a dependency
+of its own that calls it only when the header is there.
+
+Lost: a setting from the environment. Changing one needs a restart, and the switch must also be
+the rollback.
 
 Lost: a second deploy for enforcement. The day is set by the Android release and by the owner, not
 by a code change, and the rollback is the same switch.
@@ -91,8 +97,10 @@ and a shared cache would then serve a response without checking the session.
 The app builds the list from the course numbers, in the current term, of the student's own class
 table, every imported class table and every shared class table, sorted and without repeats. It
 stores the list's hash beside the ETag and sends the ETag only when the hash matches, so a longer
-list always gets a full answer. The stored feed and its keys move to per-account keys and are
-dropped on sign-out with the rest of the account's data (`Account/SignOutPlan.swift`).
+list always gets a full answer. The stored feed and its keys move to per-account keys, written
+with the `SignIn` they were read for (decision record 0029), and are dropped on sign-out with the
+rest of the account's data (`Account/SignOutPlan.swift`). The old device-wide keys are deleted by
+an entry in `Migrations/`, and `docs/account-state.md` gets the new rows.
 
 The refresh today joins a request already out and stores its answer whatever happened meanwhile
 (`CourseChanges.refresh`). An answer is now stored only under the account and list it was asked
@@ -116,7 +124,7 @@ bulletins would still leave the backend without a session.
 Two paths send bulletin pushes: the anonymous fan-out, and the signed-in one, which today sends to
 a device with a working push token whether or not it still has a live session
 (`server/push/session_reauth.py` knows such devices). Under enforcement both check for a live
-session when sending.
+session when sending. An operator's custom push is the operator's own text and is not changed.
 
 ### D6a. A session whatever TigerSync says
 

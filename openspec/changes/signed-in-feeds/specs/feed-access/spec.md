@@ -9,18 +9,18 @@ how the apps ask for them, so that what the school tells its students reaches on
 
 ### Requirement: A session is served the course changes of the courses it lists
 
-`GET /calendar/course-changes` called with a session SHALL return only the changes whose course
-number is in the request's `courses` parameter, a comma-separated list, and none when the
-parameter is absent or empty. The response SHALL keep its shape, its `kinds` rule and its note
-fallback.
+`GET /calendar/course-changes` called with a session and a `courses` parameter, a comma-separated
+list of course numbers, SHALL return only the changes whose course number is in the list. Under
+enforcement a session without the parameter SHALL get none. The response SHALL keep its shape, its
+`kinds` rule and its note fallback.
 
 #### Scenario: Listed courses
 - **WHEN** a signed-in student asks with `courses=CS3001301,EE2002701` and the term holds changes
   for CS3001301, EE2002701 and MA1001302
 - **THEN** the response lists the changes of CS3001301 and EE2002701 and none of MA1001302
 
-#### Scenario: No courses listed
-- **WHEN** a signed-in student asks without `courses`
+#### Scenario: No courses listed, under enforcement
+- **WHEN** a signed-in student asks without `courses` while enforcement is on
 - **THEN** the response is 200 with an empty list of changes
 
 #### Scenario: TigerSync off
@@ -67,15 +67,20 @@ get 410, as on every signed-in route.
   enforcement is off
 - **THEN** the response is 401, not the whole term
 
-### Requirement: Before enforcement a request without a session is served as today
+### Requirement: Before enforcement a released app is served as today
 
-While enforcement is off, `GET /calendar/course-changes` and the three bulletin routes called
-without an `Authorization` header SHALL answer as they did before this change, whatever `courses`
-lists.
+While enforcement is off, the three bulletin routes called without an `Authorization` header, and
+`GET /calendar/course-changes` called without the `courses` parameter, with or without a session,
+SHALL answer as they did before this change.
 
 #### Scenario: A released app
 - **WHEN** iOS 4.1.2 asks for course changes without a session while enforcement is off
 - **THEN** it gets the whole term, publicly cacheable for five minutes
+
+#### Scenario: A released app that sends its session
+- **WHEN** a released app that happens to send a session asks without `courses` while enforcement
+  is off
+- **THEN** it gets the whole term too
 
 ### Requirement: Under enforcement the feeds need a session
 

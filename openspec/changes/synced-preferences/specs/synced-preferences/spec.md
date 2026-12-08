@@ -52,8 +52,9 @@ text size. Each SHALL merge on its own.
 ### Requirement: The home page's sections and the tabs follow the student
 
 While TigerSync is on, the order and visibility of the home page's sections SHALL be the same on a
-student's devices, and so SHALL the tab bar's tabs on the devices that have a tab bar. A section or
-tab one device does not know SHALL be kept for the devices that do.
+student's devices, and so SHALL the tab bar's tabs on the student's phones and tablets. The Mac's
+own choice of tabs SHALL stay on the Mac. A section or tab one device does not know SHALL be kept
+for the devices that do.
 
 #### Scenario: A newer app's section
 - **WHEN** a newer version adds a section and syncs, and an older version on another device
@@ -62,7 +63,7 @@ tab one device does not know SHALL be kept for the devices that do.
 
 #### Scenario: The Mac
 - **WHEN** the student changes the phone's tabs
-- **THEN** the Mac, which has no tab bar, shows no change and keeps the tabs for the phone
+- **THEN** the Mac's tabs do not change, and it keeps the phone's tabs in the document for the phone
 
 ### Requirement: The later change of each value wins
 
@@ -72,6 +73,16 @@ later one SHALL win on both, whichever device syncs first.
 #### Scenario: Either order
 - **WHEN** two devices changed the same setting at different times and sync in either order
 - **THEN** both end with the value set later
+
+### Requirement: These choices belong to the account
+
+The synced display settings and layouts SHALL be the signed-in student's: another student who
+signs in on the device SHALL get their own, and the values the device had before the update SHALL
+go to the student signed in at the update.
+
+#### Scenario: Another student signs in
+- **WHEN** student A, who hides the room, signs out and student B signs in on the same phone
+- **THEN** B sees B's own setting, or the default, not A's
 
 ### Requirement: These choices sync only while TigerSync is on
 

@@ -40,24 +40,27 @@ See proposal.md for why. What shapes the approach:
 
 ## Decisions
 
-### D1. Showing the code is one student's consent, confirming it the other's
+### D1. Both students agree, each seeing who the other is
 
-The student who shows a code has agreed. The student who scans it or opens its link first reads
-who it is from (`GET /pen-pals/codes/{code}`), sees that name and student ID, and pairs by
-confirming; the backend pairs as soon as a live code is redeemed. A code lives 10 minutes, pairs
-once and dies when its student asks for another.
+The student who shows a code has not yet agreed to anyone. The student who scans it or opens its
+link reads who it is from (`GET /pen-pals/codes/{code}`), sees that name and student ID and asks to
+pair by confirming. The student showing the code then sees who asks and accepts or refuses. The
+backend creates the pairing on the accept and not before. A code lives 10 minutes, takes one
+request and dies when its student asks for another or leaves its screen.
 
-Lost: pairing the moment a link is opened. A link is opened to see what it is, and pairing turns
-the opener's live class table on for a student they have not seen named yet.
+Lost: pairing the moment a code is redeemed. A link is opened to see what it is, and a code shown
+on a screen can be photographed; either way a live class table would be turned on for a student
+the other has not seen named.
 
-Lost: a request the other student accepts. It needs an inbox, a pending state and a push, and it
-lets a stranger send requests, which is the social feature the owner does not want.
+Lost: a request the other student answers later, from a list. It needs an inbox, a pending state
+that outlives the screen and a push, and it lets a stranger queue requests; here the request lives
+only while the code's screen is open.
 
-Lost: a code that never expires, as a share code. A screenshot passed on would pair strangers
+Lost: a code that never expires, as a share code. A screenshot passed on would reach its student
 months later.
 
 Lost: the student ID in the code, as in a share code. The link would name its student to whoever
-sees it.
+sees it, without the backend being asked.
 
 ### D2. The link
 
@@ -65,8 +68,8 @@ sees it.
 type of its own. The code is 26 characters of Crockford base32 in upper case (130 random bits), so
 the whole link is in the QR alphanumeric set. The backend stores only a hash of it.
 
-Lost: a shorter code. Redeeming is limited to 10 tries a minute per student, but a short code
-would rest on that limit alone.
+Lost: a shorter code. Reading and asking with codes are limited to 10 a minute per student, but a
+short code would rest on that limit alone.
 
 ### D3. One row per pairing, three switches a side
 
@@ -86,13 +89,18 @@ All on `/v4`, behind `require_user`.
 | Route | Does |
 |---|---|
 | `POST /pen-pals/codes` | issues a code: `{code, link, expires_at}` |
-| `GET /pen-pals/codes/{code}` | who asked for it and when it expires; for its asker also whether it was used and the pairing it made |
-| `POST /pen-pals` with `{code}` | pairs; returns the pen pal |
+| `GET /pen-pals/codes/{code}` | to a holder: who asked for it and when it expires; to its asker: `waiting`, `asked` with who asks, `paired` with the pairing, or `refused` |
+| `POST /pen-pals/codes/{code}/ask` | the holder asks to pair; answered `asked` |
+| `POST /pen-pals/codes/{code}/accept` | the asker of the code accepts; creates the pairing and returns the pen pal |
+| `DELETE /pen-pals/codes/{code}` | the asker of the code takes it back or refuses |
 | `GET /pen-pals` | the list, with an ETag |
 | `PATCH /pen-pals/{id}` with `{allow: {...}}` | changes the caller's own switches |
 | `DELETE /pen-pals/{id}` | ends the pairing |
-| `GET /pen-pals/{id}/class-table` | terms, course numbers, colours, clubs when allowed |
+| `GET /pen-pals/{id}/class-table` | terms, course numbers, colours |
+| `GET /pen-pals/{id}/clubs` | club IDs and colours |
 | `GET /pen-pals/{id}/assignments` | the assignments |
+
+The student who asked to pair reads the same code route to learn of `paired` or `refused`.
 
 A pen pal in the list:
 
@@ -101,29 +109,30 @@ A pen pal in the list:
  "allows_me": {"live_class_table": true, "clubs": false, "assignments": true},
  "i_allow": {"live_class_table": true, "clubs": false, "assignments": false},
  "paused": false,
- "versions": {"class_table": "9f2c…", "assignments": "41ab…"}}
+ "versions": {"class_table": "9f2c…", "clubs": "0", "assignments": "41ab…"}}
 ```
 
 Lost: one route returning everything of a pen pal. Assignments change often and carry text; the
-class table changes a few times a term.
+class table changes a few times a term; and each of the three switches must be able to refuse on
+its own, the class table while frozen included.
 
-Redeeming and ending are safe to send twice: a second redeem of a code by the student who used it
-returns the same pen pal, and a second `DELETE` of an ended pairing answers as the first did. A
-pair that exists already is returned and the code is used, before the limit of 50 is looked at.
-Reading and redeeming codes share one limit of 10 a minute per student; the asker's own reads of
-their code are outside it.
+Asking, accepting and ending are safe to send twice: the second answer is the first one's. A code
+row is locked while it is asked with or accepted, so two students asking at once cannot both be
+the one asked about, and the limit of 50 is checked under the same lock on both students. Reading
+and asking with codes share one limit of 10 a minute per student, through the limiter the sign-in
+routes use; the asker's own reads of their code are outside it.
 
 Every read of a pen pal's data checks the pairing and its switches and takes the data in one
 transaction's view, so an ending or a switch turned off cannot fall between the check and the data.
 
 ### D5. Versions in the list instead of polling each pen pal
 
-`versions.class_table` hashes what the class table route would return to this caller, and
-`versions.assignments` likewise; a route the caller may not read has a constant version. The app
+Each of the three versions hashes what its route would return to this caller; a route the caller
+may not read has a constant version. The app
 reads the list with its ETag and then every route whose version differs from the one it last
 applied, kept per pen pal, so a read that failed is tried again even when the list itself answers
-304. The pairing screen polls its code's route every 2 seconds while the code shows, since a code
-used by a student who is already a pen pal changes nothing in the list.
+304. Both pairing screens poll the code's route every 2 seconds while they show; it reads one row
+and no pen pal's data.
 
 Lost: an ETag per pen pal route alone. Fifty pen pals would cost a hundred conditional requests on
 every return to the app.
@@ -133,9 +142,15 @@ a change nobody waits on.
 
 ### D6. The class table is course numbers and colours
 
-The route returns `{terms: [{semester, courses: [{course_no, color}]}], clubs: [{id, color}]}`,
-from the owner's courses that are enrolled or added by hand, have a course number and are not
-hidden. The app feeds the terms to the lookup an imported class table uses.
+The route returns `{terms: [{semester, courses: [{course_no, color}]}]}`, from the owner's courses
+that are enrolled or added by hand and have a course number; a hidden course has no row on the
+backend, only a tombstone. The clubs route returns `{clubs: [{id, color}]}` from the owner's
+`club_subscriptions` document. The app feeds the terms to the lookup an imported class table uses.
+
+A course number added by hand is free text of up to 64 characters on the backend, a colour 16 and
+the clubs come from an app-written document, so the routes pass only course numbers of upper-case
+letters and digits, colours of the form `#RRGGBB` and whole-number club IDs. Nothing else of what
+an owner's app stored can reach a pen pal's screen or the school's course lookup.
 
 Lost: sending names, times and rooms from `user_courses`. They are what the owner's app uploaded,
 so a changed app could put any text on a pen pal's screen; course numbers can only resolve to what
@@ -165,8 +180,11 @@ an attachment is.
 
 ### D8. Paused and frozen are answers, not stored states
 
-A pairing is paused when either student has no device with TigerSync on; the list says so and the
-two data routes answer 409 `paused`. With `live_class_table` off the class table route answers 403
+A pairing is paused when the backend holds no synced courses of either student, which is when none
+of that student's devices has both TigerSync and its course sync on (the condition under which
+`_cleanup_orphaned_sync_data` deletes them), or when either account is not active. It is a fact
+about the student, not about one device. The list says so and the three data routes answer 409
+`paused`, never an empty class table that would replace the copy a pen pal holds. With `live_class_table` off the class table route answers 403
 `class_table_frozen`. The app keeps the class table it last read in both cases and shows which it
 is; clubs and assignments it keeps only while the list says they are allowed.
 
@@ -183,7 +201,9 @@ stop serving; a new device of the pen pal then shows the pen pal without a class
 `DELETE` removes the pairing row and, in the same transaction, the pairing's entry and its place
 in `order` from both students' `pen_pals` documents, with a new revision for each. A `PUT` of that
 document drops entries whose pairing is not the writer's, so a device that was offline cannot put
-them back. This is the second settings document the backend reads into, after `notification`. An
+them back. The apps never remove an entry themselves, since a device with an older list would
+then delete what another device just wrote for a new pen pal. This is the second settings document
+the backend reads into, after `notification`. An
 operator's ending does the same and writes the audit log (`server/admin_audit.py`), which is the
 one record that stays; a student's ending writes nothing.
 
@@ -207,6 +227,10 @@ The `pen_pals` settings document, merged by the time beside each value as `club_
  "own": {"nickname": "", "nickname_at": "…Z"}}
 ```
 
+The times in it are the device's, as in `club_subscriptions` (decision record 0030); the rule that
+no device time reaches the backend is about edits the backend stamps, and this document it only
+stores.
+
 `order` lists pen pals only. On a device that also has imported class tables the full order is
 kept in the file; writing the document takes the pen pals out of it in order, and reading it
 reorders the pen pals among themselves and leaves each imported class table where it was.
@@ -226,6 +250,16 @@ an imported class table is. New on the device are the API client, the list refre
 screens, the switches screen, the nickname button, the colours and the assignment section, which
 reuses the course sheet's own assignment rows and the grid's mark.
 
+Those rows list assignments that are not done, by title and due time, and open Moodle on a tap;
+the view model returns none of them while another person's class table is shown
+(`ClassTableViewModel.hasAssignment`, `assignmentsFor`). For a pen pal the same rows and mark are
+fed from the pen pal's assignments, and a tap opens the description, the one new view, because the
+viewer is not in the course on Moodle.
+
+After a sign-out the next sign-in starts with TigerSync off on that device, so its pen pals come
+back when the student turns it on there, while the pairings themselves never stopped if another
+device kept syncing.
+
 `ShownPersonModel` keeps drawing a person from memory after the store lost them, and the widgets
 hold a snapshot of their own. Removing a pen pal therefore also switches a class table screen
 showing them back to the student's own and writes the widgets and the Watch again.
@@ -241,9 +275,10 @@ of the code. An app that does not know `PENPAL` treats it as a newer app's type,
 
 ## Risks / Trade-offs
 
-- [A code is photographed and used by someone else within 10 minutes] → the showing student sees
-  at once who paired, with name and student ID, and can end it; the default lets a new pen pal see
-  the class table only.
+- [A code is photographed and used by someone else within 10 minutes] → the showing student is
+  asked about that student by name and student ID and refuses.
+- [The student showing the code must keep its screen open until the other has confirmed] →
+  intended: a request exists only while both are there.
 - [A student is pressed to pair] → either student ends it alone, and an operator can.
 - [A phone that stays offline keeps a class table after the pairing ended] → accepted by the
   owner; the backend refuses it as soon as the phone is online.

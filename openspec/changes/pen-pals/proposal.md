@@ -10,8 +10,8 @@ clubs and assignments, without the app becoming a social network.
 ## What Changes
 
 - **Pen pals.** Two students pair in one step: one shows a QR code or sends a link holding a
-  one-time code from the backend, the other scans or opens it, sees who it is from and confirms,
-  and each becomes the other's pen pal. Both must be signed in, online and have TigerSync on. At most 50 pen pals each.
+  one-time code from the backend, the other scans or opens it, each sees who the other is and
+  confirms, and each becomes the other's pen pal. Both must be signed in, online and have TigerSync on. At most 50 pen pals each.
 - **What each lets the other see**, per pen pal, three switches set by the owner of the data: the
   live class table (on by default), subscribed clubs (off) and assignments (off).
 - **Shared class tables stay current.** The backend serves a pen pal's class table for every term

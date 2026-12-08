@@ -12,10 +12,10 @@ only text from the school, from the backend's record of it, or of their own typi
 
 ## Decision
 
-- Two students become pen pals by one of them redeeming a one-time code the backend issued to the
-  other, valid 10 minutes, on the share host as `PENPAL/<code>`. Showing the code is one
-  student's consent; the other sees who it is from and confirms. The pairing is mutual at once.
-  Both need TigerSync on.
+- Two students become pen pals through a one-time code the backend issued to one of them, valid
+  10 minutes, on the share host as `PENPAL/<code>`. The other scans or opens it; each is shown
+  the other's name and student ID and confirms, and only then are they paired, mutually. Both
+  need TigerSync on.
 - Each student sets, per pen pal, what that pen pal reads of them: the live class table, clubs,
   assignments. The backend enforces it on every read.
 - The backend serves a shared class table as course numbers and colours. The app looks the
