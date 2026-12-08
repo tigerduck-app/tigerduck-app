@@ -43,3 +43,7 @@ _Avoid_: Friend, 好友, contact
 **Shared class table** (共享課表):
 A pen pal's class table as the student sees it.
 _Avoid_: Imported class table, added class table, 加入的課表
+
+**Nickname** (暱稱):
+The name a student gives a pen pal or themselves in the class table list. Only that student sees it; without one the list shows the school's name and student ID.
+_Avoid_: Display name, alias, 備註名稱
