@@ -2,13 +2,17 @@ import Foundation
 
 enum SchoolRefresh {
     /// Shows the loading state; false, with the offline error shown instead, without a network.
-    static func begin(for signIn: SignIn) async -> Bool {
-        guard await NetworkMonitor.shared.isReachable() else {
-            showOffline(for: signIn)
-            return false
-        }
-        NTUSTSessionManager.shared.loadingState = .loading
-        return true
+    /// A refresh that was cancelled, or whose sign-in ended, shows neither.
+    static func begin(
+        for signIn: SignIn, on indicator: any LoadingIndicator = NTUSTSessionManager.shared,
+        isReachable: () async -> Bool = { await NetworkMonitor.shared.isReachable() }
+    ) async -> Bool {
+        indicator.loadingState = .loading
+        let starts = indicator.loadingStarts
+        if await TransientRetry.reachable(isReachable) { return true }
+        if !Task.isCancelled { showOffline(for: signIn, on: indicator) }
+        if indicator.loadingStarts == starts, indicator.loadingState == .loading { indicator.loadingState = .loaded }
+        return false
     }
 
     /// The demo shows its bundled data as loaded, replacing an error an earlier account left, since

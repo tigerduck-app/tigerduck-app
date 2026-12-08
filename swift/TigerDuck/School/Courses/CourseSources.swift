@@ -3,7 +3,9 @@ import Foundation
 enum CourseSources {
     static func moodleCourses(for signIn: SignIn) async -> [MoodleEnrolledCourse]? {
         do {
-            let courses = try await MoodleEnrolledCoursesService.fetchEnrolled()
+            let courses = try await TransientRetry.run(for: .moodle) {
+                try await MoodleEnrolledCoursesService.fetchEnrolled()
+            }
             CourseFetch.record(.ok, for: .moodle, round: signIn)
             return courses
         } catch {
@@ -17,16 +19,18 @@ enum CourseSources {
         guard let studentId = authService.storedStudentId,
               let password = authService.storedPassword else { return nil }
         do {
-            #if DEBUG
-            try await ServerFailureSimulator.shared.check(.scoreSystem)
-            #endif
-            let report = try await NTUSTScoreService.fetchScoreReport(
-                session: NTUSTSessionManager.shared.session,
-                studentId: studentId,
-                password: password,
-                forceRefresh: false,
-                for: signIn
-            ).report
+            let report = try await TransientRetry.run(for: .scoreSystem) {
+                #if DEBUG
+                try await ServerFailureSimulator.shared.check(.scoreSystem)
+                #endif
+                return try await NTUSTScoreService.fetchScoreReport(
+                    session: NTUSTSessionManager.shared.session,
+                    studentId: studentId,
+                    password: password,
+                    forceRefresh: false,
+                    for: signIn
+                ).report
+            }
             CourseFetch.record(.ok, for: .scoreSystem, round: signIn)
             return report
         } catch {
@@ -41,16 +45,18 @@ enum CourseSources {
         forceRefresh: Bool, for signIn: SignIn
     ) async -> (courseNos: [String], live: Bool)? {
         do {
-            #if DEBUG
-            try await ServerFailureSimulator.shared.check(.courseSelection)
-            #endif
-            let answer = try await CourseSelectionService.fetchEnrolledCourseNos(
-                session: NTUSTSessionManager.shared.session,
-                studentId: studentId,
-                password: password,
-                forceRefresh: forceRefresh,
-                for: signIn
-            )
+            let answer = try await TransientRetry.run(for: .courseSelection) {
+                #if DEBUG
+                try await ServerFailureSimulator.shared.check(.courseSelection)
+                #endif
+                return try await CourseSelectionService.fetchEnrolledCourseNos(
+                    session: NTUSTSessionManager.shared.session,
+                    studentId: studentId,
+                    password: password,
+                    forceRefresh: forceRefresh,
+                    for: signIn
+                )
+            }
             await MainActor.run {
                 CourseFetch.record(.ok, for: .courseSelection, round: signIn)
             }

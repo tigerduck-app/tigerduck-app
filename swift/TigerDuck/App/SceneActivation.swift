@@ -77,15 +77,12 @@ final class SceneActivation {
         SchoolRefresh.publicFeeds()
         refreshAppHome()
         refreshTask?.cancel()
+        TransientRetry.hurry()
         let signIn = app.authService.session.currentSignIn
         refreshTask = Task { [app] in
             // Behind a captive Wi-Fi login page the link is "satisfied" but egress is blocked, and
             // the pinned NTUST hosts would fail with an ATS error; say "no internet" instead.
-            guard await NetworkMonitor.shared.isReachable() else {
-                NTUSTSessionManager.shared.loadingState = .error(String(localized: "error_network_unavailable"))
-                return
-            }
-            NTUSTSessionManager.shared.loadingState = .loading
+            guard await SchoolRefresh.begin(for: signIn) else { return }
             if recheckSubmissions { MoodleEnrolledCoursesService.dropSharedAnswer() }
             await RefreshOrder.run(
                 pull: { await app.fullSync.sync(followUpIfBusy: true) },

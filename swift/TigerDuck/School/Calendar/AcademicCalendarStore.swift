@@ -85,7 +85,10 @@ final class AcademicCalendarStore: AccountScoped {
         request.authenticated = false
 
         do {
-            let answer = try await BackendClient(session: .shared).revalidate(request, etag: Defaults[.academicCalendarETag])
+            // The backend's status comes from here only while TigerSync is off (`noteBackendReachable`).
+            let answer = try await TransientRetry.run(for: Defaults[.cloudSyncEnabled] ? nil : .backend) {
+                try await BackendClient(session: .shared).revalidate(request, etag: Defaults[.academicCalendarETag])
+            }
             ServerStatusTracker.shared.noteBackendReachable(true)
             guard let copy = answer?.copy else { return false }
             let dto = try JSONDecoder().decode(AcademicCalendarDTO.self, from: copy.body)

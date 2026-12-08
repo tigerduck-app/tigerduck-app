@@ -121,14 +121,11 @@ final class FullSyncRunner {
         await retryUnsentEdits(for: signIn)
         readAnswer = false
         do {
-            #if DEBUG
-            try await ServerFailureSimulator.shared.check(.backend)
-            #endif
             let clubRunsBeforeFetch = app.clubSubscriptions.finishedRuns
             #if os(iOS)
             let settingsLinksBeforeFetch = NotificationSettingsPushQueue.finishedLinks
             #endif
-            let pass = try await read(for: signIn)
+            let pass = try await TransientRetry.run(for: .backend) { try await read(for: signIn) }
             var changed = pass.reset.apply
             for reconciler in Self.reconcilers {
                 changed = reconciler.init(app: app).reconcile(pass) || changed
@@ -165,6 +162,9 @@ final class FullSyncRunner {
     }
 
     private func read(for signIn: SignIn) async throws -> FullSyncPass {
+        #if DEBUG
+        try await ServerFailureSimulator.shared.check(.backend)
+        #endif
         let coordinator = app.cloudSyncCoordinator
         let preFetchQueued = await coordinator.pendingAssignmentOverrideIds().union(coordinator.pendingCourseIgnoreKeys())
         let preFetchCourseOverrides = await coordinator.pendingCourseOverrides()
