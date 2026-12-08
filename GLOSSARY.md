@@ -49,5 +49,5 @@ A copy of someone's class table taken from a share code. It does not change by i
 _Avoid_: Shared class table (for a copy), friend's table
 
 **Nickname** (暱稱):
-The name a student gives a pen pal or themselves in the class table list. Only that student sees it; without one the list shows the school's name and student ID.
+The name a student gives a pen pal or themselves in the class table list. The apps and the portal show it to nobody else; without one the list shows the school's name and student ID.
 _Avoid_: Display name, alias, 備註名稱

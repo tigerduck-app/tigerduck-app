@@ -7,7 +7,7 @@ public.
 
 `GET /calendar/course-changes` and the bulletin routes answered anyone, so the whole school's
 course changes and every bulletin could be read without signing in. The owner wants what the
-school tells its students to reach only students. Every signed-in student has a TigerDuck session,
+school tells its students to reach only people signed in to TigerDuck with a school account. Every signed-in student has a TigerDuck session,
 with TigerSync on or off. The apps show course changes on the student's own class table, on
 imported class tables, which never reach the backend, and on pen pals' shared class tables. A
 signed-in student may add any course to their class table by hand.
@@ -16,9 +16,9 @@ signed-in student may add any course to their class table by hand.
 
 - The course change feed and the three bulletin routes need a session. A device that is not
   signed in gets no bulletin push.
-- A session asks for course changes by course: the `courses` parameter lists course numbers, at
-  most 500 a request, and the answer holds those courses' changes only. The app lists the current
-  term's courses of every class table it can show.
+- A session asks for course changes by course: a POST names the term and lists course numbers in
+  its body, where the backend's request log does not see them, and the answer holds those courses'
+  changes only. The app lists the current term's courses of every class table it can show.
 - The kinds rule of 0031 is unchanged.
 - The backend serves requests without a session as before until both apps' versions that send one
   have been in the stores two weeks; then one setting turns enforcement on and the minimum app
@@ -34,8 +34,9 @@ signed-in student may add any course to their class table by hand.
 
 ## Consequences
 
-- A signed-in student can read any course's changes by listing it. What is kept out is a caller
-  without a session and a request for the whole school.
+- A signed-in caller can read any course's changes by listing it. What is kept out is a caller
+  without a session.
+- An old app that asks without a session gets 401, not the notice to update.
 - Signed out, the app shows no bulletins and asks for no course changes.
 - The F-Droid flavour of the Android app, which has no session, goes without both.
 - The stored course changes belong to one account and one list of courses.

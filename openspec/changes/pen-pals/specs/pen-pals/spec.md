@@ -11,12 +11,14 @@ pal, and how the apps list, show and refresh a pen pal's shared class table besi
 
 A signed-in student SHALL be able to ask the backend for a pairing code. A code SHALL be valid for
 10 minutes, SHALL carry no student ID, SHALL serve one request to pair, and SHALL stop working when
-its student asks for another or takes it back.
+its student asks for another or takes it back. A code SHALL reach the backend only in a request's
+body, never in its address.
 
 #### Scenario: A code is issued
 - **WHEN** a student asks for a pairing code
-- **THEN** the backend returns a code, a link of the form `HTTPS://SHARE.TIGERDUCK.APP/PENPAL/<code>`
-  and the time it expires, 10 minutes later
+- **THEN** the backend returns the code, a link of the form
+  `HTTPS://SHARE.TIGERDUCK.APP/PENPAL/<code>`, the time it expires, 10 minutes later, and an ID
+  that is not the code, by which that student reads and answers it
 
 #### Scenario: A second code
 - **WHEN** the student asks again before the first code was used
@@ -48,16 +50,45 @@ pair nobody. Once someone has asked, the code SHALL take no second request.
 - **THEN** A is in B's pen pals and B in A's, each with the other's name and student ID
 
 #### Scenario: The one who showed the code refuses
-- **WHEN** B asks to pair and A refuses
-- **THEN** nobody is paired, B is told so, and the code no longer works
+- **WHEN** B asks to pair and A refuses, or takes the code back
+- **THEN** nobody is paired, B reads that it was refused, and to everyone else the code is unknown
 
 #### Scenario: Nobody answers
 - **WHEN** B asks to pair and A does nothing until the code expires
 - **THEN** nobody is paired and A has read nothing of B
 
-#### Scenario: A used, expired or unknown code
-- **WHEN** a student reads or asks with a code that was taken back, is older than 10 minutes or
-  never existed
+### Requirement: A request to pair stands only while the student who asked is there
+
+A student who asked to pair SHALL be able to withdraw. A request SHALL lapse when that student has
+not read its outcome for 10 seconds, and accepting a withdrawn or lapsed request SHALL pair nobody
+and answer 409 `request_gone`.
+
+#### Scenario: The one who asked walked away
+- **WHEN** B confirms, then closes the app, and A accepts a minute later
+- **THEN** A gets 409 `request_gone` and nobody is paired
+
+#### Scenario: Withdrawn
+- **WHEN** B confirms and then backs out of the waiting screen
+- **THEN** A's screen stops showing B's request, and the code no longer works
+
+### Requirement: Every other outcome of a request is told as refused
+
+When a request cannot end in a pairing, because the code's student refused, took the code back or
+asked for another, or because accepting found the two already paired, one of them at 50 or one's
+course sync off, the student who asked SHALL read `refused`.
+
+#### Scenario: Paired another way meanwhile
+- **WHEN** B asked with A's code, and before A accepts the two pair through a code B showed
+- **THEN** A's accept gets 409 `already_pen_pals`, B reads `refused` for the first request, and
+  there is one pairing
+
+#### Scenario: Full at the last moment
+- **WHEN** A reaches 50 pen pals on another device after B asked
+- **THEN** A's accept gets 409 `pen_pal_limit` and B reads `refused`
+
+#### Scenario: A spent, expired or unknown code
+- **WHEN** a student other than the one who asked reads or asks with a code that already took a
+  request, is older than 10 minutes or never existed
 - **THEN** the response is 404 `code_not_found` in all three cases
 
 #### Scenario: One's own code
@@ -79,6 +110,11 @@ pair nobody. Once someone has asked, the code SHALL take no second request.
 #### Scenario: Guessing codes
 - **WHEN** one student reads or asks with more than 10 codes within a minute
 - **THEN** further attempts get 429 until the minute is over
+
+#### Scenario: Waiting for the answer
+- **WHEN** B, having asked, reads the outcome every 2 seconds for a minute
+- **THEN** none of those reads is refused: a student's reads of their own request, and of their own
+  code, are outside the limit
 
 ### Requirement: Pairing needs TigerSync on both sides and room for one more
 
@@ -138,9 +174,7 @@ off.
 For a pen pal allowed the live class table, the backend SHALL serve every term the owner has
 courses in, each as the course numbers on the owner's class table with the owner's colour for each.
 It SHALL leave out courses the owner hid and courses without a course number, and SHALL send no
-course name, custom or official, no time and no room. A course number that is not upper-case
-letters and digits, a colour that is not `#RRGGBB` and a club ID that is not a whole number SHALL
-be left out.
+course name, custom or official, no time and no room.
 
 #### Scenario: A dropped course
 - **WHEN** the owner drops CS3001301 and their app uploads the new roster
@@ -154,9 +188,39 @@ be left out.
 - **WHEN** the owner added a course by hand
 - **THEN** it is listed when it has a course number and left out when it has none
 
+#### Scenario: A hidden course an older device uploaded again
+- **WHEN** the owner hid EE2002701 and a device that had been offline uploads it again, so the
+  backend holds both the course and the record of hiding it
+- **THEN** the pen pal's response does not hold EE2002701
+
+### Requirement: Only well-formed values of an owner reach a pen pal
+
+The backend SHALL serve a pen pal no term the academic calendar does not list, no course number
+that is not upper-case letters and digits, no colour that is not `#RRGGBB` and no club ID that is
+not a whole number.
+
 #### Scenario: A course number that is a sentence
 - **WHEN** a changed app stored a course by hand whose number is `HELLO THERE!`
 - **THEN** the pen pal's response does not hold it
+
+#### Scenario: A term that is not one
+- **WHEN** a changed app stored a course under the term `hi there`
+- **THEN** the pen pal's response holds neither that term nor its course
+
+### Requirement: Each of a pen pal's three reads is conditional, after its checks
+
+The class table, clubs and assignments responses SHALL each carry an ETag and SHALL be answered 304
+to a request that sends it when nothing in them changed. The pairing, the switch and the pause
+SHALL be checked first: a request that would be refused is refused whatever ETag it sends, with
+`paused` before `class_table_frozen` and `not_allowed`.
+
+#### Scenario: An old ETag after freezing
+- **WHEN** B sends the ETag of A's class table after A turned the live class table off
+- **THEN** the response is 403 `class_table_frozen`, not 304
+
+#### Scenario: Paused and frozen at once
+- **WHEN** A's course sync is off and A's live class table is off for B
+- **THEN** B's request gets 409 `paused`
 
 ### Requirement: With the live class table off the backend serves no class table
 
@@ -168,12 +232,13 @@ table SHALL get 403 `class_table_frozen`. The backend SHALL keep no earlier copy
 - **THEN** B's request gets 403 `class_table_frozen`, and B's device still holds the class table
   it last read
 
-### Requirement: The three switches act apart
+### Requirement: Clubs act apart; assignments follow the class table
 
 While a student's `clubs` is on for a pen pal, the backend SHALL serve that pen pal the clubs the
-student subscribes to, each by its ID with the student's colour, and SHALL answer 403 `not_allowed`
-while it is off. Clubs and assignments SHALL be served, when allowed, while the live class table
-is off.
+student subscribes to, each by its ID with the student's colour, also while the live class table
+is off, and SHALL answer 403 `not_allowed` while `clubs` is off. Assignments name courses, so
+while the live class table is off the assignments request SHALL get 403 `class_table_frozen`
+whatever `assignments` says.
 
 #### Scenario: Clubs off
 - **WHEN** A's `clubs` is off for B
@@ -182,6 +247,11 @@ is off.
 #### Scenario: Clubs on, live class table off
 - **WHEN** A's `clubs` is on and `live_class_table` is off for B
 - **THEN** B reads A's clubs and gets 403 `class_table_frozen` for the class table
+
+#### Scenario: A course added after freezing
+- **WHEN** A turns `live_class_table` off for B, leaves `assignments` on and then adds a course
+- **THEN** B's request for A's assignments gets 403 `class_table_frozen`, so B learns nothing of
+  the new course
 
 ### Requirement: A pen pal's assignments carry what the teacher set and whether it is done
 
@@ -242,14 +312,16 @@ change exactly when what that caller would read changes.
 
 #### Scenario: One pen pal dropped a course
 - **WHEN** one of a student's pen pals drops a course
-- **THEN** the next list read is 200, only that pen pal's class table version differs, and the
-  other versions are the same as before
+- **THEN** the next list read is 200, that pen pal's class table version differs, their assignments
+  version too when the course had assignments, and every other pen pal's versions are as before
 
 ### Requirement: Either student ends the pairing for both
 
 A student SHALL be able to end a pairing. From that moment neither SHALL read the other's data,
-the pairing SHALL be gone from both lists, and the backend SHALL keep nothing of it: it SHALL also
-take the pairing's nickname, section and place out of both students' `pen_pals` documents.
+the pairing SHALL be gone from both lists, and the backend SHALL keep nothing of it but the line
+that lets a restore from a backup end it again. However a pairing ends, the backend SHALL also
+take its nickname, section and place out of both students' `pen_pals` documents, and every way of
+writing that document SHALL leave out pairings that are not the writer's.
 
 #### Scenario: Ending
 - **WHEN** A ends the pairing with B
@@ -261,8 +333,16 @@ take the pairing's nickname, section and place out of both students' `pen_pals` 
 
 #### Scenario: A document written by a device that was offline
 - **WHEN** B's phone, offline during the ending, later writes a `pen_pals` document still naming
-  the pairing
+  the pairing, by an ordinary write or by a first upload
 - **THEN** the backend stores it without that pairing's entries
+
+#### Scenario: The other student's account is deleted
+- **WHEN** A's account is deleted
+- **THEN** B's `pen_pals` document no longer holds the pairing's nickname
+
+#### Scenario: Restored from a backup
+- **WHEN** the database is restored from a backup taken before A ended the pairing with B
+- **THEN** the restore ends that pairing again before the backend serves anyone
 
 #### Scenario: Pairing again
 - **WHEN** A and B pair again later
@@ -271,7 +351,7 @@ take the pairing's nickname, section and place out of both students' `pen_pals` 
 ### Requirement: TigerSync off pauses a pairing
 
 While a student's course sync is off, or their account is not active, their pairings SHALL stay
-and SHALL be listed as paused to both students, and neither student SHALL be served the other's
+and SHALL be listed as paused to both students, with which of the two is the cause, and neither student SHALL be served the other's
 class table, clubs or assignments, whatever rows the backend still holds. When one of their
 devices has TigerSync and course sync on again the pairings SHALL work as before, with their
 switches.
@@ -284,6 +364,10 @@ switches.
 #### Scenario: One of two devices
 - **WHEN** A turns TigerSync off on the phone and leaves it on on the tablet
 - **THEN** A's pairings are not paused
+
+#### Scenario: A device that was never signed out
+- **WHEN** A stopped using an old phone without signing out of it, with TigerSync on there
+- **THEN** A's pairings are not paused by turning TigerSync off on the new phone alone
 
 #### Scenario: Turned off and on
 - **WHEN** A turns TigerSync off and on again a day later
@@ -325,8 +409,9 @@ imported on.
 
 ### Requirement: An operator does not read nicknames, and only the backend removes entries
 
-The portal's view of a student's settings documents SHALL leave the `pen_pals` document's contents
-out. The apps SHALL keep that document's entries of pen pals they do not know yet; only the backend
+The portal SHALL show a nickname nowhere: its view of a student's settings documents SHALL leave
+the `pen_pals` document's contents out. The backend stores the document as it stores every settings
+document, so this is a rule about what the apps and the portal show, not about its database. The apps SHALL keep that document's entries of pen pals they do not know yet; only the backend
 removes an ended pairing's.
 
 #### Scenario: An operator inspects a student's synced data
@@ -344,8 +429,7 @@ The iOS and iPadOS app SHALL show a pairing code as a QR code and as a link to s
 code is on screen SHALL ask the backend every 2 seconds what became of it. A user who scans such a
 code or opens such a link SHALL first see who asked for it, by name and student ID, and a
 confirmation; the student showing the code SHALL then see who asks, and a confirmation. Only after
-both confirmed SHALL each see the step for a nickname. Leaving the code's screen SHALL take the
-code back.
+both confirmed SHALL each see the step for a nickname.
 
 #### Scenario: Shown and scanned
 - **WHEN** B scans the code on A's screen and confirms, and A confirms on seeing B's name
@@ -355,9 +439,24 @@ code back.
 - **WHEN** B opens a pairing link and closes the confirmation without confirming
 - **THEN** nobody is asked, nobody is paired and A reads nothing of B
 
+### Requirement: Leaving the code's screen takes the code back
+
+On closing the code's screen the app SHALL take the code back; switching to another app to send
+the link is not closing it, and the app SHALL go on asking about the code when it returns. When it
+cannot reach the backend the code lives out its 10 minutes, during which nobody is paired without
+this student's confirmation.
+
+#### Scenario: Sending the link from another app
+- **WHEN** A switches to a messaging app to send the link and comes back a minute later
+- **THEN** the code is still live, and A's screen shows B's request if B has asked and is waiting
+
 #### Scenario: The one showing the code is not looking
 - **WHEN** A sent the link and closed the code's screen before B confirmed
 - **THEN** B is told the link no longer works and nobody is paired
+
+#### Scenario: The one showing the code lost the connection
+- **WHEN** A sent the link and A's app was closed without reaching the backend, and B confirms
+- **THEN** B waits until the code expires and nobody is paired, since A never confirmed
 
 #### Scenario: A link opened signed out
 - **WHEN** a pairing link is opened while nobody is signed in or before onboarding ends
@@ -376,7 +475,8 @@ code back.
 
 The class table list SHALL order pen pals and imported class tables in one list across its
 sections and SHALL mark an imported class table as one. Tapping a pen pal SHALL open that pen
-pal's switches, headed by their school name and student ID whatever their nickname.
+pal's switches, headed by their school name and student ID whatever their nickname; tapping an
+imported class table SHALL do nothing, its nickname being edited by its button.
 
 #### Scenario: Two kinds in one section
 - **WHEN** the student drags an imported class table above a pen pal
@@ -434,13 +534,23 @@ the viewer cannot open it in Moodle.
 ### Requirement: The apps refresh pen pals with one conditional read
 
 On launch, on return to the app and on pull to refresh, the app SHALL read the list with its ETag
-and SHALL then read each class table and each assignment list whose version differs from the one
-it last applied. An answer for a pairing no longer in the list, or asked for another account, SHALL
-be discarded.
+and SHALL then read each class table, club list and assignment list whose version differs from
+the one it last applied. An answer SHALL be applied only if it was asked for this account and the
+newest list still holds that pen pal, still shows them allowing it and carries the version the
+answer was asked for.
 
 #### Scenario: A quiet day
 - **WHEN** the app returns to the foreground and nothing changed
 - **THEN** it makes one request, answered 304
+
+#### Scenario: A club the pen pal subscribed to
+- **WHEN** a pen pal who allows clubs subscribes to another club
+- **THEN** the list's clubs version for them changes and the app reads their clubs again
+
+#### Scenario: An answer that arrives late
+- **WHEN** the app asked for a pen pal's assignments, the pen pal then turned assignments off, a
+  list read dropped what the app kept of them, and the first answer arrives after that
+- **THEN** the answer is discarded
 
 #### Scenario: A read that failed
 - **WHEN** the list was read but a changed class table's read timed out, and the next list read is
@@ -472,9 +582,9 @@ what it kept of them at once, whether or not the class table is frozen or paused
 
 ### Requirement: Turning one's own course sync off pauses pen pals, with the backend's word
 
-While the student's own course sync is off, the app SHALL list pen pals as paused and SHALL show
-no shared class table. While the student has pen pals the app SHALL ask before turning TigerSync
-or its course sync off on the last device that has them on, and SHALL turn it off only once the
+A device SHALL read pen pals only while its own TigerSync is on, and SHALL otherwise list them as
+paused and show no shared class table. While the student has pen pals the app SHALL ask before
+turning TigerSync or its course sync off on a device, and SHALL turn either off only once the
 backend has confirmed it.
 
 #### Scenario: Turning TigerSync off
@@ -484,6 +594,10 @@ backend has confirmed it.
 #### Scenario: Turning TigerSync off without a connection
 - **WHEN** a student with pen pals turns TigerSync off while the backend cannot be reached
 - **THEN** TigerSync stays on and the app says it could not be turned off
+
+#### Scenario: Turning course sync off
+- **WHEN** a student with pen pals turns the course sync switch off
+- **THEN** the app asks and waits for the backend as it does for TigerSync
 
 ### Requirement: Pairing replaces an imported class table of the same student
 

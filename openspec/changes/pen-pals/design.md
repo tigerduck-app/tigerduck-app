@@ -35,7 +35,7 @@ See proposal.md for why. What shapes the approach:
 **Non-Goals:**
 
 - Any text passing from one student to another.
-- Requests, invitations waiting for an answer, blocking, or finding students by ID.
+- An inbox of requests, blocking, or finding students by ID.
 - Serving anything to a student who is not signed in.
 
 ## Decisions
@@ -46,7 +46,8 @@ The student who shows a code has not yet agreed to anyone. The student who scans
 link reads who it is from (`GET /pen-pals/codes/{code}`), sees that name and student ID and asks to
 pair by confirming. The student showing the code then sees who asks and accepts or refuses. The
 backend creates the pairing on the accept and not before. A code lives 10 minutes, takes one
-request and dies when its student asks for another or leaves its screen.
+request and dies when its student asks for another or takes it back, which the app does on leaving
+the code's screen when it can reach the backend.
 
 Lost: pairing the moment a code is redeemed. A link is opened to see what it is, and a code shown
 on a screen can be photographed; either way a live class table would be turned on for a student
@@ -88,11 +89,13 @@ All on `/v4`, behind `require_user`.
 
 | Route | Does |
 |---|---|
-| `POST /pen-pals/codes` | issues a code: `{code, link, expires_at}` |
-| `GET /pen-pals/codes/{code}` | to a holder: who asked for it and when it expires; to its asker: `waiting`, `asked` with who asks, `paired` with the pairing, or `refused` |
-| `POST /pen-pals/codes/{code}/ask` | the holder asks to pair; answered `asked` |
-| `POST /pen-pals/codes/{code}/accept` | the asker of the code accepts; creates the pairing and returns the pen pal |
-| `DELETE /pen-pals/codes/{code}` | the asker of the code takes it back or refuses |
+| `POST /pen-pals/codes` | issues a code: `{id, code, link, expires_at}` |
+| `GET /pen-pals/codes/{id}` | for its asker: `waiting`, `asked` with who asks, or `paired` with the pairing |
+| `POST /pen-pals/codes/{id}/accept` | its asker accepts; creates the pairing and returns the pen pal |
+| `DELETE /pen-pals/codes/{id}` | its asker takes it back or refuses |
+| `POST /pen-pals/codes/look` with `{code}` | for a holder: who asked for it and when it expires; for the student who asked to pair: `asked`, `paired` with the pen pal, or `refused` |
+| `POST /pen-pals/codes/ask` with `{code}` | the holder asks to pair; answered `asked` |
+| `POST /pen-pals/codes/withdraw` with `{code}` | the student who asked takes the request back |
 | `GET /pen-pals` | the list, with an ETag |
 | `PATCH /pen-pals/{id}` with `{allow: {...}}` | changes the caller's own switches |
 | `DELETE /pen-pals/{id}` | ends the pairing |
@@ -100,7 +103,24 @@ All on `/v4`, behind `require_user`.
 | `GET /pen-pals/{id}/clubs` | club IDs and colours |
 | `GET /pen-pals/{id}/assignments` | the assignments |
 
-The student who asked to pair reads the same code route to learn of `paired` or `refused`.
+The code is a secret for 10 minutes, and the backend logs each request's address, so the code
+travels only in a body; its asker uses the code's `id`, which opens nothing for anyone else. The
+link on the share host does carry the code in its address, as it must to be a link; whoever reads
+it there can learn the asker's name and student ID with a session of their own, and can ask, which
+the asker sees by name and refuses.
+
+The code's row is kept until its 10 minutes are over, with its state and who asked. The student
+who asked reads `refused` for every ending that is not a pairing: a refusal, the code taken back
+or replaced by a second one, or an accept that found the two already paired, one of them at 50 or
+one's course sync off. Everyone else gets 404, as for a code that never existed.
+
+A request stands only while both are there. Each read of the outcome by the student who asked
+renews it; unread for 10 seconds it lapses, and that student's leaving the waiting screen
+withdraws it. Accepting a request that is gone answers 409 `request_gone`. Without this, the
+student showing the code could accept minutes after the other walked away, and pair them unseen.
+
+On the code's own screen, closing it takes the code back; leaving the app to send the link does
+not, and the screen asks again when the app returns.
 
 A pen pal in the list:
 
@@ -118,9 +138,11 @@ its own, the class table while frozen included.
 
 Asking, accepting and ending are safe to send twice: the second answer is the first one's. A code
 row is locked while it is asked with or accepted, so two students asking at once cannot both be
-the one asked about, and the limit of 50 is checked under the same lock on both students. Reading
-and asking with codes share one limit of 10 a minute per student, through the limiter the sign-in
-routes use; the asker's own reads of their code are outside it.
+the one asked about, and the limit of 50 is checked under locks on both students, taken in the
+order of their IDs so two crossed requests cannot wait on each other. Looking
+at and asking with codes share one limit of 10 a minute per student, through the limiter the
+sign-in routes use; a student's reads of their own code and of their own request, which the two
+pairing screens repeat every 2 seconds, are outside it.
 
 Every read of a pen pal's data checks the pairing and its switches and takes the data in one
 transaction's view, so an ending or a switch turned off cannot fall between the check and the data.
@@ -128,11 +150,15 @@ transaction's view, so an ending or a switch turned off cannot fall between the 
 ### D5. Versions in the list instead of polling each pen pal
 
 Each of the three versions hashes what its route would return to this caller; a route the caller
-may not read has a constant version. The app
+may not read has a constant version. The three routes carry ETags of their own too, compared only
+after the pairing, the pause and the switch were checked, so an old ETag never turns a refusal
+into a 304. The app
 reads the list with its ETag and then every route whose version differs from the one it last
 applied, kept per pen pal, so a read that failed is tried again even when the list itself answers
-304. Both pairing screens poll the code's route every 2 seconds while they show; it reads one row
-and no pen pal's data.
+304. An answer is applied only if the newest list still holds that pen pal, still shows them
+allowing it and carries the version it was asked for, so an answer that comes back late cannot
+restore what a newer list removed. Both pairing screens poll the code every 2 seconds while they
+show; that reads one row and no pen pal's data.
 
 Lost: an ETag per pen pal route alone. Fifty pen pals would cost a hundred conditional requests on
 every return to the app.
@@ -143,13 +169,15 @@ a change nobody waits on.
 ### D6. The class table is course numbers and colours
 
 The route returns `{terms: [{semester, courses: [{course_no, color}]}]}`, from the owner's courses
-that are enrolled or added by hand and have a course number; a hidden course has no row on the
-backend, only a tombstone. The clubs route returns `{clubs: [{id, color}]}` from the owner's
+that are enrolled or added by hand, have a course number and have no tombstone: hiding deletes the
+row and writes a tombstone, but a device that was offline can upload the row again beside it
+(`server/sync/upload.py`), so the tombstone is checked. The clubs route returns `{clubs: [{id, color}]}` from the owner's
 `club_subscriptions` document. The app feeds the terms to the lookup an imported class table uses.
 
-A course number added by hand is free text of up to 64 characters on the backend, a colour 16 and
-the clubs come from an app-written document, so the routes pass only course numbers of upper-case
-letters and digits, colours of the form `#RRGGBB` and whole-number club IDs. Nothing else of what
+A course number added by hand is free text of up to 64 characters on the backend, a term 16, a
+colour 16, and the clubs come from an app-written document, so the routes pass only terms the
+academic calendar lists, course numbers of upper-case letters and digits, colours of the form
+`#RRGGBB` and whole-number club IDs. Nothing else of what
 an owner's app stored can reach a pen pal's screen or the school's course lookup.
 
 Lost: sending names, times and rooms from `user_courses`. They are what the owner's app uploaded,
@@ -169,11 +197,18 @@ An assignment row can be written by the owner's app before the backend's own Moo
 the upload keeps a placeholder (`moodle_course_id` 0) with a title the app sent, and the first
 upload of an account stores the app's title and description. Only rows the backend's read has
 written are served, with the text of that read, so nothing an app sent reaches a pen pal as text.
-The pull request adds whatever the rows need to tell the two apart.
+A row does not say today who wrote its text, so a column records the backend's last read of it;
+the migration leaves existing rows unmarked, and they are served after the backend's next read.
+The response's `id` is Moodle's assignment ID, not the row's.
 
 The route answers an empty list unless one of the owner's devices syncs assignments, read from the
 devices' switches: the backend keeps assignment rows for reminders after assignment sync is turned
 off.
+
+Assignments name their courses, and the route filters by the owner's current class table. Served
+while the class table is frozen, it would tell a pen pal of courses added since, and tell a new
+device of courses it never read. So it answers 403 `class_table_frozen` while `live_class_table`
+is off, whatever `assignments` says; clubs name no course and stay their own.
 
 Lost: sending `intro_html` for the app to sanitise. Each app would then need its own rule for what
 an attachment is.
@@ -181,8 +216,9 @@ an attachment is.
 ### D8. Paused and frozen are answers, not stored states
 
 A pairing is paused when either student's course sync is off, which is when none of that
-student's live devices has both `cloud_sync_enabled` and `sync_courses` on, or when either account
-is not active. It is read from the devices' switches, not from which rows exist: the iPhone app
+student's devices that are not deleted has both `cloud_sync_enabled` and `sync_courses` on, or
+when either account is not active. A phone a student stopped using without signing out keeps
+counting, as it does for every other sync rule. Paused is answered before frozen. It is read from the devices' switches, not from which rows exist: the iPhone app
 uploads the roster for reminders with course sync off (`SyncPolicy.uploadsCourses`), and the
 backend deletes courses only when a device's switches change
 (`_cleanup_orphaned_sync_data`), so rows can be there while the student shares nothing, and
@@ -192,24 +228,36 @@ class table that would replace the copy a pen pal holds. With `live_class_table`
 `class_table_frozen`. The app keeps the class table it last read in both cases and shows which it
 is; clubs and assignments it keeps only while the list says they are allowed.
 
-The app turns TigerSync off through a preference request whose failure it only logs today
-(`Backend/Sync/CloudSyncLifecycle.swift`), so the backend could go on serving a student who thinks
-they stopped. While the student has pen pals the switch therefore waits for the backend's answer
-and stays on without it.
+The app turns TigerSync and course sync off through preference requests whose failure it only
+logs today (`PushRegistrationService.updateCloudSyncEnabled`, `updateSyncPreferences`), so the
+backend could go on serving a student who thinks they stopped. While the student has pen pals
+either switch therefore waits for the backend's answer and stays on without it.
+
+Paused is the student's state, on the backend. A device shows pen pals only while its own
+TigerSync is on, since it reads nothing from the backend otherwise; the list tells it which side
+of each pairing is the cause when the backend says paused.
 
 Lost: a snapshot kept on the backend for a frozen class table. The owner turned the switch off to
 stop serving; a new device of the pen pal then shows the pen pal without a class table.
 
 ### D9. Ending deletes
 
-`DELETE` removes the pairing row and, in the same transaction, the pairing's entry and its place
-in `order` from both students' `pen_pals` documents, with a new revision for each. A `PUT` of that
-document drops entries whose pairing is not the writer's, so a device that was offline cannot put
-them back. The apps never remove an entry themselves, since a device with an older list would
+Ending removes the pairing row and, in the same transaction, the pairing's entry and its place
+in `order` from both students' `pen_pals` documents, with a new revision and a change log line
+for each. One function does it for every way a pairing ends: a student's `DELETE`, an operator's
+ending and the deletion of an account, where the surviving student's document is cleaned. The
+portal deletes an account with SQL of its own (`portal/app/routes/deregister.py`) and the backend
+replays deletions after a restore (`server/auth/deletions.py`); both go through that function or
+repeat exactly what it does, with a test for each.
+Every write of the document, the `PUT` and the first upload of an account
+(`server/sync/upload.py`) alike, drops entries whose pairing is not the writer's, so a device that
+was offline cannot put them back. The apps never remove an entry themselves, since a device with an older list would
 then delete what another device just wrote for a new pen pal. This is the second settings document
 the backend reads into, after `notification`. An
-operator's ending does the same and writes the audit log (`server/admin_audit.py`), which is the
-one record that stays; a student's ending writes nothing.
+operator's ending does the same and writes the audit log (`server/admin_audit.py`). Every ending
+also leaves one line, the two students' backend IDs and the time, in the log a restore from a
+backup replays, as account deletions do; without it a restore would bring back a pairing its
+students ended. Those two are the records that stay.
 
 Lost: keeping ended pairings. The student who ends one is taking their data back.
 
@@ -243,9 +291,10 @@ Lost: imported class tables in the document. Their course lists are other studen
 code and did not agree to the backend holding it (the owner's decision, 2026-12-09).
 
 Lost: nicknames on the pairing row. A nickname is the viewer's text about the other student and
-must not reach them or an operator. The portal's inspection of a student's sync data returns every
-settings document today (`portal/app/routes/moodle/inspection.py`); it returns `pen_pals` without
-its contents.
+must not reach them or be shown to an operator. The portal's inspection of a student's sync data
+returns every settings document today (`portal/app/routes/moodle/inspection.py`); it returns
+`pen_pals` without its contents. The document is stored as every settings document is, so someone
+with the database can read it; the promise is about what the apps and the portal show.
 
 ### D11. One store, the existing screens
 

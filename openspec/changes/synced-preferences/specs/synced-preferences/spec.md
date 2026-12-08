@@ -11,8 +11,8 @@ TigerSync is on, and how two devices that changed them apart end up the same.
 
 While TigerSync is on, a club activity the student ignored on one device SHALL be ignored on their
 other devices, and one they stopped ignoring SHALL show again there: stopping is a change with its
-own time, not the absence of one. An ignore whose day, in Taipei, has passed SHALL be dropped on
-every device and from the document.
+own time, not the absence of one. An ignore whose day, in Taipei, passed more than a day ago SHALL
+be dropped on every device and from the stored document.
 
 #### Scenario: A new phone
 - **WHEN** a student who ignored next Friday's activity of a subscribed club signs in on a new
@@ -24,21 +24,6 @@ every device and from the document.
   tablet at 10:05, both offline, and both then sync
 - **THEN** both show the activity as not ignored
 
-### Requirement: Skipped class days follow the student
-
-While TigerSync is on, a class day the student skipped for a course SHALL be skipped on their
-other devices, by course number, term and day, and SHALL be restored there when the student
-restores it.
-
-#### Scenario: Skipped on the phone
-- **WHEN** the student skips CS3001301 on 2026-12-18 on the phone
-- **THEN** the tablet's class table, widgets and Live Activity leave that meeting out after its
-  next sync
-
-#### Scenario: Two different days
-- **WHEN** the phone skips the 18th and the tablet the 25th while both are offline
-- **THEN** after both sync, both days are skipped on both
-
 ### Requirement: Class table display settings follow the student
 
 While TigerSync is on, these settings SHALL be the same on a student's devices: showing periods A
@@ -49,26 +34,39 @@ text size. Each SHALL merge on its own.
 - **WHEN** the phone turns the room off and the tablet turns the outline on, both offline
 - **THEN** after both sync, both devices have the room off and the outline on
 
-### Requirement: The home page's sections and the tabs follow the student
+### Requirement: The home page's layout and the tabs follow the student
 
-While TigerSync is on, the order and visibility of the home page's sections SHALL be the same on a
-student's devices, and so SHALL the tab bar's tabs on the student's phones and tablets. The Mac's
-own choice of tabs SHALL stay on the Mac. A section or tab one device does not know SHALL be kept
-for the devices that do.
+While TigerSync is on, the home page's layout SHALL be the same on a student's devices, and so
+SHALL the tab bar's tabs on the student's phones and tablets. Each SHALL travel whole, with the
+time it was changed, and the later one SHALL win. The Mac's own choice of tabs SHALL stay on the
+Mac.
 
-#### Scenario: A newer app's section
-- **WHEN** a newer version adds a section and syncs, and an older version on another device
-  reorders the sections it knows
-- **THEN** the newer device still has its section after the next sync
+#### Scenario: Reordered on the phone
+- **WHEN** the student reorders the home page's sections on the phone
+- **THEN** the tablet shows that order after its next sync
 
 #### Scenario: The Mac
 - **WHEN** the student changes the phone's tabs
-- **THEN** the Mac's tabs do not change, and it keeps the phone's tabs in the document for the phone
+- **THEN** the Mac's tabs do not change
+
+### Requirement: An older app does not overwrite a newer app's layout
+
+A layout SHALL say which version of the layout's format wrote it. A device that reads one written
+in a newer format than it knows SHALL keep its own layout on the device and SHALL not write a
+layout until it is updated.
+
+#### Scenario: A newer app's section
+- **WHEN** a newer version adds a section and syncs, and an older version on another device then
+  reorders its sections
+- **THEN** the older device's order stays on that device, and the newer device still has its
+  section
 
 ### Requirement: The later change of each value wins
 
-Each synced value SHALL carry the time it was set, and when two devices hold different values the
-later one SHALL win on both, whichever device syncs first.
+Each synced value SHALL carry the time the device set it, and when two devices hold different
+values the later one SHALL win on both, whichever device syncs first. These are documents the
+backend stores without stamping; the rule that an edit is sent with its age is for edits the
+backend stamps.
 
 #### Scenario: Either order
 - **WHEN** two devices changed the same setting at different times and sync in either order
@@ -77,12 +75,17 @@ later one SHALL win on both, whichever device syncs first.
 ### Requirement: These choices belong to the account
 
 The synced display settings and layouts SHALL be the signed-in student's: another student who
-signs in on the device SHALL get their own, and the values the device had before the update SHALL
-go to the student signed in at the update.
+signs in on the device SHALL get their own. The values the device had before the update SHALL go
+to the student signed in at the update, and to nobody when nobody is signed in then.
 
 #### Scenario: Another student signs in
 - **WHEN** student A, who hides the room, signs out and student B signs in on the same phone
 - **THEN** B sees B's own setting, or the default, not A's
+
+#### Scenario: Updated while signed out
+- **WHEN** A signed out before the update, the app updates with nobody signed in, and B signs in
+  afterwards
+- **THEN** A's old settings are not sent as B's; B starts from B's own or the defaults
 
 ### Requirement: These choices sync only while TigerSync is on
 

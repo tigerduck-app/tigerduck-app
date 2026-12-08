@@ -11,11 +11,12 @@ See proposal.md for why. What shapes the approach:
   0030), and its sync step splices what it writes over the stored JSON, so a key left out stays.
 - The `pen-pals` change moves that merge and its syncer into one shared place.
 - The backend already has the namespaces `schedule_display` and `home_layout`; the Android app
-  writes neither (its maintainer, 2026-12-09). It also has a `user_course_skipped_dates` table
-  that a full sync serves, written only by `/v3` routes keyed by the backend's course row.
+  writes neither (its maintainer, 2026-12-09).
 - On the device: ignored club activities are `AccountKey ignoredClubActivities` (activity ID to
-  its day); skipped days are on the course record (`SDCourse.skippedDates`); the display settings
-  and the layouts are plain defaults keys, the layouts as encoded data.
+  its day); the display settings and the layouts are plain defaults keys, the layouts as encoded
+  data with custom section titles and nested shortcuts (`Features/Home/HomeLayout.swift`).
+- The course record has skipped days (`SDCourse.skippedDates`) that widgets, the Watch and the
+  Live Activity read, but nothing in the app calls `toggleSkip`, so no student has any.
 
 - The display settings and the layouts are device-wide keys today (`device` in
   `docs/account-state.md`), and the Mac keeps its own tabs (`macConfiguredTabs`).
@@ -43,42 +44,45 @@ See proposal.md for why. What shapes the approach:
 {"<key>": {"value": true, "at": "2026-12-09T03:00:00Z"}}
 ```
 
-`schedule_display` holds one entry per setting. `home_layout` holds `sections` and `tabs`, each a
-whole list with one time. `course_skips` holds one entry per `<term>/<course number>/<day>` whose
-value says skipped or not. Ignored activities go under a new `ignored` key of `club_subscriptions`,
-one entry per activity ID with its day.
+`schedule_display` holds one entry per setting. `home_layout` holds `layout` and `tabs`, each
+whole with one time and the number of the format that wrote it. Ignored activities go under a new
+`ignored` key of `club_subscriptions`, one entry per activity ID with its day.
 
 Lost: the notification document's field-by-field JSON merge (decision record 0002). It has no
 times, so two devices that both changed a value cannot be ordered.
 
-### D2. Skipped days are a document, not the backend's table
+### D2. A layout travels whole, and says which format wrote it
 
-Lost: `user_course_skipped_dates`. It has no `/v4` write route and no time per edit, and its key is
-the backend's row for a course, which a re-upload replaces; using it means new routes, a reconcile
-step and stamps for one list of dates. The table stays as it is and nothing here reads it.
+A layout is an order with titles and nested entries, so merging two element by element can give
+one neither device chose; the later layout wins whole. A newer app may hold sections or tabs an
+older one cannot draw, and the older one writing its list back would lose them. So each layout
+carries a format number, and a device that reads a higher number than it knows keeps its own
+layout to itself until it is updated.
 
-### D3. Lists are replaced whole
+Lost: keeping unknown entries in place when an older app writes. It needs a rule for where an
+unknown section goes in a list it was never in, for its title and its nested entries, and for
+unknown tabs counting toward the limit of tabs; the format number needs none.
 
-A home layout is an order, so merging two orders element by element can give one neither device
-chose. The later list wins. Entries the app does not know are kept in place when it writes.
+### D3. Removing is a timed value; expiring is a rule
 
-### D4. Removing is a timed value; expiring is a rule
+Stopping an ignore writes the entry with the opposite value and a new time. Leaving the entry out
+could not win a merge against a device that still holds it.
 
-Stopping an ignore and restoring a skipped day write the entry with the opposite value and a new
-time. Leaving the entry out could not win a merge against a device that still holds it.
+An ignore whose day passed in Taipei more than a day ago is removed by whichever device writes
+next; the day of grace keeps a phone whose date is a little ahead from removing one that still
+counts. Because the sync step keeps keys left out, the `ignored` map is written whole, not spliced,
+and a device compares what it would write with what is stored, not with its own pruned reading of
+it, so the removal is written even when nothing else changed.
 
-An ignore whose day has passed in Taipei and a skip of a term that ended are removed by whichever
-device writes next. Every device applies the same rule to the same data, so two cannot disagree.
-Because the sync step keeps keys left out, the `ignored` map and the skips are written whole, not
-spliced.
-
-### D4a. Synced settings become the account's
+### D4. Synced settings become the account's
 
 A value that follows a student cannot stay device-wide, or the next student to sign in on the
 phone would get it and send it on as their own. The five display settings and the two layouts move
 to per-account keys, written with the `SignIn`; an entry in `Migrations/` gives the device's
 current values to the student signed in at the update, and `docs/account-state.md` gets the rows.
-The Mac's tabs stay as they are.
+When nobody is signed in at the update the old values are dropped: the device no longer knows
+whose they were, and the next student to sign in must not send them on as their own. The Mac's
+tabs stay as they are.
 
 ### D5. The first sync
 
@@ -96,8 +100,9 @@ replace what the phone changed last week.
 
 - [A device with a fast clock] → its changes win until its time has passed, as with club
   subscriptions today, which accept a time in the future. Not made worse here and not fixed here.
-- [A phone and a tablet want different tabs] → the owner chose to sync them; a device without a tab
-  bar ignores them.
+- [A phone and a tablet want different tabs] → the owner chose to sync them; the Mac keeps its own.
+- [A student who updates while signed out loses their display settings and layout] → once, and
+  only then; the other choice is the next student's account carrying them.
 - [`club_subscriptions` gains a key older apps do not know] → both apps keep unknown keys when they
   write (decision record 0030).
 

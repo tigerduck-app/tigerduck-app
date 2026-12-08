@@ -8,9 +8,9 @@ students: both need a TigerDuck session, and course changes are asked for by cou
 
 ## What Changes
 
-- `GET /calendar/course-changes` takes a `courses` parameter. With a session it returns the
-  changes of the listed courses only, at most 500 a request. The apps list the courses of every
-  class table they show: the student's own, imported ones and pen pals' shared ones.
+- A session asks for course changes with `POST /calendar/course-changes`, naming the term and the
+  courses in the request's body, and gets those courses' changes only. The apps list the courses
+  of every class table they show: the student's own, imported ones and pen pals' shared ones.
 - **BREAKING** (at enforcement): `GET /calendar/course-changes`, `GET /bulletins`,
   `GET /bulletins/{id}` and `GET /bulletins/taxonomy` answer 401 without a session, and devices
   that are not signed in stop getting bulletin pushes.
@@ -39,8 +39,9 @@ Out of scope:
 
 ### Modified Capabilities
 
-None. The kinds, the note fallback and the ETag by kinds of `course-changes` hold for whatever
-changes a caller is served.
+- `course-changes`: "ETag by kinds" answers a changed `kinds` with everything the request asks for,
+  which for a session is the listed courses' changes, not the whole term. The kinds and the note
+  fallback hold for whatever a caller is served.
 
 ## Impact
 

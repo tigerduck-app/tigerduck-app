@@ -3,10 +3,10 @@
 ## 1. Backend PR: sessions and listed courses on the feeds (tigerduck-backend, 4.12.0)
 
 - [ ] 1.1 Add the `feeds_require_session` system setting, off by default and read through a short cache, and a dependency that returns the session when `Authorization` is sent (through `require_user`), nothing when it is absent and the setting is off, and 401 when it is absent and the setting is on; verify with tests for the four cases and for an expired token before enforcement
-- [ ] 1.2 Give `GET /calendar/course-changes` the `courses` parameter: with a session and the parameter, only the listed courses' changes, 400 `too_many_courses` over 500; without the parameter the whole term as today while the setting is off, with or without a session, and none under enforcement; verify with tests that fail on `dev`, on `/v3` and `/v4`
-- [ ] 1.3 Send `Cache-Control: private, no-cache` and an ETag over the sorted list to a session, and `Vary: Authorization` on both kinds of response; verify with tests for a longer list (200) and an unchanged one (304)
+- [ ] 1.2 Add `POST /calendar/course-changes` for a session with `{term, kinds, courses}` in the body: only the listed courses' changes of that term, the current term when none is named, 400 `too_many_courses` over 2000, 401 without a session in both states of the setting; keep the GET as today while the setting is off, with or without a session, and make it list nothing to a session under enforcement; verify with tests that fail on `dev`, on `/v3` and `/v4`
+- [ ] 1.3 Answer the POST with `Cache-Control: private, no-cache` and an ETag over term, kinds, the sorted list and the changes, 304 on a matching `If-None-Match`, and send `Vary: Authorization` from the four GET routes; verify with tests for a longer list (200), another term (200) and an unchanged request (304)
 - [ ] 1.4 Put the three bulletin routes behind the same dependency; verify with tests for both states of the setting
-- [ ] 1.5 While the setting is on, send a bulletin push only to a device with a live session at sending time, in the anonymous fan-out and the signed-in one, queued pushes included; verify with tests that a signed-out device and a registered device whose session ran out each get a push with it off and none with it on
+- [ ] 1.5 While the setting is on, hand a push that carries a bulletin to the push service only for a device with a live session then, in the anonymous fan-out, the signed-in one and an operator's push recorded as a bulletin, queued pushes included; verify with tests that a signed-out device and a registered device whose session ran out each get a push with it off and none with it on
 - [ ] 1.6 Update the two route modules' descriptions, `docs/api-v4.md` and `server/AGENTS.md`, and say in `MIGRATE.md` how the setting is turned on and off; verify the full server suite passes on xs-mac
 
 ## 2. Backend release and deploy
@@ -15,8 +15,8 @@
 
 ## 3. iOS PR: ask signed in (tigerduck-app)
 
-- [ ] 3.1 Send the session and the `courses` list on the course change feed, built from the current term's course numbers of the student's own class table and every imported class table; past 500 list the student's own first and then class tables in list order; ask again when the list grows, never storing an answer under another account or list; do not ask signed out; verify with unit tests on the list and the request, and a test that an imported class table's course is listed
-- [ ] 3.2 Keep the stored feed, its ETag and the list's hash per account, written with the `SignIn` the request was sent for, drop them in the sign-out plan, delete the old device-wide keys in a `Migrations/` entry and update `docs/account-state.md`; verify with a test that a second account starts without the first one's feed or ETag, a migration test and `check_account_state.py`
+- [ ] 3.1 Ask for course changes with the POST: the session, the academic calendar's current term and the well-formed course numbers, in that term, of the student's own class table and every imported class table; past 2000 list the student's own first and then class tables in list order; ask again when the term or the list changes and when a session arrives, never storing an answer under another account, term or list; do not ask signed out; verify with unit tests on the list and the request, and a test that an imported class table's course is listed
+- [ ] 3.2 Keep the stored feed, its ETag, its term and the list's hash per account, the demo account's own feed included, written with the `SignIn` the request was sent for, drop them in the sign-out plan, delete the old device-wide keys in a `Migrations/` entry and update `docs/account-state.md`; verify with a test that a second account starts without the first one's feed or ETag, a migration test and `check_account_state.py`
 - [ ] 3.3 Sign in to the backend again by itself when school credentials are readable and there is no session, with TigerSync on or off; verify with a unit test for TigerSync off, and that the prompt of `asksToSignInAgain` is unchanged
 - [ ] 3.4 Send the session on the bulletin routes and stop sending without one; show the signed-out state on the bulletins screens and for a bulletin notification opened signed out, reusing the app's signed-out component; verify with unit tests and on-screen tests in light, dark and the largest text
 - [ ] 3.5 Give the owner the user-facing text of 3.4 as files for approval before pushing; verify the approved keys are in `app-translation`
@@ -28,11 +28,11 @@
 
 ## 5. Android (its maintainer)
 
-- [ ] 5.1 Send the session and `courses` on the course change feed and the session on the bulletin routes from the next minor release, and leave both out of the F-Droid flavour; verify with the maintainer's own checks and tell the iOS side the store date
+- [ ] 5.1 Ask for course changes with the POST and send the session on the bulletin routes from the next minor release, and leave both out of the F-Droid flavour; verify with the maintainer's own checks and tell the iOS side the store date
 
 ## 6. Enforce (two weeks after groups 4 and 5 are in the stores, on the owner's word)
 
-- [ ] 6.1 Raise the minimum app versions to the versions of groups 4 and 5, then turn `feeds_require_session` on; verify, five minutes later, that a request without a session gets 401 on all four routes, `GET /calendar/semesters` still answers, and a signed-out device gets no bulletin push
+- [ ] 6.1 Raise the minimum app versions to the versions of groups 4 and 5, then turn `feeds_require_session` on; verify, five minutes later, that a request without a session gets 401 on all four GET routes, that the course change GET lists nothing to a session, `GET /calendar/semesters` still answers, and a signed-out device gets no bulletin push
 
 ## Workflow follow-up
 
