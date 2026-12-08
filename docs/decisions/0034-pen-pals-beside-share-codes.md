@@ -35,7 +35,8 @@ only text from the school, from the backend's record of it, or of their own typi
 - Refresh an imported class table from the backend by its student ID: its owner never agreed to
   that when sharing a code, and anyone holding a code could follow them.
 - Requests that wait in an inbox, or looking a student up by ID: a way for strangers to reach a
-  student. A request here exists only while both students have the pairing screens open.
+  student. A request here exists only while its requester keeps the waiting screen open, and is
+  accepted only from the screen that shows the code.
 - Serve course names, times and rooms from the owner's upload: a changed app could then put any
   text on a pen pal's screen.
 - Keep a frozen copy on the backend when the live class table is turned off: the owner turned it

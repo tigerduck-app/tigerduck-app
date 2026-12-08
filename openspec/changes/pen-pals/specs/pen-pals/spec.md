@@ -61,9 +61,9 @@ request.
 ### Requirement: A request to pair stands only while the requester is there
 
 A requester SHALL be able to withdraw. A request SHALL be shown to the code's
-student only from the first time the requester reads its outcome, SHALL lapse when that
-student has not read it for 10 seconds, and accepting a request that was withdrawn, lapsed or
-never read SHALL pair nobody and answer 409 `request_gone`.
+owner only from the first time the requester reads its outcome, SHALL lapse 10 seconds after it
+was made or last read, and accepting a request that was withdrawn, lapsed or never read SHALL pair
+nobody and answer 409 `request_gone`.
 
 #### Scenario: The requester walked away
 - **WHEN** B confirms, then closes the app, and A accepts a minute later
@@ -99,6 +99,10 @@ with it again SHALL answer `refused`.
   the outcome
 - **THEN** the pairing stands and B reads `paired`
 
+#### Scenario: Withdrawn as it paired
+- **WHEN** B leaves the waiting screen, which withdraws, at the moment A's accept went through
+- **THEN** the pairing stands, and B learns of it from the list
+
 #### Scenario: Course sync turned off while waiting
 - **WHEN** B turns course sync off after asking, and A accepts
 - **THEN** A gets 409 `pen_pal_unavailable`, B reads `refused` and nobody is paired
@@ -127,8 +131,13 @@ with it again SHALL answer `refused`.
 - **THEN** the response is 409 `already_pen_pals`, nothing changes and the code stays live
 
 #### Scenario: Sent twice
-- **WHEN** B's asking or A's accepting is retried after its answer was lost
+- **WHEN** B's asking or A's accepting is retried after its answer was lost, while the request
+  stands or after it paired
 - **THEN** the second answer is the same as the first, and there is one pairing
+
+#### Scenario: Accepted in the last second
+- **WHEN** A accepts just before the code's 10 minutes are over and B's next read comes after them
+- **THEN** B reads `paired`
 
 #### Scenario: Two students ask at once
 - **WHEN** B and C ask with the same code at the same moment
@@ -529,6 +538,15 @@ imported class table SHALL do nothing, its nickname being edited by its button.
 - **WHEN** the student taps pen pal 阿明
 - **THEN** the switches open under 王小明 B11234567
 
+### Requirement: A student ends a pairing from the pen pal's switches
+
+The screen of a pen pal's switches SHALL offer to end the pairing, after asking once, and on
+ending the app SHALL remove the pen pal as it does one the list no longer holds.
+
+#### Scenario: Ending from the app
+- **WHEN** the student ends the pairing with 阿明 and confirms
+- **THEN** 阿明 is gone from the list and their shared class table from the device
+
 ### Requirement: Every row's nickname can be edited, and a row without one shows who it is
 
 Each row of the class table list SHALL have a button that edits its nickname, the student's own
@@ -636,8 +654,9 @@ once. Only the class table stays as last read.
 
 ### Requirement: Turning one's own course sync off pauses pen pals, with the backend's word
 
-A device SHALL read pen pals only while its own TigerSync is on, and SHALL otherwise list them as
-paused and show no shared class table. While the student has pen pals the app SHALL ask before
+A device SHALL read pen pals only while its own TigerSync is on. With it off the device SHALL list
+its pen pals as paused and show no shared class table at all, unlike a pairing paused by the pen
+pal, whose class table stays as last read. While the student has pen pals the app SHALL ask before
 turning TigerSync or its course sync off on a device, and SHALL turn either off only once the
 backend has confirmed it.
 

@@ -116,7 +116,13 @@ The code's row is kept until its 10 minutes are over, with its state and who ask
 who asked reads `refused` for every ending that is not a pairing: a refusal, the code taken back
 or replaced by a second one, or an accept that found the two already paired, one of them at 50 or
 one's course sync off. Everyone else gets 404, as for a code that never existed. The owner reads `gone` for the same
-endings, and the screen offers a new code. Taking back a code that has paired changes nothing.
+endings, and the screen offers a new code. Once a code has paired, taking it back, withdrawing
+and asking for another code change nothing of the pairing.
+
+The 10 minutes bound asking and accepting. The code's row, with its state, the owner's name, the
+requester and the pairing's ID, is kept an hour and then purged, so a requester whose read comes
+just after the 10 minutes still learns of `paired`, and a retry of a call is answered from the
+row: the same answer while the request stands, the request's ending once it has ended.
 
 An accept checks, in this order: the code exists and has not expired (404), its request is still
 there (409 `request_gone`), the two are not pen pals already (409 `already_pen_pals`), the owner's
@@ -124,10 +130,13 @@ course sync (409 `sync_off`), the requester's (409 `pen_pal_unavailable`), and r
 both sides (409 `pen_pal_limit`). An ask checks the same from the requester's side. `paused_by` in
 the list is `me`, `them` or `both` when `paused` is true.
 
-A request stands only while both are there. It is shown to the code's owner from the first
+A request stands only while the requester keeps the waiting screen open; the owner need not be
+watching, and a request the owner never answers ends with the code. It is shown to the code's
+owner from the first
 read of its outcome by the requester, so a request that reaches the backend after its own
-withdrawal, and is therefore never read, is never shown. Each such read renews it; unread for 10
-seconds it lapses, and that student's leaving the waiting screen withdraws it. Accepting a request that is gone answers 409 `request_gone`. Without this, the
+withdrawal, and is therefore never read, is never shown. Each such read renews it; 10 seconds
+after the ask or the last read it lapses, read or not, and that student's leaving the waiting
+screen withdraws it. Accepting a request that is gone answers 409 `request_gone`. Without this, the
 student showing the code could accept minutes after the other walked away, and pair them unseen.
 
 On the code's own screen, closing it takes the code back; leaving the app to send the link does
@@ -169,9 +178,8 @@ after the pairing, the pause and the switch were checked, so an old ETag never t
 into a 304. The app
 reads the list with its ETag and then every route whose version differs from the one it last
 applied, kept per pen pal, so a read that failed is tried again even when the list itself answers
-304. An answer is applied only if the newest list still holds that pen pal, still shows them
-allowing it and carries the version it was asked for, so an answer that comes back late cannot
-restore what a newer list removed. Each read names the version it answers with and the app
+304. An answer is applied only if the newest list still holds that pen pal and still shows them
+allowing it, so an answer that comes back late cannot restore what a newer list removed. Each read names the version it answers with and the app
 records that one, not the list's, so a change between the list and the read cannot be filed under
 the older version. Both pairing screens poll the code every 2 seconds while they
 show; that reads one row and no pen pal's data.
@@ -354,8 +362,9 @@ of the code. An app that does not know `PENPAL` treats it as a newer app's type,
 
 - [A code is photographed and used by someone else within 10 minutes] → the showing student is
   asked about that student by name and student ID and refuses.
-- [The student showing the code must keep its screen open until the other has confirmed] →
-  intended: a request exists only while both are there.
+- [The student showing the code must have its screen open to accept] → intended: nobody is
+  paired by a request they did not see; and the request itself lasts only while the requester
+  keeps the waiting screen open.
 - [A student is pressed to pair] → either student ends it alone, and an operator can.
 - [A phone that stays offline keeps a class table after the pairing ended] → accepted by the
   owner; the backend refuses it as soon as the phone is online.
