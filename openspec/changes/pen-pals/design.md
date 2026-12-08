@@ -180,11 +180,15 @@ an attachment is.
 
 ### D8. Paused and frozen are answers, not stored states
 
-A pairing is paused when the backend holds no synced courses of either student, which is when none
-of that student's devices has both TigerSync and its course sync on (the condition under which
-`_cleanup_orphaned_sync_data` deletes them), or when either account is not active. It is a fact
-about the student, not about one device. The list says so and the three data routes answer 409
-`paused`, never an empty class table that would replace the copy a pen pal holds. With `live_class_table` off the class table route answers 403
+A pairing is paused when either student's course sync is off, which is when none of that
+student's live devices has both `cloud_sync_enabled` and `sync_courses` on, or when either account
+is not active. It is read from the devices' switches, not from which rows exist: the iPhone app
+uploads the roster for reminders with course sync off (`SyncPolicy.uploadsCourses`), and the
+backend deletes courses only when a device's switches change
+(`_cleanup_orphaned_sync_data`), so rows can be there while the student shares nothing, and
+missing while they do. It is a fact about the student, not about one device. The list says so and
+the three data routes answer 409 `paused`, never rows kept for another purpose and never an empty
+class table that would replace the copy a pen pal holds. With `live_class_table` off the class table route answers 403
 `class_table_frozen`. The app keeps the class table it last read in both cases and shows which it
 is; clubs and assignments it keeps only while the list says they are allowed.
 

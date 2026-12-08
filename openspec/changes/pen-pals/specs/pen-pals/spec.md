@@ -82,8 +82,10 @@ pair nobody. Once someone has asked, the code SHALL take no second request.
 
 ### Requirement: Pairing needs TigerSync on both sides and room for one more
 
-Asking for a code, asking to pair and accepting SHALL be refused with 409 `sync_off` while the
-caller's TigerSync is off, and with 409 `pen_pal_unavailable` while the other student's is. A
+A student's course sync is on while at least one of their devices has TigerSync and its course
+sync both on. Asking for a code, asking to pair and accepting SHALL be refused with 409 `sync_off`
+while the caller's course sync is off, and with 409 `pen_pal_unavailable` while the other
+student's is. A
 student SHALL have at most 50 pen pals: asking for a code at 50 SHALL get 409 `pen_pal_limit`, and
 so SHALL asking to pair and accepting when either student is at 50.
 
@@ -268,16 +270,16 @@ take the pairing's nickname, section and place out of both students' `pen_pals` 
 
 ### Requirement: TigerSync off pauses a pairing
 
-While the backend holds no synced courses of a student because TigerSync, or its course sync, is
-off on every one of their devices, or while their account is not active, their pairings SHALL stay
+While a student's course sync is off, or their account is not active, their pairings SHALL stay
 and SHALL be listed as paused to both students, and neither student SHALL be served the other's
-class table, clubs or assignments. When one device syncs courses again the pairings SHALL work as
-before, with their switches.
+class table, clubs or assignments, whatever rows the backend still holds. When one of their
+devices has TigerSync and course sync on again the pairings SHALL work as before, with their
+switches.
 
-#### Scenario: Courses not synced
-- **WHEN** A has TigerSync on and course sync off on every device, so the backend holds no course
-  of A
-- **THEN** B sees A as paused and gets 409 `paused`, not an empty class table
+#### Scenario: Course sync off, courses still held
+- **WHEN** A has TigerSync on and course sync off on every device, while the backend still holds
+  the courses A's phone uploads for reminders
+- **THEN** B sees A as paused and gets 409 `paused`, neither those courses nor an empty class table
 
 #### Scenario: One of two devices
 - **WHEN** A turns TigerSync off on the phone and leaves it on on the tablet
@@ -451,7 +453,8 @@ A shared class table the backend no longer serves SHALL stay on the device as la
 with the date it was read when its owner turned the live class table off and as paused when its
 owner's TigerSync is off. While the student's own TigerSync is off, the app SHALL list pen pals as
 paused and SHALL show no shared class table. While the student has pen pals the app SHALL ask
-before turning TigerSync off and SHALL turn it off only once the backend has confirmed it.
+before turning TigerSync or its course sync off on the last device that has them on, and SHALL
+turn it off only once the backend has confirmed it.
 
 #### Scenario: Frozen
 - **WHEN** a pen pal turned their live class table off last week
