@@ -10,3 +10,4 @@ CalendarMonthSwipeScreenTests/pushed()
 CalendarMonthSwipeScreenTests/resized()
 CalendarMonthSwipeScreenTests/turnDuringTheWait()
 CalendarMonthSwipeScreenTests/voiceOver()
+MoreHomeLayoutTests

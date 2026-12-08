@@ -40,6 +40,7 @@ struct MoreHomeLayoutTests {
             let bar = try #require(window.descendants(ofType: UINavigationBar.self).first { !$0.isHidden })
             let barFrame = bar.convert(bar.bounds, to: window).insetBy(dx: -0.5, dy: -0.5)
             #expect(headings.count == 1, "\(headings)")
+            #expect(MoreScreen.headings(in: window).first?.accessibilityTraits.contains(.header) == true)
             #expect(barFrame.contains(heading), "\(heading) outside \(barFrame)")
             #expect(barFrame.contains(gear), "\(gear) outside \(barFrame)")
             #expect(heading.width >= Self.headingWidthAtDefaultSize - 0.5, "\(heading) cut short")

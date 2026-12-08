@@ -121,6 +121,8 @@ struct MoreHome<Settings: View>: View {
             }
             .sharedBackgroundVisibility(.hidden)
         } else {
+            // iOS 18 keeps the removed bar title as a label with clear text that VoiceOver still reads.
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 0, height: 0).accessibilityHidden(true) }
             ToolbarItem(placement: .topBarLeading) { heading }
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(destination: settings) {
@@ -144,5 +146,6 @@ struct MoreHome<Settings: View>: View {
             .font(TigerDuckTheme.Typography.title)
             .foregroundStyle(Color.textPrimary)
             .fixedSize()
+            .accessibilityAddTraits(.isHeader)
     }
 }
