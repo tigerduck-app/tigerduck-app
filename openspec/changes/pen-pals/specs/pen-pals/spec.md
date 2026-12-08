@@ -22,6 +22,20 @@ student asks for another.
 - **WHEN** the student asks again before the first code was used
 - **THEN** the first code no longer pairs
 
+### Requirement: A code can be looked at without using it
+
+A signed-in student holding a live code SHALL be able to read who asked for it, by school name and
+student ID, and when it expires, without pairing. The student who asked for a code SHALL be able to
+read whether it was used and, once it was, which pairing it made.
+
+#### Scenario: Before confirming
+- **WHEN** student B reads the code student A is showing
+- **THEN** B gets A's name and student ID, nobody is paired and the code stays live
+
+#### Scenario: The asker watches it
+- **WHEN** A reads the code after B redeemed it
+- **THEN** A gets that it was used and the pairing with B
+
 ### Requirement: Redeeming a code pairs both students at once
 
 A signed-in student who sends a live code SHALL become a pen pal of the student who asked for it,
@@ -42,10 +56,15 @@ name and student ID.
 
 #### Scenario: Already pen pals
 - **WHEN** B sends a code of A, who is already B's pen pal
-- **THEN** the response is the existing pen pal, its switches unchanged, and no second pairing
+- **THEN** the response is the existing pen pal, its switches unchanged, no second pairing, and the
+  code is used, whatever the number of pen pals either has
+
+#### Scenario: Sent twice
+- **WHEN** B's redeeming request is retried after its answer was lost
+- **THEN** the second answer is the pen pal the first one made
 
 #### Scenario: Guessing codes
-- **WHEN** one student sends more than 10 codes within a minute
+- **WHEN** one student reads or sends more than 10 codes within a minute
 - **THEN** further attempts get 429 until the minute is over
 
 ### Requirement: Pairing needs TigerSync on both sides and room for one more
@@ -53,7 +72,7 @@ name and student ID.
 Asking for a code and redeeming one SHALL be refused with 409 `sync_off` while the caller's
 TigerSync is off, and redeeming SHALL be refused with 409 `pen_pal_unavailable` while the other
 student's is. A student SHALL have at most 50 pen pals: asking for a code at 50 SHALL get 409
-`pen_pal_limit`, and so SHALL redeeming when either student is at 50.
+`pen_pal_limit`, and so SHALL redeeming a new pairing when either student is at 50.
 
 #### Scenario: TigerSync off
 - **WHEN** a student whose TigerSync is off asks for a pairing code
@@ -85,7 +104,14 @@ SHALL be able to change only their own three, and SHALL see both their own and t
 
 The class table, clubs and assignments of a student SHALL be served only to a caller who is that
 student's pen pal at the moment of the request. Any other caller, and any ID that is not one of the
-caller's pairings, SHALL get 404.
+caller's pairings, SHALL get 404. A response SHALL be built from one view of the pairing, its
+switches and the data, so it never holds data from after the pairing ended or a switch was turned
+off.
+
+#### Scenario: Ended while a request is being answered
+- **WHEN** A ends the pairing while B's request for A's class table is being answered
+- **THEN** B gets either the class table as it was before the ending or 404, never one read after
+  it
 
 #### Scenario: A stranger with a pairing's ID
 - **WHEN** student C, who is not A's pen pal, asks for the class table under the ID of the pairing
@@ -136,7 +162,8 @@ SHALL carry no club.
 While a student's `assignments` is on for a pen pal, the backend SHALL serve that student's
 assignments of courses on their shared class table: the course number, title, due and cut-off
 times, the description as plain text, and whether it is done, by submission or by the student's own
-mark. It SHALL send no attachment, grade, grading status, note of the student's or Moodle link.
+mark. Title, times and description SHALL be the ones the backend itself read from Moodle. It SHALL
+send no attachment, grade, grading status, note of the student's or Moodle link.
 
 #### Scenario: What is sent
 - **WHEN** A has an assignment with a description holding an image and a file link, a grade and a
@@ -144,8 +171,14 @@ mark. It SHALL send no attachment, grade, grading status, note of the student's 
 - **THEN** B reads its title, times, the description's text and its done state, and none of the
   image, link, grade or note
 
+#### Scenario: An assignment only the owner's app reported
+- **WHEN** A's app uploaded an assignment the backend's own Moodle read has not seen yet
+- **THEN** B does not read it until the backend has, and then with the backend's title and
+  description
+
 #### Scenario: Assignment sync off
-- **WHEN** A's `assignments` is on for B but A does not sync assignments
+- **WHEN** A's `assignments` is on for B but none of A's devices syncs assignments, while the
+  backend still holds A's assignments for reminders
 - **THEN** B reads an empty list
 
 ### Requirement: A pen pal reads no assignment the owner left out or did not allow
@@ -179,21 +212,36 @@ change exactly when what that caller would read changes.
 ### Requirement: Either student ends the pairing for both
 
 A student SHALL be able to end a pairing. From that moment neither SHALL read the other's data,
-the pairing SHALL be gone from both lists, and the backend SHALL keep nothing of it.
+the pairing SHALL be gone from both lists, and the backend SHALL keep nothing of it: it SHALL also
+take the pairing's nickname, section and place out of both students' `pen_pals` documents.
 
 #### Scenario: Ending
 - **WHEN** A ends the pairing with B
 - **THEN** B's next list read has no A and B's requests for A's data get 404
 
+#### Scenario: Ended twice
+- **WHEN** the ending request is retried after its answer was lost
+- **THEN** the second answer is also a success
+
+#### Scenario: A document written by a device that was offline
+- **WHEN** B's phone, offline during the ending, later writes a `pen_pals` document still naming
+  the pairing
+- **THEN** the backend stores it without that pairing's entries
+
 #### Scenario: Pairing again
 - **WHEN** A and B pair again later
-- **THEN** it is a new pairing with the default switches
+- **THEN** it is a new pairing with the default switches and no nickname
 
 ### Requirement: TigerSync off pauses a pairing
 
-While a student's TigerSync is off, their pairings SHALL stay and SHALL be listed as paused to
-both students, and neither student SHALL be served the other's class table or assignments. When
-TigerSync is on again the pairings SHALL work as before, with their switches.
+While TigerSync is off on every device of a student, their pairings SHALL stay and SHALL be listed
+as paused to both students, and neither student SHALL be served the other's class table or
+assignments. When TigerSync is on again on one of them the pairings SHALL work as before, with
+their switches.
+
+#### Scenario: One of two devices
+- **WHEN** A turns TigerSync off on the phone and leaves it on on the tablet
+- **THEN** A's pairings are not paused
 
 #### Scenario: Turned off and on
 - **WHEN** A turns TigerSync off and on again a day later
@@ -224,8 +272,13 @@ SHALL show no switch and no nickname. Ending SHALL act as when a student ends it
 
 The nickname a student gives a pen pal or themselves, the order of their class table list and each
 pen pal's section SHALL sync between that student's own devices as the `pen_pals` settings document
-and SHALL never be sent to a pen pal or shown to an operator. An imported class table SHALL stay
+and SHALL never be sent to a pen pal or shown to an operator: the portal's view of a student's
+settings documents SHALL leave this document's contents out. An imported class table SHALL stay
 on the device it was imported on.
+
+#### Scenario: An operator inspects a student's synced data
+- **WHEN** an operator opens the settings documents of a student who nicknamed a pen pal
+- **THEN** the `pen_pals` document is listed without its contents
 
 #### Scenario: A new phone
 - **WHEN** a student signs in on a new phone
@@ -234,14 +287,28 @@ on the device it was imported on.
 
 ### Requirement: The apps show a pairing code and pair from one
 
-The iOS and iPadOS app SHALL show a pairing code as a QR code and as a link to send, SHALL pair
-when the user scans such a code or opens such a link, and while a code is on screen SHALL ask the
-backend every 2 seconds whether it was used. On pairing, both students SHALL see the other's name
-and student ID and a field for a nickname.
+The iOS and iPadOS app SHALL show a pairing code as a QR code and as a link to send, and while a
+code is on screen SHALL ask the backend every 2 seconds whether it was used. A user who scans such
+a code or opens such a link SHALL first see who asked for it, by name and student ID, and SHALL be
+paired only on confirming. On pairing, both students SHALL see the other's name and student ID and
+a field for a nickname.
 
 #### Scenario: Shown and scanned
-- **WHEN** B scans the code on A's screen
+- **WHEN** B scans the code on A's screen and confirms
 - **THEN** within a few seconds both phones show the other's name and student ID, without a push
+
+#### Scenario: A link opened out of curiosity
+- **WHEN** B opens a pairing link and closes the confirmation without confirming
+- **THEN** nobody is paired and A reads nothing of B
+
+#### Scenario: A link opened signed out
+- **WHEN** a pairing link is opened while nobody is signed in or before onboarding ends
+- **THEN** the app keeps it until a student is signed in, as it does a class table share link, and
+  then shows the confirmation if the code is still live
+
+#### Scenario: The demo account or the Mac
+- **WHEN** a pairing link is opened in the demo account or on the Mac
+- **THEN** the app says pairing is not available there and pairs nobody
 
 #### Scenario: A link opened without TigerSync
 - **WHEN** a student whose TigerSync is off opens a pairing link
@@ -282,27 +349,47 @@ course that has one not done as it marks the student's own. Nothing on it SHALL 
 ### Requirement: The apps refresh pen pals with one conditional read
 
 On launch, on return to the app and on pull to refresh, the app SHALL read the list with its ETag
-and SHALL then read only the class tables and assignments whose version changed.
+and SHALL then read each class table and each assignment list whose version differs from the one
+it last applied. An answer for a pairing no longer in the list, or asked for another account, SHALL
+be discarded.
 
 #### Scenario: A quiet day
 - **WHEN** the app returns to the foreground and nothing changed
 - **THEN** it makes one request, answered 304
+
+#### Scenario: A read that failed
+- **WHEN** the list was read but a changed class table's read timed out, and the next list read is
+  304
+- **THEN** the app reads that class table again, since it never applied the version the list holds
 
 ### Requirement: The apps say when a shared class table is not current
 
 A shared class table the backend no longer serves SHALL stay on the device as last read, shown
 with the date it was read when its owner turned the live class table off and as paused when its
 owner's TigerSync is off. While the student's own TigerSync is off, the app SHALL list pen pals as
-paused and SHALL show no shared class table, and it SHALL ask before turning TigerSync off while
-the student has pen pals.
+paused and SHALL show no shared class table. While the student has pen pals the app SHALL ask
+before turning TigerSync off and SHALL turn it off only once the backend has confirmed it.
 
 #### Scenario: Frozen
 - **WHEN** a pen pal turned their live class table off last week
 - **THEN** their class table shows as it was then, with that date
 
+### Requirement: The apps drop what a pen pal stopped allowing
+
+When a list read shows that a pen pal no longer allows clubs or assignments, the app SHALL delete
+what it kept of them at once, whether or not the class table is frozen or paused.
+
+#### Scenario: Clubs turned off after freezing
+- **WHEN** a pen pal turns the live class table off and clubs off, and the student's app refreshes
+- **THEN** the class table stays as last read and the pen pal's clubs are no longer drawn
+
 #### Scenario: Turning TigerSync off
 - **WHEN** a student with pen pals turns TigerSync off
 - **THEN** the app asks first, and after it is off their pen pals are listed as paused
+
+#### Scenario: Turning TigerSync off without a connection
+- **WHEN** a student with pen pals turns TigerSync off while the backend cannot be reached
+- **THEN** TigerSync stays on and the app says it could not be turned off
 
 ### Requirement: Pairing replaces an imported class table of the same student
 
@@ -316,9 +403,15 @@ imported entry with the pen pal, keeping its nickname, place and section.
 
 ### Requirement: An ended pairing and a sign-out leave the device
 
-When the list no longer holds a pen pal, the app SHALL delete what it kept of them on its next
-refresh. On sign-out it SHALL delete every pen pal's data from the device, and after the next
-sign-in SHALL restore the pen pals from the backend.
+When the list no longer holds a pen pal, the app SHALL delete what it kept of them at that
+refresh and SHALL stop showing it everywhere: a class table screen showing it returns to the
+student's own, and widgets and the Watch are written again without it. On sign-out it SHALL delete
+every pen pal's data from the device, and after the next sign-in SHALL restore the pen pals from
+the backend.
+
+#### Scenario: Ended while it is on screen
+- **WHEN** the refresh that finds the pairing ended runs while that shared class table is shown
+- **THEN** the screen shows the student's own class table, and no widget keeps the pen pal's
 
 #### Scenario: Ended while offline
 - **WHEN** a pen pal ends the pairing while the student's phone is offline
@@ -327,7 +420,8 @@ sign-in SHALL restore the pen pals from the backend.
 ### Requirement: Share codes and imported class tables stay as they are
 
 The app SHALL keep sharing and importing class tables by share code as before this change, with
-TigerSync on or off, and an imported class table SHALL not change after its import.
+TigerSync on or off. An imported class table SHALL not change by itself; importing a newer code of
+the same student replaces it, as before.
 
 #### Scenario: A share code with TigerSync off
 - **WHEN** a student with TigerSync off scans a class table share code

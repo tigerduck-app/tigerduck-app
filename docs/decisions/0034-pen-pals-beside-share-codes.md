@@ -13,8 +13,9 @@ only text from the school, from the backend's record of it, or of their own typi
 ## Decision
 
 - Two students become pen pals by one of them redeeming a one-time code the backend issued to the
-  other, valid 10 minutes, on the share host as `PENPAL/<code>`. Showing the code is the consent;
-  the pairing is mutual at once. Both need TigerSync on.
+  other, valid 10 minutes, on the share host as `PENPAL/<code>`. Showing the code is one
+  student's consent; the other sees who it is from and confirms. The pairing is mutual at once.
+  Both need TigerSync on.
 - Each student sets, per pen pal, what that pen pal reads of them: the live class table, clubs,
   assignments. The backend enforces it on every read.
 - The backend serves a shared class table as course numbers and colours. The app looks the
@@ -22,7 +23,9 @@ only text from the school, from the backend's record of it, or of their own typi
 - Nickname, order and section of a student's pen pals sync as that student's own settings
   document. They never reach the pen pal or an operator.
 - Share codes stay, unchanged: one-way, offline, without TigerSync, readable from other apps. An
-  imported class table never updates and never reaches the backend; pairing with the same student
+  imported class table never updates by itself and stays on the device, except that its current
+  term's course numbers, without its student, are in the list the app asks course changes with
+  ([0033](0033-course-changes-and-bulletins-need-a-session.md)). Pairing with the same student
   replaces it.
 
 ## Alternatives

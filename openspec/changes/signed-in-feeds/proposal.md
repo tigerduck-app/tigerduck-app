@@ -4,8 +4,7 @@
 
 Anyone who knows the URL can read every course change of the term and every school bulletin from
 the backend, with no sign-in. The owner wants what the school tells its students to reach only
-students: both need a TigerDuck session, and course changes are asked for by course, so no caller
-takes the whole school's in one request.
+students: both need a TigerDuck session, and course changes are asked for by course.
 
 ## What Changes
 

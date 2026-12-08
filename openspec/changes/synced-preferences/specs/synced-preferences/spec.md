@@ -10,8 +10,9 @@ TigerSync is on, and how two devices that changed them apart end up the same.
 ### Requirement: Ignored club activities follow the student
 
 While TigerSync is on, a club activity the student ignored on one device SHALL be ignored on their
-other devices, and one they stopped ignoring SHALL show again there. An ignore whose day has passed
-SHALL be dropped on every device.
+other devices, and one they stopped ignoring SHALL show again there: stopping is a change with its
+own time, not the absence of one. An ignore whose day, in Taipei, has passed SHALL be dropped on
+every device and from the document.
 
 #### Scenario: A new phone
 - **WHEN** a student who ignored next Friday's activity of a subscribed club signs in on a new
@@ -81,11 +82,18 @@ keep its own values. Turning TigerSync on SHALL merge the device's values with t
 - **WHEN** a student with TigerSync off changes the class table's display settings
 - **THEN** nothing is sent, and their other devices are unchanged
 
-### Requirement: A first sync keeps what the device already has
+### Requirement: A value from before the update yields to any timed change
 
-On the first sync after the update, a device's existing values SHALL be sent as set at the time of
-that sync, and SHALL not be replaced by a default from a device that never changed them.
+On the first sync after the update, a value the device already had that differs from the default
+SHALL be sent as older than every change made after the update, and a value still at its default
+SHALL not be sent. Between two devices' values from before the update, the first to sync SHALL
+stay.
 
 #### Scenario: Updating two devices
 - **WHEN** the phone has the room hidden, the tablet never changed it, and both update and sync
 - **THEN** the room stays hidden on the phone and becomes hidden on the tablet
+
+#### Scenario: An old choice against a new one
+- **WHEN** the tablet hid the room months ago and stayed offline, the updated phone then shows the
+  room again and syncs, and the tablet updates and syncs after that
+- **THEN** the room shows on both: the tablet's old choice does not replace the phone's

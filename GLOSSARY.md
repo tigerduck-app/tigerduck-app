@@ -45,7 +45,7 @@ A pen pal's class table as the student sees it; it follows what the pen pal lets
 _Avoid_: Added class table, 加入的課表
 
 **Imported class table** (匯入課表):
-A copy of someone's class table taken from a share code. It never changes after the import and is not tied to a pen pal.
+A copy of someone's class table taken from a share code. It does not change by itself and is not tied to a pen pal.
 _Avoid_: Shared class table (for a copy), friend's table
 
 **Nickname** (暱稱):

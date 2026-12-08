@@ -6,7 +6,7 @@
 - [ ] 1.2 Give `GET /calendar/course-changes` the `courses` parameter: with a session, only the listed courses' changes, none without the parameter, 400 `too_many_courses` over 500; without a session and the setting off, the whole term as today; verify with tests that fail on `dev`, on `/v3` and `/v4`
 - [ ] 1.3 Send `Cache-Control: private, no-cache` and an ETag over the sorted list to a session, and `Vary: Authorization` on both kinds of response; verify with tests for a longer list (200) and an unchanged one (304)
 - [ ] 1.4 Put the three bulletin routes behind the same dependency; verify with tests for both states of the setting
-- [ ] 1.5 Make the anonymous bulletin fan-out send nothing while the setting is on; verify with a test that a signed-out device gets a push with it off and none with it on
+- [ ] 1.5 While the setting is on, send a bulletin push only to a device with a live session at sending time, in the anonymous fan-out and the signed-in one, queued pushes included; verify with tests that a signed-out device and a registered device whose session ran out each get a push with it off and none with it on
 - [ ] 1.6 Update the two route modules' descriptions, `docs/api-v4.md` and `server/AGENTS.md`, and add the setting to `.env.example` and `MIGRATE.md`; verify the full server suite passes on xs-mac
 
 ## 2. Backend release and deploy
@@ -15,11 +15,12 @@
 
 ## 3. iOS PR: ask signed in (tigerduck-app)
 
-- [ ] 3.1 Send the session and the `courses` list on the course change feed, built from the current term's course numbers of the student's own class table and every imported class table; ask again when the list grows; do not ask signed out; verify with unit tests on the list and the request, and a test that an imported class table's course is listed
+- [ ] 3.1 Send the session and the `courses` list on the course change feed, built from the current term's course numbers of the student's own class table and every imported class table; past 500 list the student's own first and then class tables in list order; ask again when the list grows, never storing an answer under another account or list; do not ask signed out; verify with unit tests on the list and the request, and a test that an imported class table's course is listed
 - [ ] 3.2 Keep the stored feed, its ETag and the list's hash per account and drop them in the sign-out plan; verify with a test that a second account starts without the first one's feed or ETag
-- [ ] 3.3 Send the session on the bulletin routes and stop sending without one; show the signed-out state on the bulletins screens and for a bulletin notification opened signed out, reusing the app's signed-out component; verify with unit tests and on-screen tests in light, dark and the largest text
-- [ ] 3.4 Give the owner the user-facing text of 3.3 as files for approval before pushing; verify the approved keys are in `app-translation`
-- [ ] 3.5 Run the touched suites and the whole phone target on xs-mac, the iOS 18 list in the VM, the macOS build, `check_comments.py`, `check_architecture.py`, `check_keys.py` and `check_macos_sources.py`
+- [ ] 3.3 Sign in to the backend again by itself when school credentials are readable and there is no session, with TigerSync on or off; verify with a unit test for TigerSync off, and that the prompt of `asksToSignInAgain` is unchanged
+- [ ] 3.4 Send the session on the bulletin routes and stop sending without one; show the signed-out state on the bulletins screens and for a bulletin notification opened signed out, reusing the app's signed-out component; verify with unit tests and on-screen tests in light, dark and the largest text
+- [ ] 3.5 Give the owner the user-facing text of 3.4 as files for approval before pushing; verify the approved keys are in `app-translation`
+- [ ] 3.6 Run the touched suites and the whole phone target on xs-mac, the iOS 18 list in the VM, the macOS build, `check_comments.py`, `check_architecture.py`, `check_keys.py` and `check_macos_sources.py`
 
 ## 4. iOS release
 
@@ -31,7 +32,7 @@
 
 ## 6. Enforce (two weeks after groups 4 and 5 are in the stores, on the owner's word)
 
-- [ ] 6.1 Raise the minimum app versions to the versions of groups 4 and 5, then turn `feeds_require_session` on; verify a request without a session gets 401 on all four routes, `GET /calendar/semesters` still answers, and a signed-out device gets no bulletin push
+- [ ] 6.1 Raise the minimum app versions to the versions of groups 4 and 5, then turn `feeds_require_session` on; verify, five minutes later, that a request without a session gets 401 on all four routes, `GET /calendar/semesters` still answers, and a signed-out device gets no bulletin push
 
 ## Workflow follow-up
 

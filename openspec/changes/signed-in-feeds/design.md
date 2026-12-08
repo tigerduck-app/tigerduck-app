@@ -26,7 +26,7 @@ See proposal.md for why. What shapes the approach:
 **Goals:**
 
 - No course change and no bulletin leaves the backend without a session, once enforced.
-- No request returns the whole school's course changes.
+- A request names the courses it wants; none returns a term without naming them.
 - No released app loses anything before its replacement has been in the stores two weeks.
 - Imported class tables and students with TigerSync off keep their course changes.
 
@@ -50,14 +50,20 @@ Lost: the backend's courses plus a list for the rest. Two rules where one does t
 
 ### D2. A cap of 500 courses on a GET
 
-Fifty pen pals of eight courses each, all different, are 400 course numbers; nine characters each
-with commas come to about 5 KB, inside the 8 KB request line nginx allows by default. Over 500
-the answer is 400 `too_many_courses`.
+500 course numbers of nine characters with commas come to about 5 KB, inside the 8 KB request line
+nginx allows by default. Over 500 the answer is 400 `too_many_courses`. The cap bounds a request's
+size and nothing else: the school's course numbers are public, so a signed-in caller who lists them
+in a few requests reads every change, which D1 accepts.
 
-Lost: a POST with the list in its body. It lifts the limit, which nobody needs, and makes the one
-read that every launch repeats a non-idempotent method with its own conditional-request handling.
+Fifty pen pals with ten courses each, all different, would pass 500. The app then lists the
+student's own courses first and each class table's in the order of the list, up to 500, and the
+class tables past that show no change.
 
-Lost: no cap. One request with every course number of the term would be the whole school again.
+Lost: splitting a longer list over several requests. Each part needs its own stored answer and
+ETag, for a case no student is expected to reach; it can be added when one does.
+
+Lost: a POST with the list in its body. It makes the one read every launch repeats a
+non-idempotent method.
 
 ### D3. One setting turns enforcement on
 
@@ -88,6 +94,14 @@ stores the list's hash beside the ETag and sends the ETag only when the hash mat
 list always gets a full answer. The stored feed and its keys move to per-account keys and are
 dropped on sign-out with the rest of the account's data (`Account/SignOutPlan.swift`).
 
+The refresh today joins a request already out and stores its answer whatever happened meanwhile
+(`CourseChanges.refresh`). An answer is now stored only under the account and list it was asked
+with, and a list that changed while a request was out starts another.
+
+The list holds an imported class table's course numbers of the current term, without its student
+ID and without saying which class table they are from. That is the one thing of an imported class
+table that reaches the backend (decision records 0033 and 0034).
+
 Lost: one request per class table. A launch would make as many requests as there are pen pals.
 
 ### D6. Bulletins signed out
@@ -98,6 +112,18 @@ opened signed out lands there. Under enforcement no new bulletin push reaches a 
 
 Lost: keeping bulletin pushes for signed-out devices. A push's title is the bulletin's, so the
 bulletins would still leave the backend without a session.
+
+Two paths send bulletin pushes: the anonymous fan-out, and the signed-in one, which today sends to
+a device with a working push token whether or not it still has a live session
+(`server/push/session_reauth.py` knows such devices). Under enforcement both check for a live
+session when sending.
+
+### D6a. A session whatever TigerSync says
+
+The app signs in to the backend at school sign-in, but asks the student to sign in again after a
+lost session only while TigerSync is on (`AuthService.asksToSignInAgain`). The feeds now need the
+session with TigerSync off too, so the automatic backend sign-in runs whenever school credentials
+are readable and there is no session.
 
 ### D7. Order of release
 
@@ -115,10 +141,15 @@ bulletins would still leave the backend without a session.
 - [A signed-out user loses bulletins] → intended; the signed-out state says to sign in.
 - [The URL nears a proxy's limit] → the cap of 500 keeps it near 5 KB; the app's list holds the
   current term only.
-- [The setting is turned on early] → turning it off restores every old app at once.
+- [The setting is turned on early] → turning it off restores the feeds for apps without a
+  session; the minimum app versions are a second control and are lowered separately.
+- [A shared cache serves a copy from before enforcement] → for at most the five minutes the public
+  answer allows.
+- [An imported class table's current courses reach the backend in the list] → without its student
+  and mixed with the viewer's own; the owner chose course changes on imported class tables.
 
 ## Migration Plan
 
 Deploy the backend with the setting off; nothing changes for released apps. Release the apps.
 Enforce as in D7. Rollback before enforcement: revert the backend pull request. Rollback after:
-turn the setting off.
+turn the setting off, and lower the minimum app versions if released apps must work again.

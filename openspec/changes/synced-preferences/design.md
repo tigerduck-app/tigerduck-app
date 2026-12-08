@@ -5,9 +5,10 @@
 See proposal.md for why. What shapes the approach:
 
 - A settings document is opaque JSON per student and namespace on the backend, compared and
-  swapped by revision (`GET`/`PUT /settings/{namespace}`); a full sync and the change feed carry
-  the documents too. `club_subscriptions` keeps a time beside each value and the app merges by it
-  (decision record 0030), and its sync step keeps keys it does not know.
+  swapped by revision (`GET`/`PUT /settings/{namespace}`); a full sync carries the documents and
+  the change feed only a document's new revision, after which the app reads it.
+  `club_subscriptions` keeps a time beside each value and the app merges by it (decision record
+  0030), and its sync step splices what it writes over the stored JSON, so a key left out stays.
 - The `pen-pals` change moves that merge and its syncer into one shared place.
 - The backend already has the namespaces `schedule_display` and `home_layout`; the Android app
   writes neither (its maintainer, 2026-12-09). It also has a `user_course_skipped_dates` table
@@ -55,21 +56,32 @@ step and stamps for one list of dates. The table stays as it is and nothing here
 A home layout is an order, so merging two orders element by element can give one neither device
 chose. The later list wins. Entries the app does not know are kept in place when it writes.
 
-### D4. Entries that expire are dropped by rule, not by an edit
+### D4. Removing is a timed value; expiring is a rule
 
-An ignore whose day has passed and a skip of a term that ended are removed by whichever device
-writes next. Every device applies the same rule to the same data, so two devices cannot disagree.
+Stopping an ignore and restoring a skipped day write the entry with the opposite value and a new
+time. Leaving the entry out could not win a merge against a device that still holds it.
+
+An ignore whose day has passed in Taipei and a skip of a term that ended are removed by whichever
+device writes next. Every device applies the same rule to the same data, so two cannot disagree.
+Because the sync step keeps keys left out, the `ignored` map and the skips are written whole, not
+spliced.
 
 ### D5. The first sync
 
-A device that has never written a document stamps its current values with the time of that sync.
-A value still at its default is not written at all, so a device that never touched a setting
-cannot overwrite one that did.
+Nothing recorded when a value from before the update was set. A device that has never written a
+document writes each such value that differs from the default with the earliest time there is, so
+any change made after the update wins over it, and between two devices' old values the one stored
+first stays. A value still at its default is not written, so a device that never touched a setting
+cannot overwrite one that did. Setting a value back to its default after the update is a change
+and is written with its time.
+
+Lost: stamping old values with the time of the first sync. A tablet offline for months would then
+replace what the phone changed last week.
 
 ## Risks / Trade-offs
 
-- [Two devices with wrong clocks] → the same limits as club subscriptions: a time in the future is
-  clamped when read.
+- [A device with a fast clock] → its changes win until its time has passed, as with club
+  subscriptions today, which accept a time in the future. Not made worse here and not fixed here.
 - [A phone and a tablet want different tabs] → the owner chose to sync them; a device without a tab
   bar ignores them.
 - [`club_subscriptions` gains a key older apps do not know] → both apps keep unknown keys when they
