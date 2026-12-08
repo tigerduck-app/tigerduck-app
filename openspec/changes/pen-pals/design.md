@@ -179,7 +179,8 @@ into a 304. The app
 reads the list with its ETag and then every route whose version differs from the one it last
 applied, kept per pen pal, so a read that failed is tried again even when the list itself answers
 304. An answer is applied only if the newest list still holds that pen pal and still shows them
-allowing it, so an answer that comes back late cannot restore what a newer list removed. Each read names the version it answers with and the app
+allowing it, so an answer that comes back late cannot restore what a newer list removed. What the app
+deletes goes with its applied version, so clubs turned off and on again unchanged are read again. Each read names the version it answers with and the app
 records that one, not the list's, so a change between the list and the read cannot be filed under
 the older version. Both pairing screens poll the code every 2 seconds while they
 show; that reads one row and no pen pal's data.

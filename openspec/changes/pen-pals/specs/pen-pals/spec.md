@@ -642,7 +642,7 @@ owner's pairings are paused.
 The app SHALL keep a pen pal's clubs only while the list shows them allowed and the pairing not
 paused, and their assignments only while the list shows them allowed, the pairing not paused and
 the live class table on. When a list read shows otherwise it SHALL delete what it kept of them at
-once. Only the class table stays as last read.
+once, with the version it had applied. Only the class table stays as last read.
 
 #### Scenario: Clubs turned off after freezing
 - **WHEN** a pen pal turns the live class table off and clubs off, and the student's app refreshes
@@ -651,6 +651,11 @@ once. Only the class table stays as last read.
 #### Scenario: Frozen with assignments still on
 - **WHEN** a pen pal turns the live class table off and leaves assignments on
 - **THEN** after the next refresh the class table stays as last read and shows no assignment
+
+#### Scenario: Clubs turned off and on again, unchanged
+- **WHEN** a pen pal turns clubs off, the student's app refreshes, and the pen pal turns clubs on
+  again without changing a club, so the list names the clubs version it named before
+- **THEN** the app reads the pen pal's clubs again, since it holds no applied version of them
 
 ### Requirement: Turning one's own course sync off pauses pen pals, with the backend's word
 
