@@ -14,6 +14,10 @@ nonisolated enum FullSyncOutcome: Equatable, Sendable {
     case synced
     case failed
     case skipped
+
+    func after(_ earlier: FullSyncOutcome) -> FullSyncOutcome {
+        self == .failed ? .failed : earlier
+    }
 }
 
 protocol PushTokenSource: AnyObject {

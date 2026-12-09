@@ -4,6 +4,8 @@ struct ImportedClassTableFile {
     struct Contents: Codable {
         let owner: String?
         let people: [Person]
+        /// The ETag of the pen pal list the people's pen pals were last read from.
+        var penPalsETag: String?
     }
 
     struct Person: Codable {
@@ -16,6 +18,8 @@ struct ImportedClassTableFile {
         /// An `ImportedPerson.Placement`; a file from before placements has none, and a later
         /// build's placement this one does not know reads as the default too.
         let placement: String?
+        /// Set for a pen pal, whose `id` is the pairing's; an imported class table has none.
+        var penPal: ImportedPerson.PenPal?
     }
 
     struct Term: Codable {

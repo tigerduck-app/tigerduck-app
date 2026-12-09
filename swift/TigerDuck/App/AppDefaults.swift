@@ -283,6 +283,9 @@ nonisolated extension AccountKeys {
     )
     static let ntustStoredPasswordRefusals = AccountKey<Int>("ntustStoredPasswordRefusals", default: 0)
     static let ntustStoredPasswordRefusedAt = AccountKey<Date?>("ntustStoredPasswordRefusedAt")
+    /// The account's `pen_pals` document as this device holds it (`PenPalsDocument`).
+    static let penPalsDocument = AccountKey<Data?>("penPalsDocument")
+    static let penPalsDocumentPushPending = AccountKey<Bool>("penPalsDocumentPushPending", default: false)
     static let pendingConflictCategories = AccountKey<Set<SyncCategory>>("pendingConflictCategories", default: [])
     static let schoolDataSyncedAt = AccountKey<Date?>("schoolDataSyncedAt")
     static let semesterResetAt = AccountKey<[String: Date]>("semesterResetAt", default: [:])

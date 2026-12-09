@@ -37,7 +37,7 @@ final class SceneActivation {
     }
 
     func backendSignedIn() {
-        Task { [app] in await app.clubSubscriptions.sync() }
+        Task { [app] in await app.documents.sync() }
         let signIn = app.authService.session.currentSignIn
         Task { await SchoolRefresh.courseChanges(for: signIn) }
     }

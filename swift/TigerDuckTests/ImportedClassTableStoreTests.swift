@@ -285,6 +285,145 @@ struct ImportedClassTableStoreTests {
         #expect(terms.last?.courses.isEmpty == true)
     }
 
+    private static func penPal(_ id: UUID = UUID(), _ studentId: String = "B11300009") -> ImportedPerson {
+        ImportedPerson(
+            id: id, studentId: studentId, nickname: "阿明", importedAt: Date(timeIntervalSince1970: 1_796_780_700),
+            sharedAt: nil, terms: [],
+            penPal: ImportedPerson.PenPal(
+                name: "王小明", pairedAt: Date(timeIntervalSince1970: 1_796_700_000),
+                allowsMe: PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: false),
+                iAllow: PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false),
+                paused: true, pausedBy: .them,
+                applied: ImportedPerson.PenPal.Applied(classTable: "a1", clubs: "b1")
+            )
+        )
+    }
+
+    @Test("a file version 4.1.2 wrote loads as it was, and is written back without a pen pal's keys")
+    func aFileFromBeforePenPals() throws {
+        let folder = Folder()
+        try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
+        let id = UUID()
+        try Data(#"""
+        {"owner": "B11300000", "people": [{"id": "\#(id.uuidString)", "studentId": "B11300001", "nickname": "小明",
+          "importedAt": 813593100.5, "sharedAt": 813564600, "placement": "longPressMenu",
+          "terms": [{"semester": "1151", "courseNos": ["CS1010001", "MA1010001"], "courses": []}]}]}
+        """#.utf8).write(to: folder.file)
+
+        let store = Self.store(folder)
+
+        let ming = try #require(store.people.first)
+        #expect(store.people.count == 1)
+        #expect((ming.id, ming.studentId, ming.nickname) == (id, "B11300001", "小明"))
+        #expect(ming.importedAt == Date(timeIntervalSinceReferenceDate: 813_593_100.5))
+        #expect(ming.sharedAt == Date(timeIntervalSinceReferenceDate: 813_564_600))
+        #expect(ming.placement == .longPressMenu)
+        #expect(ming.terms.map(\.courseNos) == [["CS1010001", "MA1010001"]])
+        #expect(ming.penPal == nil)
+        #expect(store.penPalsETag == nil)
+        #expect(store.hasImportedClassTables)
+
+        #expect(store.rename(id, to: "Ming", for: testSignIn) == .saved)
+        let written = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: folder.file)) as? [String: Any])
+        let person = try #require((written["people"] as? [[String: Any]])?.first)
+        #expect(Set(person.keys) == ["id", "studentId", "nickname", "importedAt", "sharedAt", "placement", "terms"])
+        #expect(Set(written.keys) == ["owner", "people"])
+    }
+
+    @Test("a pen pal is kept beside an imported class table, with its record and the list's ETag")
+    func aPenPalIsKept() throws {
+        let folder = Folder()
+        let store = Self.store(folder)
+        let ming = try #require(store.add(Self.code("B11300001", [Self.fall]), nickname: "Ming", courses: [:], for: testSignIn))
+        let pal = Self.penPal()
+
+        #expect(store.update(for: testSignIn, penPalsETag: "\"v1\"") { $0.append(pal) } == .saved)
+        #expect(store.rename(pal.id, to: "明", for: testSignIn) == .saved)
+
+        let reloaded = Self.store(folder)
+        #expect(reloaded.people.map(\.id) == [ming.id, pal.id])
+        #expect(reloaded.people.first?.penPal == nil)
+        #expect(reloaded.people.last?.nickname == "明")
+        #expect(reloaded.people.last?.penPal == pal.penPal)
+        #expect(reloaded.penPalsETag == "\"v1\"")
+        #expect(reloaded.hasImportedClassTables)
+
+        #expect(reloaded.update(for: testSignIn) { $0.removeAll { $0.id == ming.id } } == .saved)
+        #expect(reloaded.hasImportedClassTables)
+        #expect(Self.store(folder).penPalsETag == "\"v1\"")
+        var warned = false, signedOut = false
+        reloaded.requestSignOut(unsyncedData: false, confirm: { _ in warned = true }, signOut: { signedOut = true })
+        #expect((warned, signedOut) == (false, true))
+    }
+
+    @Test("a share code of a pen pal adds nothing, and a pen pal is not deleted as an imported class table is")
+    func aPenPalIsNotAnImport() throws {
+        let folder = Folder()
+        let store = Self.store(folder)
+        let pal = Self.penPal()
+        store.update(for: testSignIn, penPalsETag: "\"v1\"") { $0.append(pal) }
+
+        let added = store.add(Self.code("B11300009", [Self.fall]), nickname: "Copy", courses: [:], for: testSignIn)
+
+        #expect(added?.id == pal.id)
+        #expect(store.people.map(\.id) == [pal.id])
+        #expect(store.people.first?.terms.isEmpty == true)
+        #expect(store.people.first?.nickname == "阿明")
+        #expect(store.delete(pal.id, for: testSignIn) == .skipped)
+        #expect(Self.store(folder).people.map(\.id) == [pal.id])
+    }
+
+    @Test("a pen pal's record lacking a later build's keys, or holding a value this build cannot read, still loads")
+    func aPenPalsRecordFromAnotherBuild() throws {
+        let folder = Folder()
+        try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
+        let allows = #"{"live_class_table": true, "clubs": false, "assignments": false}"#
+        try Data(#"""
+        {"owner": "B11300000", "penPalsETag": "\"v1\"", "people": [{"id": "\#(UUID().uuidString)", "studentId": "B11300009",
+          "nickname": "阿明", "importedAt": 813593100, "terms": [],
+          "penPal": {"pairedAt": 813593000, "allowsMe": \#(allows), "iAllow": \#(allows), "pausedBy": "someone new", "future": 1}}]}
+        """#.utf8).write(to: folder.file)
+
+        let store = Self.store(folder)
+
+        let record = try #require(store.people.first?.penPal)
+        #expect(record.pairedAt == Date(timeIntervalSinceReferenceDate: 813_593_000))
+        #expect(!record.paused)
+        #expect(record.pausedBy == nil)
+        #expect(record.applied == ImportedPerson.PenPal.Applied())
+        #expect(store.penPalsETag == "\"v1\"")
+    }
+
+    @Test("a pen pal the list no longer holds, removed while shown, gives way to the user's own class table")
+    func aRemovedPenPalIsNotShown() throws {
+        let folder = Folder()
+        let store = Self.store(folder)
+        let pal = Self.penPal()
+        store.update(for: testSignIn) { $0.append(pal) }
+        store.show(pal.id)
+        #expect(store.shownPerson?.id == pal.id)
+
+        #expect(store.update(for: testSignIn, penPalsETag: .some(nil)) { $0.removeAll() } == .saved)
+
+        #expect(store.shownPerson == nil)
+        #expect(store.people.isEmpty)
+        #expect(Self.store(folder).people.isEmpty)
+    }
+
+    @Test("an update for a sign-in that ended changes nothing, in memory or in the file")
+    func anUpdateAfterSignOut() throws {
+        let folder = Folder()
+        let store = Self.store(folder)
+        let pal = Self.penPal()
+        store.update(for: testSignIn, penPalsETag: "\"v1\"") { $0.append(pal) }
+
+        #expect(store.update(for: endedTestSignIn, penPalsETag: "\"v2\"") { $0.removeAll() } == .failed)
+
+        #expect(store.people.map(\.id) == [pal.id])
+        #expect(store.penPalsETag == "\"v1\"")
+        #expect(Self.store(folder).people.map(\.id) == [pal.id])
+    }
+
     @Test("the file is left out of backups, after every write")
     func excludedFromBackup() throws {
         let folder = Folder()

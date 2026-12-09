@@ -34,7 +34,7 @@ final class AppEnvironment {
     var conflicts: SyncConflicts { sync.conflicts }
     var pushSchedule: PushScheduleSync { sync.pushSchedule }
     var activation: SceneActivation { sync.activation }
-    var clubSubscriptions: ClubSubscriptionsSyncer { sync.clubSubscriptions }
+    var documents: StampedDocumentSyncs { sync.documents }
     #if os(iOS)
     var liveActivity: LiveActivityRefresher { sync.liveActivity }
     var notificationSettings: NotificationSettingsSyncer { sync.notificationSettings }
@@ -157,9 +157,7 @@ final class AppEnvironment {
         }
         poller.poll = { [weak self] in await self?.feed.pollRevision() ?? .unchanged }
         pushCoordinator.onCoursesUploaded = { [weak self] in self?.cloudSyncCoordinator.courseUploadLanded() }
-        ClubSubscriptions.shared.onChange = { [weak self] in
-            Task { await self?.clubSubscriptions.sync() }
-        }
+        documents.watchEdits()
         ClubSubscriptions.shared.onFirstSubscription = { _ = SchoolRefresh.clubActivities() }
         CourseColorStore.shared.onLateMoodleColors = { [weak self] in
             Task { await self?.fullSync.sync(followUpIfBusy: true) }

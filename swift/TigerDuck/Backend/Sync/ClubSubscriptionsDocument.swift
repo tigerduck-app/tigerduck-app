@@ -6,29 +6,11 @@ import Foundation
 /// "2026-11-02T14:00:00.000Z", "color": "#D35400", "color_at": "2026-11-02T14:00:00.000Z"}},
 /// "order": {"ids": [93, 33], "at": "2026-11-02T14:05:00.000Z"}}`. A value another writer left
 /// unreadable, or without its time, reads as absent.
-nonisolated struct ClubSubscriptionsDocument: Equatable, Sendable {
-    /// When a value was set: the text as written, which a write sends back unchanged, and its date.
-    nonisolated struct Stamp: Equatable, Sendable {
-        let text: String
-        let date: Date
+nonisolated struct ClubSubscriptionsDocument: StampedDocument {
+    static let namespace = "club_subscriptions"
 
-        init?(_ text: String) {
-            guard let date = FullSyncRunner.backendDate(text) else { return nil }
-            self.text = text
-            self.date = date
-        }
-
-        /// `date` in the format of the app's other sync stamps, to the millisecond.
-        init(_ date: Date) {
-            text = TigerDuckDateFormatters.withFractional.string(from: date)
-            self.date = FullSyncRunner.backendDate(text) ?? date
-        }
-    }
-
-    nonisolated struct Stamped<Value: Equatable & Sendable>: Equatable, Sendable {
-        var value: Value
-        var at: Stamp
-    }
+    typealias Stamp = DocumentStamp
+    typealias Stamped = StampedValue
 
     nonisolated struct Club: Equatable, Sendable {
         var subscribed: Stamped<Bool>?
@@ -53,13 +35,8 @@ nonisolated struct ClubSubscriptionsDocument: Equatable, Sendable {
         clubs[id]?.subscribed?.value == true
     }
 
-    /// The stamp of an edit made at `now`: `now`, or 1 ms after the latest stamp the document
-    /// holds when that is later, so that a value another device stamped ahead by a wrong clock
-    /// cannot outlast the edits made after it.
     func stamp(at now: Date) -> Stamp {
-        let dates = clubs.values.flatMap { [$0.subscribed?.at.date, $0.color?.at.date] } + [order?.at.date]
-        guard let latest = dates.compactMap({ $0 }).max() else { return Stamp(now) }
-        return Stamp(max(now, latest.addingTimeInterval(0.001)))
+        .after(clubs.values.flatMap { [$0.subscribed?.at.date, $0.color?.at.date] } + [order?.at.date], at: now)
     }
 
     /// Every value takes the side that set it later; a tie keeps the server's.
@@ -67,14 +44,12 @@ nonisolated struct ClubSubscriptionsDocument: Equatable, Sendable {
         var clubs = server.clubs
         for (id, mine) in local.clubs {
             let theirs = server.clubs[id]
-            clubs[id] = Club(subscribed: later(mine.subscribed, theirs?.subscribed), color: later(mine.color, theirs?.color))
+            clubs[id] = Club(
+                subscribed: Stamped.later(mine.subscribed, theirs?.subscribed),
+                color: Stamped.later(mine.color, theirs?.color)
+            )
         }
-        return Self(clubs: clubs, order: later(local.order, server.order))
-    }
-
-    private static func later<Value>(_ local: Stamped<Value>?, _ server: Stamped<Value>?) -> Stamped<Value>? {
-        guard let local, let server else { return local ?? server }
-        return local.at.date > server.at.date ? local : server
+        return Self(clubs: clubs, order: Stamped.later(local.order, server.order))
     }
 
     /// Puts the club last. It keeps the color it had; one never given a color gets `defaultColor`,

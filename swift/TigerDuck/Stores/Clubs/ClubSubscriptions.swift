@@ -7,7 +7,7 @@ import SwiftUI
 /// the sign-in it was made in, and handed to the sync through `onChange`.
 @MainActor
 @Observable
-final class ClubSubscriptions: AccountScoped {
+final class ClubSubscriptions: AccountScoped, StampedDocumentStore {
     static let shared = ClubSubscriptions()
 
     private(set) var document: ClubSubscriptionsDocument

@@ -118,7 +118,7 @@ final class ChangeFeedPull {
 
     private func reconcileSettings(thenAdvanceFrom since: Int, to revision: Int, for signIn: SignIn) async -> FullSyncOutcome {
         await Self.reconcileSettings(
-            clubs: { [app] in await app.clubSubscriptions.sync() },
+            clubs: { [app] in await app.documents.sync() },
             notifications: { [weak self] onSettled in await self?.settleNotifications(onSettled) },
             advance: { [weak self] in self?.advanceReportingApplied(from: since, to: revision, for: signIn) }
         )
