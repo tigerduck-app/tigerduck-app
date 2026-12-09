@@ -149,8 +149,6 @@ final class PenPalRefresh: AccountScoped {
         }
     }
 
-    /// An answer is applied only while the list the device holds still has the pen pal and still
-    /// shows them sharing it, so one that comes back late cannot restore what a newer list removed.
     private func change(_ id: UUID, reading shared: Shared, for signIn: SignIn, _ edit: (inout ImportedPerson) -> Void) {
         guard mayRead(for: signIn), record(id)?.mayRead(shared) == true else { return }
         list.update(for: signIn) { people in
@@ -159,7 +157,6 @@ final class PenPalRefresh: AccountScoped {
         }
     }
 
-    /// A refusal keeps the class table last read, and drops what is shown only while it can be read.
     private func refused(_ shared: Shared, of id: UUID, for signIn: SignIn) {
         guard mayRead(for: signIn) else { return }
         switch shared {

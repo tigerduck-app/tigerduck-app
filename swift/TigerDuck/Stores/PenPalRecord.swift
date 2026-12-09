@@ -49,8 +49,6 @@ extension ImportedPerson.PenPal {
         take(listed)
     }
 
-    /// Takes what the list says of the pairing, and drops the clubs the backend would no longer
-    /// answer with their version, so that clubs allowed again unchanged are read again.
     mutating func take(_ listed: PenPalAPI.PenPal) {
         name = listed.name
         pairedAt = listed.pairedAt
