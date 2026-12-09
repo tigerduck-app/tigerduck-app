@@ -2,7 +2,7 @@
 
 ## 1. iOS PR: ignored club activities (tigerduck-app, after the pen pal data PR)
 
-- [ ] 1.1 Add `ignored` to the club subscriptions document, written and read by the store behind `ignoredClubActivities`, an entry for stopping an ignore, the map written whole with entries whose day passed in Taipei more than a day ago left out, and the write decided against the stored document; verify with document and merge tests, a test that stopping on one device wins over an older ignore on another, a test that a passed day leaves the stored document when nothing else changed, and a test that an older document without the key loads
+- [x] 1.1 Add `ignored` to the club subscriptions document, written and read by the store behind `ignoredClubActivities`, an entry for stopping an ignore, entries whose day passed in Taipei more than a day ago taken out of the stored document by the next write that carries a change and never written out alone; verify with document and merge tests, a test that stopping on one device wins over an older ignore on another, a test that a passed day leaves the stored document with a change and not alone, a test that two devices three days apart do not write an ignore in and out, and a test that an older document without the key loads
 - [ ] 1.2 Run the touched suites and the whole phone target on xs-mac, the macOS build and the repository's checks
 
 ## 2. iOS PR: display settings and layouts (tigerduck-app)

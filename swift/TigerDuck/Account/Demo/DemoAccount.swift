@@ -85,7 +85,9 @@ struct DemoAccount: AccountScoped {
     func leave(for signIn: SignIn, afterCurrentDemo: Bool) {
         if afterCurrentDemo { stores.statuses.reset() }
         stores.keepCourseChanges(Data(), signIn)
-        stores.dropClubs((fixture?.clubs ?? []).map(\.id), afterCurrentDemo, signIn)
+        let clubs = fixture?.clubs ?? []
+        let activities = clubs.flatMap { $0.activities(in: language(), from: now()) }.map(\.id)
+        stores.dropClubs(clubs.map(\.id), activities, afterCurrentDemo, signIn)
         if let fixture { stores.dropScores(fixture.normalizedStudentId) }
         stores.signOutServices()
         Defaults.reset(stores.demoSignedIn)
@@ -192,8 +194,8 @@ struct DemoStores {
     var showPenPalAssignments: (_ assignments: [PenPalAPI.Assignment], _ id: UUID) -> Void = {
         PenPalRefresh.shared.show($0, of: $1)
     }
-    var dropClubs: (_ ids: [Int], _ withUnsentMark: Bool, _ signIn: SignIn) -> Void = {
-        ClubSubscriptions.shared.forget($0, withUnsentMark: $1, for: $2)
+    var dropClubs: (_ ids: [Int], _ activities: [Int], _ withUnsentMark: Bool, _ signIn: SignIn) -> Void = {
+        ClubSubscriptions.shared.forget($0, activities: $1, withUnsentMark: $2, for: $3)
         ClubDirectory.shared.showStored()
         ClubActivities.shared.showStored()
     }

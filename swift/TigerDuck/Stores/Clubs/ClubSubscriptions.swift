@@ -1,6 +1,7 @@
 import Defaults
 import Foundation
 import SwiftUI
+import TigerDuckCore
 
 /// The account's club subscriptions: which clubs, in what priority, and the color of each. They
 /// are not tied to a term, so they carry over to the next one. Each change is stamped, saved for
@@ -35,12 +36,14 @@ final class ClubSubscriptions: AccountScoped, StampedDocumentStore {
         document = ClubSubscriptionsDocument()
     }
 
-    /// Drops these clubs, saved and in memory, and the unsent mark too `withUnsentMark`, leaving the
-    /// others: the demo account's made-up clubs, which no server holds.
-    func forget(_ ids: [Int], withUnsentMark: Bool, for signIn: SignIn) {
+    /// Drops these clubs and what is kept of these activities, saved and in memory, and the unsent
+    /// mark too `withUnsentMark`, leaving the others: the demo account's made-up clubs, which no
+    /// server holds.
+    func forget(_ ids: [Int], activities: [Int], withUnsentMark: Bool, for signIn: SignIn) {
         guard signIn.isCurrent else { return }
         var next = document
         for id in ids { next.clubs[id] = nil }
+        for id in activities { next.ignored[id] = nil }
         next.order?.value.removeAll { ids.contains($0) }
         if next != document { save(next, for: signIn) }
         if withUnsentMark { Defaults[.clubSubscriptionsPushPending, for: signIn] = false }
@@ -78,6 +81,32 @@ final class ClubSubscriptions: AccountScoped, StampedDocumentStore {
         change(for: signIn) { $0.setColor(color, of: id, at: $1) }
     }
 
+    /// The activities this account ignores from today on, by id, with each one's day.
+    var ignoredActivities: [Int: String] {
+        document.ignoredDays(from: TaipeiTime.dayKey(for: AppClock.now()))
+    }
+
+    func setIgnored(_ ignore: Bool, activity id: Int, day: String, for signIn: SignIn) {
+        change(for: signIn) { $0.setIgnored(ignore, activity: id, day: day, at: $1) }
+    }
+
+    /// Drops the expired ignores from this device's copy; the next change a device writes takes
+    /// them off the server.
+    func dropExpiredIgnores(for signIn: SignIn) {
+        guard signIn.isCurrent else { return }
+        let kept = document.unexpired(at: now())
+        if kept != document { save(kept, for: signIn) }
+    }
+
+    /// Takes ignores the device held before the document carried them, as older than every change.
+    func seedIgnores(_ days: [Int: String], for signIn: SignIn) {
+        change(for: signIn) { next, _ in
+            for (id, day) in days where next.ignored[id] == nil {
+                next.ignored[id] = StampedValue(value: .init(isIgnored: true, day: day), at: .earliest)
+            }
+        }
+    }
+
     /// Whether a change made here has yet to reach the server.
     var hasUnsentChanges: Bool { Defaults[.clubSubscriptionsPushPending] }
 
@@ -85,7 +114,7 @@ final class ClubSubscriptions: AccountScoped, StampedDocumentStore {
     /// device's copy is stamped later and stays; once the two agree, nothing is left to send.
     func adopt(_ synced: ClubSubscriptionsDocument, for signIn: SignIn) {
         guard signIn.isCurrent else { return }
-        let merged = ClubSubscriptionsDocument.merged(local: document, server: synced)
+        let merged = ClubSubscriptionsDocument.merged(local: document, server: synced).unexpired(at: now())
         if merged != document { save(merged, for: signIn) }
         if merged == synced { Defaults[.clubSubscriptionsPushPending, for: signIn] = false }
     }

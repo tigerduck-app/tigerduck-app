@@ -208,6 +208,7 @@ final class AppEnvironment {
             preferences.configuredTabs = AppPreferences.decodeConfiguredTabs(Defaults[.configuredTabsData])
                 ?? AppFeature.defaultTabs
         }
+        ClubIgnoresDocumentMoveMigration.runIfNeeded()
         LiveActivitySnapshotPurgeMigration.runIfNeeded()
         MailDiagnosticsPurgeMigration.runIfNeeded()
         NotificationSettingsSyncedSeedMigration.runIfNeeded(

@@ -18,6 +18,9 @@ nonisolated struct DocumentStamp: Equatable, Sendable {
         self.date = FullSyncRunner.backendDate(text) ?? date
     }
 
+    /// Older than every change: the stamp of a value from before its document held it.
+    static let earliest = DocumentStamp(Date(timeIntervalSince1970: 0))
+
     /// The stamp of an edit made at `now` to a document whose values were set at `dates`: `now`,
     /// or 1 ms after the latest of them when that is later, so that a value another device
     /// stamped ahead by a wrong clock cannot outlast the edits made after it.
@@ -48,6 +51,14 @@ nonisolated protocol StampedDocument: Equatable, Sendable {
     init(json: Data)
     func json() -> Data
     static func merged(local: Self, server: Self) -> Self
+    /// The document without the values its own rule has expired by `now`. A write leaves them
+    /// out, and nothing is written for them alone: two devices that disagree on the date would
+    /// otherwise write one in and out of the document in turn.
+    func unexpired(at now: Date) -> Self
+}
+
+nonisolated extension StampedDocument {
+    func unexpired(at now: Date) -> Self { self }
 }
 
 nonisolated enum StampedDocumentSync {
@@ -62,6 +73,7 @@ nonisolated enum StampedDocumentSync {
         local: Document,
         client: SettingsDocumentClient,
         stored: SettingsDocument?,
+        now: Date = Date(),
         mayWrite: () -> Bool
     ) async throws -> Document? {
         var current = if let stored { stored } else { try await client.read(namespace: Document.namespace) }
@@ -74,10 +86,14 @@ nonisolated enum StampedDocumentSync {
                 mode = .replace(revision: revision)
                 server = Document(json: document)
             }
-            let merged = Document.merged(local: local, server: server)
-            if merged == server { return merged }
+            let all = Document.merged(local: local, server: server)
+            let merged = all.unexpired(at: now)
+            if merged == server.unexpired(at: now) { return merged }
             guard mayWrite() else { return nil }
-            let written = SettingsDocument.merging(SettingsDocument.object(from: merged.json()), into: existing)
+            let update = SettingsDocument.object(from: merged.json())
+            let written = SettingsDocument.removing(
+                SettingsDocument.object(from: all.json()), notIn: update, from: SettingsDocument.merging(update, into: existing)
+            )
             let body = try JSONSerialization.data(withJSONObject: written, options: [.sortedKeys])
             switch try await client.write(namespace: Document.namespace, document: body, mode: mode) {
             case .written:

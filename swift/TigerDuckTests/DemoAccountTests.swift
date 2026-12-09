@@ -89,7 +89,7 @@ struct DemoAccountTests {
                 calls.clubActivities = activities
             },
             showPenPalAssignments: { assignments, _ in calls.penPalAssignments = assignments },
-            dropClubs: { ids, _, _ in calls.droppedClubs += ids },
+            dropClubs: { ids, _, _, _ in calls.droppedClubs += ids },
             dropScores: { NTUSTScoreService.invalidateCache(studentId: $0, files: ScoreReportFiles(folders: cache.folders)) },
             signOutServices: { calls.servicesSignedOut += 1 },
             subscribeClub: { id, _ in calls.subscribedClubs.append(id) },
@@ -418,7 +418,7 @@ struct DemoAccountTests {
         #expect(calls.servicesSignedOut == 1)
     }
 
-    @Test("the demo ended at launch drops its own clubs and keeps an account's subscription and unsent mark")
+    @Test("the demo ended at launch drops its own clubs and ignores and keeps an account's subscription, ignore and unsent mark")
     func theEndedDemoKeepsAnAccountsClubs() async throws {
         try await withExclusiveRealDefaults {
             let subscriptions = ClubSubscriptions.shared
@@ -430,11 +430,14 @@ struct DemoAccountTests {
             var demo = Self.account(folder)
             demo.stores.dropClubs = DemoStores().dropClubs
             demo.startSignIn(in: AccountSession(signIns: SignInSeries()))
+            let madeUp = try #require(demo.fixture?.clubs?.first?.activities?.first?.id)
+            for id in [5120, madeUp] { subscriptions.setIgnored(true, activity: id, day: "2099-01-05", for: launch.signIns.currentSignIn) }
 
             SecureStore.$sharedForTesting.withValue(LockablePhoneKeychain()) { demo.resume(in: launch) }
 
             #expect(!Defaults[folder.demoSignedIn])
             #expect(subscriptions.subscribedIDs == [93])
+            #expect(subscriptions.document.ignored.keys.sorted() == [5120])
             let saved = try #require(Defaults[.clubSubscriptions])
             #expect(ClubSubscriptionsDocument(json: saved).subscribedIDs == [93])
             #expect(subscriptions.hasUnsentChanges)
@@ -474,7 +477,7 @@ struct DemoAccountTests {
         var demo = Self.account(folder, calls: calls)
         var marked: [Bool] = []
         demo.stores.keepCourseChanges = { _, _ in marked.append(Defaults[folder.demoSignedIn]) }
-        demo.stores.dropClubs = { _, _, _ in marked.append(Defaults[folder.demoSignedIn]) }
+        demo.stores.dropClubs = { _, _, _, _ in marked.append(Defaults[folder.demoSignedIn]) }
         demo.stores.dropScores = { _ in marked.append(Defaults[folder.demoSignedIn]) }
         demo.stores.signOutServices = { marked.append(Defaults[folder.demoSignedIn]) }
         demo.startSignIn(in: AccountSession(signIns: SignInSeries()))
@@ -492,7 +495,7 @@ struct DemoAccountTests {
         let demo = Self.account(folder, calls: calls)
         demo.write(try #require(demo.fixture), for: demo.startSignIn(in: AccountSession(signIns: SignInSeries())))
         demo.stores.keepCourseChanges(Data(), testSignIn)
-        demo.stores.dropClubs([990001, 990002], true, testSignIn)
+        demo.stores.dropClubs([990001, 990002], [], true, testSignIn)
         let scores = ScoreReportFiles(folders: folder.cache.folders)
         let keychain = LockablePhoneKeychain()
         let launch = AccountSession(signIns: SignInSeries())

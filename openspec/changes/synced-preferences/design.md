@@ -68,11 +68,16 @@ unknown tabs counting toward the limit of tabs; the format number needs none.
 Stopping an ignore writes the entry with the opposite value and a new time. Leaving the entry out
 could not win a merge against a device that still holds it.
 
-An ignore whose day passed in Taipei more than a day ago is removed by whichever device writes
-next; the day of grace keeps a phone whose date is a little ahead from removing one that still
-counts. Because the sync step keeps keys left out, the `ignored` map is written whole, not spliced,
-and a device compares what it would write with what is stored, not with its own pruned reading of
-it, so the removal is written even when nothing else changed.
+An ignore whose day passed in Taipei more than a day ago is removed by whichever device next
+writes a change; the day of grace keeps a phone whose date is a little ahead from removing one
+that still counts. Because the sync step keeps keys left out, that write takes the expired entries
+out of the stored JSON by name, and leaves an entry it cannot read and the fields it does not
+know of one that stays.
+
+Lost: writing the removal when nothing else changed. A device whose date is days ahead would
+remove an entry that a device with the right date still holds and writes back, each write waking
+the other through the change feed, for as long as the dates disagree. An expired entry therefore
+stays in the stored document until some device has a change to write.
 
 ### D4. Synced settings become the account's
 

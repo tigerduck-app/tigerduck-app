@@ -1,10 +1,13 @@
 import Foundation
+import TigerDuckCore
 
 /// The `club_subscriptions` settings document, which the iOS and Android apps write: for each club
-/// whether it is subscribed and its color, each with the time it was set, and the order of the
-/// subscribed clubs with its time, as in `{"clubs": {"93": {"subscribed": true, "subscribed_at":
+/// whether it is subscribed and its color, each with the time it was set, the order of the
+/// subscribed clubs with its time, and for each activity the student ignored or stopped ignoring,
+/// its day in Taipei, as in `{"clubs": {"93": {"subscribed": true, "subscribed_at":
 /// "2026-11-02T14:00:00.000Z", "color": "#D35400", "color_at": "2026-11-02T14:00:00.000Z"}},
-/// "order": {"ids": [93, 33], "at": "2026-11-02T14:05:00.000Z"}}`. A value another writer left
+/// "order": {"ids": [93, 33], "at": "2026-11-02T14:05:00.000Z"}, "ignored": {"5120": {"value":
+/// true, "day": "2026-11-06", "at": "2026-11-02T14:06:00.000Z"}}}`. A value another writer left
 /// unreadable, or without its time, reads as absent.
 nonisolated struct ClubSubscriptionsDocument: StampedDocument {
     static let namespace = "club_subscriptions"
@@ -17,8 +20,17 @@ nonisolated struct ClubSubscriptionsDocument: StampedDocument {
         var color: Stamped<UInt32>?
     }
 
+    nonisolated struct Ignore: Equatable, Sendable {
+        var isIgnored: Bool
+        /// `yyyy-MM-dd`, the activity's day in Taipei.
+        var day: String
+    }
+
     var clubs: [Int: Club] = [:]
     var order: Stamped<[Int]>?
+    /// By activity id. Stopping an ignore is an entry too, as leaving it out could not win a merge
+    /// against a device that still holds the ignore.
+    var ignored: [Int: Stamped<Ignore>] = [:]
 
     /// The subscribed clubs, highest priority first: the user's order, then the clubs it lacks by
     /// the time they were subscribed, then by id.
@@ -36,7 +48,10 @@ nonisolated struct ClubSubscriptionsDocument: StampedDocument {
     }
 
     func stamp(at now: Date) -> Stamp {
-        .after(clubs.values.flatMap { [$0.subscribed?.at.date, $0.color?.at.date] } + [order?.at.date], at: now)
+        .after(
+            clubs.values.flatMap { [$0.subscribed?.at.date, $0.color?.at.date] } + [order?.at.date] + ignored.values.map(\.at.date),
+            at: now
+        )
     }
 
     /// Every value takes the side that set it later; a tie keeps the server's.
@@ -49,7 +64,28 @@ nonisolated struct ClubSubscriptionsDocument: StampedDocument {
                 color: Stamped.later(mine.color, theirs?.color)
             )
         }
-        return Self(clubs: clubs, order: Stamped.later(local.order, server.order))
+        let ignored = server.ignored.merging(local.ignored) { theirs, mine in Stamped.later(mine, theirs) ?? theirs }
+        return Self(clubs: clubs, order: Stamped.later(local.order, server.order), ignored: ignored)
+    }
+
+    /// An entry stays through the day after its own, so that a device whose date runs a little
+    /// ahead does not drop one that still counts.
+    func unexpired(at now: Date) -> Self {
+        let yesterday = TaipeiTime.dayKey(for: now.addingTimeInterval(-86_400))
+        var kept = self
+        kept.ignored = ignored.filter { $0.value.value.day >= yesterday }
+        return kept
+    }
+
+    /// The activities ignored on a day from `today` on, by id.
+    func ignoredDays(from today: String) -> [Int: String] {
+        ignored.compactMapValues { $0.value.isIgnored && $0.value.day >= today ? $0.value.day : nil }
+    }
+
+    /// An ignore holds for the activity on `day` only.
+    mutating func setIgnored(_ ignore: Bool, activity id: Int, day: String, at stamp: Stamp) {
+        guard (ignored[id]?.value == Ignore(isIgnored: true, day: day)) != ignore else { return }
+        ignored[id] = Stamped(value: Ignore(isIgnored: ignore, day: day), at: stamp)
     }
 
     /// Puts the club last. It keeps the color it had; one never given a color gets `defaultColor`,
@@ -104,6 +140,11 @@ nonisolated extension ClubSubscriptionsDocument {
         if let ids = wire.order?.ids, let at = wire.order?.at.flatMap(Stamp.init) {
             order = Stamped(value: ids, at: at)
         }
+        for (key, entry) in wire.ignored ?? [:] {
+            guard let id = Int(key), String(id) == key, let value = entry.value, let day = entry.day,
+                  day.wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil, let at = entry.at.flatMap(Stamp.init) else { continue }
+            ignored[id] = Stamped(value: Ignore(isIgnored: value, day: day), at: at)
+        }
     }
 
     func json() -> Data {
@@ -114,7 +155,10 @@ nonisolated extension ClubSubscriptionsDocument {
                     color: club.color.map { String(format: "#%06X", $0.value) }, colorAt: club.color?.at.text
                 ))
             }),
-            order: order.map { WireOrder(ids: $0.value, at: $0.at.text) }
+            order: order.map { WireOrder(ids: $0.value, at: $0.at.text) },
+            ignored: ignored.isEmpty ? nil : Dictionary(uniqueKeysWithValues: ignored.map { id, entry in
+                (String(id), WireIgnore(value: entry.value.isIgnored, day: entry.value.day, at: entry.at.text))
+            })
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
@@ -130,16 +174,38 @@ nonisolated extension ClubSubscriptionsDocument {
     private struct Wire: Codable {
         var clubs: [String: WireClub]?
         var order: WireOrder?
+        var ignored: [String: WireIgnore]?
 
-        init(clubs: [String: WireClub]? = nil, order: WireOrder? = nil) {
+        init(clubs: [String: WireClub]? = nil, order: WireOrder? = nil, ignored: [String: WireIgnore]? = nil) {
             self.clubs = clubs
             self.order = order
+            self.ignored = ignored
         }
 
         init(from decoder: any Decoder) throws {
             let container = try? decoder.container(keyedBy: CodingKeys.self)
             clubs = try? container?.decodeIfPresent([String: WireClub].self, forKey: .clubs)
             order = try? container?.decodeIfPresent(WireOrder.self, forKey: .order)
+            ignored = try? container?.decodeIfPresent([String: WireIgnore].self, forKey: .ignored)
+        }
+    }
+
+    private struct WireIgnore: Codable {
+        var value: Bool?
+        var day: String?
+        var at: String?
+
+        init(value: Bool?, day: String?, at: String?) {
+            self.value = value
+            self.day = day
+            self.at = at
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try? decoder.container(keyedBy: CodingKeys.self)
+            value = try? container?.decodeIfPresent(Bool.self, forKey: .value)
+            day = try? container?.decodeIfPresent(String.self, forKey: .day)
+            at = try? container?.decodeIfPresent(String.self, forKey: .at)
         }
     }
 

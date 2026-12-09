@@ -43,6 +43,15 @@ may change different clubs, or different values of one club, while one of them i
 - `order` is one value: after a reorder on one device and a subscription made offline on another,
   only the later order stays, and a club the earlier one placed shows after the ordered ones.
 - Subscriptions are not tied to a term; they carry over to the next one.
+- `ignored` holds the club activities the student ignored or stopped ignoring, by decimal
+  activity id: `{"5120": {"value": true, "day": "2026-11-06", "at": "..."}}`, `day` being the
+  activity's day in Taipei. An ignore holds for that day only. Stopping one writes `value: false`
+  with a new stamp, as leaving the entry out could not win a merge against a device that still
+  holds it. An entry stays through the day after its own (`ClubSubscriptionsDocument.unexpired`).
+  The next write that carries a change then takes it out of the stored JSON
+  (`SettingsDocument.removing`), since the splice keeps what a write leaves out. Nothing is
+  written for an expired entry alone: two devices that disagree on the date would write it in
+  and out of the document in turn, each write waking the other.
 - A change marks the document unsent until a sync leaves nothing to send; the next full sync or
   change-feed pull sends it again. A sync that fails, reading or writing, is owed until one
   lands, and every poll runs it again, as a change it failed to read is not marked unsent.

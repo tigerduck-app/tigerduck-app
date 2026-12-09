@@ -136,7 +136,7 @@ struct DemoFeatureDataTests {
             directory.show(clubs)
             feed.show(activities)
         }
-        account.stores.dropClubs = { _, _, _ in
+        account.stores.dropClubs = { _, _, _, _ in
             directory.showStored()
             feed.showStored()
         }
