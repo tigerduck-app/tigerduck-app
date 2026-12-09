@@ -13,7 +13,6 @@ final class StampedDocumentSyncs {
         penPals = StampedDocumentSyncer(store: .shared, authTokenManager: authTokenManager)
     }
 
-    /// Hands each document's changes on this device to its sync.
     func watchEdits() {
         ClubSubscriptions.shared.onChange = { [weak self] in
             Task { await self?.clubs.sync() }

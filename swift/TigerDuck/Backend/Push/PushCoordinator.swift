@@ -15,7 +15,6 @@ nonisolated enum FullSyncOutcome: Equatable, Sendable {
     case failed
     case skipped
 
-    /// This step's outcome and an earlier one's as one: failed when either failed, else the earlier.
     func after(_ earlier: FullSyncOutcome) -> FullSyncOutcome {
         self == .failed ? .failed : earlier
     }
