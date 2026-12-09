@@ -78,6 +78,7 @@ struct WhatsNewPenPalPairingDemo: View {
 struct WhatsNewPenPalSwitchesDemo: View {
     @Environment(\.whatsNewLanguage) private var language
     @Environment(\.whatsNewPageIsCurrent) private var isCurrent
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var allowed = [true, true, true]
 
     private static let switches = [
@@ -109,7 +110,7 @@ struct WhatsNewPenPalSwitchesDemo: View {
                 for change in [(2, false), (1, false), (2, true), (1, true)] {
                     try? await AppClock.sleep(until: ContinuousClock.now + .seconds(1.1))
                     guard !Task.isCancelled else { return }
-                    withAnimation(.snappy(duration: 0.25)) { allowed[change.0] = change.1 }
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { allowed[change.0] = change.1 }
                 }
             }
         }
