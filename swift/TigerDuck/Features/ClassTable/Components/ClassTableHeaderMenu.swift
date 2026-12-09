@@ -78,12 +78,12 @@ struct ClassTableHeaderMenu: View {
                     } else if action == .exportCalendar {
                         calendarButton
                     } else {
-                        if action == .deleteUser { PageSettingsButton() }
                         Button(role: action.role) {
                             perform(action)
                         } label: {
                             Label(action.title, systemImage: action.systemImage)
                         }
+                        if action == .rename { PageSettingsButton() }
                     }
                 }
             }

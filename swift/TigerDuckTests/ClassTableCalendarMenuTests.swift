@@ -11,7 +11,7 @@ struct ClassTableCalendarMenuTests {
     typealias Menus = PageMenuScreenTests
 
     enum Table: String, CaseIterable, CustomTestStringConvertible {
-        case own, other
+        case own, other, penPal
 
         var testDescription: String { rawValue }
 
@@ -25,6 +25,8 @@ struct ClassTableCalendarMenuTests {
             case .other:
                 exports + [String(localized: "class_table_import"), String(localized: "class_table_rename_title"),
                              String(localized: "action_settings"), String(localized: "class_table_delete_user")]
+            case .penPal:
+                Table.other.items.filter { $0 != String(localized: "class_table_delete_user") }
             }
         }
     }
@@ -87,7 +89,7 @@ struct ClassTableCalendarMenuTests {
             }
             model.reloadFromCache()
             return Shown(model: model, ming: nil)
-        case .other:
+        case .other, .penPal:
             let calculus = SDCourse(courseNo: "MA1010001", courseName: "微積分", schedule: [2: ["1", "2"]], semester: semester)
             let ming = try #require(people.add(
                 ClassTableShareCode(format: .tigerDuck, studentId: "B11300001", sharedAt: nil, terms: [
@@ -95,6 +97,10 @@ struct ClassTableCalendarMenuTests {
                 ]),
                 nickname: "Ming", courses: [semester: [calculus]], for: testSignIn
             ))
+            if table == .penPal {
+                let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+                people.update(for: testSignIn) { $0[0].penPal = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows) }
+            }
             people.show(ming.id)
             model.showShownTable()
             return Shown(model: model, ming: ming)
