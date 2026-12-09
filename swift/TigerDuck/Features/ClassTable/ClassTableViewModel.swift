@@ -57,9 +57,8 @@ final class ClassTableViewModel {
             StoreObservation(read: { _ = AppDataRevision.current }) { [weak self] in
                 self?.reloadFromCache()
             },
-            // An empty list of days still reads the feed, the subscriptions and the club names;
-            // the people hold the clubs a pen pal shares.
-            StoreObservation(read: { _ = (clubs.occurrences(on: []), importedTables.people.count) }) { [weak self] in
+            // An empty list of days still reads the feed, the subscriptions and the club names.
+            StoreObservation(read: { _ = (clubs.occurrences(on: []), importedTables.people.map(\.penPal?.clubs)) }) { [weak self] in
                 self?.refreshClubs()
             },
         ]
