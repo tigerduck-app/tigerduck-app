@@ -50,8 +50,6 @@ final class PenPalCourseLookups {
         }
     }
 
-    /// An earlier term is looked up when it is drawn. The list's count of lookups moves when the
-    /// details are saved, which is what a screen showing the pen pal draws again on.
     @discardableResult
     func lookUp(_ id: UUID, in semester: String, for signIn: SignIn) -> Task<Void, Never> {
         Task { await lookUp(semester, of: id, for: signIn) }
