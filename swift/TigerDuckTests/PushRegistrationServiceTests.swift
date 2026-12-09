@@ -8,6 +8,85 @@ import os
 @MainActor
 struct PushRegistrationServiceTests {
 
+    #if os(iOS)
+    private static func relay(
+        to service: PushRegistrationService,
+        holding token: OSAllocatedUnfairLock<Data?>,
+        isEnabled: Bool = true
+    ) -> PushTokenRelay {
+        PushTokenRelay(registration: service, source: .init(
+            isEnabled: { isEnabled }, waitUntilEnabled: {},
+            heldToken: { token.withLock { $0 } }, eachUpdate: { _ in }
+        ))
+    }
+
+    private static func registeredService(_ baseURL: URL) async -> PushRegistrationService {
+        let service = makeService(baseURL: baseURL)
+        expectAttempt(baseURL, registrations: 1)
+        await service.update(deviceToken: Data([0x01, 0x02]))
+        await service.awaitPendingRegistration()
+        return service
+    }
+
+    private static func sentPushToStartTokens(_ baseURL: URL) throws -> [String] {
+        try sentRegistrations(baseURL).filter { tokenKind($0) == "push_to_start" }
+            .compactMap { ($0["push_token"] as? [String: Any])?["token_value"] as? String }
+    }
+
+    @Test("a start sends the push-to-start token the system holds though it reports no change")
+    func startSendsTheHeldPushToStartToken() async throws {
+        let baseURL = SettingsAPIStub.uniqueBaseURL()
+        let service = await Self.registeredService(baseURL)
+
+        Self.expectAttempt(baseURL, registrations: 2)
+        let relay = Self.relay(to: service, holding: .init(initialState: Data([0xA1, 0xB2])))
+        relay.start()
+        await relay.task?.value
+        await service.awaitPendingRegistration()
+
+        #expect(try Self.sentPushToStartTokens(baseURL) == ["a1b2"])
+    }
+
+    @Test("a return to the app sends a token the system held none of at the start")
+    func aReturnSendsATokenHeldSince() async throws {
+        let baseURL = SettingsAPIStub.uniqueBaseURL()
+        let service = await Self.registeredService(baseURL)
+        let held = OSAllocatedUnfairLock<Data?>(initialState: nil)
+        let relay = Self.relay(to: service, holding: held)
+        relay.start()
+        await relay.task?.value
+        #expect(relay.relayHeldToken() == nil)
+
+        Self.expectAttempt(baseURL, registrations: 2)
+        held.withLock { $0 = Data([0xA1, 0xB2]) }
+        await relay.relayHeldToken()?.value
+        await service.awaitPendingRegistration()
+
+        #expect(try Self.sentPushToStartTokens(baseURL) == ["a1b2"])
+    }
+
+    @Test("a relay that is stopped, or has Live Activities off, sends no held token")
+    func aRelayNotRunningSendsNoHeldToken() async throws {
+        let baseURL = SettingsAPIStub.uniqueBaseURL()
+        let service = await Self.registeredService(baseURL)
+        let held = OSAllocatedUnfairLock<Data?>(initialState: Data([0xA1, 0xB2]))
+
+        let off = Self.relay(to: service, holding: held, isEnabled: false)
+        off.start()
+        await off.task?.value
+        #expect(off.relayHeldToken() == nil)
+
+        let stopped = Self.relay(to: service, holding: .init(initialState: nil))
+        stopped.start()
+        await stopped.task?.value
+        stopped.stop()
+        #expect(stopped.relayHeldToken() == nil)
+
+        await service.awaitPendingRegistration()
+        #expect(try Self.sentPushToStartTokens(baseURL).isEmpty)
+    }
+    #endif
+
     private static func makeService(
         baseURL: URL,
         debounces: OSAllocatedUnfairLock<[Duration]> = .init(initialState: []),
