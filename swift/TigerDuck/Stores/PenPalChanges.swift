@@ -118,3 +118,7 @@ nonisolated extension PenPalAPI.AllowChange {
         )
     }
 }
+
+nonisolated enum PenPalPausingSwitch: Sendable {
+    case tigerSync, courses
+}

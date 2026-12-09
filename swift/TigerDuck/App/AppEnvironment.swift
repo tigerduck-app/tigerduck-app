@@ -233,11 +233,12 @@ final class AppEnvironment {
 
     private func cloudSyncEnabledDidChange(to enabled: Bool) {
         ServerStatusTracker.shared.clearBackendStatus()
-        cloudSyncCoordinator.followPreference()
+        let followed = cloudSyncCoordinator.followPreference()
         pushSchedule.requestSync()
         if enabled {
             pushCoordinator.forgetUploads()
             feed.startPolling()
+            SchoolRefresh.penPals(for: authService.session.currentSignIn, after: followed)
             #if os(iOS)
             liveActivity.scheduleRefresh()
             #endif

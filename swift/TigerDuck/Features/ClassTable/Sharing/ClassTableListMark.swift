@@ -3,9 +3,9 @@ import UIKit
 extension ImportedPerson {
     /// A frozen class table carries the day it was last read, as the backend serves none since.
     /// One never read has nothing to be out of date.
-    var listMark: ClassTableListRows.Row.Mark? {
+    func listMark(ownSyncOff: Bool) -> ClassTableListRows.Row.Mark? {
         guard let penPal else { return .imported }
-        if penPal.paused { return .paused }
+        if penPal.paused || ownSyncOff { return .paused }
         return penPal.allowsMe.liveClassTable || terms.isEmpty ? nil : .frozen(importedAt)
     }
 }

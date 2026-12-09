@@ -22,7 +22,8 @@ struct ClassTableListView: View {
 
     var body: some View {
         ClassTableListRows(
-            store: store, people: store.people, userName: preferences.ownName(or: userName), dialogs: dialogs,
+            store: store, people: store.people, pausesPenPals: store.listsPenPalsAsPaused,
+            userName: preferences.ownName(or: userName), dialogs: dialogs,
             openPenPal: { openPenPal = $0 },
             renameOwn: {
                 ownDraft = preferences.ownNickname
@@ -48,6 +49,7 @@ struct ClassTableListView: View {
 struct ClassTableListRows: UIViewRepresentable {
     let store: ImportedClassTableStore
     let people: [ImportedPerson]
+    var pausesPenPals = false
     let userName: String
     let dialogs: ShownPersonModel
     var openPenPal: (UUID) -> Void = { _ in }
@@ -165,7 +167,7 @@ struct ClassTableListRows: UIViewRepresentable {
             snapshot.appendSections(ImportedPerson.Placement.allCases)
             snapshot.appendItems([Row(id: nil, name: parent.userName)], toSection: .rotation)
             for person in parent.people {
-                let row = Row(id: person.id, name: person.nickname, mark: person.listMark, isPenPal: person.penPal != nil)
+                let row = Row(id: person.id, name: person.nickname, mark: person.listMark(ownSyncOff: parent.pausesPenPals), isPenPal: person.penPal != nil)
                 snapshot.appendItems([row], toSection: person.placement)
             }
             // A row's VoiceOver actions name the placements it is not in.

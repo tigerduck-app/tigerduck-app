@@ -413,6 +413,57 @@ struct PushRegistrationServiceTests {
         }.last
     }
 
+    @Test("a confirmed turn-off throws when the backend fails or still says on, and returns once it says off", arguments: [PenPalPausingSwitch.tigerSync, .courses])
+    func confirmedTurnOff(which: PenPalPausingSwitch) async throws {
+        try await Self.withSyncPreferences {
+            let field = which == .tigerSync ? "cloud_sync_enabled" : "sync_courses"
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let service = Self.makeService(baseURL: baseURL)
+            let stillOn = Self.preferencesBody(bulletinPushEnabled: true)
+            let off = Data(String(decoding: stillOn, as: UTF8.self).replacingOccurrences(of: "\"\(field)\": true", with: "\"\(field)\": false").utf8)
+            #expect(off != stillOn)
+            let failed = Data(#"{"error":"internal_error","message":"internal_error"}"#.utf8)
+
+            for (status, body) in [(500, failed), (200, stillOn)] {
+                SettingsAPIStub.enqueue(.init(statusCode: status, body: body), for: Self.preferencesURL(baseURL))
+                await #expect(throws: (any Error).self) { try await service.confirmOff(which, for: testSignIn) }
+            }
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: off), for: Self.preferencesURL(baseURL))
+            try await service.confirmOff(which, for: testSignIn)
+
+            let sent = try SettingsAPIStub.requests(for: Self.preferencesURL(baseURL)).compactMap { request in
+                try JSONSerialization.jsonObject(with: try #require(SettingsAPIStub.bodyData(from: request))) as? [String: Bool]
+            }
+            #expect(sent == Array(repeating: [field: false], count: 3))
+    
+        }
+    }
+
+    @Test("a confirmed course turn-off whose answer never came leaves the device's switches to be sent again, as still on")
+    func lostCourseTurnOffIsResent() async throws {
+        try await Self.withSyncPreferences {
+            Defaults[.syncPreferencesPushPending] = false
+            Defaults[.syncCourses] = true
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let service = Self.makeService(baseURL: baseURL)
+
+            await #expect(throws: (any Error).self) { try await service.confirmOff(.courses, for: testSignIn) }
+            #expect(Defaults[.syncPreferencesPushPending])
+
+            SettingsAPIStub.enqueue(
+                .init(statusCode: 200, body: Self.preferencesBody(bulletinPushEnabled: true)), for: Self.preferencesURL(baseURL)
+            )
+            await service.resendSyncPreferencesIfPending()
+
+            let patches = SettingsAPIStub.requests(for: Self.preferencesURL(baseURL))
+            let last = try #require(patches.last)
+            let body = try #require(SettingsAPIStub.bodyData(from: last))
+            let resent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+            #expect(resent["sync_courses"] as? Bool == true)
+            #expect(!Defaults[.syncPreferencesPushPending])
+        }
+    }
+
     @Test("a TigerSync switch PATCH waits for the one before it, so turning it off and on at once leaves the server on")
     func quickOffThenOnLeavesTheServerOn() async throws {
         let baseURL = SettingsAPIStub.uniqueBaseURL()

@@ -8,7 +8,7 @@ enum ClassTableSwitcherEntry: Equatable, Identifiable {
 
     static func sections(in store: ImportedClassTableStore, userName: String) -> [[ClassTableSwitcherEntry]] {
         func people(_ placement: ImportedPerson.Placement) -> [ClassTableSwitcherEntry] {
-            store.people.filter { $0.placement == placement }.map {
+            store.drawn.filter { $0.placement == placement }.map {
                 .person(id: $0.id, nickname: $0.nickname, isShown: $0.id == store.shownPersonID)
             }
         }

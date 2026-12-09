@@ -171,13 +171,36 @@ actor PushRegistrationService {
         let requests = self.requests, signIn = requests.signIns.currentSignIn
         let task = chains.cloudSync.append { [self] in
             await self.waitOutRunningRegistrations()
-            await requests.sendCloudSyncEnabled(enabled, for: signIn)
+            try await requests.sendCloudSyncEnabled(enabled, for: signIn)
         }
         defer { chains.cloudSync.finished(task) }
         _ = try? await task.value
         #if os(iOS)
         if enabled, status.lastError != nil { await registerAgain() }
         #endif
+    }
+
+    /// A student's pen pals are paused by either switch going off, so a device with pen pals
+    /// turns one off only after this returns: the backend then serves them nothing.
+    func confirmOff(_ which: PenPalPausingSwitch, for signIn: SignIn) async throws {
+        let requests = self.requests
+        switch which {
+        case .tigerSync:
+            let task = chains.cloudSync.append { [self] in
+                await self.waitOutRunningRegistrations()
+                try await requests.sendCloudSyncEnabled(false, for: signIn)
+            }
+            defer { chains.cloudSync.finished(task) }
+            try await task.value
+        case .courses:
+            let task = chains.syncPreferences.append {
+                // The backend can have taken a change whose answer was lost, so the switches are sent again either way.
+                Defaults[.syncPreferencesPushPending] = true
+                try await requests.sendCourseSyncOff(for: signIn)
+            }
+            defer { chains.syncPreferences.finished(task) }
+            try await task.value
+        }
     }
 
     var cloudSyncPatchesInLine: Int { chains.cloudSync.inLine }
