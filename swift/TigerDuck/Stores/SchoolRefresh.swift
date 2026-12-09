@@ -60,14 +60,20 @@ enum SchoolRefresh {
         _ = await CourseDetails.refreshCoursesMissingClassroom(semester: semester, for: signIn)
     }
 
+    private static func holdsClubFeed(_ subscriptions: ClubSubscriptions = .shared, _ people: ImportedClassTableStore = .shared) -> Bool {
+        subscriptions.hasSubscriptions || people.people.contains { $0.penPal?.clubs.isEmpty == false }
+    }
+
     /// Starts fetching the club activity feed and, once its `max-age` has passed, the club
-    /// directory, without holding up the caller; nothing while the account subscribes to no club.
-    /// The stores are observable, so what reads them changes once the answers land.
+    /// directory, without holding up the caller; nothing while the account subscribes to no club
+    /// and no pen pal shares one. The stores are observable, so what reads them changes once the
+    /// answers land.
     @discardableResult
     static func clubActivities(
-        subscriptions: ClubSubscriptions = .shared, activities: ClubActivities = .shared, directory: ClubDirectory = .shared
+        subscriptions: ClubSubscriptions = .shared, activities: ClubActivities = .shared, directory: ClubDirectory = .shared,
+        people: ImportedClassTableStore = .shared
     ) -> Task<Void, Never>? {
-        guard subscriptions.hasSubscriptions else { return nil }
+        guard holdsClubFeed(subscriptions, people) else { return nil }
         return Task {
             async let feed: Void = activities.refresh()
             await directory.refresh()
@@ -80,7 +86,12 @@ enum SchoolRefresh {
     }
 
     static func penPals(for signIn: SignIn) {
-        Task { await PenPalRefresh.shared.refresh(for: signIn) }
+        // The clubs a pen pal comes to share can be the account's first reason to hold the feed.
+        let heldTheFeed = holdsClubFeed()
+        Task {
+            await PenPalRefresh.shared.refresh(for: signIn)
+            if !heldTheFeed { clubActivities() }
+        }
     }
 
     /// Starts refreshing the student's course changes and the subscribed clubs' activities, on the

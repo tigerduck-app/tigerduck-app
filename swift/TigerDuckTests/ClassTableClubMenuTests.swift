@@ -69,6 +69,38 @@ struct ClassTableClubMenuTests {
         }
     }
 
+    @Test("a shown pen pal's class table draws their clubs in their colours until they stop sharing them, an imported one draws none, and the student's own come back")
+    func aPenPalsClubs() async throws {
+        try await Self.withClubTable { model, _, club in
+            let own = model.grid.clubs
+            let store = model.people.store
+            let term = [ImportedPerson.Term(semester: SchoolTerms.current, courseNos: [], courses: [])]
+            let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: false)
+            var record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
+            record.clubs = [.init(id: club.clubID, color: "#123456")]
+            let penPal = ImportedPerson(id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: term, penPal: record)
+            let copy = ImportedPerson(id: UUID(), studentId: "B11300010", nickname: "Copy", importedAt: Date(), sharedAt: nil, terms: term)
+            store.update(for: testSignIn) { $0 = [penPal, copy] }
+            let drawn = { model.grid.clubs.values.joined().map { [$0.clubID, Int($0.color)] } }
+
+            store.show(penPal.id)
+            model.showShownTable()
+            #expect(!drawn().isEmpty)
+            #expect(Set(drawn()) == [[club.clubID, 0x123456]])
+
+            store.update(for: testSignIn) { $0[0].penPal?.dropClubs() }
+            try await waitUntil { model.grid.clubs.isEmpty }
+
+            store.show(copy.id)
+            model.showShownTable()
+            #expect(model.grid.clubs.isEmpty)
+
+            store.show(nil)
+            model.showShownTable()
+            #expect(model.grid.clubs == own)
+        }
+    }
+
     @Test("a course whose menu was shown before leaves a club's open menu alone")
     func clubMenuKeepsItsRows() async throws {
         try await Self.withClubTable { model, window, club in

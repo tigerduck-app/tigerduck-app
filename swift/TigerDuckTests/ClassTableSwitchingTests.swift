@@ -75,6 +75,62 @@ struct ClassTableSwitchingTests {
         viewModel.showShownTable()
     }
 
+    @Test("a shown pen pal's class table marks and lists their assignments that are not done while they allow them, opens one by its description, and has their clubs in their colours")
+    func aPenPalsAssignmentsAndClubs() throws {
+        try Self.withCatalogue(["1151", "1142", "1141"], storedPick: nil) {
+            let people = try Self.people(Folder())
+            let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: true)
+            var record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
+            record.listed = PenPalAPI.Versions(classTable: "a", clubs: "c", assignments: "s")
+            record.clubs = [.init(id: 93, color: "#D35400"), .init(id: 41, color: nil)]
+            let penPal = ImportedPerson(
+                id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil,
+                terms: [.init(semester: "1151", courseNos: ["CS1010001"], courses: [Self.course("CS1010001", "Data Structures", semester: "1151")])],
+                penPal: record
+            )
+            people.store.update(for: testSignIn) { $0.append(penPal) }
+            let soon = Date(timeIntervalSince1970: 1_797_000_000)
+            func assignment(_ id: Int, _ title: String, courseNo: String = "CS1010001", semester: String = "1151", due: Date?, done: Bool = false) -> PenPalRefresh.Assignments.Element {
+                .init(id: id, semester: semester, courseNo: courseNo, title: title, dueAt: due, cutoffAt: nil, description: "\(title)\nmore", done: done)
+            }
+            PenPalRefresh.shared.show([
+                assignment(1, "Later", due: soon.addingTimeInterval(86_400)), assignment(2, "Sooner &amp; first", due: soon),
+                assignment(3, "No due", due: nil), assignment(4, "Done", due: soon, done: true),
+                assignment(5, "Another course", courseNo: "MA1010001", due: soon), assignment(6, "Another term", semester: "1142", due: soon),
+            ], of: penPal.id)
+            defer { PenPalRefresh.shared.show([], of: penPal.id) }
+            let viewModel = ClassTableViewModel(importedTables: people.store)
+
+            #expect(!viewModel.hasAssignment(for: "CS1010001"))
+            Self.show(penPal.id, in: people, on: viewModel)
+            #expect(viewModel.hasAssignment(for: "CS1010001"))
+            #expect(viewModel.hasAssignment(for: "MA1010001"))
+            #expect(!viewModel.hasAssignment(for: "EE1010002"))
+            let listed = viewModel.assignmentsFor(courseNo: "CS1010001")
+            #expect(listed.map(\.displayTitle) == ["Sooner & first", "Later", "No due"])
+            #expect(listed.map(\.dueDate) == [soon, soon.addingTimeInterval(86_400), nil])
+            let first = try #require(listed.first)
+            let opened = try #require(viewModel.people.sharedAssignment(first))
+            #expect(opened == SharedAssignment(id: "pen-pal-2", courseNo: "CS1010001", semester: "1151", title: "Sooner & first", due: soon, description: "Sooner &amp; first\nmore"))
+            #expect(viewModel.people.current(opened) == opened)
+            #expect(viewModel.people.sharedAssignment(SDAssignment(assignmentId: "2", courseNo: "CS1010001", courseName: "", title: "Own", dueDate: nil)) == nil)
+
+            #expect(penPal.sharedClubs(in: "1151").map(\.id) == [93, 41])
+            #expect(penPal.sharedClubs(in: "1151").map(\.color) == [
+                0xD35400, ClubSubscriptions.defaultColor(of: 41, palette: TigerDuckTheme.coursePaletteHexes),
+            ])
+            #expect(penPal.sharedClubs(in: "1142").isEmpty)
+            #expect(people.ming.sharedClubs(in: "1151").isEmpty)
+
+            people.store.update(for: testSignIn) { people in
+                people[people.count - 1].penPal?.allowsMe.assignments = false
+            }
+            #expect(!viewModel.hasAssignment(for: "CS1010001"))
+            #expect(viewModel.assignmentsFor(courseNo: "CS1010001").isEmpty)
+            #expect(viewModel.people.current(opened) == nil)
+        }
+    }
+
     @Test("the page keeps the class table on screen until it follows the store")
     func aSwitchWaitsForThePage() throws {
         try Self.withCatalogue(["1151", "1142", "1141"], storedPick: nil) {

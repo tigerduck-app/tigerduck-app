@@ -62,9 +62,9 @@ final class ClassTableGrid {
         onCoursesChange()
     }
 
-    func showClubs(on days: [Date]) {
+    func showClubs(on days: [Date], of shared: [(id: Int, color: UInt32)]? = nil) {
         let weekdays = Dictionary(days.map { (TaipeiTime.dayKey(for: $0), $0.scheduleWeekday) }) { first, _ in first }
-        let shown = Dictionary(grouping: clubFeed.occurrences(on: days)) { weekdays[$0.day] ?? 0 }
+        let shown = Dictionary(grouping: clubFeed.occurrences(on: days, of: shared)) { weekdays[$0.day] ?? 0 }
         if shown != clubs { clubs = shown }
     }
 

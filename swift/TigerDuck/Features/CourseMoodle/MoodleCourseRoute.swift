@@ -13,12 +13,13 @@ enum MoodleCourseRoute: Hashable {
     case assignments
     case assignment(MoodleCourseAssignments.Entry)
     case syllabus(CourseLookup.Syllabus)
+    case sharedAssignment(SharedAssignment)
 
     var refreshesOnItsOwn: Bool {
         switch self {
         case .announcements, .materials, .grades, .members, .forums, .forum, .discussion, .assignments: true
         case .syllabus: true
-        case .announcement, .member, .assignment: false
+        case .announcement, .member, .assignment, .sharedAssignment: false
         }
     }
 }

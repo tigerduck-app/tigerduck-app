@@ -130,13 +130,15 @@ final class ClubActivities {
 
     /// The activities of subscribed clubs on `days`, by day, start and priority. Only an activity
     /// that starts and ends on one day with both times has a place (`ClubActivity.oneDay`).
-    func occurrences(on days: [Date]) -> [ClubOccurrence] {
+    /// With `shared`, the activities of those clubs instead, as on a pen pal's class table: what
+    /// the student ignores is about their own.
+    func occurrences(on days: [Date], of shared: [(id: Int, color: UInt32)]? = nil) -> [ClubOccurrence] {
         Self.occurrences(
             of: activities,
             on: Set(days.map(TaipeiTime.dayKey(for:))),
-            clubs: subscriptions.subscribedIDs.map { ($0, subscriptions.color(of: $0)) },
+            clubs: shared ?? subscriptions.subscribedIDs.map { ($0, subscriptions.color(of: $0)) },
             names: Dictionary(directory.clubs.map { ($0.id, directory.displayName(of: $0)) }, uniquingKeysWith: { first, _ in first }),
-            ignored: Self.unpassed(ignored, at: AppClock.now())
+            ignored: shared == nil ? Self.unpassed(ignored, at: AppClock.now()) : [:]
         )
     }
 
