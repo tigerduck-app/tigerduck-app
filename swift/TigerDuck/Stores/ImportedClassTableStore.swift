@@ -72,6 +72,8 @@ final class ImportedClassTableStore: AccountScoped {
 
     private var lookups = 0
 
+    /// Runs after the student renamed or moved someone.
+    @ObservationIgnored var onEdit: (@MainActor (SignIn) -> Void)?
     /// The ETag of the pen pal list the pen pals were last read from, kept in the file with them.
     private(set) var penPalsETag: String?
 
@@ -147,6 +149,7 @@ final class ImportedClassTableStore: AccountScoped {
         updated[index].nickname = name
         guard save(people: updated, owner: owner, for: signIn) else { return .failed }
         people = updated
+        onEdit?(signIn)
         return .saved
     }
 
@@ -194,6 +197,7 @@ final class ImportedClassTableStore: AccountScoped {
         updated.insert(moving, at: index ?? updated.endIndex)
         guard save(people: updated, owner: owner, for: signIn) else { return .failed }
         people = updated
+        onEdit?(signIn)
         return .saved
     }
 
