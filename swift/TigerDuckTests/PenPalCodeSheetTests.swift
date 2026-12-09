@@ -143,7 +143,7 @@ struct PenPalCodeSheetTests {
         #expect(alert.message == message)
         #expect(Set(alert.actions.compactMap(\.title)) == Set(buttons.map(words)))
         if case .paired = prompt {
-            #expect(alert.textFields?.first?.placeholder == "王小明 B11300009")
+            #expect(alert.textFields?.first?.placeholder == "王小明")
         } else {
             #expect(alert.textFields?.isEmpty ?? true)
         }

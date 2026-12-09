@@ -122,7 +122,7 @@ private struct PenPalPrompts: ViewModifier {
             Button(String(localized: "pen_pal_refuse"), role: .cancel) { answer(.refuse) }
             Button(String(localized: "pen_pal_accept")) { answer(.accept) }
         case .paired(let paired):
-            TextField(paired.student.label, text: $nickname)
+            TextField(PenPalStudent.defaultNickname(name: paired.student.name, studentId: paired.student.studentId), text: $nickname)
             Button(String(localized: "action_done")) { answer(.name(nickname)) }
         case .failed(.needsSync):
             Button(String(localized: "action_cancel"), role: .cancel) { answer(.dismissed(.needsSync)) }

@@ -129,7 +129,7 @@ struct PenPalRefreshTests {
 
             let person = try #require(world.list.people.first)
             #expect(world.list.people.count == 1)
-            #expect((person.id, person.studentId, person.nickname) == (Self.ming, "B11300009", "王小明 B11300009"))
+            #expect((person.id, person.studentId, person.nickname) == (Self.ming, "B11300009", "王小明"))
             #expect(person.terms.map(\.semester) == ["1151"])
             #expect(person.terms.first?.courseNos == ["CS1010001", "MA1010001"])
             #expect(person.penPal?.colors == ["1151": ["CS1010001": "#D35400", "MA1010001": "#D35400"]])
@@ -153,7 +153,7 @@ struct PenPalRefreshTests {
             world.answer(world.path(Self.ming, "/class-table"), Self.classTable())
             world.answer(world.path(Self.hua, "/class-table"), Self.classTable())
             await world.refresh.refresh(for: testSignIn)
-            #expect(world.list.people.map(\.nickname) == ["阿明", "王小明 B11300010"])
+            #expect(world.list.people.map(\.nickname) == ["阿明", "王小明"])
 
             let reads = world.requests("/pen-pals").count
             await world.refresh.name(Self.hua, "小華", for: testSignIn)

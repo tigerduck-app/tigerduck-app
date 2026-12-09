@@ -28,6 +28,12 @@ nonisolated struct PenPalStudent: Equatable, Sendable {
     let studentId: String
 
     var label: String { [name, studentId].compactMap { $0 }.joined(separator: " ") }
+
+    /// The school's name alone: the class table's header holds the name beside the term.
+    static func defaultNickname(name: String?, studentId: String?) -> String {
+        if let name, !name.isEmpty { return name }
+        return studentId ?? ""
+    }
 }
 
 nonisolated struct PairedPenPal: Equatable, Identifiable, Sendable {

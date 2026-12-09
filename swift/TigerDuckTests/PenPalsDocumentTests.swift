@@ -30,7 +30,7 @@ struct PenPalsDocumentTests {
             iAllow: PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
         )
         return ImportedPerson(
-            id: id, studentId: "B11300009", nickname: nickname ?? "王小明 B11300009", importedAt: Date(timeIntervalSince1970: 1_796_780_700),
+            id: id, studentId: "B11300009", nickname: nickname ?? "王小明", importedAt: Date(timeIntervalSince1970: 1_796_780_700),
             sharedAt: nil, terms: [], placement: placement, penPal: record
         )
     }
@@ -183,9 +183,9 @@ struct PenPalsDocumentTests {
         let shown = document.applied(to: people)
 
         #expect(shown.map(\.id) == [first.id, Self.yun, Self.hua, last.id, Self.ming])
-        #expect(shown.map(\.nickname) == ["First", "王小明 B11300009", "小華", "Last", "王小明 B11300009"])
+        #expect(shown.map(\.nickname) == ["First", "王小明", "小華", "Last", "王小明"])
         #expect(shown.map(\.placement) == [.rotation, .rotation, .other, .other, .rotation])
-        #expect(Document().applied(to: [Self.penPal(Self.ming, "王大明 B11300009")]).first?.nickname == "王小明 B11300009")
+        #expect(Document().applied(to: [Self.penPal(Self.ming, "王大明 B11300009")]).first?.nickname == "王小明")
         var recorded = document
         recorded.record(shown, at: Self.at(9))
         #expect(recorded.order == document.order)
@@ -349,7 +349,7 @@ struct PenPalsDocumentTests {
 
             #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
             #expect(list.people.map(\.id) == [Self.hua, imported.id, Self.ming])
-            #expect(list.people.map(\.nickname) == ["小華", "Imported", "王小明 B11300009"])
+            #expect(list.people.map(\.nickname) == ["小華", "Imported", "王小明"])
             #expect(list.people.first?.placement == .longPressMenu)
             #expect(preferences.ownNickname == "我")
             #expect(!preferences.hasUnsentChanges)

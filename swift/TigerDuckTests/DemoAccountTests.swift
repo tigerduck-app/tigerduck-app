@@ -240,7 +240,7 @@ struct DemoAccountTests {
         #expect(bulletins.count == 2)
         #expect(bulletins.allSatisfy { cache.bulletins.loadBulletinDetail(id: $0.id)?.bodyMd?.isEmpty == false })
 
-        #expect(folder.classmates.people.map(\.nickname) == ["Duckling", "Lin Hsiao-Hu B11308966"])
+        #expect(folder.classmates.people.map(\.nickname) == ["Duckling", "Lin Hsiao-Hu"])
         let penPal = try #require(folder.classmates.people.last)
         let allowed = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: true)
         #expect((penPal.id, penPal.penPal?.allowsMe, penPal.penPal?.iAllow) == (DemoFixture.PenPal.id, allowed, allowed))
