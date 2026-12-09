@@ -383,8 +383,13 @@ would each be written twice.
 ### D12. The share page and the link
 
 `share.tigerduck.app/PENPAL/…` opens the app through the associated domain as `CLASSTABLE` does;
-without the app the share page says what the link is and where to get the app, and shows nothing
-of the code. An app that does not know `PENPAL` treats it as a newer app's type, as 0023 says.
+without the app the share page says who the invitation is from and where to get the app. It asks
+the backend with the code (`POST /v4/pen-pals/codes/inviter`, the one pen pal route without a
+session) and shows the inviter's name and student ID, which whoever holds a live link may read;
+the route changes nothing, answers only a code that still waits, and allows that page's origin
+alone. A code the backend no longer knows shows that the invitation has expired. The page shows
+the link as a QR code only on a wide landscape screen, for a phone to scan. An app that does not
+know `PENPAL` treats it as a newer app's type, as 0023 says.
 
 ## Risks / Trade-offs
 
