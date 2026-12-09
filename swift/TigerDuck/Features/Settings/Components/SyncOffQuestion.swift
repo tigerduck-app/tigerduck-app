@@ -43,12 +43,11 @@ final class SyncOffQuestion {
                     plain.wrappedValue = on
                     return
                 }
-                guard !isSending else { return }
+                guard !isSending, shownOffWhileReading == nil else { return }
                 let question = Asked(which: which, nameKey: named ?? which.nameKey, signIn: signIn) {
                     plain.wrappedValue = false
                     confirmed()
                 }
-                isSending = true
                 shownOffWhileReading = which
                 reads += 1
                 let read = reads
@@ -69,7 +68,7 @@ final class SyncOffQuestion {
 
     private func endRead() {
         reads += 1
-        (isSending, shownOffWhileReading) = (false, nil)
+        shownOffWhileReading = nil
     }
 
     @discardableResult

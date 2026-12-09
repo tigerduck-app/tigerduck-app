@@ -153,12 +153,13 @@ struct PenPalsOwnSyncOffTests {
 
         let named = some.binding(.courses, plain, named: "sync_content_nav_label", for: testSignIn)
         named.wrappedValue = false
-        #expect(some.isSending)
+        #expect(!some.isSending)
         #expect(on)
         #expect(!named.wrappedValue)
+        some.binding(.tigerSync, plain, for: testSignIn).wrappedValue = false
         await some.reading?.value
-        #expect(!some.isSending)
         #expect(named.wrappedValue)
+        #expect(some.asked?.which == .courses)
         #expect(some.asked.map { String(localized: $0.nameKey) } == String(localized: "sync_content_nav_label"))
         let plainlyNamed = await Self.question(plain, .courses)
         #expect(plainlyNamed.asked.map { String(localized: $0.nameKey) } == String(localized: "sync_content_class_table_all"))
