@@ -83,10 +83,13 @@ nonisolated enum PenPalAPI {
 
     struct List: Decodable, Equatable, Sendable {
         let penPals: [PenPal]
+        /// Whether this device alone has TigerSync and course sync both on, as the backend holds
+        /// them; nil from a backend that does not say.
+        var lastSharingDevice: Bool?
         let version: String
 
         enum CodingKeys: String, CodingKey {
-            case penPals = "pen_pals", version
+            case penPals = "pen_pals", lastSharingDevice = "last_sharing_device", version
         }
     }
 

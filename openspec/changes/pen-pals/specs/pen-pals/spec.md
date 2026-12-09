@@ -675,20 +675,28 @@ once, with the version it had applied. Only the class table stays as last read.
 
 A device SHALL read pen pals only while its own TigerSync is on. With it off the device SHALL list
 its pen pals as paused and show no shared class table at all, unlike a pairing paused by the pen
-pal, whose class table stays as last read. While the student has pen pals the app SHALL ask before
-turning TigerSync or its course sync off on a device, and SHALL turn either off only once the
-backend has confirmed it.
+pal, whose class table stays as last read. The list SHALL say whether the reading device is the
+only one of the student's with TigerSync and course sync both on. While the student has pen pals
+the app SHALL ask before turning TigerSync or its course sync off on that device, or when the
+backend did not say, and SHALL then turn either off only once the backend has confirmed it. On any
+other device the switch SHALL go off without a question, as the pairings stay as they are.
 
 #### Scenario: Turning TigerSync off
-- **WHEN** a student with pen pals turns TigerSync off
+- **WHEN** a student with pen pals turns TigerSync off on their only device
 - **THEN** the app asks first, and after it is off their pen pals are listed as paused
+
+#### Scenario: Turning TigerSync off on one of two devices
+- **WHEN** a student with pen pals turns TigerSync off on the phone while the tablet has TigerSync
+  and course sync on
+- **THEN** the phone asks nothing and lists its pen pals as paused, and the tablet shows them as
+  before
 
 #### Scenario: Turning TigerSync off without a connection
 - **WHEN** a student with pen pals turns TigerSync off while the backend cannot be reached
 - **THEN** TigerSync stays on and the app says it could not be turned off
 
 #### Scenario: Turning course sync off
-- **WHEN** a student with pen pals turns the course sync switch off
+- **WHEN** a student with pen pals turns the course sync switch off on their only device
 - **THEN** the app asks and waits for the backend as it does for TigerSync
 
 ### Requirement: Pairing replaces an imported class table of the same student

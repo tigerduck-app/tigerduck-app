@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Turning TigerSync or course sync off pauses every pen pal, so a student who has one is asked
-/// first, and the switch goes off only once the backend took the change.
+/// Turning TigerSync or course sync off on the last device that has both on pauses every pen pal,
+/// so a student who has one is asked first there, and the switch goes off only once the backend
+/// took the change.
 @MainActor
 @Observable
 final class SyncOffQuestion {
@@ -15,10 +16,16 @@ final class SyncOffQuestion {
     var asked: Asked?
     var showsFailed = false
     private(set) var isSending = false
+    private var shownOffWhileReading: PenPalPausingSwitch?
+    @ObservationIgnored private(set) var reading: Task<Void, Never>?
+    @ObservationIgnored private var reads = 0
     @ObservationIgnored private let hasPenPals: () -> Bool
+    @ObservationIgnored private let isLastSharingDevice: (SignIn) async -> Bool?
 
-    init(hasPenPals: (() -> Bool)? = nil) {
+    /// `isLastSharingDevice` is nil when the backend did not say, and the student is asked then.
+    init(hasPenPals: (() -> Bool)? = nil, isLastSharingDevice: ((SignIn) async -> Bool?)? = nil) {
         self.hasPenPals = hasPenPals ?? { ImportedClassTableStore.shared.hasPenPals }
+        self.isLastSharingDevice = isLastSharingDevice ?? { await PenPalChanges().isLastSharingDevice(for: $0) }
     }
 
     /// `confirmed` runs after a turn-off the backend took, which can be after the screen with
@@ -29,18 +36,40 @@ final class SyncOffQuestion {
         confirmed: @escaping () -> Void = {}
     ) -> Binding<Bool> {
         Binding(
-            get: { plain.wrappedValue },
+            get: { [self] in plain.wrappedValue && shownOffWhileReading != which },
             set: { [self] on in
+                if on, shownOffWhileReading == which { return endRead() }
                 guard !on, plain.wrappedValue, hasPenPals() else {
                     plain.wrappedValue = on
                     return
                 }
-                asked = Asked(which: which, nameKey: named ?? which.nameKey, signIn: signIn) {
+                guard !isSending else { return }
+                let question = Asked(which: which, nameKey: named ?? which.nameKey, signIn: signIn) {
                     plain.wrappedValue = false
                     confirmed()
                 }
+                isSending = true
+                shownOffWhileReading = which
+                reads += 1
+                let read = reads
+                reading = Task {
+                    let isLast = await isLastSharingDevice(signIn)
+                    guard read == reads else { return }
+                    endRead()
+                    guard signIn.isCurrent, plain.wrappedValue else { return }
+                    if isLast == false {
+                        question.turnOff()
+                    } else {
+                        asked = question
+                    }
+                }
             }
         )
+    }
+
+    private func endRead() {
+        reads += 1
+        (isSending, shownOffWhileReading) = (false, nil)
     }
 
     @discardableResult
