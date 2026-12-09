@@ -42,6 +42,8 @@ final class PenPalPreferences: AccountScoped, StampedDocumentStore {
 
     var ownNickname: String { stored.ownNickname?.value ?? "" }
 
+    func ownName(or studentId: String) -> String { ownNickname.isEmpty ? studentId : ownNickname }
+
     func setOwnNickname(_ nickname: String, for signIn: SignIn) {
         change(for: signIn) { $0.setOwnNickname(nickname, at: $1) }
     }

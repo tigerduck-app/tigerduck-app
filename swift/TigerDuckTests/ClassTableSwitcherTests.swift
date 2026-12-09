@@ -366,17 +366,18 @@ struct ClassTableSwitcherTests {
 
     @Test("someone else's menu has the screenshot and calendar exports, import, rename and delete user, and nothing else")
     func otherPersonMenu() {
-        #expect(ClassTableOtherPersonAction.sections == [
+        #expect(ClassTableOtherPersonAction.sections(isPenPal: false) == [
             [.exportScreenshot, .exportCalendar], [.importClassTable], [.rename, .deleteUser],
         ])
-        #expect(ClassTableOtherPersonAction.sections.joined().map(\.title) == [
+        #expect(ClassTableOtherPersonAction.sections(isPenPal: false).joined().map(\.title) == [
             String(localized: "class_table_export_screenshot"),
             String(localized: "class_table_export_ics"),
             String(localized: "class_table_import"),
             String(localized: "class_table_rename_title"),
             String(localized: "class_table_delete_user"),
         ])
-        #expect(ClassTableOtherPersonAction.sections.joined().filter { $0.role == .destructive } == [.deleteUser])
+        #expect(ClassTableOtherPersonAction.sections(isPenPal: false).joined().filter { $0.role == .destructive } == [.deleteUser])
+        #expect(ClassTableOtherPersonAction.sections(isPenPal: true).last == [.rename])
     }
 
     private struct CourseCells: View {

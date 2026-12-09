@@ -70,7 +70,7 @@ struct ClassTableHeaderMenu: View {
     }
 
     private var otherPersonActions: some View {
-        ForEach(ClassTableOtherPersonAction.sections, id: \.self) { section in
+        ForEach(ClassTableOtherPersonAction.sections(isPenPal: viewModel.shownPerson?.penPal != nil), id: \.self) { section in
             Section {
                 ForEach(section, id: \.self) { action in
                     if action == .exportScreenshot {

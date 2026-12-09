@@ -15,7 +15,7 @@ enum ClassTableSwitcherEntry: Equatable, Identifiable {
         let others = people(.other)
         return [
             [.importClassTable],
-            [.user(name: userName, isShown: store.shownPersonID == nil)] + people(.rotation),
+            [.user(name: PenPalPreferences.shared.ownName(or: userName), isShown: store.shownPersonID == nil)] + people(.rotation),
             people(.longPressMenu),
             others.isEmpty ? [] : [.others(others)],
         ]
@@ -89,11 +89,10 @@ enum ClassTableOtherPersonAction: Hashable {
     case rename
     case deleteUser
 
-    static let sections: [[ClassTableOtherPersonAction]] = [
-        [.exportScreenshot, .exportCalendar],
-        [.importClassTable],
-        [.rename, .deleteUser],
-    ]
+    /// A pairing ends on the pen pal's page in the class table list, which asks the backend.
+    static func sections(isPenPal: Bool) -> [[ClassTableOtherPersonAction]] {
+        [[.exportScreenshot, .exportCalendar], [.importClassTable], isPenPal ? [.rename] : [.rename, .deleteUser]]
+    }
 
     var title: String {
         switch self {

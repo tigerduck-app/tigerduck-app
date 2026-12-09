@@ -1,4 +1,5 @@
 #if os(iOS)
+import Defaults
 import SwiftUI
 import Testing
 import UIKit
@@ -45,9 +46,10 @@ struct ClassTableListTests {
     }
 
     private static func show(
-        _ store: ImportedClassTableStore, look: ClubScreensTests.Look = ClubScreensTests.looks[0], width: CGFloat = 402
+        _ store: ImportedClassTableStore, look: ClubScreensTests.Look = ClubScreensTests.looks[0], width: CGFloat = 402,
+        preferences: PenPalPreferences = .shared
     ) async throws -> Shown {
-        let view = NavigationStack { ClassTableListView(store: store, userName: "B11300000") }
+        let view = NavigationStack { ClassTableListView(store: store, userName: "B11300000", preferences: preferences) }
         let window = try ClubScreensTests.show(view, look: look, width: width, height: 874)
         var list: UICollectionView?
         try await waitUntil {
@@ -71,11 +73,22 @@ struct ClassTableListTests {
         (view?.contentConfiguration as? UIListContentConfiguration)?.text
     }
 
+    private static func label(of view: UICollectionViewListCell?) -> String? {
+        view?.accessibilityLabel
+    }
+
+    private static let imported = String(localized: "a11y_class_table_imported")
+    private static let rename = String(localized: "class_table_rename_title")
+
+    private static func renameButton(of view: UICollectionViewListCell?) -> UIButton? {
+        view?.descendants(ofType: UIButton.self).first { $0.accessibilityLabel == rename }
+    }
+
     private static func placements(_ store: ImportedClassTableStore) -> [ImportedPerson.Placement: [String]] {
         Dictionary(grouping: store.people, by: \.placement).mapValues { $0.map(\.nickname) }
     }
 
-    @Test("the list has the three placements in order, you first in the rotation with no handle, and a handle on everyone else")
+    @Test("the list has the three placements in order, a rename button on every row in one column, you first with no handle to see, and the imported mark and a handle on everyone else")
     func sectionsAndRows() async throws {
         let people = try Self.people(Folder())
         let shown = try await Self.show(people.store)
@@ -93,29 +106,142 @@ struct ClassTableListTests {
             String(localized: "class_table_list_section_other"),
         ])
         let rows = [(0, 0), (1, 0), (0, 1), (0, 2)].map { Self.cell(shown.list, $0, $1) }
-        #expect(rows.map(Self.text(of:)) == ["B11300000", "Ming", "Hua", "Lin"])
-        #expect(rows.map { $0?.accessories.map(\.accessoryType) ?? [] } == [[], [.reorder], [.reorder], [.reorder]])
+        #expect(rows.map(Self.label(of:)) == ["B11300000"] + ["Ming", "Hua", "Lin"].map { "\($0), \(Self.imported)" })
+        #expect(rows.map { $0?.accessories.map { $0.accessoryType == .reorder } ?? [] } == Array(repeating: [false, true], count: 4))
+        let buttons = try rows.map { try #require(Self.renameButton(of: $0)) }
+        let columns = buttons.map { $0.convert($0.bounds, to: shown.list).minX.rounded() }
+        #expect(columns == Array(repeating: columns[1], count: 4))
+        let ming = try #require(rows[1])
+        let handle = try #require(ming.descendants(ofType: UIView.self).first { String(describing: type(of: $0)).contains("Reorder") })
+        #expect(buttons[1].convert(buttons[1].bounds, to: ming).maxX <= handle.convert(handle.bounds, to: ming).minX)
         let you = try #require(rows[0])
-        #expect(!you.accessibilityTraits.contains(.button))
-        #expect(you.accessibilityCustomActions?.isEmpty != false)
+        #expect(you.accessibilityTraits.contains(.staticText))
+        #expect(you.accessibilityCustomActions?.map(\.name) == [Self.rename])
         #expect(shown.list.delegate?.collectionView?(shown.list, shouldHighlightItemAt: IndexPath(item: 0, section: 0)) == false)
         #expect(shown.rows.deleteAction(at: IndexPath(item: 0, section: 0)) == nil)
     }
 
-    @Test("a tap on someone opens the rename dialog with their nickname")
-    func tapRenames() async throws {
+    @Test("a row's button opens the rename dialog with its nickname, a tap on an imported class table does nothing, and a cleared nickname shows the student ID")
+    func theButtonRenames() async throws {
         let people = try Self.people(Folder())
         let shown = try await Self.show(people.store)
         defer { shown.window.isHidden = true }
         let dialogs = try #require(shown.rows.parent?.dialogs)
+        let lin = IndexPath(item: 0, section: 2)
 
-        shown.list.delegate?.collectionView?(shown.list, didSelectItemAt: IndexPath(item: 0, section: 2))
+        #expect(shown.list.delegate?.collectionView?(shown.list, shouldHighlightItemAt: lin) == false)
+        shown.list.delegate?.collectionView?(shown.list, didSelectItemAt: lin)
+        #expect(!dialogs.isRenamingPerson)
 
+        try #require(Self.renameButton(of: Self.cell(shown.list, 0, 2))).sendActions(for: .primaryActionTriggered)
         #expect(dialogs.isRenamingPerson)
-        #expect(dialogs.nicknameDraft == "Lin")
+        #expect((dialogs.nicknameDraft, dialogs.nicknamePlaceholder) == ("Lin", "B11300003"))
         dialogs.nicknameDraft = "Lin Lin"
         dialogs.saveNickname()
         #expect(people.store.people.map(\.nickname) == ["Ming", "Hua", "Lin Lin"])
+
+        dialogs.startRenamingPerson(try #require(people.store.people.last))
+        dialogs.nicknameDraft = "  "
+        #expect(dialogs.canSaveNickname)
+        dialogs.saveNickname()
+        #expect(people.store.people.map(\.nickname) == ["Ming", "Hua", "B11300003"])
+        dialogs.startRenamingPerson(try #require(people.store.people.last))
+        #expect(dialogs.nicknameDraft.isEmpty)
+    }
+
+    @Test("a pen pal's page closes when they leave the list")
+    func thePageClosesWithThePenPal() async throws {
+        let people = try Self.people(Folder())
+        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+        let penPal = ImportedPerson(
+            id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: [],
+            penPal: ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
+        )
+        people.store.update(for: testSignIn) { $0 = [penPal] + $0 }
+        let shown = try await Self.show(people.store)
+        defer { shown.window.isHidden = true }
+        let switches = { shown.window.rootViewController?.view.descendants(ofType: UISwitch.self).count }
+
+        shown.list.delegate?.collectionView?(shown.list, didSelectItemAt: IndexPath(item: 1, section: 0))
+        try await waitUntil { switches() == 3 }
+        people.store.update(for: testSignIn) { $0.removeAll { $0.id == penPal.id } }
+
+        try await waitUntil { switches() == 0 }
+    }
+
+    @Test("the student's own nickname names their row in the list and in the switcher, and clearing it shows the student ID again")
+    func ownNickname() async throws {
+        try await withExclusiveRealDefaults {
+            PenPalPreferences.shared.forget()
+            defer { PenPalPreferences.shared.forget() }
+            let people = try Self.people(Folder())
+            let preferences = PenPalPreferences(list: people.store)
+            preferences.setOwnNickname("我", for: testSignIn)
+            let shown = try await Self.show(people.store, preferences: preferences)
+            defer { shown.window.isHidden = true }
+
+            #expect(Self.label(of: Self.cell(shown.list, 0, 0)) == "我")
+            preferences.setOwnNickname("", for: testSignIn)
+            try await waitUntil { Self.label(of: Self.cell(shown.list, 0, 0)) == "B11300000" }
+
+            PenPalPreferences.shared.setOwnNickname("我", for: testSignIn)
+            let rotation = try #require(ClassTableSwitcherEntry.sections(in: people.store, userName: "B11300000").dropFirst().first)
+            #expect(rotation.first?.title == "我")
+        }
+    }
+
+    @Test("a pen pal's row has no imported mark, says paused or the day its class table stopped, opens their switches on a tap and offers no delete")
+    func penPalRows() async throws {
+        let people = try Self.people(Folder())
+        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+        let frozen = PenPalAPI.Allows(liveClassTable: false, clubs: false, assignments: false)
+        let read = Date(timeIntervalSince1970: 1_796_780_700)
+        let term = ImportedPerson.Term(semester: "1151", courseNos: ["CS1010001"], courses: [])
+        func penPal(_ name: String, allowsMe: PenPalAPI.Allows = allows, paused: Bool = false, terms: [ImportedPerson.Term] = [term]) -> ImportedPerson {
+            var record = ImportedPerson.PenPal(name: nil, pairedAt: read, allowsMe: allowsMe, iAllow: allows)
+            record.paused = paused
+            return ImportedPerson(id: UUID(), studentId: "B11300009", nickname: name, importedAt: read, sharedAt: nil, terms: terms, penPal: record)
+        }
+        let pals = [
+            penPal("Live"), penPal("Paused", paused: true), penPal("Frozen", allowsMe: frozen),
+            penPal("Never read", allowsMe: frozen, terms: []),
+        ]
+        people.store.update(for: testSignIn) { $0 = pals + $0 }
+        var opened: [UUID] = []
+        let rows = ClassTableListRows(
+            store: people.store, people: people.store.people, userName: "B11300000",
+            dialogs: ShownPersonModel(store: people.store) { _, _, _ in nil }, openPenPal: { opened.append($0) }
+        )
+        let window = try ClubScreensTests.show(rows, look: ClubScreensTests.looks[0], width: 402, height: 874)
+        defer { window.isHidden = true }
+        var found: UICollectionView?
+        try await waitUntil {
+            found = window.rootViewController?.view.descendants(ofType: UICollectionView.self).first
+            return found?.numberOfItems(inSection: 0) == 6
+        }
+        let list = try #require(found)
+        let coordinator = try #require(list.delegate as? ClassTableListRows.Coordinator)
+
+        let day = read.shortDateString
+        #expect((1...4).map { Self.label(of: Self.cell(list, $0, 0)) } == [
+            "Live", "Paused, \(String(localized: "a11y_pen_pal_paused"))",
+            "Frozen, \(String(format: String(localized: "a11y_pen_pal_frozen"), day))", "Never read",
+        ])
+        let button = try #require(Self.renameButton(of: Self.cell(list, 1, 0)))
+        #expect(min(button.bounds.width, button.bounds.height) >= 44)
+        let live = try #require(Self.cell(list, 1, 0))
+        #expect(live.accessibilityTraits.contains(.button))
+        #expect(!live.accessibilityTraits.contains(.staticText))
+        #expect(live.accessibilityCustomActions?.map(\.name) == [
+            Self.rename, String(localized: "class_table_list_section_long_press"), String(localized: "class_table_list_section_other"),
+        ])
+        #expect(coordinator.deleteAction(at: IndexPath(item: 1, section: 0)) == nil)
+        #expect(coordinator.deleteAction(at: IndexPath(item: 0, section: 2)) != nil)
+        #expect(list.delegate?.collectionView?(list, shouldHighlightItemAt: IndexPath(item: 1, section: 0)) == true)
+        list.delegate?.collectionView?(list, didSelectItemAt: IndexPath(item: 1, section: 0))
+        #expect(opened == [pals[0].id])
+        #expect((Self.cell(list, 3, 0)?.contentConfiguration as? UIListContentConfiguration)?.attributedText?.string.hasSuffix(day) == true)
+        window.saveSnapshot(as: "class-table-list-pen-pals-\(UIDevice.current.systemVersion)")
     }
 
     @Test("a swipe on someone offers delete, which asks the existing question before deleting")
@@ -146,18 +272,20 @@ struct ClassTableListTests {
 
         let actions = try #require(hua.accessibilityCustomActions)
         #expect(actions.map(\.name) == [
+            Self.rename,
             String(localized: "class_table_list_section_double_tap"),
             String(localized: "class_table_list_section_other"),
             String(localized: "class_table_delete_user"),
         ])
-        #expect(hua.accessibilityTraits.contains(.button))
-        let toOther = try #require(actions.dropFirst().first)
+        #expect(hua.accessibilityTraits.contains(.staticText))
+        let toOther = try #require(actions.dropFirst(2).first)
         #expect(toOther.actionHandler?(toOther) == true)
 
         #expect(Self.placements(people.store) == [.rotation: ["Ming"], .other: ["Lin", "Hua"]])
         try await waitUntil { Self.counts(shown.list) == [2, 0, 2] }
         try await waitUntil {
             Self.cell(shown.list, 1, 2)?.accessibilityCustomActions?.map(\.name) == [
+                Self.rename,
                 String(localized: "class_table_list_section_double_tap"),
                 String(localized: "class_table_list_section_long_press"),
                 String(localized: "class_table_delete_user"),
@@ -205,8 +333,8 @@ struct ClassTableListTests {
         try await Self.drag(IndexPath(item: 2, section: 0), to: try Self.point(of: 0, in: 0, list: list), in: list)
         try await waitUntil { Self.placements(people.store)[.rotation] == ["Ming", "Lin"] }
         try await waitUntil { Self.counts(list) == [3, 1, 0] }
-        #expect(Self.text(of: Self.cell(list, 0, 0)) == "B11300000")
-        #expect(Self.text(of: Self.cell(list, 1, 0)) == "Ming")
+        #expect(Self.label(of: Self.cell(list, 0, 0)) == "B11300000")
+        #expect(Self.label(of: Self.cell(list, 1, 0)) == "Ming, \(Self.imported)")
         let saved = ImportedClassTableStore(fileURL: folder.file, signedInStudentId: { "B11300000" })
         #expect(Self.placements(saved) == [.rotation: ["Ming", "Lin"], .longPressMenu: ["Hua"]])
     }
