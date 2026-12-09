@@ -30,6 +30,82 @@ struct WhatsNewClassTableSwitchDemo: View {
     @State private var showsFriend = false
     @State private var taps = 0
 
+    var body: some View {
+        VStack(spacing: TigerDuckTheme.Spacing.md) {
+            WhatsNewClassTableOwner(showsFriend: showsFriend)
+            WhatsNewClassTableGrid(showsFriend: showsFriend)
+            tab
+        }
+        .padding(.horizontal, TigerDuckTheme.Spacing.xxl)
+        .task(id: isCurrent) {
+            guard isCurrent else { return }
+            showsFriend = false
+            while !Task.isCancelled {
+                try? await AppClock.sleep(until: ContinuousClock.now + .seconds(1.4))
+                guard !Task.isCancelled else { return }
+                taps += 1
+                try? await AppClock.sleep(until: ContinuousClock.now + .milliseconds(450))
+                guard !Task.isCancelled else { return }
+                showsFriend.toggle()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(WhatsNewText(
+            en: "A class table that switches between yours and a friend's when the Class table tab is double-tapped.",
+            zhHant: "雙擊「課表」分頁時，在你和朋友的課表之間切換。"
+        ).resolved(for: language))
+    }
+
+    private var tab: some View {
+        VStack(spacing: 2) {
+            Image(systemName: AppFeature.classTable.iconName)
+                .font(.system(size: 17))
+            Text(WhatsNewText(en: "Class table", zhHant: "課表").resolved(for: language))
+                .font(.system(size: 10, weight: .medium))
+        }
+        .foregroundStyle(.tint)
+        .frame(width: 64, height: 40)
+        .background {
+            Circle()
+                .stroke(.tint, lineWidth: 2)
+                .frame(width: 44, height: 44)
+                .keyframeAnimator(initialValue: 0.0, trigger: taps) { content, progress in
+                    content
+                        .scaleEffect(reduceMotion ? 1 : 0.7 + progress * 0.7)
+                        .opacity(progress == 0 ? 0 : 1 - progress)
+                } keyframes: { _ in
+                    LinearKeyframe(1.0, duration: 0.18)
+                    LinearKeyframe(0.01, duration: 0.01)
+                    LinearKeyframe(1.0, duration: 0.18)
+                }
+        }
+    }
+}
+
+struct WhatsNewClassTableOwner: View {
+    @Environment(\.whatsNewLanguage) private var language
+    let showsFriend: Bool
+
+    var body: some View {
+        HStack(spacing: TigerDuckTheme.Spacing.xs) {
+            Text((showsFriend
+                ? WhatsNewText(en: "Alex", zhHant: "小明")
+                : WhatsNewText(en: "You", zhHant: "你")).resolved(for: language))
+                .contentTransition(.opacity)
+            Image(systemName: "chevron.up.chevron.down")
+                .imageScale(.small)
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.tint)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .animation(.easeInOut(duration: 0.2), value: showsFriend)
+    }
+}
+
+struct WhatsNewClassTableGrid: View {
+    @Environment(\.whatsNewLanguage) private var language
+    let showsFriend: Bool
+
     private struct Block: Identifiable {
         let name: WhatsNewText
         let hex: UInt
@@ -65,47 +141,6 @@ struct WhatsNewClassTableSwitchDemo: View {
     )
 
     var body: some View {
-        VStack(spacing: TigerDuckTheme.Spacing.md) {
-            owner
-            grid
-            tab
-        }
-        .padding(.horizontal, TigerDuckTheme.Spacing.xxl)
-        .task(id: isCurrent) {
-            guard isCurrent else { return }
-            showsFriend = false
-            while !Task.isCancelled {
-                try? await AppClock.sleep(until: ContinuousClock.now + .seconds(1.4))
-                guard !Task.isCancelled else { return }
-                taps += 1
-                try? await AppClock.sleep(until: ContinuousClock.now + .milliseconds(450))
-                guard !Task.isCancelled else { return }
-                showsFriend.toggle()
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(WhatsNewText(
-            en: "A class table that switches between yours and a friend's when the Class table tab is double-tapped.",
-            zhHant: "雙擊「課表」分頁時，在你和朋友的課表之間切換。"
-        ).resolved(for: language))
-    }
-
-    private var owner: some View {
-        HStack(spacing: TigerDuckTheme.Spacing.xs) {
-            Text((showsFriend
-                ? WhatsNewText(en: "Alex", zhHant: "小明")
-                : WhatsNewText(en: "You", zhHant: "你")).resolved(for: language))
-                .contentTransition(.opacity)
-            Image(systemName: "chevron.up.chevron.down")
-                .imageScale(.small)
-        }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(.tint)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .animation(.easeInOut(duration: 0.2), value: showsFriend)
-    }
-
-    private var grid: some View {
         GeometryReader { proxy in
             let width = (proxy.size.width - Self.gap * CGFloat(Self.days - 1)) / CGFloat(Self.days)
             let height = (proxy.size.height - Self.gap * CGFloat(Self.periods - 1)) / CGFloat(Self.periods)
@@ -145,31 +180,6 @@ struct WhatsNewClassTableSwitchDemo: View {
         }
         .frame(height: 150)
         .animation(.linear(duration: 0.25), value: showsFriend)
-    }
-
-    private var tab: some View {
-        VStack(spacing: 2) {
-            Image(systemName: AppFeature.classTable.iconName)
-                .font(.system(size: 17))
-            Text(WhatsNewText(en: "Class table", zhHant: "課表").resolved(for: language))
-                .font(.system(size: 10, weight: .medium))
-        }
-        .foregroundStyle(.tint)
-        .frame(width: 64, height: 40)
-        .background {
-            Circle()
-                .stroke(.tint, lineWidth: 2)
-                .frame(width: 44, height: 44)
-                .keyframeAnimator(initialValue: 0.0, trigger: taps) { content, progress in
-                    content
-                        .scaleEffect(reduceMotion ? 1 : 0.7 + progress * 0.7)
-                        .opacity(progress == 0 ? 0 : 1 - progress)
-                } keyframes: { _ in
-                    LinearKeyframe(1.0, duration: 0.18)
-                    LinearKeyframe(0.01, duration: 0.01)
-                    LinearKeyframe(1.0, duration: 0.18)
-                }
-        }
     }
 }
 
