@@ -217,7 +217,8 @@ struct ClassTableListTests {
             "Frozen, \(String(format: String(localized: "a11y_pen_pal_frozen"), day))", "Never read",
         ])
         let live = try #require(Self.cell(list, 1, 0) as? ClassTableListCell)
-        #expect(live.accessories.map(\.accessoryType) == [.detail, .reorder])
+        #expect(live.accessories.count == 2)
+        #expect(live.accessories.last?.accessoryType == .reorder)
         #expect(Self.cell(list, 0, 2)?.accessories.map(\.accessoryType) == [.reorder])
         #expect(live.accessibilityTraits.contains(.button))
         #expect(live.accessibilityCustomActions?.map(\.name) == [
@@ -226,6 +227,7 @@ struct ClassTableListTests {
         #expect(coordinator.deleteAction(at: IndexPath(item: 1, section: 0)) == nil)
         #expect(coordinator.deleteAction(at: IndexPath(item: 0, section: 2)) != nil)
         let detail = try #require(live.descendants(ofType: UIControl.self).first { !String(describing: type(of: $0)).contains("Reorder") })
+        #expect((detail as? UIButton)?.preferredSymbolConfigurationForImage(in: .normal) == UIImage.SymbolConfiguration(textStyle: .body))
         detail.sendActions(for: .primaryActionTriggered)
         #expect(opened == [pals[0].id])
         opened = []
