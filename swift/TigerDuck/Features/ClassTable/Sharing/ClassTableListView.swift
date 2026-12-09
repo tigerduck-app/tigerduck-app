@@ -58,7 +58,7 @@ struct ClassTableListRows: UIViewRepresentable {
     /// The user's own row has no id.
     nonisolated struct Row: Hashable {
         nonisolated enum Mark: Hashable {
-            case imported, paused
+            case paused
             case frozen(Date)
         }
 
@@ -66,6 +66,8 @@ struct ClassTableListRows: UIViewRepresentable {
         let name: String
         var mark: Mark?
         var isPenPal = false
+
+        var penPal: UUID? { isPenPal ? id : nil }
     }
 
     typealias Snapshot = NSDiffableDataSourceSnapshot<ImportedPerson.Placement, Row>
@@ -117,31 +119,16 @@ struct ClassTableListRows: UIViewRepresentable {
         private var dataSource: UICollectionViewDiffableDataSource<ImportedPerson.Placement, Row>?
 
         func connect(_ view: UICollectionView) {
-            let cells = UICollectionView.CellRegistration<UICollectionViewListCell, Row> { [weak self] cell, _, row in
+            let cells = UICollectionView.CellRegistration<ClassTableListCell, Row> { [weak self] cell, _, row in
                 var content = cell.defaultContentConfiguration()
                 content.attributedText = row.title(font: content.textProperties.font, traits: cell.traitCollection)
                 cell.contentConfiguration = content
-                // At the largest text sizes a button that grew with the text leaves a name four
-                // letters a line, so it keeps its size and shows large on a long press, as a bar's does.
-                var plain = UIButton.Configuration.plain()
-                plain.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 17)
-                plain.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)
-                let rename = UIButton(
-                    configuration: plain,
-                    primaryAction: UIAction(image: UIImage(systemName: "pencil")) { _ in self?.rename(row.id) }
-                )
-                rename.accessibilityLabel = String(localized: "class_table_rename_title")
-                rename.showsLargeContentViewer = true
-                rename.largeContentTitle = rename.accessibilityLabel
-                rename.addInteraction(UILargeContentViewerInteraction())
-                // The user's row does not move; a handle nobody sees keeps its button in the others'
-                // column, which no reserved width of a custom view matches.
-                cell.accessories = [
-                    .customView(configuration: .init(customView: rename, placement: .trailing(displayed: .always) { _ in 0 })),
-                    .reorder(displayed: .always, options: .init(tintColor: row.id == nil ? .clear : nil)),
-                ]
+                let open: UICellAccessory? = row.penPal.map { id in .detail(displayed: .always) { self?.parent?.openPenPal(id) } }
+                cell.accessories = [open, row.id == nil ? nil : .reorder(displayed: .always)].compactMap(\.self)
+                cell.nameLength = (row.name as NSString).length
+                cell.activate = { self?.tapped(row, onName: false) }
                 cell.accessibilityLabel = [row.name, row.mark?.spoken].compactMap(\.self).joined(separator: ", ")
-                cell.accessibilityTraits = row.isPenPal ? .button : .staticText
+                cell.accessibilityTraits = .button
                 cell.accessibilityCustomActions = self?.actions(for: row.id) ?? []
             }
             let headers = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
@@ -247,15 +234,57 @@ struct ClassTableListRows: UIViewRepresentable {
             return isAboveUser ? IndexPath(item: 1, section: proposedIndexPath.section) : proposedIndexPath
         }
 
-        func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
-            dataSource?.itemIdentifier(for: indexPath)?.isPenPal == true
-        }
-
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
             collectionView.deselectItem(at: indexPath, animated: true)
-            guard let row = dataSource?.itemIdentifier(for: indexPath), row.isPenPal, let id = row.id else { return }
-            parent?.openPenPal(id)
+            guard let row = dataSource?.itemIdentifier(for: indexPath) else { return }
+            tapped(row, onName: (collectionView.cellForItem(at: indexPath) as? ClassTableListCell)?.takeTouchOnName() ?? false)
         }
+
+        func tapped(_ row: Row, onName: Bool) {
+            if let penPal = row.penPal, !onName {
+                parent?.openPenPal(penPal)
+            } else {
+                rename(row.id)
+            }
+        }
+    }
+}
+
+final class ClassTableListCell: UICollectionViewListCell {
+    private static let nameSlop: CGFloat = 8
+
+    var activate: () -> Void = {}
+    var nameLength = 0
+    var wasTouchedOnName = false
+
+    func isOnName(_ point: CGPoint) -> Bool {
+        guard let content = contentView as? UIListContentView, let guide = content.textLayoutGuide,
+              let title = (contentConfiguration as? UIListContentConfiguration)?.attributedText
+        else { return false }
+        let name = title.attributedSubstring(from: NSRange(location: 0, length: min(nameLength, title.length)))
+        let line = content.convert(guide.layoutFrame, to: self)
+        return point.x <= line.minX + min(line.width, name.size().width.rounded(.up)) + Self.nameSlop
+    }
+
+    func takeTouchOnName() -> Bool {
+        defer { wasTouchedOnName = false }
+        return wasTouchedOnName
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        wasTouchedOnName = false
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        wasTouchedOnName = touches.first.map { isOnName($0.location(in: self)) } ?? false
+        super.touchesBegan(touches, with: event)
+    }
+
+    /// VoiceOver activates a row at its middle, which is on a long name and beside a short one.
+    override func accessibilityActivate() -> Bool {
+        activate()
+        return true
     }
 }
 

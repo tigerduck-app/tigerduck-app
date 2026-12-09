@@ -21,8 +21,8 @@ clubs and assignments, without the app becoming a social network.
 - **Assignments** of a pen pal show in the course sheet of their shared class table: title, due
   and cut-off times, description as text and whether it is done, as the backend itself read them
   from Moodle. Never attachments, grades, notes or Moodle links.
-- **The class table list** holds pen pals and imported class tables in one order. A pencil button
-  on each row edits its nickname, the student's own row included; tapping a pen pal opens its
+- **The class table list** holds pen pals and imported class tables in one order. A tap on a row
+  edits its nickname, the student's own row included; a pen pal's detail button opens its
   switches. Nickname, order and section of pen pals sync as the `pen_pals` settings document and
   are never sent to the pen pal.
 - **Share codes stay** as they are (decision record 0023): one-way, offline, readable from other

@@ -52,7 +52,7 @@ struct PenPalsOwnSyncOffTests {
         #expect(store.shownTable.personID == nil)
         #expect(store.listsPenPalsAsPaused)
         #expect(penPal.listMark(ownSyncOff: true) == .paused)
-        #expect(copy.listMark(ownSyncOff: true) == .imported)
+        #expect(copy.listMark(ownSyncOff: true) == nil)
         let listed = ClassTableSwitcherEntry.sections(in: store, userName: "B11300000").joined().map(\.id)
         #expect(!listed.contains(ClassTableSwitcherEntry.person(id: penPal.id, nickname: "Pal", isShown: false).id))
         #expect(listed.contains(ClassTableSwitcherEntry.person(id: copy.id, nickname: "Copy", isShown: false).id))
@@ -109,7 +109,7 @@ struct PenPalsOwnSyncOffTests {
             let labels = VStack(alignment: .trailing, spacing: 12) {
                 ClassTableOwnerLabel(owner: "阿哲", credits: "18 credits", mark: .frozen(read))
                 ClassTableOwnerLabel(owner: "怡君", credits: "18 credits", mark: .paused)
-                ClassTableOwnerLabel(owner: "Ming", credits: "18 credits", mark: .imported)
+                ClassTableOwnerLabel(owner: "Ming", credits: "18 credits", mark: nil)
                 ClassTableOwnerLabel(owner: "Live", credits: "20 credits", mark: nil)
                 ClassTableOwnerLabel(owner: nil, credits: "16 credits", mark: nil)
             }

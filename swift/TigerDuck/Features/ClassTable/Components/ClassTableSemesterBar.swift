@@ -75,19 +75,18 @@ struct ClassTableOwnerLabel: View {
     let credits: String
     let mark: ClassTableListRows.Row.Mark?
 
-    private var stale: ClassTableListRows.Row.Mark? { mark == .imported ? nil : mark }
     private var name: String? { owner.flatMap { $0.isEmpty ? nil : $0 } }
 
     var spoken: String {
-        [name, stale?.spoken ?? credits].compactMap { $0 }.joined(separator: " · ")
+        [name, mark?.spoken ?? credits].compactMap { $0 }.joined(separator: " · ")
     }
 
     var body: some View {
-        if let stale, let name {
+        if let mark, let name {
             HStack(spacing: TigerDuckTheme.Spacing.xs) {
                 Text(verbatim: "\(name) ·")
-                Image(systemName: stale.symbol).imageScale(.small)
-                if let day = stale.day { Text(verbatim: day).monospacedDigit() }
+                Image(systemName: mark.symbol).imageScale(.small)
+                if let day = mark.day { Text(verbatim: day).monospacedDigit() }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: spoken))

@@ -540,16 +540,16 @@ this student's confirmation.
 ### Requirement: The class table list holds pen pals and imported class tables together
 
 The class table list SHALL order pen pals and imported class tables in one list across its
-sections and SHALL mark an imported class table as one. Tapping a pen pal SHALL open that pen
-pal's switches, headed by their school name and student ID whatever their nickname; tapping an
-imported class table SHALL do nothing, its nickname being edited by its button.
+sections. A pen pal's row SHALL carry the list's detail button, which tells it from an imported
+class table; the button, and a tap on the row beside the name, SHALL open that pen pal's switches,
+headed by their school name and student ID whatever their nickname.
 
 #### Scenario: Two kinds in one section
 - **WHEN** the student drags an imported class table above a pen pal
-- **THEN** the list keeps that order, and the imported one carries its mark
+- **THEN** the list keeps that order, and only the pen pal carries the detail button
 
 #### Scenario: Opening a pen pal
-- **WHEN** the student taps pen pal 阿明
+- **WHEN** the student taps the detail button of pen pal 阿明, or their row beside the name
 - **THEN** the switches open under 王小明 B11234567
 
 ### Requirement: A student ends a pairing from the pen pal's switches
@@ -563,14 +563,14 @@ ending the app SHALL remove the pen pal as it does one the list no longer holds.
 
 ### Requirement: Every row's nickname can be edited, and a row without one shows who it is
 
-Each row of the class table list SHALL have a button that edits its nickname, the student's own
-row included. A row without a nickname SHALL show the school's name, one half-width space and the
-student ID, or the student ID alone when no name is known, and the nickname field SHALL show the
-same as its placeholder.
+A tap on the student's own row or on an imported class table, and a tap on a pen pal's name,
+SHALL edit that row's nickname. A row without a nickname SHALL show the school's name alone, which
+the class table's header has room for beside the term, or the student ID when no name is known,
+and the nickname field SHALL show the same as its placeholder.
 
 #### Scenario: Clearing a nickname
 - **WHEN** the user clears the nickname of pen pal 王小明 B11234567
-- **THEN** the row shows 王小明 B11234567
+- **THEN** the row shows 王小明
 
 #### Scenario: The student's own row
 - **WHEN** the user gives their own row a nickname
