@@ -45,25 +45,20 @@ final class PenPalPreferences: AccountScoped, StampedDocumentStore {
         change(for: signIn) { $0.setOwnNickname(nickname, at: $1) }
     }
 
-    /// Stamps what the list's pen pals now show that the document does not say.
     func recordList(for signIn: SignIn) {
         change(for: signIn) { $0.record(list.people, at: $1) }
     }
 
+    /// A document the list could not be saved with is not kept either: the next rename or move
+    /// would stamp the list's older values as new edits over it.
     func adopt(_ synced: PenPalsDocument, for signIn: SignIn) {
         guard signIn.isCurrent else { return }
         let merged = PenPalsDocument.merged(local: document, server: synced)
+        let shown = merged.applied(to: list.people)
+        let shape = { (people: [ImportedPerson]) in people.map { [$0.id.uuidString, $0.nickname, $0.placement.rawValue] } }
+        guard shape(shown) == shape(list.people) || list.update(for: signIn, { $0 = shown }) == .saved else { return }
         if merged != stored { save(merged, for: signIn) }
         if merged == synced { Defaults[.penPalsDocumentPushPending, for: signIn] = false }
-        applyToList(for: signIn)
-    }
-
-    /// Gives the list's pen pals the nicknames, sections and order of the document, as after the
-    /// list took in a pen pal the document already describes.
-    func applyToList(for signIn: SignIn) {
-        let shown = stored.applied(to: list.people)
-        let shape = { (people: [ImportedPerson]) in people.map { [$0.id.uuidString, $0.nickname, $0.placement.rawValue] } }
-        if shape(shown) != shape(list.people) { list.update(for: signIn) { $0 = shown } }
     }
 
     private func change(for signIn: SignIn, _ edit: (inout PenPalsDocument, DocumentStamp) -> Void) {
@@ -90,7 +85,7 @@ extension ImportedPerson {
 }
 
 extension PenPalsDocument {
-    /// The pen pals' keys as a document without an order lists them: by the time they paired.
+    /// A document without an order lists pen pals by the time they paired, on every device.
     private static func byPairing(_ penPals: [ImportedPerson]) -> [String] {
         let paired: [(key: String, at: Date)] = penPals.map { (key($0.id), $0.penPal?.pairedAt ?? .distantPast) }
         let sorted = paired.sorted { first, second in
@@ -99,9 +94,7 @@ extension PenPalsDocument {
         return sorted.map(\.key)
     }
 
-    /// Stamps the nickname and section of each pen pal in `people` that differ from the
-    /// document's, and their order when it differs. The order keeps, after them, the pairings it
-    /// lists that `people` lacks.
+    /// A new order keeps the pairings `people` lacks, which another device of the student may hold.
     mutating func record(_ people: [ImportedPerson], at stamp: DocumentStamp) {
         let penPals = people.filter { $0.penPal != nil }
         for person in penPals {
@@ -113,9 +106,7 @@ extension PenPalsDocument {
         order = StampedValue(value: ids + (order?.value ?? []).filter { !ids.contains($0) }, at: stamp)
     }
 
-    /// `people` with each pen pal's nickname and section from the document, and the pen pals in
-    /// its order among themselves, the ones it does not list after them by the time they paired.
-    /// An imported class table stays as and where it is.
+    /// The document orders pen pals among themselves; an imported class table stays where it is.
     func applied(to people: [ImportedPerson]) -> [ImportedPerson] {
         let penPals = people.filter { $0.penPal != nil }.map { person in
             var person = person

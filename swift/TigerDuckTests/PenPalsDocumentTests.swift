@@ -289,7 +289,7 @@ struct PenPalsDocumentTests {
         }
     }
 
-    @Test("the server's copy names and places the list's pen pals, and nothing is sent or read while TigerSync is off")
+    @Test("the server's copy names and places the list's pen pals, not while TigerSync is off, and is not kept when the list cannot be saved")
     func theServersCopyIsApplied() async throws {
         try await withExclusiveRealDefaults {
             Defaults.reset(.penPalsDocument, .penPalsDocumentPushPending)
@@ -328,6 +328,16 @@ struct PenPalsDocumentTests {
             #expect(list.people.first?.placement == .longPressMenu)
             #expect(preferences.ownNickname == "我")
             #expect(!preferences.hasUnsentChanges)
+
+            let kept = preferences.stored
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.url.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.url.path) }
+            var renamed = server
+            renamed.setNickname("華", of: Self.hua, at: Self.at(2))
+            preferences.adopt(renamed, for: testSignIn)
+
+            #expect(preferences.stored == kept)
+            #expect(list.people.first?.nickname == "小華")
         }
     }
 }
