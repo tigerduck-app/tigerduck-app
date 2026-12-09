@@ -43,8 +43,9 @@ struct BulletinNotificationSettingsView: View {
         .navigationTitle(SettingsRow.bulletinPush.label)
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            store.configure(authTokenManager: app.authTokenManager, for: await app.authService.session.startingSignIn)
-            await taxonomy.loadIfNeeded()
+            let signIn = await app.authService.session.startingSignIn
+            store.configure(authTokenManager: app.authTokenManager, for: signIn)
+            await taxonomy.loadIfNeeded(for: signIn)
             await refreshAuthStatus()
             if pushEnabled, !didInitialLoad {
                 didInitialLoad = true

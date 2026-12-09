@@ -25,6 +25,17 @@ struct PushTapRoutingTests {
         #expect(DeepLink.bulletinLink(from: ["kind": "bulletin", "bulletin_id": "abc"]) == nil)
     }
 
+    @Test("a bulletin link waits for a signed-in student, and signed out it is dropped")
+    func aBulletinLinkOpenedSignedOutIsDropped() {
+        let router = AppRouter()
+        router.pendingDeepLink = .bulletin(4821)
+
+        #expect(router.pendingBulletin(signedIn: true) == 4821)
+        #expect(router.pendingDeepLink == .bulletin(4821))
+        #expect(router.pendingBulletin(signedIn: false) == nil)
+        #expect(router.pendingDeepLink == nil)
+    }
+
     private static let assignments = [
         SDAssignment(
             assignmentId: "901", courseNo: "CS101", courseName: "Algorithms",

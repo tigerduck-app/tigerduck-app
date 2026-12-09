@@ -74,14 +74,14 @@ struct DemoAccountTests {
     }
 
     static func account(_ folder: Folder, statuses: ServerStatusTracker = ServerStatusTracker(),
-                                calls: Calls = Calls(), courseChanges: ((Data) -> Void)? = nil) -> DemoAccount {
+                                calls: Calls = Calls(), courseChanges: ((Data, SignIn) -> Void)? = nil) -> DemoAccount {
         let cache = folder.cache
         let stores = DemoStores(
             courses: cache.courses, colors: CourseColorStore(files: cache.colors), rounds: AssignmentRounds(),
             classmates: folder.classmates, statuses: statuses, demoSignedIn: folder.demoSignedIn,
             moodle: { MoodleCacheContext(account: $0, cache: cache.moodle, assignments: cache.assignments, signIn: $1) },
             keepBulletins: { BulletinFeed.keep($0, files: cache.bulletins, for: $1) },
-            keepCourseChanges: courseChanges ?? { calls.courseChanges.append($0) },
+            keepCourseChanges: courseChanges ?? { feed, _ in calls.courseChanges.append(feed) },
             keepScores: { NTUSTScoreService.keep($0, studentId: $1, files: ScoreReportFiles(folders: cache.folders), for: $2) },
             showClubs: { clubs, activities in
                 calls.clubs = clubs
@@ -453,7 +453,7 @@ struct DemoAccountTests {
         let calls = Calls()
         var demo = Self.account(folder, calls: calls)
         var marked: [Bool] = []
-        demo.stores.keepCourseChanges = { _ in marked.append(Defaults[folder.demoSignedIn]) }
+        demo.stores.keepCourseChanges = { _, _ in marked.append(Defaults[folder.demoSignedIn]) }
         demo.stores.dropClubs = { _, _, _ in marked.append(Defaults[folder.demoSignedIn]) }
         demo.stores.dropScores = { _ in marked.append(Defaults[folder.demoSignedIn]) }
         demo.stores.signOutServices = { marked.append(Defaults[folder.demoSignedIn]) }
@@ -471,7 +471,7 @@ struct DemoAccountTests {
         let calls = Calls()
         let demo = Self.account(folder, calls: calls)
         demo.write(try #require(demo.fixture), for: demo.startSignIn(in: AccountSession(signIns: SignInSeries())))
-        demo.stores.keepCourseChanges(Data())
+        demo.stores.keepCourseChanges(Data(), testSignIn)
         demo.stores.dropClubs([990001, 990002], true, testSignIn)
         let scores = ScoreReportFiles(folders: folder.cache.folders)
         let keychain = LockablePhoneKeychain()

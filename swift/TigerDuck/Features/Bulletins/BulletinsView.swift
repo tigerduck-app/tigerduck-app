@@ -24,9 +24,10 @@ struct BulletinsView: View {
                 NavigationStack { content }
             }
         }
-        .task {
+        .task(id: app.authService.hasStoredCredentials) {
+            guard app.authService.hasStoredCredentials else { return }
             async let bulletins: Void = viewModel.loadIfNeeded()
-            await taxonomy.loadIfNeeded()
+            await taxonomy.loadIfNeeded(for: await app.authService.session.startingSignIn)
             await bulletins
         }
         .onDisappear { viewModel.pausePrefetch() }
@@ -61,7 +62,7 @@ struct BulletinsView: View {
 
     #if os(iOS)
     private func drainPendingBulletinDeepLink() {
-        guard case .bulletin(let id) = app.router.pendingDeepLink else { return }
+        guard let id = app.router.pendingBulletin(signedIn: app.authService.hasStoredCredentials) else { return }
         guard !inflightDeepLinkIds.contains(id) else { return }
         inflightDeepLinkIds.insert(id)
         Task {
@@ -132,7 +133,7 @@ struct BulletinsView: View {
     }
 
     private var filtersAvailable: [BulletinAPI.OrgLabel] {
-        taxonomy.state.taxonomy?.orgs ?? []
+        app.authService.hasStoredCredentials ? taxonomy.state.taxonomy?.orgs ?? [] : []
     }
 
     @ViewBuilder

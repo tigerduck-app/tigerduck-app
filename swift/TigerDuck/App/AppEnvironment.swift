@@ -126,7 +126,7 @@ final class AppEnvironment {
             guard let self else { return }
             pushCoordinator.refreshRegistrationAfterAuth()
             pushSchedule.requestSync()
-            Task { await self.clubSubscriptions.sync() }
+            activation.backendSignedIn()
             #if os(iOS)
             NotificationSettingsSync.seedSyncedCopyOnSignIn(
                 from: .init(from: liveActivity.preferences), for: authService.session.currentSignIn
@@ -196,6 +196,7 @@ final class AppEnvironment {
         StoredPasswordLatchRetryMigration.runIfNeeded()
         LibraryPasswordLatchRetryMigration.runIfNeeded()
         DepartingSessionListMigration.runIfNeeded()
+        CourseChangesDeviceCopyPurgeMigration.runIfNeeded()
         if CustomAccentContrastMigration.runIfNeeded() {
             preferences.accentColorHex = Defaults[.accentColorHex]
         }
@@ -204,11 +205,8 @@ final class AppEnvironment {
         }
         #if os(iOS)
         BulletinPushOptOutMigration.runIfNeeded()
-        if DefaultTabsPinMigration.runIfNeeded() {
-            preferences.configuredTabs = AppPreferences.decodeConfiguredTabs(Defaults[.configuredTabsData])
-                ?? AppFeature.defaultTabs
-        }
-        if LibraryTabAddMigration.runIfNeeded() {
+        let tabsPinned = DefaultTabsPinMigration.runIfNeeded()
+        if LibraryTabAddMigration.runIfNeeded() || tabsPinned {
             preferences.configuredTabs = AppPreferences.decodeConfiguredTabs(Defaults[.configuredTabsData])
                 ?? AppFeature.defaultTabs
         }

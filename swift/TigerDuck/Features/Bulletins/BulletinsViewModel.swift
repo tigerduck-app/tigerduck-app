@@ -77,7 +77,7 @@ final class BulletinsViewModel: AccountScoped {
     private func refreshFirstPage() async {
         let includeDeleted = showDeleted
         let signIn = await account.startingSignIn
-        guard let page = try? await feed.page(after: nil, includeDeleted: includeDeleted),
+        guard let page = try? await feed.page(after: nil, includeDeleted: includeDeleted, for: signIn),
               includeDeleted == showDeleted else { return }
         if dropsAfterSignOut(signIn) { return }
         noteNewestPage(for: signIn)
@@ -117,7 +117,7 @@ final class BulletinsViewModel: AccountScoped {
     func summary(forId id: Int) async throws -> BulletinAPI.BulletinSummary? {
         if feed.isFromBeforeSignOut { restartAfterSignOut() }
         let signIn = await account.startingSignIn
-        guard let found = try await feed.summary(forId: id) else { return nil }
+        guard let found = try await feed.summary(forId: id, for: signIn) else { return nil }
         guard found.fetched, !dropsAfterSignOut(signIn) else { return found.summary }
         feed.add(found.summary)
         refilter()
@@ -138,7 +138,7 @@ final class BulletinsViewModel: AccountScoped {
         feed.restartWalk()
         let signIn = await account.startingSignIn
         do {
-            let page = try await feed.page(after: nil, includeDeleted: showDeleted)
+            let page = try await feed.page(after: nil, includeDeleted: showDeleted, for: signIn)
             if dropsAfterSignOut(signIn) { return }
             feed.add(page)
             loadState = .loaded
@@ -170,7 +170,7 @@ final class BulletinsViewModel: AccountScoped {
         let signIn = await account.startingSignIn
         while !Task.isCancelled, feed.hasMore, let cursor = feed.nextCursor {
             do {
-                let page = try await feed.page(after: cursor, includeDeleted: showDeleted)
+                let page = try await feed.page(after: cursor, includeDeleted: showDeleted, for: signIn)
                 guard !Task.isCancelled else { return }
                 if dropsAfterSignOut(signIn) { return }
                 feed.add(page)
@@ -199,7 +199,7 @@ final class BulletinsViewModel: AccountScoped {
         defer { isPaginating = false }
         let signIn = await account.startingSignIn
         do {
-            let page = try await feed.page(after: cursor, includeDeleted: showDeleted)
+            let page = try await feed.page(after: cursor, includeDeleted: showDeleted, for: signIn)
             if dropsAfterSignOut(signIn) { return }
             feed.add(page)
             refilter()

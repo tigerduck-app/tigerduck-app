@@ -28,7 +28,7 @@ public school data. Every `AccountScoped` type must be in one account's list in 
 | Delivered notifications of the account | `AuthService.logout()` and again at the end of the sign-out calls; School Mail's thread stays |
 | Answers shared between callers (Moodle enrolment, classroom usage, enrolled course numbers) | `AuthService.endSchoolSession(departing:)` |
 | Imported class tables of the account (`imported_class_tables.json`) | `ImportedClassTableStore.forgetAccount(in:)` deletes the file by name, and `removeAll()` empties the store in memory, both in `SignOutPlan.school(_:)` |
-| The demo account's course changes, written over the public feed in `courseChangesCache`, its clubs, shown in `ClubDirectory` and `ClubActivities` in memory only, and the server statuses it shows as ok in `ServerStatusTracker` | `DemoAccount.leave(for:)`, which the sign-out and `DemoAccount.resume`, when the kept key is no longer the demo's, both run: it empties the feed and its ETag, drops the demo's own club subscriptions, shows the stored clubs again and resets the server statuses |
+| The demo account's clubs, shown in `ClubDirectory` and `ClubActivities` in memory only, and the server statuses it shows as ok in `ServerStatusTracker` | `DemoAccount.leave(for:)`, which the sign-out and `DemoAccount.resume`, when the kept key is no longer the demo's, both run: it empties the demo's course changes, drops the demo's own club subscriptions, shows the stored clubs again and resets the server statuses |
 | Moodle file downloads in flight | `MoodleFileDownloads.cancelAll()`, in the first step of `SignOutPlan.school(_:)` |
 | `AppEnvironment`'s conflicts, pending overrides, refreshes and polling | `SignOutPlan.school(_:)` |
 | Courses deleted in the last two minutes, which a full sync keeps hidden | `LocalEdits.recentCourseDeletions` holds them for one sign-in of the school `AccountSession` (`SignInBound`) |
@@ -97,9 +97,10 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `clubSubscriptions` | school | `swift/TigerDuck/Stores/Clubs/ClubSubscriptions.swift` `forget` |
 | defaults | `clubSubscriptionsPushPending` | school | `swift/TigerDuck/Stores/Clubs/ClubSubscriptions.swift` `forget` |
 | defaults | `configuredTabsData` | device |  |
-| defaults | `courseChangesCache` | device |  |
 | defaults | `crashLaunchAccounts` | device |  |
-| defaults | `courseChangesETag` | device |  |
+| defaults | `courseChanges` | school | `swift/TigerDuck/School/Calendar/CourseChangeStore.swift` `forgetAccount` |
+| defaults | `courseChangesList` | school | `swift/TigerDuck/School/Calendar/CourseChangeStore.swift` `forgetAccount` |
+| defaults | `courseChangesVersion` | school | `swift/TigerDuck/School/Calendar/CourseChangeStore.swift` `forgetAccount` |
 | defaults | `courseRowIdsSeen` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
 | defaults | `defaultAppIcon` | device |  |
 | defaults | `demoSignedIn` | school | `swift/TigerDuck/Account/Demo/DemoAccount.swift` `forgetAccount` and `swift/TigerDuck/Account/Demo/DemoAccount.swift` `leave` |

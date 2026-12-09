@@ -78,7 +78,7 @@ struct DemoAccount: AccountScoped {
     /// next launch's `resume` finishes an end cut short.
     func leave(for signIn: SignIn, afterCurrentDemo: Bool) {
         if afterCurrentDemo { stores.statuses.reset() }
-        stores.keepCourseChanges(Data())
+        stores.keepCourseChanges(Data(), signIn)
         stores.dropClubs((fixture?.clubs ?? []).map(\.id), afterCurrentDemo, signIn)
         if let fixture { stores.dropScores(fixture.normalizedStudentId) }
         stores.signOutServices()
@@ -102,7 +102,7 @@ struct DemoAccount: AccountScoped {
         _ = context.assignments.saveCalendarEvents(kept + school, for: signIn)
         stores.keepBulletins((fixture.bulletins ?? []).enumerated().map { $1.detail(index: $0) }, signIn)
         let changes = CourseChangesDTO(term: semester, changes: (fixture.courseChanges ?? []).map { $0.row(from: now()) })
-        stores.keepCourseChanges((try? JSONEncoder().encode(changes)) ?? Data())
+        stores.keepCourseChanges((try? JSONEncoder().encode(changes)) ?? Data(), signIn)
         let enrolled = (fixture.courses ?? []).compactMap(\.credits).reduce(0, +)
         if let scores = fixture.scores?.report(in: language, currentTerm: semester, enrolledCredits: enrolled) {
             stores.keepScores(scores, fixture.normalizedStudentId, signIn)
@@ -171,7 +171,7 @@ struct DemoStores {
     var keepBulletins: (_ bulletins: [BulletinAPI.BulletinDetail], _ signIn: SignIn) -> Void = {
         BulletinFeed.keep($0, for: $1)
     }
-    var keepCourseChanges: (_ feed: Data) -> Void = { CourseChangeStore.shared.replaceFeed($0) }
+    var keepCourseChanges: (_ feed: Data, _ signIn: SignIn) -> Void = { CourseChangeStore.shared.replaceFeed($0, for: $1) }
     var keepScores: (_ report: ScoreReport, _ studentId: String, _ signIn: SignIn) -> Void = {
         NTUSTScoreService.keep($0, studentId: $1, for: $2)
     }

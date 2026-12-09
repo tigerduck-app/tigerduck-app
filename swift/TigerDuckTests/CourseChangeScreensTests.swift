@@ -47,11 +47,11 @@ struct CourseChangeScreensTests {
             try await withAccessibilityAutomation {
                 let signIn = testSignIn
                 let storedPick = Defaults[.classTableSelectedSemester, for: signIn]
-                let storedFeed = Defaults[.courseChangesCache]
+                let storedFeed = Defaults[.courseChanges]
                 let showedRooms = Defaults[.showClassroomInClassTable]
                 defer {
                     Defaults[.classTableSelectedSemester, for: signIn] = storedPick
-                    Defaults[.courseChangesCache] = storedFeed
+                    Defaults[.courseChanges, for: testSignIn] = storedFeed
                     Defaults[.showClassroomInClassTable] = showedRooms
                 }
                 let root = FileManager.default.temporaryDirectory.appending(path: "CourseChangeScreens-\(UUID().uuidString)")
@@ -63,7 +63,7 @@ struct CourseChangeScreensTests {
                 let now = AppClock.now()
                 @MainActor func day(_ weekday: Int) -> [String] { [TaipeiTime.dayKey(for: ClassTableViewModel.nextDate(onWeekday: weekday, from: now))] }
                 Defaults[.showClassroomInClassTable] = true
-                Defaults[.courseChangesCache] = CourseChangesTests.feed([
+                Defaults[.courseChanges, for: testSignIn] = CourseChangesTests.feed([
                     CourseChangesTests.row(1, "assessment", course: "CS3001301", days: day(1), values: Self.exam),
                     CourseChangesTests.row(2, "online", course: "CS3002301", days: day(2)),
                     CourseChangesTests.row(3, "assessment", course: "GE3005301", days: day(4), values: Self.exam),

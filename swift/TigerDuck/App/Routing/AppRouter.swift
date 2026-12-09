@@ -13,6 +13,19 @@ final class AppRouter {
     @ObservationIgnored private var serverPopupSwap: Task<Void, Never>?
     #endif
 
+    #if os(iOS)
+    /// The bulletin a notification asked for. Signed out it is dropped, so the next sign-in
+    /// does not open it.
+    func pendingBulletin(signedIn: Bool) -> Int? {
+        guard case .bulletin(let id) = pendingDeepLink else { return nil }
+        guard signedIn else {
+            pendingDeepLink = nil
+            return nil
+        }
+        return id
+    }
+    #endif
+
     func presentNTUSTLogin() {
         guard !isShowingNTUSTLoginSheet else { return }
         isShowingNTUSTLoginSheet = true

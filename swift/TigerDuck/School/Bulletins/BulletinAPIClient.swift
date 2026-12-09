@@ -14,7 +14,7 @@ final class BulletinAPIClient: Sendable {
     convenience init(
         baseURLProvider: @escaping @Sendable () -> URL = { PushServerConfig.resolveServerURL() },
         session: URLSession? = nil,
-        auth: BackendAuth = .none,
+        auth: BackendAuth = .account,
         for signIn: SignIn? = nil
     ) {
         self.init(
@@ -22,14 +22,15 @@ final class BulletinAPIClient: Sendable {
         )
     }
 
-    func getTaxonomy() async throws -> BulletinAPI.TaxonomyResponse {
-        try await send(BackendRequest("GET", "bulletins", "taxonomy"), authenticated: false)
+    func getTaxonomy(for signIn: SignIn) async throws -> BulletinAPI.TaxonomyResponse {
+        try await send(BackendRequest("GET", "bulletins", "taxonomy"), for: signIn)
     }
 
     func listBulletins(
         limit: Int = 30,
         cursor: Int? = nil,
-        includeDeleted: Bool = false
+        includeDeleted: Bool = false,
+        for signIn: SignIn
     ) async throws -> BulletinAPI.BulletinListResponse {
         var request = BackendRequest("GET", "bulletins")
         request.query = [URLQueryItem(name: "limit", value: String(limit))]
@@ -39,15 +40,15 @@ final class BulletinAPIClient: Sendable {
         if includeDeleted {
             request.query.append(URLQueryItem(name: "include_deleted", value: "true"))
         }
-        return try await send(request, authenticated: false)
+        return try await send(request, for: signIn)
     }
 
-    func getBulletin(id: Int) async throws -> BulletinAPI.BulletinDetail {
-        try await send(BackendRequest("GET", segments: ["bulletins", String(id)]), authenticated: false)
+    func getBulletin(id: Int, for signIn: SignIn) async throws -> BulletinAPI.BulletinDetail {
+        try await send(BackendRequest("GET", segments: ["bulletins", String(id)]), for: signIn)
     }
 
     func getSubscriptions() async throws -> BulletinAPI.SubscriptionsResponse {
-        try await send(BackendRequest("GET", "bulletin-subscriptions"), authenticated: true)
+        try await send(BackendRequest("GET", "bulletin-subscriptions"), for: signIn, sendsWithoutSession: true)
     }
 
     func putSubscriptions(
@@ -60,16 +61,15 @@ final class BulletinAPIClient: Sendable {
         } catch PushAPIError.encodingFailed(let error) {
             throw BulletinAPIError.encodingFailed(error)
         }
-        return try await send(request, authenticated: true)
+        return try await send(request, for: signIn, sendsWithoutSession: true)
     }
 
     private func send<Response: Decodable>(
-        _ request: BackendRequest, authenticated: Bool
+        _ request: BackendRequest, for signIn: SignIn?, sendsWithoutSession: Bool = false
     ) async throws -> Response {
         var request = request
-        request.authenticated = authenticated
-        if authenticated { request.signIn = signIn }
-        request.sendsWithoutSession = true
+        request.signIn = signIn
+        request.sendsWithoutSession = sendsWithoutSession
         do {
             return try await backend.send(request, as: Response.self)
         } catch PushAPIError.httpStatus(let code, let body, _) {

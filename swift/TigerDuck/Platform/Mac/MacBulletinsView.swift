@@ -31,11 +31,12 @@ struct MacBulletinsView: View {
                 .frame(minWidth: 420, maxWidth: .infinity)
                 .layoutPriority(1)
         }
-        .task {
+        .task(id: app.authService.hasStoredCredentials) {
+            guard app.authService.hasStoredCredentials else { return }
             logger.info("MacBulletinsView .task fired — calling loadIfNeeded against \(PushServerConfig.resolveServerURL().absoluteString, privacy: .public)")
             viewModel.searchText = searchText
             await viewModel.loadIfNeeded()
-            await taxonomy.loadIfNeeded()
+            await taxonomy.loadIfNeeded(for: await app.authService.session.startingSignIn)
             logger.info("MacBulletinsView .task done — items=\(viewModel.filteredItems.count, privacy: .public) state=\(String(describing: viewModel.loadState), privacy: .private)")
         }
         .onDisappear { viewModel.pausePrefetch() }
@@ -114,7 +115,13 @@ struct MacBulletinsView: View {
 
     @ViewBuilder
     private var emptyListPlaceholder: some View {
-        if case let .failed(message) = viewModel.loadState {
+        if !app.authService.hasStoredCredentials {
+            ContentUnavailableView(
+                String(localized: "common_not_signed_in"),
+                systemImage: "lock",
+                description: Text(String(localized: "bulletin_sign_in_required_message"))
+            )
+        } else if case let .failed(message) = viewModel.loadState {
             VStack(spacing: 10) {
                 Spacer()
                 Image(systemName: "wifi.exclamationmark")
@@ -181,7 +188,7 @@ struct MacBulletinsView: View {
         isLoadingDetail = true
         detailError = nil
         do {
-            let d = try await api.getBulletin(id: id)
+            let d = try await api.getBulletin(id: id, for: await app.authService.session.startingSignIn)
             if selectedId == id {
                 detail = d
             }

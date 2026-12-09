@@ -8,7 +8,7 @@ import TigerDuckCore
 @MainActor
 @Suite("Course changes", .serialized)
 struct CourseChangesTests {
-    private static let thursday = TaipeiTime.calendar.date(
+    static let thursday = TaipeiTime.calendar.date(
         from: DateComponents(year: 2026, month: 11, day: 5, hour: 7)
     )!
 
@@ -39,10 +39,6 @@ struct CourseChangesTests {
         try! JSONSerialization.data(withJSONObject: ["term": "1151", "changes": rows] as [String: Any])
     }
 
-    private static func feedURL(_ base: URL) -> URL {
-        URL(string: base.absoluteString + "/calendar/course-changes?kinds=assessment,online")!
-    }
-
     private static func changes(_ rows: [[String: Any]]) throws -> CourseChanges {
         try CourseChanges(json: feed(rows))
     }
@@ -53,9 +49,9 @@ struct CourseChangesTests {
 
     private static func withStoredFeed<T>(_ data: Data, _ body: () throws -> T) async rethrows -> T {
         try await withExclusiveRealDefaults {
-            let saved = Defaults[.courseChangesCache]
-            defer { Defaults[.courseChangesCache] = saved }
-            Defaults[.courseChangesCache] = data
+            let saved = Defaults[.courseChanges]
+            defer { Defaults[.courseChanges, for: testSignIn] = saved }
+            Defaults[.courseChanges, for: testSignIn] = data
             return try body()
         }
     }
@@ -687,154 +683,5 @@ struct CourseChangesTests {
         #expect(spokenCourse(course, isAssessment: true, room: online, hasAssignment: false, ignoresAssignments: false)
             == "Compilers, \(String(localized: "course_change_assessment")), \(online)")
         #expect(spokenCourse(course, room: "T4-501", hasAssignment: false, ignoresAssignments: false) == "Compilers, T4-501")
-    }
-
-    @Test func theStoreAsksForAssessmentsAndOnlineClassesAndReplacesTheNotesAnOlderBuildStored() async throws {
-        try await withExclusiveRealDefaults {
-            let savedCache = Defaults[.courseChangesCache]
-            let savedTag = Defaults[.courseChangesETag]
-            defer {
-                Defaults[.courseChangesCache] = savedCache
-                Defaults[.courseChangesETag] = savedTag
-            }
-            Defaults[.courseChangesCache] = Self.feed([Self.row(1, "note", values: ["note_zh": "期中考", "note_en": "期中考"])])
-            Defaults[.courseChangesETag] = #"W/"notes""#
-            let base = SettingsAPIStub.uniqueBaseURL()
-            let url = Self.feedURL(base)
-            let config = URLSessionConfiguration.ephemeral
-            config.protocolClasses = [SettingsAPIStub.self]
-            let store = CourseChangeStore(
-                session: URLSession(configuration: config), baseURL: { base }, hasCompletedOnboarding: { true }
-            )
-            SettingsAPIStub.enqueue(
-                .init(
-                    statusCode: 200, body: Self.feed([Self.row(1, "assessment", values: Self.midterm)]),
-                    headerFields: ["ETag": #"W/"kinds""#]
-                ),
-                for: url
-            )
-
-            #expect(await store.refresh())
-            #expect(SettingsAPIStub.requests(for: url).map { $0.url?.query } == ["kinds=assessment,online"])
-            let stored = CourseChanges.cached.changes(courseNo: "CC900", on: Self.thursday)
-            #expect(stored.map(\.kind) == [.assessment])
-            #expect(Defaults[.courseChangesETag] == #"W/"kinds""#)
-        }
-    }
-
-    @Test func theStoreSendsItsETagKeepsItsCopyOnA304AndReplacesItOnA200() async throws {
-        try await withExclusiveRealDefaults {
-            let savedCache = Defaults[.courseChangesCache]
-            let savedTag = Defaults[.courseChangesETag]
-            defer {
-                Defaults[.courseChangesCache] = savedCache
-                Defaults[.courseChangesETag] = savedTag
-            }
-            Defaults[.courseChangesCache] = Data()
-            Defaults[.courseChangesETag] = ""
-            let base = SettingsAPIStub.uniqueBaseURL()
-            let url = Self.feedURL(base)
-            let config = URLSessionConfiguration.ephemeral
-            config.protocolClasses = [SettingsAPIStub.self]
-            let store = CourseChangeStore(
-                session: URLSession(configuration: config), baseURL: { base }, hasCompletedOnboarding: { true }
-            )
-            let first = Self.feed([Self.row(1, "cancelled")])
-
-            SettingsAPIStub.enqueue(.init(statusCode: 200, body: first, headerFields: ["ETag": #"W/"a""#]), for: url)
-            #expect(await store.refresh())
-            #expect(CourseChanges.cached.changes(courseNo: "CC900", on: Self.thursday).map(\.id) == [1])
-
-            SettingsAPIStub.enqueue(.init(statusCode: 304, body: Data()), for: url)
-            #expect(await store.refresh() == false)
-            SettingsAPIStub.enqueue(.init(statusCode: 404, body: Data()), for: url)
-            #expect(await store.refresh() == false)
-            #expect(Defaults[.courseChangesCache] == first)
-
-            SettingsAPIStub.enqueue(.init(statusCode: 200, body: Self.feed([]), headerFields: ["ETag": #"W/"b""#]), for: url)
-            #expect(await store.refresh())
-            #expect(CourseChanges.cached.changes(courseNo: "CC900", on: Self.thursday).isEmpty)
-            #expect(Defaults[.courseChangesETag] == #"W/"b""#)
-
-            let sent = SettingsAPIStub.requests(for: url).map { $0.value(forHTTPHeaderField: "If-None-Match") }
-            #expect(sent == [nil, #"W/"a""#, #"W/"a""#, #"W/"a""#])
-            #expect(SettingsAPIStub.requests(for: url).allSatisfy { $0.cachePolicy == .reloadIgnoringLocalCacheData })
-        }
-    }
-
-    @Test func aStoredFeedThisBuildCannotReadIsFetchedAgain() async throws {
-        try await withExclusiveRealDefaults {
-            let savedCache = Defaults[.courseChangesCache]
-            let savedTag = Defaults[.courseChangesETag]
-            defer {
-                Defaults[.courseChangesCache] = savedCache
-                Defaults[.courseChangesETag] = savedTag
-            }
-            Defaults[.courseChangesCache] = Data("not a feed".utf8)
-            Defaults[.courseChangesETag] = #"W/"a""#
-            let base = SettingsAPIStub.uniqueBaseURL()
-            let url = Self.feedURL(base)
-            let config = URLSessionConfiguration.ephemeral
-            config.protocolClasses = [SettingsAPIStub.self]
-            let store = CourseChangeStore(
-                session: URLSession(configuration: config), baseURL: { base }, hasCompletedOnboarding: { true }
-            )
-            SettingsAPIStub.enqueue(
-                .init(statusCode: 200, body: Self.feed([Self.row(1, "cancelled")]), headerFields: ["ETag": #"W/"a""#]),
-                for: url
-            )
-
-            #expect(await store.refresh())
-            #expect(SettingsAPIStub.requests(for: url).map { $0.value(forHTTPHeaderField: "If-None-Match") } == [nil])
-            #expect(CourseChanges.cached.changes(courseNo: "CC900", on: Self.thursday).map(\.id) == [1])
-        }
-    }
-
-    @Test func aRefreshAnEndpointChangeReplacedLeavesTheNewOneToBeJoined() async throws {
-        try await withExclusiveRealDefaults {
-            let savedCache = Defaults[.courseChangesCache]
-            let savedTag = Defaults[.courseChangesETag]
-            defer {
-                Defaults[.courseChangesCache] = savedCache
-                Defaults[.courseChangesETag] = savedTag
-            }
-            let base = SettingsAPIStub.uniqueBaseURL()
-            let url = Self.feedURL(base)
-            let config = URLSessionConfiguration.ephemeral
-            config.protocolClasses = [SettingsAPIStub.self]
-            let store = CourseChangeStore(
-                session: URLSession(configuration: config), baseURL: { base }, hasCompletedOnboarding: { true }
-            )
-            let old = SettingsAPIStub.ReplyGate()
-            let new = SettingsAPIStub.ReplyGate()
-            SettingsAPIStub.enqueue(.init(statusCode: 200, body: Self.feed([]), gate: old), for: url)
-            SettingsAPIStub.enqueue(.init(statusCode: 200, body: Self.feed([Self.row(1, "cancelled")]), gate: new), for: url)
-
-            let first = Task { await store.refresh() }
-            try await waitUntil { SettingsAPIStub.requests(for: url).count == 1 }
-            store.endpointDidChange()
-            try await waitUntil { SettingsAPIStub.requests(for: url).count == 2 }
-            old.open()
-            _ = await first.value
-            let joined = Task { await store.refresh() }
-            new.open()
-
-            #expect(await joined.value)
-            #expect(SettingsAPIStub.requests(for: url).count == 2)
-        }
-    }
-
-    @Test func theStoreAsksNothingBeforeOnboardingEnds() async {
-        let base = SettingsAPIStub.uniqueBaseURL()
-        let url = Self.feedURL(base)
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [SettingsAPIStub.self]
-        let store = CourseChangeStore(
-            session: URLSession(configuration: config), baseURL: { base }, hasCompletedOnboarding: { false }
-        )
-        SettingsAPIStub.enqueue(.init(statusCode: 200, body: Self.feed([Self.row(1, "cancelled")])), for: url)
-
-        #expect(await store.refresh() == false)
-        #expect(SettingsAPIStub.requests(for: url).isEmpty)
     }
 }

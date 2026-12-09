@@ -36,6 +36,9 @@ struct AccountSwitchTests {
             keep(.holidayNotifyOverrides)
             keep(.holidayOverridesAwaitingUpload)
             keep(.bulletinsSyncedAt)
+            keep(.courseChanges)
+            keep(.courseChangesList)
+            keep(.courseChangesVersion)
             keep(.ntustStoredPasswordRefusals)
             keep(.ntustStoredPasswordRefusedAt)
             keep(.libraryStoredPasswordRefusals)
@@ -139,6 +142,9 @@ struct AccountSwitchTests {
             Defaults[.holidayNotifyOverrides, for: testSignIn] = [12]
             Defaults[.holidayOverridesAwaitingUpload, for: testSignIn] = [12]
             Defaults[.bulletinsSyncedAt, for: testSignIn] = Date()
+            Defaults[.courseChanges, for: testSignIn] = CourseChangesTests.feed([CourseChangesTests.row(1, "cancelled")])
+            Defaults[.courseChangesList, for: testSignIn] = "1151|list"
+            Defaults[.courseChangesVersion, for: testSignIn] = "version"
             SchoolPasswordPosts.setStoredPasswordRefusals((1, Date()), for: testSignIn)
             #if os(iOS)
             Defaults[.browserZoom, for: testSignIn] = ["moodle2.ntust.edu.tw": 120]
@@ -155,6 +161,8 @@ struct AccountSwitchTests {
                 && !Defaults[.assignmentMarksSyncedOnce] && Defaults[.lastSeenCoursesResetAt] == nil
                 && Defaults[.holidayNotifyOverrides].isEmpty && Defaults[.holidayOverridesAwaitingUpload].isEmpty
                 && Defaults[.bulletinsSyncedAt] == nil && SchoolPasswordPosts.storedPasswordRefusals.count == 0
+                && Defaults[.courseChanges].isEmpty && Defaults[.courseChangesList].isEmpty
+                && Defaults[.courseChangesVersion].isEmpty
             #if os(iOS)
             empty = empty && Defaults[.browserZoom].isEmpty && Defaults[.browserDesktopSites].isEmpty
             #endif
