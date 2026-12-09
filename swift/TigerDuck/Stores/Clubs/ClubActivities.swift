@@ -1,4 +1,3 @@
-import Defaults
 import Foundation
 import TigerDuckCore
 
@@ -33,9 +32,6 @@ final class ClubActivities {
     static let shared = ClubActivities()
 
     private(set) var activities: [ClubActivity] = []
-    /// The activities this account ignores, by id, with each one's day. They stay on this device,
-    /// and one whose day has passed is dropped.
-    private(set) var ignored: [Int: String]
     @ObservationIgnored private let files: ClubFiles
     @ObservationIgnored private let client: ClubAPIClient
     @ObservationIgnored let subscriptions: ClubSubscriptions
@@ -54,38 +50,11 @@ final class ClubActivities {
         self.client = client
         self.subscriptions = subscriptions
         self.directory = directory
-        ignored = Self.storedIgnored(from: AppClock.now())
         showStored()
     }
 
     func setIgnored(_ ignore: Bool, _ activity: ClubOccurrence, for signIn: SignIn) {
-        guard signIn.isCurrent, (ignored[activity.id] == activity.day) != ignore else { return }
-        var next = Self.storedIgnored(from: AppClock.now())
-        next[activity.id] = ignore ? activity.day : nil
-        ignored = next
-        Defaults[.ignoredClubActivities, for: signIn] = Self.storable(next)
-    }
-
-    func dropPassedIgnores(for signIn: SignIn) {
-        guard signIn.isCurrent else { return }
-        let kept = Self.storedIgnored(from: AppClock.now())
-        if kept.count != Defaults[.ignoredClubActivities, for: signIn].count {
-            Defaults[.ignoredClubActivities, for: signIn] = Self.storable(kept)
-        }
-    }
-
-    private static func storable(_ ignored: [Int: String]) -> [String: String] {
-        Dictionary(uniqueKeysWithValues: ignored.map { (String($0), $1) })
-    }
-
-    private static func storedIgnored(from now: Date) -> [Int: String] {
-        let read = Defaults[.ignoredClubActivities].compactMap { id, day in Int(id).map { ($0, day) } }
-        return unpassed(Dictionary(read, uniquingKeysWith: { first, _ in first }), at: now)
-    }
-
-    private static func unpassed(_ ignored: [Int: String], at now: Date) -> [Int: String] {
-        let today = TaipeiTime.dayKey(for: now)
-        return ignored.filter { $0.value >= today }
+        subscriptions.setIgnored(ignore, activity: activity.id, day: activity.day, for: signIn)
     }
 
     func showStored() {
@@ -138,7 +107,7 @@ final class ClubActivities {
             on: Set(days.map(TaipeiTime.dayKey(for:))),
             clubs: shared ?? subscriptions.subscribedIDs.map { ($0, subscriptions.color(of: $0)) },
             names: Dictionary(directory.clubs.map { ($0.id, directory.displayName(of: $0)) }, uniquingKeysWith: { first, _ in first }),
-            ignored: shared == nil ? Self.unpassed(ignored, at: AppClock.now()) : [:]
+            ignored: shared == nil ? subscriptions.ignoredActivities : [:]
         )
     }
 
@@ -159,12 +128,5 @@ final class ClubActivities {
             )
         }
         .sorted { ($0.day, $0.start, $0.priority, $0.id) < ($1.day, $1.start, $1.priority, $1.id) }
-    }
-}
-
-extension ClubActivities: AccountScoped {
-    static func forgetAccount(in storage: AccountStorage) {
-        Defaults.reset(.ignoredClubActivities)
-        shared.ignored = [:]
     }
 }

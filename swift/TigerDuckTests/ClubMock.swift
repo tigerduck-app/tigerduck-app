@@ -100,7 +100,7 @@ enum ClubMock {
 
     /// `dates` runs from Monday. Run inside `withExclusiveRealDefaults`.
     static func stores(dates: [Date], chinese: Bool = true) throws -> Stores {
-        Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending, .ignoredClubActivities)
+        Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending)
         let subscriptions = ClubSubscriptions()
         for club in clubs { subscriptions.subscribe(club.id, for: testSignIn) }
         let root = FileManager.default.temporaryDirectory.appending(path: "ClubMock-\(UUID().uuidString)")
@@ -113,7 +113,7 @@ enum ClubMock {
     }
 
     static func reset(_ stores: Stores) {
-        Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending, .ignoredClubActivities)
+        Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending)
         try? FileManager.default.removeItem(at: stores.root)
     }
 

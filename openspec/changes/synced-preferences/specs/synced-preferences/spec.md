@@ -12,12 +12,19 @@ TigerSync is on, and how two devices that changed them apart end up the same.
 While TigerSync is on, a club activity the student ignored on one device SHALL be ignored on their
 other devices, and one they stopped ignoring SHALL show again there: stopping is a change with its
 own time, not the absence of one. An ignore whose day, in Taipei, passed more than a day ago SHALL
-be dropped on every device and from the stored document.
+be dropped on every device, and from the stored document with the next change a device writes.
+The app SHALL not write the document for an expired ignore alone.
 
 #### Scenario: A new phone
 - **WHEN** a student who ignored next Friday's activity of a subscribed club signs in on a new
   phone
 - **THEN** that activity is faded there too
+
+#### Scenario: Two devices that disagree on the date
+- **WHEN** the phone's date is three days ahead of the tablet's, and an ignore the tablet still
+  counts has expired on the phone
+- **THEN** the phone does not write the document to remove it, and the two do not write it in and
+  out in turn
 
 #### Scenario: Ignored on one device, shown again on another
 - **WHEN** the student ignores an activity on the phone at 10:00 and stops ignoring it on the

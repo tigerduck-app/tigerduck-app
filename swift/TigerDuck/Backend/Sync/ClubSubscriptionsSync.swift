@@ -9,8 +9,9 @@ nonisolated enum ClubSubscriptionsSync {
         local: ClubSubscriptionsDocument,
         client: SettingsDocumentClient,
         stored: SettingsDocument?,
+        now: Date = Date(),
         mayWrite: () -> Bool
     ) async throws -> ClubSubscriptionsDocument? {
-        try await StampedDocumentSync.sync(local: local, client: client, stored: stored, mayWrite: mayWrite)
+        try await StampedDocumentSync.sync(local: local, client: client, stored: stored, now: now, mayWrite: mayWrite)
     }
 }

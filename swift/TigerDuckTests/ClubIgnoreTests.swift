@@ -13,15 +13,23 @@ struct ClubIgnoreTests {
     private static func reopened(_ stores: ClubMock.Stores) -> ClubActivities {
         ClubActivities(
             files: ClubFiles(folders: CacheFolders(root: stores.root)),
-            subscriptions: stores.subscriptions, directory: stores.directory
+            subscriptions: ClubSubscriptions(), directory: stores.directory
         )
+    }
+
+    private static func ignoring(_ days: [Int: String]) -> ClubSubscriptionsDocument {
+        var document = ClubSubscriptionsDocument()
+        for (id, day) in days {
+            document.ignored[id] = .init(value: .init(isIgnored: true, day: day), at: ClubSubscriptionsDocumentTests.at(0))
+        }
+        return document
     }
 
     private static func ignoredIDs(_ feed: ClubActivities) -> [Int] {
         feed.occurrences(on: week).filter(\.isIgnored).map(\.id)
     }
 
-    @Test("an ignored activity is marked for this account, a store opened later still marks it, and undoing clears it")
+    @Test("an ignored activity is marked for this account, a store opened later still marks it, and undoing keeps an entry that says so")
     func ignoreIsKept() async throws {
         try await withExclusiveRealDefaults {
             let stores = try ClubMock.stores(dates: Self.week)
@@ -36,23 +44,25 @@ struct ClubIgnoreTests {
             stores.feed.setIgnored(false, first, for: testSignIn)
 
             #expect(Self.ignoredIDs(stores.feed).isEmpty)
-            #expect(Defaults[.ignoredClubActivities, for: testSignIn].isEmpty)
+            #expect(Self.ignoredIDs(Self.reopened(stores)).isEmpty)
+            #expect(ClubSubscriptions().document.ignored[1]?.value == .init(isIgnored: false, day: first.day))
+            #expect(Defaults[.clubSubscriptionsPushPending])
         }
     }
 
-    @Test("an ignored activity whose day has passed is dropped, and then from storage too")
+    @Test("an ignored activity whose day has passed is not marked, and is dropped from storage once it has expired")
     func pastDaysAreDropped() async throws {
         try await withExclusiveRealDefaults {
             let stores = try ClubMock.stores(dates: Self.week)
             defer { ClubMock.reset(stores) }
             let tomorrow = TaipeiTime.dayKey(for: AppClock.now().addingTimeInterval(86_400))
-            Defaults[.ignoredClubActivities, for: testSignIn] = ["1": "2020-01-06", "2": tomorrow]
+            let yesterday = TaipeiTime.dayKey(for: AppClock.now().addingTimeInterval(-86_400))
+            stores.subscriptions.merge(Self.ignoring([1: "2020-01-06", 2: tomorrow, 3: yesterday]), for: testSignIn)
 
-            let reopened = Self.reopened(stores)
-            #expect(reopened.ignored == [2: tomorrow])
+            #expect(ClubSubscriptions().ignoredActivities == [2: tomorrow])
 
-            reopened.dropPassedIgnores(for: testSignIn)
-            #expect(Defaults[.ignoredClubActivities, for: testSignIn] == ["2": tomorrow])
+            stores.subscriptions.dropExpiredIgnores(for: testSignIn)
+            #expect(ClubSubscriptions().document.ignored.mapValues(\.value.day) == [2: tomorrow, 3: yesterday])
         }
     }
 
@@ -66,7 +76,7 @@ struct ClubIgnoreTests {
 
             stores.feed.setIgnored(true, past, for: testSignIn)
 
-            #expect(stores.feed.ignored[1] == past.day)
+            #expect(stores.subscriptions.document.ignored[1]?.value.day == past.day)
             #expect(stores.feed.occurrences(on: pastWeek).filter(\.isIgnored).isEmpty)
             #expect(Self.reopened(stores).occurrences(on: pastWeek).filter(\.isIgnored).isEmpty)
         }
@@ -80,34 +90,31 @@ struct ClubIgnoreTests {
             let first = try #require(stores.feed.occurrences(on: Self.week).first { $0.id == 1 })
             let later = TaipeiTime.dayKey(for: AppClock.now().addingTimeInterval(40 * 86_400))
             #expect(first.day != later)
-            Defaults[.ignoredClubActivities, for: testSignIn] = ["1": later]
+            stores.subscriptions.merge(Self.ignoring([1: later]), for: testSignIn)
 
             let reopened = Self.reopened(stores)
 
             #expect(Self.ignoredIDs(reopened).isEmpty)
             reopened.setIgnored(true, first, for: testSignIn)
             #expect(Self.ignoredIDs(reopened) == [1])
-            #expect(Defaults[.ignoredClubActivities, for: testSignIn] == ["1": first.day])
+            #expect(ClubSubscriptions().document.ignored[1]?.value == .init(isIgnored: true, day: first.day))
         }
     }
 
     @Test("signing out of the school account forgets the ignored activities")
     func signOutForgets() async throws {
         try await withExclusiveRealDefaults {
-            let seeded = ClubOccurrence(
-                id: 1, clubID: 101, clubName: "Club", color: 0, priority: 0, day: "2099-01-05", start: 1140, end: 1260,
-                location: "TR-412", kind: .meeting, name: "Meeting", content: ""
-            )
-            ClubActivities.shared.setIgnored(true, seeded, for: testSignIn)
-            #expect(ClubActivities.shared.ignored == [1: "2099-01-05"])
+            defer { Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending) }
+            ClubSubscriptions.shared.setIgnored(true, activity: 1, day: "2099-01-05", for: testSignIn)
+            #expect(ClubSubscriptions.shared.ignoredActivities == [1: "2099-01-05"])
             let root = FileManager.default.temporaryDirectory.appending(path: "ClubIgnore-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: root) }
 
-            ClubActivities.forgetAccount(in: AccountStorage(folders: CacheFolders(root: root)))
+            ClubSubscriptions.forgetAccount(in: AccountStorage(folders: CacheFolders(root: root)))
 
-            #expect(Defaults[.ignoredClubActivities, for: testSignIn].isEmpty)
-            #expect(ClubActivities.shared.ignored.isEmpty)
-            #expect(SignOutPlan.schoolStores.contains { ObjectIdentifier($0) == ObjectIdentifier(ClubActivities.self) })
+            #expect(Defaults[.clubSubscriptions] == nil)
+            #expect(ClubSubscriptions.shared.ignoredActivities.isEmpty)
+            #expect(SignOutPlan.schoolStores.contains { ObjectIdentifier($0) == ObjectIdentifier(ClubSubscriptions.self) })
         }
     }
 

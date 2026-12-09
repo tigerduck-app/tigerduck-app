@@ -44,7 +44,7 @@ struct ClassTableClubMenuTests {
                 defer {
                     Defaults[.classTableSelectedSemester, for: signIn] = saved.0
                     Defaults[.courseChanges, for: testSignIn] = saved.1
-                    Defaults.reset(.ignoredClubActivities)
+                    Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending)
                     clubs.remove()
                 }
                 let folder = DemoAccountTests.Folder()
