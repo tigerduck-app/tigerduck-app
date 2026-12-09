@@ -121,6 +121,7 @@ final class ClassTableLoader {
     }
 
     func triggerRefresh(authService: AuthService, semester: String? = nil) {
+        TransientRetry.hurry()
         guard !refreshing.value, let table = owner else { return }
         refreshing.value = true
         let signIn = authService.session.currentSignIn

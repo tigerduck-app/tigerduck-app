@@ -47,6 +47,7 @@ final class HomeViewModel {
     }
 
     func triggerRefresh(authService: AuthService) {
+        TransientRetry.hurry()
         guard !isRefreshing else { return }
         isRefreshing = true
         Task { [weak self] in

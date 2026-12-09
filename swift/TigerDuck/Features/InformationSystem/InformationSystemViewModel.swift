@@ -69,6 +69,7 @@ final class InformationSystemViewModel {
     }
 
     func refresh() async {
+        TransientRetry.hurry()
         guard let request else { return }
         await fetch(request)
     }
@@ -79,9 +80,11 @@ final class InformationSystemViewModel {
         defer { if fetching == request { fetching = nil } }
         phase = .loading
         do {
-            let fresh = try await store.fetch(
-                studentId: request.studentId, password: request.password, language: request.language, for: request.signIn
-            )
+            let fresh = try await TransientRetry.run {
+                try await store.fetch(
+                    studentId: request.studentId, password: request.password, language: request.language, for: request.signIn
+                )
+            }
             guard request == self.request, request.signIn.isCurrent else { return }
             links = fresh.links
             fetchedAt = fresh.fetchedAt

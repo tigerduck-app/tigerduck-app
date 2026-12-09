@@ -195,11 +195,13 @@ final class EmptyClassroomViewModel {
     }
 
     func refresh() async {
+        TransientRetry.hurry()
         load(force: true)
         await loader.wait()
     }
 
     func retry() {
+        TransientRetry.hurry()
         show(.loading)
         load(force: true)
     }
@@ -258,10 +260,7 @@ final class EmptyClassroomViewModel {
 
     private static func isOffline(_ error: any Error) -> Bool {
         guard let code = (error as? URLError)?.code else { return false }
-        return [
-            .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .timedOut,
-            .cannotFindHost, .cannotConnectToHost, .internationalRoamingOff,
-        ].contains(code)
+        return TransientRetry.connectivityCodes.contains(code)
     }
 
     func dayLabel(_ day: Date) -> String {

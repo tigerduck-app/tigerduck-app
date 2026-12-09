@@ -41,7 +41,6 @@ struct SyncStatusDot: View {
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(AppEnvironment.self) private var app: AppEnvironment?
     /// Observed rather than read through `Defaults[...]`. `isMinimal` feeds
     /// `sources`, which the body reads, and a bare subscript is a read
@@ -51,7 +50,6 @@ struct SyncStatusDot: View {
     @AccountDefault(.cloudSyncEnabled) private var cloudSyncEnabled
     @AccountDefault(.schoolDataSyncedAt) private var schoolDataSyncedAt
     @State private var showDetails = false
-    @State private var spinning = false
     @State private var dimmed = false
     @State private var idleTask: Task<Void, Never>?
 
@@ -67,9 +65,13 @@ struct SyncStatusDot: View {
 
     private var isLoading: Bool {
         switch mode {
-        case .servers: session.loadingState == .loading
+        case .servers(let servers): session.loadingState == .loading || servers.contains(where: tracker.isRetrying)
         case .single(_, let isLoading): isLoading
         }
+    }
+
+    static func isShown(summary: ServerStatus, isLoading: Bool, showsDetails: Bool) -> Bool {
+        isLoading || summary == .failed || showsDetails
     }
 
     private var isSignedIn: Bool { app?.authService.hasStoredCredentials ?? false }
@@ -126,27 +128,20 @@ struct SyncStatusDot: View {
     var body: some View {
         if case .servers = mode, !isSignedIn {
             EmptyView()
-        } else {
+        } else if Self.isShown(summary: summary, isLoading: isLoading, showsDetails: showDetails) {
             dot
         }
     }
 
     private var dot: some View {
         Button {
-            showDetails = true
+            if summary == .failed { showDetails = true }
         } label: {
-            ZStack {
-                if isLoading {
-                    ring.transition(.scale.combined(with: .opacity))
-                } else {
-                    mark.transition(.scale.combined(with: .opacity))
-                }
-            }
-            .frame(width: 28, height: 28)
-            .contentShape(Circle())
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isLoading)
+            SyncStatusMark(status: summary, isLoading: isLoading)
         }
         .buttonStyle(.plain)
+        .allowsHitTesting(summary == .failed)
+        .accessibilityRemoveTraits(summary == .failed ? [] : .isButton)
         .opacity(dimmed ? Self.idleOpacity : 1)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: dimmed)
         .accessibilityLabel(Text(accessibilityStatusText))
@@ -154,7 +149,10 @@ struct SyncStatusDot: View {
             details.presentationCompactAdaptation(.popover)
         }
         .onAppear(perform: restartIdleTimer)
-        .onChange(of: summary) { _, _ in restartIdleTimer() }
+        .onChange(of: summary) { _, summary in
+            if summary != .failed { showDetails = false }
+            restartIdleTimer()
+        }
         .onChange(of: isLoading) { _, _ in restartIdleTimer() }
         .onChange(of: showDetails) { _, _ in restartIdleTimer() }
         .onDisappear { idleTask?.cancel() }
@@ -168,35 +166,6 @@ struct SyncStatusDot: View {
             try? await AppClock.sleep(until: ContinuousClock.now + Self.idleDelay)
             guard !Task.isCancelled else { return }
             dimmed = true
-        }
-    }
-
-    @ViewBuilder
-    private var mark: some View {
-        if differentiateWithoutColor, let glyph = Self.glyph(summary) {
-            Image(systemName: glyph)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(SyncStatusText.color(summary))
-        } else {
-            Circle()
-                .fill(SyncStatusText.color(summary))
-                .frame(width: 10, height: 10)
-        }
-    }
-
-    @ViewBuilder
-    private var ring: some View {
-        if reduceMotion {
-            ProgressView().controlSize(.mini).tint(SyncStatusText.color(summary))
-        } else {
-            Circle()
-                .trim(from: 0.2, to: 1)
-                .stroke(SyncStatusText.color(summary), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                .frame(width: 12, height: 12)
-                .rotationEffect(.degrees(spinning ? 360 : 0))
-                .animation(.linear(duration: 0.6).repeatForever(autoreverses: false), value: spinning)
-                .onAppear { spinning = true }
-                .onDisappear { spinning = false }
         }
     }
 

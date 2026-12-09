@@ -87,6 +87,7 @@ final class CalendarViewModel {
     private var isRefreshing = false
 
     func triggerRefresh(authService: AuthService) {
+        TransientRetry.hurry()
         guard !isRefreshing else { return }
         isRefreshing = true
         let signIn = authService.session.currentSignIn

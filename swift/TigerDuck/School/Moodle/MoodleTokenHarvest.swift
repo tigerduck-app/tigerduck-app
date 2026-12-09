@@ -76,9 +76,7 @@ nonisolated enum MoodleTokenHarvest {
         do {
             return try await session.data(for: request, delegate: delegate)
         } catch let urlError as URLError {
-            throw MoodleWebserviceError.transientNetwork(
-                underlying: urlError.localizedDescription,
-            )
+            throw MoodleWebserviceError.network(urlError)
         }
     }
 
@@ -199,6 +197,7 @@ nonisolated enum MoodleTokenHarvest {
                 ("ReturnUrl", fields.returnUrl),
                 ("Uri", fields.uri),
             ])
+            SchoolPasswordPosts.noteStoredPasswordPosted()
             let (nextData, nextResp) = try await dataTask(
                 session: session,
                 request: postReq,
