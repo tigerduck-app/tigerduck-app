@@ -8,6 +8,9 @@ import Foundation
 /// theirs.
 enum SyncedDisplayAccountMoveMigration {
     private static let doneKey = "SyncedDisplayAccountMoveMigration.v1.done"
+    /// What an earlier build multiplied a text scale by, where this one multiplies by
+    /// `CourseCardFontScale.baselineMultiplier`.
+    private static let earlierTextMultiplier = 1.4
 
     private static let flags: [(ScheduleDisplay.Flag, Defaults.Key<Bool?>)] = [
         (.allPeriods, Defaults.Key("alwaysShowPeriodsABC")), (.room, Defaults.Key("showClassroomInClassTable")),
@@ -20,7 +23,7 @@ enum SyncedDisplayAccountMoveMigration {
         defer { AppUserDefaults.standard.set(true, forKey: doneKey) }
         let signIn = AccountSession.school.currentSignIn
         if signedIn {
-            let (display, home) = held(textScale: textScale.read())
+            let (display, home) = held(textScale: textScale.chosen())
             ScheduleDisplay.shared.box.change(for: signIn) { next, _ in next = .merged(local: display, server: next) }
             HomeArrangement.shared.box.change(for: signIn) { next, _ in next = .merged(local: home, server: next) }
         } else {
@@ -30,14 +33,16 @@ enum SyncedDisplayAccountMoveMigration {
         Defaults.reset(layout, .configuredTabsData)
     }
 
-    private static func held(textScale: Double) -> (ScheduleDisplayDocument, HomeLayoutDocument) {
+    private static func held(textScale: Double?) -> (ScheduleDisplayDocument, HomeLayoutDocument) {
         let before = DocumentStamp(Date(timeIntervalSince1970: 0))
         var display = ScheduleDisplayDocument()
         for (flag, key) in flags {
             guard let isOn = Defaults[key], isOn != flag.defaultValue else { continue }
             display.flags[flag] = StampedValue(value: isOn, at: before)
         }
-        if textScale != CourseCardFontScale.default { display.cardTextScale = StampedValue(value: textScale, at: before) }
+        // A size the student chose stays as large on screen: the nearest step to what it drew.
+        let scale = textScale.map { CourseCardFontScale.normalize($0 * earlierTextMultiplier / CourseCardFontScale.baselineMultiplier) }
+        if let scale, scale != CourseCardFontScale.default { display.cardTextScale = StampedValue(value: scale, at: before) }
         var home = HomeLayoutDocument()
         // The Mac has no home page and its own tabs; what it holds under these keys is not a choice
         // for the student's phones.

@@ -2,9 +2,10 @@ import Defaults
 import Foundation
 
 /// How the signed-in student has the class table drawn: the account's `schedule_display`
-/// document, which is also what the device shows.
+/// document, which is also what the device shows. It stays through a sign-out for the same
+/// student's return (`DisplayChoicesOwner`).
 @MainActor
-final class ScheduleDisplay: AccountScoped {
+final class ScheduleDisplay {
     typealias Flag = ScheduleDisplayDocument.Flag
 
     static let shared = ScheduleDisplay()
@@ -22,10 +23,6 @@ final class ScheduleDisplay: AccountScoped {
         self.widgetTextScale = widgetTextScale
         box.onSave = { [weak self] in self?.showCardTextScaleOnWidgets() }
         showCardTextScaleOnWidgets()
-    }
-
-    static func forgetAccount(in storage: AccountStorage) {
-        shared.forget()
     }
 
     func forget() {

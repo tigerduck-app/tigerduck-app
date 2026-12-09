@@ -57,7 +57,8 @@ struct SyncedDisplayAccountMoveMigrationTests {
 
             let display = ScheduleDisplay.shared
             #expect(display.box.document.flags == [.room: StampedValue(value: false, at: Self.before)])
-            #expect(display.box.document.cardTextScale == StampedValue(value: 0.8, at: Self.before))
+            #expect(abs((display.box.document.cardTextScale?.value ?? 0) - 0.75) < 1e-9)
+            #expect(display.box.document.cardTextScale?.at == Self.before)
             #expect(display.box.hasUnsentChanges)
             let home = HomeArrangement.shared
             #expect(home.sections == Self.sections)
@@ -120,6 +121,22 @@ struct SyncedDisplayAccountMoveMigrationTests {
             for name in earlierKeys + [Defaults.Keys.configuredTabsData.name] {
                 #expect(UserDefaults.standard.object(forKey: name) == nil, "\(name)")
             }
+        }
+    }
+
+    @Test("A text size the student chose stays as large on screen at the nearest step; one never chosen takes the default", arguments: [
+        (nil, nil), (1.0, 0.9), (1.1, nil), (0.6, 0.55), (1.2, 1.1),
+    ] as [(Double?, Double?)])
+    func textSize(chosen: Double?, kept: Double?) async throws {
+        try await Self.atAnUpdate { textScale in
+            if let chosen { textScale.write(chosen) }
+
+            SyncedDisplayAccountMoveMigration.runIfNeeded(signedIn: true, textScale: textScale)
+
+            let held = ScheduleDisplay.shared.box.document.cardTextScale
+            #expect((held == nil) == (kept == nil))
+            if let kept { #expect(abs((held?.value ?? 0) - kept) < 1e-9) }
+            #expect(abs(ScheduleDisplay.shared.cardTextScale - (kept ?? CourseCardFontScale.default)) < 1e-9)
         }
     }
 }

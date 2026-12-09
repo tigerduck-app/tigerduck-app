@@ -3,14 +3,23 @@ import os
 import SwiftUI
 
 nonisolated enum CourseCardFontScale {
-    static let minimum: Double = 0.6
-    static let maximum: Double = 1.2
+    static let minimum: Double = 0.5
+    static let maximum: Double = 2.0
     static let step: Double = 0.05
     static let `default`: Double = 1.0
-    static let baselineMultiplier: Double = 1.4
+    static let baselineMultiplier: Double = 1.54
+    /// A widget's fixed rows are laid out for this multiple of its base sizes, and hold these
+    /// scales of it.
+    static let widgetMultiplier: Double = 1.4
+    static let widgetScales = 0.6...1.2
 
     static func renderScale(_ scale: Double) -> Double {
         normalize(scale) * baselineMultiplier
+    }
+
+    /// A scale past what a widget's rows hold draws at the limit there.
+    static func widgetRenderScale(_ scale: Double) -> Double {
+        min(max(normalize(scale), widgetScales.lowerBound), widgetScales.upperBound) * widgetMultiplier
     }
 
     static func normalize(_ value: Double) -> Double {
@@ -61,10 +70,18 @@ nonisolated final class CourseCardFontScaleStore {
         return CourseCardFontScale.normalize(raw)
     }
 
+    /// The scale the slider was last moved to, or nil when it never was.
+    func chosen() -> Double? {
+        defaults.object(forKey: Self.storageKey) as? Double ?? migrateLegacyValue()
+    }
+
+    /// The legacy key held the scale times this.
+    private static let legacyMultiplier = 1.4
+
     private func migrateLegacyValue() -> Double? {
         guard defaults.object(forKey: Self.legacyStorageKey) != nil else { return nil }
         let migrated = CourseCardFontScale.normalize(
-            defaults.double(forKey: Self.legacyStorageKey) / CourseCardFontScale.baselineMultiplier
+            defaults.double(forKey: Self.legacyStorageKey) / Self.legacyMultiplier
         )
         defaults.set(migrated, forKey: Self.storageKey)
         defaults.removeObject(forKey: Self.legacyStorageKey)

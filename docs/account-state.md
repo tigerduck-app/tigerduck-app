@@ -29,6 +29,7 @@ public school data. Every `AccountScoped` type must be in one account's list in 
 | Answers shared between callers (Moodle enrolment, classroom usage, enrolled course numbers) | `AuthService.endSchoolSession(departing:)` |
 | Imported class tables of the account (`imported_class_tables.json`) | `ImportedClassTableStore.forgetAccount(in:)` deletes the file by name, and `removeAll()` empties the store in memory, both in `SignOutPlan.school(_:)` |
 | The demo account's clubs, shown in `ClubDirectory` and `ClubActivities` in memory only, and the server statuses it shows as ok in `ServerStatusTracker` | `DemoAccount.leave(for:)`, which the sign-out and `DemoAccount.resume`, when the kept key is no longer the demo's, both run: it empties the demo's course changes, drops the demo's own club subscriptions, shows the stored clubs again and resets the server statuses |
+| The class table's display settings and the home page's layout and tabs (`scheduleDisplayDocument`, `homeLayoutDocument`, with their unsent marks) | kept at a sign-out for the same student's return: `AuthService.logout()` notes a digest of the student id in the Keychain's `displayChoicesOwner`, and a sign-in on a device that keeps no account, as anyone else, clears them (`DisplayChoicesOwner.forgetChoices(unlessOwnedBy:)`) |
 | Moodle file downloads in flight | `MoodleFileDownloads.cancelAll()`, in the first step of `SignOutPlan.school(_:)` |
 | `AppEnvironment`'s conflicts, pending overrides, refreshes and polling | `SignOutPlan.school(_:)` |
 | Courses deleted in the last two minutes, which a full sync keeps hidden | `LocalEdits.recentCourseDeletions` holds them for one sign-in of the school `AccountSession` (`SignInBound`) |
@@ -52,6 +53,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 |---|---|---|---|
 | keychain | `accessTokenKey` | school | `swift/TigerDuck/Backend/Auth/AuthTokenPair.swift` `clear` |
 | keychain | `departingSessionKey` | school | `swift/TigerDuck/Backend/Auth/DepartingSessionList.swift` `store` |
+| keychain | `displayChoicesOwner` | device |  |
 | keychain | `expiresAtKey` | school | `swift/TigerDuck/Backend/Auth/AuthTokenPair.swift` `clear` |
 | keychain | `libraryPassword` | library | `swift/TigerDuck/School/Library/LibraryService.swift` `forgetAccount` |
 | keychain | `libraryToken` | library | `swift/TigerDuck/School/Library/LibraryService.swift` `clearToken` |

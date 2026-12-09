@@ -44,6 +44,6 @@ None. `sync-order`'s "A synced document merges per field" already states the mer
   namespaces and no client writes them yet.
 - Apple apps: `swift/TigerDuck/Stores/Clubs/ClubActivities.swift` and the club subscriptions
   document, the display and layout keys in `swift/TigerDuck/App/AppDefaults.swift`, new documents beside
-  `swift/TigerDuck/Backend/Sync/ClubSubscriptions*`, the full sync, the change feed and the
-  sign-out plan.
+  `swift/TigerDuck/Backend/Sync/ClubSubscriptions*`, the full sync, the change feed, the
+  sign-out warning and the sign-in.
 - Depends on `pen-pals` only for the shared merge and syncer its `pen_pals` document extracts.
