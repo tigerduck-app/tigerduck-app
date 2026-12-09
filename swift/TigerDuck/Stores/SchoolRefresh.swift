@@ -61,7 +61,7 @@ enum SchoolRefresh {
     }
 
     private static func holdsClubFeed(_ subscriptions: ClubSubscriptions = .shared, _ people: ImportedClassTableStore = .shared) -> Bool {
-        subscriptions.hasSubscriptions || people.people.contains { $0.penPal?.clubs.isEmpty == false }
+        subscriptions.hasSubscriptions || people.drawn.contains { $0.penPal?.clubs.isEmpty == false }
     }
 
     /// Starts fetching the club activity feed and, once its `max-age` has passed, the club
@@ -83,6 +83,15 @@ enum SchoolRefresh {
 
     static func courseChanges(for signIn: SignIn) async {
         _ = await CourseChangeStore.shared.refresh(for: signIn)
+    }
+
+    /// The backend pauses pen pals by the switches it holds for this device, so a read that
+    /// follows a switch waits for the switch to be sent.
+    static func penPals(for signIn: SignIn, after sent: Task<Void, Never>) {
+        Task {
+            await sent.value
+            penPals(for: signIn)
+        }
     }
 
     static func penPals(for signIn: SignIn) {

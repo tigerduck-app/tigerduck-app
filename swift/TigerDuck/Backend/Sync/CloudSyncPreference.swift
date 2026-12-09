@@ -34,6 +34,10 @@ final class CloudSyncPreference {
         Defaults[cloudSyncEnabled, for: signIn] = enabled && !signIn.isDemo
     }
 
+    static func turnOff(for signIn: SignIn, key: AccountKey<Bool> = .cloudSyncEnabled) {
+        Defaults[key, for: signIn] = false
+    }
+
     static func turnOffForDemo(_ signIn: SignIn, key: AccountKey<Bool> = .cloudSyncEnabled) {
         guard signIn.isDemo else { return }
         Defaults[key, for: signIn] = false

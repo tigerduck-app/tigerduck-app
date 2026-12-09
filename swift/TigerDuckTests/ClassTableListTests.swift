@@ -212,6 +212,7 @@ struct ClassTableListTests {
             store: people.store, people: people.store.people, userName: "B11300000",
             dialogs: ShownPersonModel(store: people.store) { _, _, _ in nil }, openPenPal: { opened.append($0) }
         )
+        #expect(pals.map { $0.listMark(ownSyncOff: true) } == [.paused, .paused, .paused, .paused])
         let window = try ClubScreensTests.show(rows, look: ClubScreensTests.looks[0], width: 402, height: 874)
         defer { window.isHidden = true }
         var found: UICollectionView?

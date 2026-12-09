@@ -43,7 +43,8 @@ final class ImportedClassTableStore: AccountScoped {
     static let shared = ImportedClassTableStore(
         fileURL: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("TigerDuckData", isDirectory: true)
-            .appendingPathComponent(fileName)
+            .appendingPathComponent(fileName),
+        ownSync: CloudSyncPreference()
     )
     private static let fileName = "imported_class_tables.json"
 
@@ -53,27 +54,27 @@ final class ImportedClassTableStore: AccountScoped {
 
     private(set) var revision = 0
 
-    private(set) var shownPersonID: UUID? {
-        didSet {
-            if shownPersonID != oldValue { previousShownID = .some(oldValue) }
-        }
-    }
+    private var picked = ShownClassTablePick()
+    @ObservationIgnored private let ownSync: CloudSyncPreference?
 
-    @ObservationIgnored private var previousShownID: UUID?? = nil
+    /// A device reads pen pals only while its own TigerSync is on. With it off it draws none of
+    /// them, not even as last read, and the list alone still names them.
+    var drawn: [ImportedPerson] { listsPenPalsAsPaused ? people.filter { $0.penPal == nil } : people }
+    var listsPenPalsAsPaused: Bool { ownSync?.isEnabled == false }
+    var hasPenPals: Bool { people.contains { $0.penPal != nil } }
 
-    var shownPerson: ImportedPerson? { people.first { $0.id == shownPersonID } }
+    var shownPerson: ImportedPerson? { drawn.first { $0.id == picked.id } }
+    var shownPersonID: UUID? { shownPerson?.id }
 
     var shownTable: ShownTable {
-        ShownTable(personID: shownPersonID, importedAt: shownPerson?.importedAt, lookups: lookups)
+        ShownTable(personID: shownPersonID, importedAt: shownPerson?.importedAt, courseRevision: picked.courseRevision)
     }
 
     struct ShownTable: Equatable {
         let personID: UUID?
         let importedAt: Date?
-        let lookups: Int
+        let courseRevision: Int
     }
-
-    private var lookups = 0
 
     /// Runs after the student renamed or moved someone.
     @ObservationIgnored var onEdit: (@MainActor (SignIn) -> Void)?
@@ -91,11 +92,18 @@ final class ImportedClassTableStore: AccountScoped {
         fileURL: URL,
         signedInStudentId: @escaping () -> String? = {
             KeychainManager.loadString(key: AppConstants.KeychainKeys.studentId)
-        }
+        },
+        ownSync: CloudSyncPreference? = nil
     ) {
+        self.ownSync = ownSync
         file = ImportedClassTableFile(url: fileURL)
         self.signedInStudentId = signedInStudentId
         load()
+        ownSync?.onChange { [weak self] on in
+            guard let self, hasPenPals else { return }
+            if !on, people.contains(where: { $0.id == self.picked.id && $0.penPal != nil }) { picked.show(nil) }
+            revision &+= 1
+        }
     }
 
     func person(withStudentId studentId: String) -> ImportedPerson? {
@@ -177,17 +185,12 @@ final class ImportedClassTableStore: AccountScoped {
         )
         guard save(people: updated, owner: owner, for: signIn) else { return .failed }
         people = updated
-        lookups += 1
+        picked.courseRevision += 1
         return .saved
     }
 
     func showPrevious() {
-        if case .some(let previous) = previousShownID,
-           previous == nil || people.contains(where: { $0.id == previous }) {
-            shownPersonID = previous
-        } else {
-            showNext()
-        }
+        if !picked.showPrevious(among: drawn.map(\.id)) { showNext() }
     }
 
     /// Moves someone into `placement`, right before `next`, or after everyone there without one.
@@ -205,9 +208,7 @@ final class ImportedClassTableStore: AccountScoped {
     }
 
     func showNext() {
-        let order: [UUID?] = [nil] + people.filter { $0.placement == .rotation }.map(\.id)
-        let index = order.firstIndex(of: shownPersonID) ?? 0
-        shownPersonID = order[(index + 1) % order.count]
+        picked.showNext(in: drawn.filter { $0.placement == .rotation }.map(\.id), after: shownPersonID)
     }
 
     @discardableResult
@@ -218,7 +219,7 @@ final class ImportedClassTableStore: AccountScoped {
         guard save(people: updated, owner: newOwner, for: signIn) else { return .failed }
         people = updated
         owner = newOwner
-        if shownPersonID == id { shownPersonID = nil }
+        if picked.id == id { picked.show(nil) }
         return .saved
     }
 
@@ -235,13 +236,13 @@ final class ImportedClassTableStore: AccountScoped {
         people = updated
         owner = newOwner
         if let etag { penPalsETag = etag }
-        if let shownPersonID, !updated.contains(where: { $0.id == shownPersonID }) { self.shownPersonID = nil }
+        if let id = picked.id, !updated.contains(where: { $0.id == id }) { picked.show(nil) }
         return .saved
     }
 
     func show(_ id: UUID?) {
-        guard id == nil || people.contains(where: { $0.id == id }) else { return }
-        shownPersonID = id
+        guard id == nil || drawn.contains(where: { $0.id == id }) else { return }
+        picked.show(id)
     }
 
     func requestSignOut(unsyncedData: Bool, confirm: ([String]) -> Void, signOut: () -> Void) {
@@ -258,8 +259,7 @@ final class ImportedClassTableStore: AccountScoped {
 
     func removeAll() {
         people = []
-        shownPersonID = nil
-        previousShownID = nil
+        picked = ShownClassTablePick()
         owner = nil
         penPalsETag = nil
         mayWrite = true

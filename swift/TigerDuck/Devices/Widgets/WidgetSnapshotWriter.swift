@@ -47,7 +47,7 @@ final class WidgetSnapshotWriter {
         coordinator: WidgetReloadCoordinator? = nil,
         courseProvider: CanonicalCourseProvider? = nil,
         isProtectedDataAvailable: (@MainActor () -> Bool)? = nil,
-        importedPeople: @escaping @MainActor () -> [ImportedPerson] = { ImportedClassTableStore.shared.people },
+        importedPeople: @escaping @MainActor () -> [ImportedPerson] = { ImportedClassTableStore.shared.drawn },
         schoolCalendar: @escaping @MainActor () -> (calendar: AcademicCalendar, optedIn: Set<Int>) = {
             (AcademicCalendarStore.shared.calendar, AcademicCalendarStore.shared.optedInHolidayIDs)
         }

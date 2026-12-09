@@ -10,9 +10,17 @@ struct SyncContentSettingsView: View {
     @Default(.syncCourses) private var syncCourses
     @Default(.syncCourseColors) private var syncCourseColors
     @Default(.syncCourseNames) private var syncCourseNames
+    @State private var syncOff = SyncOffQuestion()
+
+    /// The backend pauses and resumes pen pals by this device's course switch, once it holds it.
+    private func readPenPals(after sent: Task<Void, Never>, for signIn: SignIn) {
+        guard ImportedClassTableStore.shared.hasPenPals else { return }
+        SchoolRefresh.penPals(for: signIn, after: sent)
+    }
 
     var body: some View {
-        Form {
+        let signIn = app.authService.session.currentSignIn
+        return Form {
             Section {
                 if cloudSyncEnabled {
                     toggle("cloud_sync_assignments", isOn: $syncAssignments)
@@ -48,14 +56,18 @@ struct SyncContentSettingsView: View {
 
             if cloudSyncEnabled {
                 Section {
-                    toggle("sync_content_class_table_all", isOn: $syncCourses)
+                    toggle("sync_content_class_table_all", isOn: syncOff.binding(.courses, $syncCourses, for: signIn) {
+                        syncCourseColors = app.edits.syncsCourseColors(coursesNowOn: false)
+                        readPenPals(after: app.pushSchedule.pushSyncPreferences(), for: signIn)
+                    })
                         .onChange(of: syncCourses) { old, new in
                             if new && !old {
                                 app.conflicts.markCategoryReenabled(.courses)
                                 app.conflicts.checkPendingConflicts()
                             }
                             syncCourseColors = app.edits.syncsCourseColors(coursesNowOn: new)
-                            app.pushSchedule.pushSyncPreferences()
+                            let sent = app.pushSchedule.pushSyncPreferences()
+                            if new && !old { readPenPals(after: sent, for: signIn) }
                         }
 
                     toggle("cloud_sync_course_colours", isOn: $syncCourseColors)
@@ -82,6 +94,9 @@ struct SyncContentSettingsView: View {
         .navigationTitle(String(localized: "sync_content_nav_label"))
         .toastHost()
         .reenableConflictAlert()
+        .syncOffQuestion(syncOff) {
+            syncOff.turnOff($0, send: app.pushSchedule.confirmOff)
+        }
     }
 
     private func toggle(_ titleKey: LocalizedStringResource, isOn: Binding<Bool>) -> some View {

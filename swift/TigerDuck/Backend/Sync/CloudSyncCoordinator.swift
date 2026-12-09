@@ -78,7 +78,8 @@ final class CloudSyncCoordinator {
         }
     }
 
-    func followPreference() {
+    @discardableResult
+    func followPreference() -> Task<Void, Never> {
         lifecycle.followPreference()
     }
 

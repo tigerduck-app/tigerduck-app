@@ -29,7 +29,7 @@ nonisolated struct CourseChangeList: Equatable, Sendable {
         let term = SchoolTerms.current
         let own = CanonicalCourseProvider(courses: courses).currentCourses(semester: term)
         let classTables = ImportedPerson.Placement.allCases.flatMap { placement in
-            imported.people.filter { $0.placement == placement }
+            imported.drawn.filter { $0.placement == placement }
         }
         return CourseChangeList(
             term: term,

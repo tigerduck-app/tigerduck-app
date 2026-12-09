@@ -20,6 +20,7 @@ struct CloudSyncSettingsView: View {
     @State private var status: RegistrationStatus?
     @State private var asksToSignInAgain = false
     @State private var statusRefreshTimer: Timer?
+    @State private var syncOff = SyncOffQuestion()
 
     var body: some View {
         Form {
@@ -34,7 +35,8 @@ struct CloudSyncSettingsView: View {
 
             Section {
                 let courses = String(localized: "sync_courses_toggle")
-                Toggle(courses, isOn: app.cloudSyncSwitch)
+                Toggle(courses, isOn: syncOff.binding(.tigerSync, app.cloudSyncSwitch, for: app.authService.session.currentSignIn))
+                    .disabled(syncOff.isSending)
                     .settingsItem(courses)
                     .onChange(of: syncEnabled) { old, newValue in
                         if newValue && !old {
@@ -119,6 +121,9 @@ struct CloudSyncSettingsView: View {
             stopStatusRefreshTimer()
         }
         .reenableConflictAlert()
+        .syncOffQuestion(syncOff) {
+            syncOff.turnOff($0, send: app.pushSchedule.confirmOff)
+        }
     }
 
     private var serverPushBinding: Binding<Bool> {

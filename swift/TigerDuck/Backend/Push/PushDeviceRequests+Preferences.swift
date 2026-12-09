@@ -49,17 +49,22 @@ nonisolated extension PushDeviceRequests {
         }
     }
 
-    func sendCloudSyncEnabled(_ enabled: Bool, for signIn: SignIn) async {
+    func sendCloudSyncEnabled(_ enabled: Bool, for signIn: SignIn) async throws {
         do {
-            _ = try await apiClient.updateDevicePreferences(
-                deviceId: identity.storedUUID(),
-                cloudSyncEnabled: enabled,
-                for: signIn
+            let response = try await apiClient.updateDevicePreferences(
+                deviceId: identity.storedUUID(), cloudSyncEnabled: enabled, for: signIn
             )
+            guard response.cloudSyncEnabled == enabled else { throw PushAPIError.invalidResponse }
             logger.info("[sync] cloud_sync_enabled=\(enabled, privacy: .public) PATCH succeeded")
         } catch {
             logger.error("[sync] cloud_sync_enabled=\(enabled, privacy: .public) PATCH failed: \(error.localizedDescription, privacy: .private)")
+            throw error
         }
+    }
+
+    func sendCourseSyncOff(for signIn: SignIn) async throws {
+        let response = try await apiClient.updateDevicePreferences(deviceId: identity.storedUUID(), syncCourses: false, for: signIn)
+        guard !response.syncCourses else { throw PushAPIError.invalidResponse }
     }
 
     func sendSyncPreferences() async {
