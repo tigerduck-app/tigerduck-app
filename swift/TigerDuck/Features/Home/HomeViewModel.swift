@@ -16,12 +16,17 @@ final class HomeViewModel {
 
     private var hasLoaded = false
     @ObservationIgnored private var storeObservation: StoreObservation?
+    @ObservationIgnored private var layoutObservation: StoreObservation?
 
     private var isRefreshing = false
 
     init() {
         storeObservation = StoreObservation(read: { _ = AppDataRevision.current }) { [weak self] in
             self?.reloadFromCache()
+        }
+        layoutObservation = StoreObservation(read: { _ = HomeArrangement.shared.box.document }) { [weak self] in
+            guard let self, self.hasLoaded else { return }
+            self.layout.showSavedLayout()
         }
     }
 

@@ -57,9 +57,9 @@ struct CourseBlockSelectionTests {
     @Test("a cell that joins two blocks across an undrawn period opens both")
     func aCellAcrossAnUndrawnPeriodOpensBothBlocks() async throws {
         try await withExclusiveRealDefaults {
-            let saved = Defaults[.alwaysShowAllPeriods]
-            defer { Defaults[.alwaysShowAllPeriods] = saved }
-            Defaults[.alwaysShowAllPeriods] = false
+            let display = HeldScheduleDisplay()
+            defer { display.restore() }
+            display.set(.allPeriods, false)
             let course = SDCourse(
                 courseNo: "TEST0517B",
                 courseName: "Test",

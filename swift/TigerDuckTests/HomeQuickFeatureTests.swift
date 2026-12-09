@@ -8,8 +8,8 @@ struct HomeQuickFeatureTests {
     @Test("a quick feature with no section to hold it gets a Quick widgets section")
     func aQuickFeatureWithNoSectionGetsOne() async throws {
         try await withExclusiveRealDefaults {
-            let saved = Defaults[.homeSectionLayoutData]
-            defer { Defaults[.homeSectionLayoutData] = saved }
+            let saved = HeldHomeArrangement()
+            defer { saved.restore() }
             let viewModel = HomeViewModel()
             viewModel.layout.sections = []
             viewModel.layout.addQuickFeature(.announcements)

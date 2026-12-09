@@ -80,17 +80,12 @@ nonisolated enum AppConstants {
         // Keep this storage key stable so existing Mac preferences remain readable.
         static let moodleOpenTarget = "macMoodleOpenTarget"
         static let showAbsoluteAssignmentTime = "showAbsoluteAssignmentTime"
-        static let alwaysShowAllPeriods = "alwaysShowPeriodsABC"
-        static let showClassroomInClassTable = "showClassroomInClassTable"
-        static let pinTodayCoursesOnClassTable = "pinTodayCoursesOnClassTable"
-        static let outlineRequiredCourses = "outlineRequiredCourses"
         static let pinMyselfInCourseMembers = "pinMyselfInCourseMembers"
         static let configuredTabs = "configuredTabs"
         static let macConfiguredTabs = "macConfiguredTabs"
         static let invertSliderDirection = "invertSliderDirection"
         static let flipToLibraryEnabled = "flipToLibraryEnabled"
         static let courseCardFontScale = "courseCardFontScaleV2"
-        static let homeSectionLayout = "homeSectionLayout"
         static let visualPreset = "visualPreset"
 
         static let assignmentReminderOffsets = "assignmentReminderOffsets"

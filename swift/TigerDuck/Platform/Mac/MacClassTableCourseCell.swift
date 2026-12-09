@@ -1,6 +1,5 @@
 #if os(macOS)
 import SwiftUI
-import Defaults
 
 struct MacClassTableCourseCell: View {
     let viewModel: ClassTableViewModel
@@ -9,7 +8,7 @@ struct MacClassTableCourseCell: View {
     var showsRooms = false
     var meeting: CourseTimeSlot? = nil
 
-    @Default(.outlineRequiredCourses) private var outlineRequiredCourses
+    private var outlineRequiredCourses: Bool { ScheduleDisplay.shared.isOn(.outlineRequired) }
 
     private var isViewingCurrentSemester: Bool {
         viewModel.currentSemester == SchoolTerms.current

@@ -57,7 +57,13 @@ A layout is an order with titles and nested entries, so merging two element by e
 one neither device chose; the later layout wins whole. A newer app may hold sections or tabs an
 older one cannot draw, and the older one writing its list back would lose them. So each layout
 carries a format number, and a device that reads a higher number than it knows keeps its own
-layout to itself until it is updated.
+layout to itself until it is updated: the newer one stays on the backend whatever its time, the
+device keeps showing and changing its own, and sends none. The same holds for an entry whose
+format is not a whole number, and for one of a known format whose value is not the part's: a
+writer that broke the rule loses nothing, and the two do not converge until one is fixed.
+
+A section's title is left out while it is the one its type has, so each device shows it in its
+own language; a title the student typed travels.
 
 Lost: keeping unknown entries in place when an older app writes. It needs a rule for where an
 unknown section goes in a list it was never in, for its title and its nested entries, and for
@@ -83,8 +89,14 @@ stays in the stored document until some device has a change to write.
 
 A value that follows a student cannot stay device-wide, or the next student to sign in on the
 phone would get it and send it on as their own. The five display settings and the two layouts move
-to per-account keys, written with the `SignIn`; an entry in `Migrations/` gives the device's
-current values to the student signed in at the update, and `docs/account-state.md` gets the rows.
+into the account's two documents as the device holds them, each under one per-account key written
+with the `SignIn`: the document is also what the device shows, so a value and its time cannot
+drift apart. An entry in `Migrations/` gives the device's current values to the student signed in
+at the update, and `docs/account-state.md` gets the rows. On iOS the widgets draw course names
+from the App Group's copy of the text size, which follows the document; the Mac's stay at the
+default (decision record 0004). A sign-in on a device that keeps no account first clears both
+documents: what they hold was set with nobody signed in, as the Mac's settings allow. The Mac
+neither reads nor writes `home_layout`.
 When nobody is signed in at the update the old values are dropped: the device no longer knows
 whose they were, and the next student to sign in must not send them on as their own. The Mac's
 tabs stay as they are.

@@ -14,7 +14,7 @@ struct ClassTableView: View {
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @State private var scroll = ScrollState()
     @State private var tableSwitches = 0
-    @Default(.pinTodayCoursesOnClassTable) private var pinsTodayCourses
+    private var pinsTodayCourses: Bool { ScheduleDisplay.shared.isOn(.pinToday) }
 
     var body: some View {
         if embedded {

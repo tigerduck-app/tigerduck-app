@@ -1,25 +1,29 @@
-import Defaults
 import Foundation
 
 @Observable
 final class HomeLayout {
     var sections: [HomeSection] = []
+    /// What the store held when this last read or wrote it.
+    @ObservationIgnored private var stored: [HomeSection]?
 
     func loadSavedLayoutAddingNewSections() {
         guard sections.isEmpty else { return }
-        if var saved = loadSectionLayout() {
-            let savedIDs = Set(saved.map(\.id))
-            let newDefaults = defaultSections().filter { !savedIDs.contains($0.id) }
-            if !newDefaults.isEmpty {
-                saved.append(contentsOf: newDefaults)
-            }
-            sections = saved
-        } else {
-            sections = defaultSections()
-        }
+        showStoredLayout()
     }
 
-    private func defaultSections() -> [HomeSection] {
+    /// Shows the saved layout again once it changed elsewhere: on another device, or with the
+    /// account's end. A change this made, or one of the tabs alone, leaves the sections as they are.
+    func showSavedLayout() {
+        if HomeArrangement.shared.sections != stored { showStoredLayout() }
+    }
+
+    private func showStoredLayout() {
+        stored = HomeArrangement.shared.sections
+        let savedIDs = Set((stored ?? []).map(\.id))
+        sections = (stored ?? []) + Self.defaultSections().filter { !savedIDs.contains($0.id) }
+    }
+
+    static func defaultSections() -> [HomeSection] {
         [
             HomeSection(
                 id: "today-courses",
@@ -84,18 +88,8 @@ final class HomeLayout {
 
     func saveSectionLayout() {
         reindexSections()
-        if let data = try? JSONEncoder().encode(sections) {
-            Defaults[.homeSectionLayoutData] = data
-        } else {
-            Defaults[.homeSectionLayoutData] = nil
-        }
-    }
-
-    private func loadSectionLayout() -> [HomeSection]? {
-        guard let data = Defaults[.homeSectionLayoutData],
-              let saved = try? JSONDecoder().decode([HomeSection].self, from: data),
-              !saved.isEmpty else { return nil }
-        return saved
+        HomeArrangement.shared.setSections(sections, insteadOf: Self.defaultSections(), for: AccountSession.school.currentSignIn)
+        stored = HomeArrangement.shared.sections
     }
 
     private func reindexSections() {

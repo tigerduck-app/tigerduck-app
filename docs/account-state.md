@@ -72,7 +72,6 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `accentGradientOnLiveActivities` | device |  |
 | defaults | `accentGradientOnWatch` | device |  |
 | defaults | `accentGradientOnWidgets` | device |  |
-| defaults | `alwaysShowAllPeriods` | device |  |
 | defaults | `appAppearance` | device |  |
 | defaults | `appHasBeenInstalled` | device |  |
 | defaults | `appHome` | device |  |
@@ -112,7 +111,8 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `holidayOverrideEditFloors` | school | `swift/TigerDuck/School/Calendar/AcademicCalendarStore.swift` `forgetHolidayOverrides` |
 | defaults | `holidayOverridesAwaitingUpload` | school | `swift/TigerDuck/School/Calendar/AcademicCalendarStore.swift` `forgetHolidayOverrides` |
 | defaults | `homeAssignmentFilter` | device |  |
-| defaults | `homeSectionLayoutData` | device |  |
+| defaults | `homeLayoutDocument` | school | `swift/TigerDuck/Stores/HomeArrangement.swift` `forget` |
+| defaults | `homeLayoutPushPending` | school | `swift/TigerDuck/Stores/HomeArrangement.swift` `forget` |
 | defaults | `invertSliderDirection` | device |  |
 | defaults | `isAssignmentReminderEnabled` | device |  |
 | defaults | `isLiveActivityEnabled` | device |  |
@@ -134,16 +134,16 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `ntustCredentialsPresent` | school | `swift/TigerDuck/Account/AuthService.swift` `markCredentialsChanged` |
 | defaults | `ntustStoredPasswordRefusals` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
 | defaults | `ntustStoredPasswordRefusedAt` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
-| defaults | `outlineRequiredCourses` | device |  |
 | defaults | `penPalsDocument` | school | `swift/TigerDuck/Stores/PenPalPreferences.swift` `forget` |
 | defaults | `penPalsDocumentPushPending` | school | `swift/TigerDuck/Stores/PenPalPreferences.swift` `forget` |
 | defaults | `pendingConflictCategories` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
 | defaults | `pendingCrashReports` | device |  |
 | defaults | `pinMyselfInCourseMembers` | device |  |
-| defaults | `pinTodayCoursesOnClassTable` | device |  |
 | defaults | `pushDeviceSecretRefused` | device |  |
 | defaults | `pushServerEnabled` | device |  |
 | defaults | `pushServerURLOverride` | device |  |
+| defaults | `scheduleDisplayDocument` | school | `swift/TigerDuck/Stores/ScheduleDisplay.swift` `forget` |
+| defaults | `scheduleDisplayPushPending` | school | `swift/TigerDuck/Stores/ScheduleDisplay.swift` `forget` |
 | defaults | `schoolDataSyncedAt` | school | `swift/TigerDuck/Account/SchoolAccountKeys.swift` `forgetAccount` |
 | defaults | `semesterResetAt` | school | `swift/TigerDuck/Persistence/CourseFiles.swift` `forgetAccount` |
 | defaults | `semesterResetClocks` | school | `swift/TigerDuck/Persistence/CourseFiles.swift` `forgetAccount` |
@@ -151,7 +151,6 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `showAbsoluteAssignmentTime` | device |  |
 | defaults | `showAssignmentScenario` | device |  |
 | defaults | `showClassPreparingScenario` | device |  |
-| defaults | `showClassroomInClassTable` | device |  |
 | defaults | `showInClassScenario` | device |  |
 | defaults | `shownServerPopupIds` | device |  |
 | defaults | `skippedUpdateVersion` | device |  |

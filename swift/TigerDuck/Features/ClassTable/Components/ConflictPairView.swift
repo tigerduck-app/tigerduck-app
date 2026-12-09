@@ -1,4 +1,3 @@
-import Defaults
 import SwiftUI
 
 struct ConflictPairView: View {
@@ -6,7 +5,7 @@ struct ConflictPairView: View {
     let diffWithoutColor: Bool
 
     @Environment(AppPreferences.self) private var preferences
-    @Default(.outlineRequiredCourses) private var outlineRequiredCourses
+    private var outlineRequiredCourses: Bool { ScheduleDisplay.shared.isOn(.outlineRequired) }
 
     private var policy: VisualStylePolicy { preferences.visualStylePolicy }
 

@@ -23,6 +23,12 @@ enum SchoolAccountSignIn {
                 await auth.signOutStoredAccount?()
                 try Task.checkCancellation()
             }
+            // With no account kept, what these hold was set with nobody signed in, as the Mac's
+            // settings allow, and is not this student's to send.
+            if auth.storedStudentId == nil {
+                ScheduleDisplay.shared.forget()
+                HomeArrangement.shared.forget()
+            }
             let attempt = auth.session.signIns.currentSignIn
             schoolStep = attempt
 

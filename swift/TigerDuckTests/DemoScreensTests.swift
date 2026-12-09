@@ -53,14 +53,13 @@ struct DemoScreensTests {
             try await withAccessibilityAutomation {
                 let signIn = testSignIn
                 let saved = (
-                    Defaults[.classTableSelectedSemester, for: signIn], Defaults[.courseChanges],
-                    Defaults[.showClassroomInClassTable]
+                    Defaults[.classTableSelectedSemester, for: signIn], Defaults[.courseChanges], HeldScheduleDisplay()
                 )
                 let clubs = Clubs()
                 defer {
                     Defaults[.classTableSelectedSemester, for: signIn] = saved.0
                     Defaults[.courseChanges, for: testSignIn] = saved.1
-                    Defaults[.showClassroomInClassTable] = saved.2
+                    saved.2.restore()
                     clubs.remove()
                 }
                 let folder = DemoAccountTests.Folder()
@@ -69,7 +68,7 @@ struct DemoScreensTests {
                     courses: folder.cache.courses, importedTables: folder.classmates, clubs: clubs.feed
                 )
                 let term = SchoolTerms.current
-                Defaults[.showClassroomInClassTable] = true
+                saved.2.set(.room, true)
                 SchoolAccountKeys.pickSemester(term, for: signIn)
                 model.pickSemester(term, for: signIn)
                 model.reloadFromCache()

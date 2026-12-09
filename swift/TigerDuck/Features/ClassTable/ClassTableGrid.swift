@@ -1,4 +1,3 @@
-import Defaults
 import Foundation
 import TigerDuckCore
 
@@ -24,28 +23,20 @@ final class ClassTableGrid {
     }
     @ObservationIgnored let clubFeed: ClubActivities
 
-    private(set) var showsAllPeriods: Bool = Defaults[.alwaysShowAllPeriods]
+    private(set) var showsAllPeriods = ScheduleDisplay.shared.isOn(.allPeriods)
     @ObservationIgnored var cellRoleCache: [CellRoleKey: CellRole] = [:]
     private var courseLookup: [Int: [String: [CourseStore.Course]]] = [:]
-    @ObservationIgnored
-    private nonisolated(unsafe) var periodVisibilityTask: Task<Void, Never>?
+    @ObservationIgnored private var periodVisibility: StoreObservation?
 
     @ObservationIgnored var onCoursesChange: () -> Void = {}
 
     init(clubFeed: ClubActivities = .shared) {
         self.clubFeed = clubFeed
-        periodVisibilityTask = Task { [weak self] in
-            for await value in Defaults.updates(.alwaysShowAllPeriods, initial: true) {
-                guard let self else { return }
-                guard value != self.showsAllPeriods else { continue }
-                self.showsAllPeriods = value
-                self.invalidateCellRoleCache()
-            }
+        periodVisibility = StoreObservation(read: { _ = ScheduleDisplay.shared.isOn(.allPeriods) }) { [weak self] in
+            guard let self, ScheduleDisplay.shared.isOn(.allPeriods) != self.showsAllPeriods else { return }
+            self.showsAllPeriods.toggle()
+            self.invalidateCellRoleCache()
         }
-    }
-
-    deinit {
-        periodVisibilityTask?.cancel()
     }
 
     func rebuildLookup() {
