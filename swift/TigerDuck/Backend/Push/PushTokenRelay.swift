@@ -2,14 +2,12 @@
 import ActivityKit
 import Foundation
 import os
-import UIKit
 
 @MainActor
 final class PushTokenRelay {
     struct Source: Sendable {
         var isEnabled: @Sendable () -> Bool
-        /// False when the wait ends with Live Activities still off.
-        var waitUntilEnabled: @Sendable () async -> Bool
+        var waitUntilEnabled: @Sendable () async -> Void
         var heldToken: @Sendable () -> Data?
         var eachUpdate: @Sendable (_ relay: @Sendable (Data) async -> Void) async -> Void
     }
@@ -17,7 +15,6 @@ final class PushTokenRelay {
     private let registration: PushRegistrationService
     private let source: Source
     private(set) nonisolated(unsafe) var task: Task<Void, Never>?
-    private nonisolated(unsafe) var returnObserver: (any NSObjectProtocol)?
     private nonisolated(unsafe) var heldTask: Task<Void, Never>?
     private let logger = Logger(subsystem: "org.ntust.app.TigerDuck", category: "Push.Relay")
 
@@ -28,17 +25,12 @@ final class PushTokenRelay {
 
     func start() {
         guard task == nil else { return }
-        returnObserver = NotificationCenter.default.addObserver(
-            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.relayHeldToken() }
-        }
-
         let registration = self.registration
         let source = self.source
         let logger = self.logger
         task = Task.detached(priority: .utility) {
-            guard await source.waitUntilEnabled(), !Task.isCancelled else { return }
+            await source.waitUntilEnabled()
+            guard !Task.isCancelled, source.isEnabled() else { return }
             // `pushToStartTokenUpdates` reports a token when it changes, and the backend drops
             // its copy at a sign-out and when APNs refuses it.
             await Self.relay(source.heldToken(), to: registration, logger: logger)
@@ -70,14 +62,11 @@ final class PushTokenRelay {
         task = nil
         heldTask?.cancel()
         heldTask = nil
-        returnObserver.map(NotificationCenter.default.removeObserver)
-        returnObserver = nil
     }
 
     deinit {
         task?.cancel()
         heldTask?.cancel()
-        returnObserver.map(NotificationCenter.default.removeObserver)
     }
 }
 
@@ -86,14 +75,22 @@ extension PushTokenRelay.Source {
         isEnabled: { ActivityAuthorizationInfo().areActivitiesEnabled },
         waitUntilEnabled: {
             let authorization = ActivityAuthorizationInfo()
-            guard !authorization.areActivitiesEnabled else { return true }
-            for await isEnabled in authorization.activityEnablementUpdates where isEnabled { return true }
-            return false
+            guard !authorization.areActivitiesEnabled else { return }
+            for await isEnabled in authorization.activityEnablementUpdates where isEnabled { return }
         },
         heldToken: { Activity<TigerDuckActivityAttributes>.pushToStartToken },
         eachUpdate: { relay in
             for await token in Activity<TigerDuckActivityAttributes>.pushToStartTokenUpdates { await relay(token) }
         }
     )
+}
+#else
+/// macOS starts no Live Activity, so it has no token to relay.
+@MainActor
+final class PushTokenRelay {
+    init(registration: PushRegistrationService) {}
+    func start() {}
+    func relayHeldToken() {}
+    func stop() {}
 }
 #endif

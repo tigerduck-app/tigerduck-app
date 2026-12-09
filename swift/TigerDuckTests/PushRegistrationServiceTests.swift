@@ -15,7 +15,7 @@ struct PushRegistrationServiceTests {
         isEnabled: Bool = true
     ) -> PushTokenRelay {
         PushTokenRelay(registration: service, source: .init(
-            isEnabled: { isEnabled }, waitUntilEnabled: { isEnabled },
+            isEnabled: { isEnabled }, waitUntilEnabled: {},
             heldToken: { token.withLock { $0 } }, eachUpdate: { _ in }
         ))
     }
