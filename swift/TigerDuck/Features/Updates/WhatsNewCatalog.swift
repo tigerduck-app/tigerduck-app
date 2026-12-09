@@ -9,6 +9,7 @@ enum WhatsNewCatalog {
                 .classTableSharing, .moodleInCourseDetail,
                 .ignoreCourseAssignments, .watchComplication,
             ],
+            "4.2.0": [.penPals, .penPalSharing],
         ]
         #else
         return [:]
