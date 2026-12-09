@@ -18,9 +18,6 @@ nonisolated struct DocumentStamp: Equatable, Sendable {
         self.date = FullSyncRunner.backendDate(text) ?? date
     }
 
-    /// Older than every change: the stamp of a value from before its document held it.
-    static let earliest = DocumentStamp(Date(timeIntervalSince1970: 0))
-
     /// The stamp of an edit made at `now` to a document whose values were set at `dates`: `now`,
     /// or 1 ms after the latest of them when that is later, so that a value another device
     /// stamped ahead by a wrong clock cannot outlast the edits made after it.

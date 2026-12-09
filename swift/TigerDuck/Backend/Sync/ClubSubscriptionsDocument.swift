@@ -156,7 +156,7 @@ nonisolated extension ClubSubscriptionsDocument {
                 ))
             }),
             order: order.map { WireOrder(ids: $0.value, at: $0.at.text) },
-            ignored: ignored.isEmpty ? nil : Dictionary(uniqueKeysWithValues: ignored.map { id, entry in
+            ignored: Dictionary(uniqueKeysWithValues: ignored.map { id, entry in
                 (String(id), WireIgnore(value: entry.value.isIgnored, day: entry.value.day, at: entry.at.text))
             })
         )

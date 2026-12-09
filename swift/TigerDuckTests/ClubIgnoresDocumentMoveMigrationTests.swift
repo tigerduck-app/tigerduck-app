@@ -29,7 +29,9 @@ struct ClubIgnoresDocumentMoveMigrationTests {
             ClubIgnoresDocumentMoveMigration.runIfNeeded()
 
             let document = ClubSubscriptions.shared.document
-            #expect(document.ignored == [7: .init(value: .init(isIgnored: true, day: "2099-01-05"), at: .earliest)])
+            #expect(document.ignored == [
+                7: .init(value: .init(isIgnored: true, day: "2099-01-05"), at: DocumentStamp(Date(timeIntervalSince1970: 0))),
+            ])
             #expect(ClubSubscriptions.shared.ignoredActivities == [7: "2099-01-05"])
             #expect(ClubSubscriptions.shared.hasUnsentChanges)
             #expect(UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "")?["ignoredClubActivities"] == nil)
@@ -39,6 +41,12 @@ struct ClubIgnoresDocumentMoveMigrationTests {
             stopped.setIgnored(true, activity: 7, day: "2099-01-05", at: ClubSubscriptionsDocumentTests.at(0))
             stopped.setIgnored(false, activity: 7, day: "2099-01-05", at: ClubSubscriptionsDocumentTests.at(1))
             #expect(ClubSubscriptionsDocument.merged(local: document, server: stopped).ignored[7]?.value.isIgnored == false)
+
+            ClubSubscriptions.shared.setIgnored(false, activity: 7, day: "2099-01-05", for: testSignIn)
+            UserDefaults.standard.removeObject(forKey: doneKey)
+            Defaults[Self.earlier] = ["7": "2099-01-05"]
+            ClubIgnoresDocumentMoveMigration.runIfNeeded()
+            #expect(ClubSubscriptions.shared.document.ignored[7]?.value.isIgnored == false)
 
             Defaults[Self.earlier] = ["8": "2099-01-05"]
             ClubIgnoresDocumentMoveMigration.runIfNeeded()

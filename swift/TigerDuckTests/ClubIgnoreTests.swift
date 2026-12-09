@@ -17,6 +17,14 @@ struct ClubIgnoreTests {
         )
     }
 
+    private static func ignoring(_ days: [Int: String]) -> ClubSubscriptionsDocument {
+        var document = ClubSubscriptionsDocument()
+        for (id, day) in days {
+            document.ignored[id] = .init(value: .init(isIgnored: true, day: day), at: ClubSubscriptionsDocumentTests.at(0))
+        }
+        return document
+    }
+
     private static func ignoredIDs(_ feed: ClubActivities) -> [Int] {
         feed.occurrences(on: week).filter(\.isIgnored).map(\.id)
     }
@@ -49,7 +57,7 @@ struct ClubIgnoreTests {
             defer { ClubMock.reset(stores) }
             let tomorrow = TaipeiTime.dayKey(for: AppClock.now().addingTimeInterval(86_400))
             let yesterday = TaipeiTime.dayKey(for: AppClock.now().addingTimeInterval(-86_400))
-            stores.subscriptions.seedIgnores([1: "2020-01-06", 2: tomorrow, 3: yesterday], for: testSignIn)
+            stores.subscriptions.merge(Self.ignoring([1: "2020-01-06", 2: tomorrow, 3: yesterday]), for: testSignIn)
 
             #expect(ClubSubscriptions().ignoredActivities == [2: tomorrow])
 
@@ -82,7 +90,7 @@ struct ClubIgnoreTests {
             let first = try #require(stores.feed.occurrences(on: Self.week).first { $0.id == 1 })
             let later = TaipeiTime.dayKey(for: AppClock.now().addingTimeInterval(40 * 86_400))
             #expect(first.day != later)
-            stores.subscriptions.seedIgnores([1: later], for: testSignIn)
+            stores.subscriptions.merge(Self.ignoring([1: later]), for: testSignIn)
 
             let reopened = Self.reopened(stores)
 

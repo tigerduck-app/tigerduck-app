@@ -51,16 +51,19 @@ nonisolated extension SettingsDocument {
         return merged
     }
 
-    /// `stored` without the keys `all` has and `kept` lacks, at any depth of objects. A key neither
-    /// names stays, as does the rest of an entry both name.
+    /// `stored` without the keys `all` has and `kept` lacks, at any depth of objects: such a key
+    /// goes whole, with the fields neither names. A key neither names stays, as does the rest of
+    /// an entry both name.
     static func removing(_ all: [String: Any], notIn kept: [String: Any], from stored: [String: Any]) -> [String: Any] {
         var result = stored
         for (key, value) in all {
-            if let inner = value as? [String: Any], let current = result[key] as? [String: Any] {
-                let rest = removing(inner, notIn: kept[key] as? [String: Any] ?? [:], from: current)
-                result[key] = rest.isEmpty && kept[key] == nil ? nil : rest
-            } else if kept[key] == nil {
+            guard let keptValue = kept[key] else {
                 result[key] = nil
+                continue
+            }
+            if let inner = value as? [String: Any], let keptInner = keptValue as? [String: Any],
+               let current = result[key] as? [String: Any] {
+                result[key] = removing(inner, notIn: keptInner, from: current)
             }
         }
         return result

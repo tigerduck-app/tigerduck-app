@@ -40,9 +40,9 @@ struct ClubIgnoreSyncTests {
         """.utf8))
         #expect(Array(broken.ignored.keys) == [4])
 
-        let earlier = ClubSubscriptionsSyncTests.subscribed([93])
-        #expect(try ClubSubscriptionsSyncTests.object(earlier)["ignored"] == nil)
-        #expect(Document(json: earlier.json()).ignored.isEmpty)
+        let earlier = Document(json: Data(#"{"clubs": {"93": {"subscribed": true, "subscribed_at": "\#(stamp)"}}}"#.utf8))
+        #expect(earlier.subscribedIDs == [93])
+        #expect(earlier.ignored.isEmpty)
     }
 
     @Test("stopping an ignore later on one device wins over the ignore on another, whichever side syncs", arguments: [true, false])
@@ -114,6 +114,9 @@ struct ClubIgnoreSyncTests {
         var staying = try #require(entries["2"] as? [String: Any])
         staying["note"] = "kept"
         entries["2"] = staying
+        var leaving = try #require(entries["1"] as? [String: Any])
+        leaving["note"] = "gone with its entry"
+        entries["1"] = leaving
         entries["9"] = ["shape": "newer"]
         server["ignored"] = entries
         server["future"] = ["x": 1]
@@ -161,7 +164,7 @@ struct ClubIgnoreSyncTests {
         #expect(try Fixtures.sentEnvelope(put)["base_revision"] as? Int == 4)
     }
 
-    @Test("the last ignore to expire takes the key off the stored document with the next change")
+    @Test("the last ignore to expire leaves the stored document with the next change")
     func lastExpiredIgnore() async throws {
         let baseURL = SettingsAPIStub.uniqueBaseURL()
         let url = ClubSubscriptionsSyncTests.documentURL(baseURL)
@@ -178,7 +181,7 @@ struct ClubIgnoreSyncTests {
 
         let put = try #require(SettingsAPIStub.requests(for: url).last)
         #expect(put.httpMethod == "PUT")
-        #expect(try Fixtures.sentDocument(put)["ignored"] == nil)
+        #expect((try Fixtures.sentDocument(put)["ignored"] as? [String: Any])?.isEmpty == true)
         #expect(try ClubSubscriptionsSyncTests.sent(put).subscribedIDs == [33, 93])
     }
 
@@ -210,7 +213,7 @@ struct ClubIgnoreSyncTests {
             defer { Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending) }
             let subscriptions = ClubSubscriptions()
             subscriptions.subscribe(93, for: testSignIn)
-            subscriptions.seedIgnores([1: "2020-01-06"], for: testSignIn)
+            subscriptions.merge(Self.ignoring(true, 1, day: "2020-01-06", at: 0), for: testSignIn)
             let server = subscriptions.document.unexpired(at: AppClock.now())
             #expect(server.ignored.isEmpty)
 

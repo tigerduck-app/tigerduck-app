@@ -98,13 +98,10 @@ final class ClubSubscriptions: AccountScoped, StampedDocumentStore {
         if kept != document { save(kept, for: signIn) }
     }
 
-    /// Takes ignores the device held before the document carried them, as older than every change.
-    func seedIgnores(_ days: [Int: String], for signIn: SignIn) {
-        change(for: signIn) { next, _ in
-            for (id, day) in days where next.ignored[id] == nil {
-                next.ignored[id] = StampedValue(value: .init(isIgnored: true, day: day), at: .earliest)
-            }
-        }
+    /// Takes the values of another copy that were set later than this device's, as a change made
+    /// here.
+    func merge(_ other: ClubSubscriptionsDocument, for signIn: SignIn) {
+        change(for: signIn) { next, _ in next = ClubSubscriptionsDocument.merged(local: other, server: next) }
     }
 
     /// Whether a change made here has yet to reach the server.
