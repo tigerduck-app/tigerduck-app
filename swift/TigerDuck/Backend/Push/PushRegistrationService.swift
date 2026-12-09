@@ -191,7 +191,7 @@ actor PushRegistrationService {
             let task = chains.cloudSync.append { [self] in
                 await self.waitOutRunningRegistrations()
                 try await requests.sendCloudSyncEnabled(false, for: signIn)
-                Defaults[.cloudSyncEnabled, for: signIn] = false
+                await CloudSyncPreference.turnOff(for: signIn)
             }
             defer { chains.cloudSync.finished(task) }
             try await task.value
