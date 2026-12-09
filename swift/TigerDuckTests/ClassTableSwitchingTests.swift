@@ -402,7 +402,7 @@ struct ClassTableSwitchingTests {
         }
     }
 
-    @Test("Save waits for a nickname, and a saved one replaces the person's")
+    @Test("Save takes an empty nickname only for someone with a student ID to show instead, and a saved one replaces the person's")
     func renameNeedsANickname() throws {
         try Self.withCatalogue(["1151", "1142", "1141"], storedPick: nil) {
             let people = try Self.people(Folder())
@@ -415,7 +415,7 @@ struct ClassTableSwitchingTests {
             #expect(viewModel.people.canSaveNickname)
 
             viewModel.people.nicknameDraft = " \n "
-            #expect(!viewModel.people.canSaveNickname)
+            #expect(viewModel.people.canSaveNickname == (people.ming.studentId?.isEmpty == false))
 
             viewModel.people.nicknameDraft = " Xiao Ming "
             #expect(viewModel.people.canSaveNickname)

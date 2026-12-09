@@ -1,26 +1,47 @@
 import SwiftUI
 import UIKit
 
-/// The imported class tables by placement: a tap renames one, a swipe deletes it, and its handle
-/// moves it within or between placements. SwiftUI's `List` moves a row only within its own
-/// `ForEach`, so the rows are a collection view list, whose reordering crosses sections.
+/// SwiftUI's `List` moves a row only within its own `ForEach`, so the rows are a collection view
+/// list, whose reordering crosses sections.
 struct ClassTableListView: View {
     let store: ImportedClassTableStore
     let userName: String
+    let preferences: PenPalPreferences
     @State private var dialogs: ShownPersonModel
+    @State private var openPenPal: UUID?
+    @State private var isRenamingOwn = false
+    @State private var ownDraft = ""
+    @State private var renamingFor = AccountSession.school.currentSignIn
 
-    init(store: ImportedClassTableStore, userName: String) {
+    init(store: ImportedClassTableStore, userName: String, preferences: PenPalPreferences = .shared) {
         self.store = store
         self.userName = userName
+        self.preferences = preferences
         _dialogs = State(initialValue: ShownPersonModel(store: store) { _, _, _ in nil })
     }
 
     var body: some View {
-        ClassTableListRows(store: store, people: store.people, userName: userName, dialogs: dialogs)
-            .ignoresSafeArea()
-            .navigationTitle(String(localized: "class_table_list_title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .modifier(ClassTablePersonDialogs(people: dialogs))
+        ClassTableListRows(
+            store: store, people: store.people, userName: preferences.ownName(or: userName), dialogs: dialogs,
+            openPenPal: { openPenPal = $0 },
+            renameOwn: {
+                ownDraft = preferences.ownNickname
+                renamingFor = AccountSession.school.currentSignIn
+                isRenamingOwn = true
+            }
+        )
+        .ignoresSafeArea()
+        .navigationTitle(String(localized: "class_table_list_title"))
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $openPenPal) { PenPalSwitchesView(store: store, id: $0) }
+        .modifier(ClassTablePersonDialogs(people: dialogs))
+        .alert(String(localized: "class_table_rename_title"), isPresented: $isRenamingOwn) {
+            TextField(userName, text: $ownDraft)
+            Button(String(localized: "action_save")) {
+                preferences.setOwnNickname(ownDraft.trimmingCharacters(in: .whitespacesAndNewlines), for: renamingFor)
+            }
+            Button(String(localized: "action_cancel"), role: .cancel) {}
+        }
     }
 }
 
@@ -29,11 +50,20 @@ struct ClassTableListRows: UIViewRepresentable {
     let people: [ImportedPerson]
     let userName: String
     let dialogs: ShownPersonModel
+    var openPenPal: (UUID) -> Void = { _ in }
+    var renameOwn: () -> Void = {}
 
     /// The user's own row has no id.
     nonisolated struct Row: Hashable {
+        nonisolated enum Mark: Hashable {
+            case imported, paused
+            case frozen(Date)
+        }
+
         let id: UUID?
         let name: String
+        var mark: Mark?
+        var isPenPal = false
     }
 
     typealias Snapshot = NSDiffableDataSourceSnapshot<ImportedPerson.Placement, Row>
@@ -87,11 +117,30 @@ struct ClassTableListRows: UIViewRepresentable {
         func connect(_ view: UICollectionView) {
             let cells = UICollectionView.CellRegistration<UICollectionViewListCell, Row> { [weak self] cell, _, row in
                 var content = cell.defaultContentConfiguration()
-                content.text = row.name
+                content.attributedText = row.title(font: content.textProperties.font, traits: cell.traitCollection)
                 cell.contentConfiguration = content
-                cell.accessories = row.id == nil ? [] : [.reorder(displayed: .always)]
-                cell.accessibilityTraits = row.id == nil ? .staticText : .button
-                cell.accessibilityCustomActions = row.id.map { self?.actions(for: $0) ?? [] }
+                // At the largest text sizes a button that grew with the text leaves a name four
+                // letters a line, so it keeps its size and shows large on a long press, as a bar's does.
+                var plain = UIButton.Configuration.plain()
+                plain.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 17)
+                plain.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)
+                let rename = UIButton(
+                    configuration: plain,
+                    primaryAction: UIAction(image: UIImage(systemName: "pencil")) { _ in self?.rename(row.id) }
+                )
+                rename.accessibilityLabel = String(localized: "class_table_rename_title")
+                rename.showsLargeContentViewer = true
+                rename.largeContentTitle = rename.accessibilityLabel
+                rename.addInteraction(UILargeContentViewerInteraction())
+                // The user's row does not move; a handle nobody sees keeps its button in the others'
+                // column, which no reserved width of a custom view matches.
+                cell.accessories = [
+                    .customView(configuration: .init(customView: rename, placement: .trailing(displayed: .always) { _ in 0 })),
+                    .reorder(displayed: .always, options: .init(tintColor: row.id == nil ? .clear : nil)),
+                ]
+                cell.accessibilityLabel = [row.name, row.mark?.spoken].compactMap(\.self).joined(separator: ", ")
+                cell.accessibilityTraits = row.isPenPal ? .button : .staticText
+                cell.accessibilityCustomActions = self?.actions(for: row.id) ?? []
             }
             let headers = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
                 elementKind: UICollectionView.elementKindSectionHeader
@@ -116,7 +165,8 @@ struct ClassTableListRows: UIViewRepresentable {
             snapshot.appendSections(ImportedPerson.Placement.allCases)
             snapshot.appendItems([Row(id: nil, name: parent.userName)], toSection: .rotation)
             for person in parent.people {
-                snapshot.appendItems([Row(id: person.id, name: person.nickname)], toSection: person.placement)
+                let row = Row(id: person.id, name: person.nickname, mark: person.listMark, isPenPal: person.penPal != nil)
+                snapshot.appendItems([row], toSection: person.placement)
             }
             // A row's VoiceOver actions name the placements it is not in.
             snapshot.reconfigureItems(snapshot.itemIdentifiers)
@@ -143,8 +193,16 @@ struct ClassTableListRows: UIViewRepresentable {
             parent?.people.first { $0.id == id }
         }
 
+        private func rename(_ id: UUID?) {
+            if let person = person(id) {
+                parent?.dialogs.startRenamingPerson(person)
+            } else if id == nil {
+                parent?.renameOwn()
+            }
+        }
+
         func deleteAction(at indexPath: IndexPath) -> UISwipeActionsConfiguration? {
-            guard let person = person(dataSource?.itemIdentifier(for: indexPath)?.id) else { return nil }
+            guard let person = person(dataSource?.itemIdentifier(for: indexPath)?.id), person.penPal == nil else { return nil }
             let delete = UIContextualAction(style: .normal, title: nil) { [weak self] _, _, done in
                 self?.parent?.dialogs.startDeletingPerson(person)
                 done(true)
@@ -155,9 +213,13 @@ struct ClassTableListRows: UIViewRepresentable {
             return UISwipeActionsConfiguration(actions: [delete])
         }
 
-        func actions(for id: UUID) -> [UIAccessibilityCustomAction] {
-            guard let placement = person(id)?.placement else { return [] }
-            let moves = ImportedPerson.Placement.allCases.filter { $0 != placement }.map { target in
+        func actions(for id: UUID?) -> [UIAccessibilityCustomAction] {
+            let rename = UIAccessibilityCustomAction(name: String(localized: "class_table_rename_title")) { [weak self] _ in
+                self?.rename(id)
+                return true
+            }
+            guard let id, let person = person(id) else { return [rename] }
+            let moves = ImportedPerson.Placement.allCases.filter { $0 != person.placement }.map { target in
                 UIAccessibilityCustomAction(name: String(localized: target.titleKey)) { [weak self] _ in
                     self?.move(id, to: target, before: nil)
                     return true
@@ -168,7 +230,7 @@ struct ClassTableListRows: UIViewRepresentable {
                 self?.parent?.dialogs.startDeletingPerson(person)
                 return true
             }
-            return moves + [delete]
+            return [rename] + moves + (person.penPal == nil ? [delete] : [])
         }
 
         /// The user's row stays first in the rotation.
@@ -184,13 +246,13 @@ struct ClassTableListRows: UIViewRepresentable {
         }
 
         func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
-            dataSource?.itemIdentifier(for: indexPath)?.id != nil
+            dataSource?.itemIdentifier(for: indexPath)?.isPenPal == true
         }
 
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
             collectionView.deselectItem(at: indexPath, animated: true)
-            guard let person = person(dataSource?.itemIdentifier(for: indexPath)?.id) else { return }
-            parent?.dialogs.startRenamingPerson(person)
+            guard let row = dataSource?.itemIdentifier(for: indexPath), row.isPenPal, let id = row.id else { return }
+            parent?.openPenPal(id)
         }
     }
 }
