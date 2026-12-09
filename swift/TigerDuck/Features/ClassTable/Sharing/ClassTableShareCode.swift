@@ -32,12 +32,7 @@ nonisolated struct ClassTableShareCode: Equatable, Sendable {
     /// Reads a code as scanned, typed or pasted; the forms it takes are in
     /// docs/decisions/0023-class-table-share-code.md.
     static func decode(_ text: String) throws -> ClassTableShareCode {
-        // A pasted TAT link carries the spaces that pad a short student ID as `%20`.
-        let code = (text.removingPercentEncoding ?? text).trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        // No code holds `?` or `#`, so what follows is a query or fragment someone added.
-        let link = code.prefix { $0 != "?" && $0 != "#" }
-        let scheme = ["HTTPS://", "HTTP://"].first { link.hasPrefix($0) }
-        let address = link.dropFirst(scheme?.count ?? 0)
+        let address = address(in: text)
         if let path = shareHostPath(address) {
             if path.hasPrefix(classTableType) {
                 return try PackedShareCode.Decoder.decode(uppercasedAfterPrefix: withoutTrailingSlash(path.dropFirst(classTableType.count)))
@@ -57,13 +52,23 @@ nonisolated struct ClassTableShareCode: Equatable, Sendable {
         }
     }
 
-    private static func withoutTrailingSlash(_ text: Substring) -> Substring {
+    /// `text` as scanned, typed or pasted, in upper case and without its scheme, query or fragment.
+    static func address(in text: String) -> Substring {
+        // A pasted TAT link carries the spaces that pad a short student ID as `%20`.
+        let code = (text.removingPercentEncoding ?? text).trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        // No code holds `?` or `#`, so what follows is a query or fragment someone added.
+        let link = code.prefix { $0 != "?" && $0 != "#" }
+        let scheme = ["HTTPS://", "HTTP://"].first { link.hasPrefix($0) }
+        return link.dropFirst(scheme?.count ?? 0)
+    }
+
+    static func withoutTrailingSlash(_ text: Substring) -> Substring {
         text.last == "/" ? text.dropLast() : text
     }
 
     /// What follows the share host when the host ends there; nil for another host, including one
     /// that only starts the same.
-    private static func shareHostPath(_ address: Substring) -> Substring? {
+    static func shareHostPath(_ address: Substring) -> Substring? {
         guard address.hasPrefix(shareHostName) else { return nil }
         let rest = address.dropFirst(shareHostName.count)
         guard let next = rest.first else { return rest }

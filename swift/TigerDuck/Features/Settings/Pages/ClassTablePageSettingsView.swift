@@ -3,20 +3,31 @@ import SwiftUI
 struct ClassTablePageSettingsView: View {
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.settingsState) private var state
+    @State private var canExport = false
 
     var body: some View {
         List {
-            if SettingsRow.classTableList.isShown(in: state) {
+            if SettingsRow.classTableList.isShown(in: state) || SettingsRow.classTableExport.isShown(in: state) {
                 Section {
-                    NavigationLink(SettingsRow.classTableList.label) {
-                        AppDestination { app in
-                            ClassTableListView(
-                                store: .shared,
-                                userName: ClassTableSwitcherEntry.userName(studentId: app.authService.storedStudentId)
-                            )
+                    if SettingsRow.classTableList.isShown(in: state) {
+                        NavigationLink(SettingsRow.classTableList.label) {
+                            AppDestination { app in
+                                ClassTableListView(
+                                    store: .shared,
+                                    userName: ClassTableSwitcherEntry.userName(studentId: app.authService.storedStudentId)
+                                )
+                            }
                         }
+                        .settingsRow(.classTableList)
                     }
-                    .settingsRow(.classTableList)
+                    if SettingsRow.classTableExport.isShown(in: state) {
+                        NavigationLink(SettingsRow.classTableExport.label) {
+                            AppDestination { ClassTableExportPage(studentId: $0.authService.storedStudentId) }
+                        }
+                        .settingsRow(.classTableExport)
+                        .disabled(!canExport)
+                        .onAppear { canExport = !ClassTableExportPage.terms().isEmpty }
+                    }
                 }
             }
             Section {

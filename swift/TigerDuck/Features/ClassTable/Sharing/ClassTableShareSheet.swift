@@ -1,18 +1,13 @@
+import Defaults
 import SwiftUI
 
 struct ClassTableShareSheet: View {
+    #if os(macOS)
     @Environment(\.dismiss) private var dismiss
-    #if os(iOS)
-    @Environment(\.requestClassTableImport) private var requestImport
-    @Environment(\.hostWindow) private var hostWindow
     #endif
     @Bindable var model: ClassTableShareModel
 
     private static let codeSide: CGFloat = 260
-
-    #if os(iOS)
-    static let openingDetent = PresentationDetent.height(440)
-    #endif
 
     var body: some View {
         #if os(macOS)
@@ -42,27 +37,14 @@ struct ClassTableShareSheet: View {
         }
         .frame(minWidth: 360, idealWidth: 420, minHeight: 520, idealHeight: 560)
         #else
-        NavigationStack {
-            form
-                .navigationTitle(String(localized: "class_table_share"))
-                .inlineNavigationTitle()
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button {
-                            // The root presents the scanner, and only once this sheet is gone.
-                            hostWindow.closePresentations { if $0 { requestImport() } }
-                        } label: {
-                            Label(String(localized: "class_table_import"), systemImage: "qrcode.viewfinder")
-                        }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        CopyLinkButton(link: model.link)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(String(localized: "action_done")) { dismiss() }
-                    }
+        form
+            .navigationTitle(String(localized: "class_table_export"))
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    CopyLinkButton(link: model.link)
                 }
-        }
+            }
         #endif
     }
 
@@ -107,7 +89,7 @@ struct ClassTableShareSheet: View {
     }
 }
 
-private struct CopyLinkButton: View {
+struct CopyLinkButton: View {
     let link: String?
     @State private var isCopied = false
     @State private var copies = 0
@@ -133,16 +115,42 @@ private struct CopyLinkButton: View {
     }
 }
 
+#if os(macOS)
 extension View {
     func classTableShareSheet(model: Binding<ClassTableShareModel?>, signIn: SignIn) -> some View {
-        sheet(item: model) { model in
-            #if os(iOS)
-            ClassTableShareSheet(model: model)
-                .presentationDetents([ClassTableShareSheet.openingDetent, .large])
-            #else
-            ClassTableShareSheet(model: model)
-            #endif
-        }
-        .onChange(of: signIn) { model.wrappedValue = nil }
+        sheet(item: model) { ClassTableShareSheet(model: $0) }
+            .onChange(of: signIn) { model.wrappedValue = nil }
     }
 }
+#else
+/// The share code of the student's own class table, reached from the class table's settings.
+struct ClassTableExportPage: View {
+    let studentId: String?
+    @State private var model: ClassTableShareModel?
+
+    var body: some View {
+        Group {
+            if let model {
+                ClassTableShareSheet(model: model)
+            } else {
+                Color.backgroundPrimary
+                    .navigationTitle(String(localized: "class_table_export"))
+                    .inlineNavigationTitle()
+            }
+        }
+        .onAppear { model = model ?? Self.model(studentId: studentId) }
+    }
+
+    static func terms() -> [ClassTableShareModel.Term] {
+        let semester = SchoolTerms.selected(storedPick: Defaults[.classTableSelectedSemester])
+        return ClassTableShareModel.terms(in: ClassTableViewModel.semesterOptions(including: semester))
+    }
+
+    static func model(studentId: String?) -> ClassTableShareModel? {
+        guard let studentId, ClassTableShareCode.isUpperAlphanumerics(studentId.uppercased()[...]) else { return nil }
+        let terms = terms()
+        guard !terms.isEmpty else { return nil }
+        return ClassTableShareModel(studentId: studentId, terms: terms, semesterLabel: ClassTableImportSummary.semesterLabel)
+    }
+}
+#endif

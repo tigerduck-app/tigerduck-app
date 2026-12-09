@@ -403,18 +403,6 @@ import Vision
 @MainActor
 @Suite(.serialized)
 struct ClassTableShareSheetTests {
-    private struct PresentedSheet: View {
-        let model: ClassTableShareModel
-        let session: AccountSession
-        @State private var presented: ClassTableShareModel?
-
-        var body: some View {
-            Color.clear
-                .classTableShareSheet(model: $presented, signIn: session.currentSignIn)
-                .onAppear { presented = model }
-        }
-    }
-
     private func host(_ model: ClassTableShareModel) throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
@@ -556,68 +544,6 @@ struct ClassTableShareSheetTests {
 
     private static func switches(in view: UIView) -> [UISwitch] {
         view.subviews.flatMap { [$0 as? UISwitch].compactMap { $0 } + switches(in: $0) }
-    }
-
-    @Test("the complete QR code and caption are visible at the opening detent on a small phone")
-    func smallPhoneOpeningDetent() async throws {
-        #expect(ClassTableShareSheet.openingDetent == .height(440))
-        let model = ClassTableShareModel(
-            studentId: "B11300000",
-            terms: [.init(semester: "1151", courses: [SDCourse(courseNo: "CS1010001", courseName: "Programming")])],
-            semesterLabel: { _ in "115-1" }
-        )
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
-        let session = AccountSession()
-        let host = UIHostingController(rootView: PresentedSheet(model: model, session: session))
-        window.rootViewController = host
-        window.makeKeyAndVisible()
-        defer {
-            host.dismiss(animated: false)
-            window.isHidden = true
-        }
-
-        try await waitUntil { host.presentedViewController?.view.bounds.height ?? 0 > 0 }
-        let presented = try #require(host.presentedViewController)
-        try await waitUntil { !presented.isBeingPresented }
-        var read: CIQRCodeFeature?
-        var screenshot: CGImage?
-        try await waitUntil {
-            screenshot = halvedScreenshot(window)
-            read = screenshot.flatMap { ClassTableShareQRCodeTests.scan($0, enlargedBy: 1) }
-            return read != nil
-        }
-        let feature = try #require(read)
-        let visible = presented.view.convert(presented.view.bounds, to: window).intersection(window.bounds)
-        let sheet = presented.view.bounds
-        let captured = try #require(screenshot)
-        let recognized = try await Self.lines(in: captured, words: [model.studentId, "115-1"])
-        let caption = try #require(recognized.first { $0.text.contains("B11300000") && $0.text.contains("115-1") })
-        #expect(window.bounds.size == CGSize(width: 375, height: 667))
-        #expect(abs(sheet.height - 440) < 1, "the sheet must remain at its opening height: \(sheet)")
-        #expect(visible.width >= 350 && visible.width <= 375)
-        let captionFrame = CGRect(
-            x: caption.boundingBox.minX * window.bounds.width,
-            y: (1 - caption.boundingBox.maxY) * window.bounds.height,
-            width: caption.boundingBox.width * window.bounds.width,
-            height: caption.boundingBox.height * window.bounds.height
-        )
-        #expect(!captionFrame.isEmpty)
-        #expect(visible.contains(captionFrame), "the whole caption must fit before scrolling: \(captionFrame)")
-        #expect(feature.messageString == model.code)
-        let version = try #require(feature.symbolDescriptor?.symbolVersion)
-        let module = feature.bounds.width / CGFloat(17 + 4 * version) / 1.5
-        let symbol = CGRect(
-            x: feature.bounds.minX / 1.5,
-            y: window.bounds.height - feature.bounds.maxY / 1.5,
-            width: feature.bounds.width / 1.5,
-            height: feature.bounds.height / 1.5
-        )
-        #expect(visible.contains(symbol.insetBy(dx: -4 * module, dy: -4 * module)), "the QR code's quiet zone must fit")
-
-        session.endSignIn()
-        try await waitUntil { host.presentedViewController == nil }
     }
 
     @Test("8 terms of 10 courses scan from a phone screenshot a chat app has halved, at about four pixels a module")

@@ -20,11 +20,11 @@ struct ClassTableCalendarMenuTests {
             return switch self {
             case .own:
                 [String(localized: "add_course_title"), String(localized: "class_table_subscribe_clubs"),
-                 String(localized: "class_table_share"), String(localized: "class_table_import")]
+                 String(localized: "class_table_share")]
                     + exports + [String(localized: "action_settings"), String(localized: "class_table_reset_title")]
             case .other:
-                exports + [String(localized: "class_table_import"), String(localized: "class_table_rename_title"),
-                             String(localized: "action_settings"), String(localized: "class_table_delete_user")]
+                exports + [String(localized: "class_table_rename_title"),
+                           String(localized: "action_settings"), String(localized: "class_table_delete_user")]
             case .penPal:
                 Table.other.items.filter { $0 != String(localized: "class_table_delete_user") }
             }
@@ -35,7 +35,7 @@ struct ClassTableCalendarMenuTests {
     @Observable
     final class Box {
         var export = ClassTableExportState()
-        var shareModel: ClassTableShareModel?
+        var codeModel: PenPalCodeModel?
     }
 
     private struct Header: View {
@@ -51,7 +51,7 @@ struct ClassTableCalendarMenuTests {
                     Spacer()
                     ClassTableHeaderMenu(
                         viewModel: viewModel, canExportPicture: true,
-                        export: $box.export, shareModel: $box.shareModel, schoolTerm: { _, _ in term }
+                        export: $box.export, codeModel: $box.codeModel, schoolTerm: { _, _ in term }
                     )
                 }
                 .padding()

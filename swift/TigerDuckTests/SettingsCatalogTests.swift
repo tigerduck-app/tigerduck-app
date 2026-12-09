@@ -5,7 +5,7 @@ import Testing
 @MainActor
 struct SettingsCatalogTests {
     static let everyRowShown = SettingsState(
-        library: .init(isSignedIn: true), usesEnglishClassroomNames: true, hasFlipToLibrary: true, hasSchoolMail: true,
+        school: .init(isSignedIn: true), library: .init(isSignedIn: true), usesEnglishClassroomNames: true, hasFlipToLibrary: true, hasSchoolMail: true,
         hasWhatsNew: true, hasMoodleApp: true, hasPairedWatch: true, hasImportedClassTables: true
     )
 
@@ -40,7 +40,7 @@ struct SettingsCatalogTests {
         #expect(Self.found(.englishClassroomNames, in: noClassroomNames))
 
         let bare = SettingsState()
-        for row in [SettingsRow.flipToLibrary, .mailNotifications, .mailAccount, .whatsNew, .moodleOpenIn, .classTableList,
+        for row in [SettingsRow.flipToLibrary, .mailNotifications, .mailAccount, .whatsNew, .moodleOpenIn, .classTableList, .classTableExport,
                     .accentGradientOnWatch] {
             #expect(!Self.found(row, in: bare))
         }

@@ -56,6 +56,15 @@ nonisolated struct PenPalClient: Sendable {
         try await send(BackendRequest("POST", "pen-pals", "codes"), for: signIn)
     }
 
+    /// The owner of a live code as the share page reads it. No other route tells a student the
+    /// name the school holds for them.
+    func owner(of code: String, for signIn: SignIn) async throws -> PenPalAPI.Student {
+        let answer: PenPalAPI.Inviter = try await send(
+            BackendRequest("POST", "pen-pals", "codes", "inviter").json(["code": code]), for: signIn
+        )
+        return answer.student
+    }
+
     /// The caller's own code, by the ID it was issued with.
     func code(_ id: UUID, for signIn: SignIn) async throws -> PenPalAPI.CodeState {
         try await send(BackendRequest("GET", segments: Self.codePath(id)), for: signIn)

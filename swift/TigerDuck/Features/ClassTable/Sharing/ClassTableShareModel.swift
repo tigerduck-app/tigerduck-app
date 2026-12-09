@@ -195,17 +195,18 @@ nonisolated enum ClassTableShareError: Error {
     case noQRCode
 }
 
-/// QR codes of share codes, at error correction level M. Both formats are in upper case, which
-/// Core Image writes in alphanumeric mode, the smallest symbol for them.
+/// QR codes of share codes, at error correction level M, and of pairing links at level H, which
+/// reads with the app's icon over its centre. All are in upper case, which Core Image writes in
+/// alphanumeric mode, the smallest symbol for them.
 enum ClassTableShareQRCode {
     /// Core Image leaves one module of light margin, and the QR code standard asks for four.
     private static let extraMargin: CGFloat = 3
     private static let context = CIContext()
 
-    static func image(for text: String) -> CGImage? {
+    static func image(for text: String, correctionLevel: String = "M") -> CGImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
-        filter.correctionLevel = "M"
+        filter.correctionLevel = correctionLevel
         guard let symbol = filter.outputImage else { return nil }
         let bounds = symbol.extent.insetBy(dx: -extraMargin, dy: -extraMargin)
         return context.createCGImage(symbol.composited(over: CIImage(color: .white).cropped(to: bounds)), from: bounds)
