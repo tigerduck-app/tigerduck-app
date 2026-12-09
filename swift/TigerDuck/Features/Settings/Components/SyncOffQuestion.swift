@@ -16,7 +16,12 @@ final class SyncOffQuestion {
     var asked: Asked?
     var showsFailed = false
     private(set) var isSending = false
-    private var shownOffWhileReading: PenPalPausingSwitch?
+    private var shownOffWhileReading: ReadFor?
+
+    private struct ReadFor: Equatable {
+        let switchName: String
+        let signIn: SignIn
+    }
     @ObservationIgnored private(set) var reading: Task<Void, Never>?
     @ObservationIgnored private var reads = 0
     @ObservationIgnored private let hasPenPals: () -> Bool
@@ -35,25 +40,27 @@ final class SyncOffQuestion {
         _ which: PenPalPausingSwitch, _ plain: Binding<Bool>, named: LocalizedStringResource? = nil, for signIn: SignIn,
         confirmed: @escaping () -> Void = {}
     ) -> Binding<Bool> {
-        Binding(
-            get: { [self] in plain.wrappedValue && shownOffWhileReading != which },
+        let nameKey = named ?? which.nameKey
+        let read = ReadFor(switchName: nameKey.key, signIn: signIn)
+        return Binding(
+            get: { [self] in plain.wrappedValue && shownOffWhileReading != read },
             set: { [self] on in
-                if on, shownOffWhileReading == which { return endRead() }
+                if on, shownOffWhileReading == read { return endRead() }
                 guard !on, plain.wrappedValue, hasPenPals() else {
                     plain.wrappedValue = on
                     return
                 }
                 guard !isSending, shownOffWhileReading == nil else { return }
-                let question = Asked(which: which, nameKey: named ?? which.nameKey, signIn: signIn) {
+                let question = Asked(which: which, nameKey: nameKey, signIn: signIn) {
                     plain.wrappedValue = false
                     confirmed()
                 }
-                shownOffWhileReading = which
+                shownOffWhileReading = read
                 reads += 1
-                let read = reads
+                let started = reads
                 reading = Task {
                     let isLast = await isLastSharingDevice(signIn)
-                    guard read == reads else { return }
+                    guard started == reads else { return }
                     endRead()
                     guard signIn.isCurrent, plain.wrappedValue else { return }
                     if isLast == false {

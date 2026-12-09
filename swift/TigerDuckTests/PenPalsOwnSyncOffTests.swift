@@ -137,7 +137,7 @@ struct PenPalsOwnSyncOffTests {
         return question
     }
 
-    @Test("without a pen pal a switch goes off at once, turning one on is never asked about, and the question names the switch that was turned")
+    @Test("without a pen pal a switch goes off at once, turning one on is never asked about, the question names the switch that was turned, and only that switch of that account shows off while the answer is read")
     func nothingToAsk() async {
         var on = true
         let plain = Binding(get: { on }, set: { on = $0 })
@@ -156,6 +156,8 @@ struct PenPalsOwnSyncOffTests {
         #expect(!some.isSending)
         #expect(on)
         #expect(!named.wrappedValue)
+        #expect(some.binding(.courses, plain, for: testSignIn).wrappedValue)
+        #expect(some.binding(.courses, plain, named: "sync_content_nav_label", for: TestSignIn().signIn).wrappedValue)
         some.binding(.tigerSync, plain, for: testSignIn).wrappedValue = false
         await some.reading?.value
         #expect(named.wrappedValue)
