@@ -5,7 +5,7 @@ import AppKit
 #endif
 
 /// The backend leaves a request that carries `background` here out of the students it counts
-/// as active, and counts one without the header, as every build before it sent.
+/// as active, and counts one without the header.
 nonisolated enum AppStateHeader {
     static let name = "TigerDuck-App-State"
     static let background = "background"
