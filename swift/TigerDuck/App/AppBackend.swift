@@ -18,6 +18,7 @@ struct AppBackend {
     init(authTokenManager: AuthTokenManager, pushCoordinator: PushCoordinator, identity: PushIdentity,
          cloudSync: CloudSyncCoordinator, account: AccountSession) {
         self.authTokenManager = authTokenManager
+        BackendAuth.registerAccount(authTokenManager.backendAuth)
         self.pushCoordinator = pushCoordinator
         self.identity = identity
         cloudSyncCoordinator = cloudSync

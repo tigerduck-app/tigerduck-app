@@ -12,23 +12,23 @@ final class BulletinFeed {
     private(set) var items: [Summary] = []
     private(set) var nextCursor: Int?
     private(set) var hasMore = true
-    @ObservationIgnored private let fetchPage: (_ cursor: Int?, _ includeDeleted: Bool) async throws -> Page
-    @ObservationIgnored private let fetchDetail: (_ id: Int) async throws -> BulletinAPI.BulletinDetail
+    @ObservationIgnored private let fetchPage: (_ cursor: Int?, _ includeDeleted: Bool, SignIn) async throws -> Page
+    @ObservationIgnored private let fetchDetail: (_ id: Int, SignIn) async throws -> BulletinAPI.BulletinDetail
     @ObservationIgnored private var itemsSignIn: SignIn
     private static let logger = Logger(subsystem: "org.ntust.app.TigerDuck", category: "Bulletin.VM")
 
     convenience init(apiClient: BulletinAPIClient? = nil, for signIn: SignIn) {
         let apiClient = apiClient ?? BulletinAPIClient()
         self.init(
-            page: { try await apiClient.listBulletins(limit: 30, cursor: $0, includeDeleted: $1) },
-            detail: { try await apiClient.getBulletin(id: $0) },
+            page: { try await apiClient.listBulletins(limit: 30, cursor: $0, includeDeleted: $1, for: $2) },
+            detail: { try await apiClient.getBulletin(id: $0, for: $1) },
             for: signIn
         )
     }
 
     init(
-        page: @escaping (_ cursor: Int?, _ includeDeleted: Bool) async throws -> Page,
-        detail: @escaping (_ id: Int) async throws -> BulletinAPI.BulletinDetail,
+        page: @escaping (_ cursor: Int?, _ includeDeleted: Bool, SignIn) async throws -> Page,
+        detail: @escaping (_ id: Int, SignIn) async throws -> BulletinAPI.BulletinDetail,
         for signIn: SignIn
     ) {
         fetchPage = page
@@ -62,8 +62,8 @@ final class BulletinFeed {
         forgetListSession()
     }
 
-    func page(after cursor: Int?, includeDeleted: Bool) async throws -> Page {
-        try await fetchPage(cursor, includeDeleted)
+    func page(after cursor: Int?, includeDeleted: Bool, for signIn: SignIn) async throws -> Page {
+        try await fetchPage(cursor, includeDeleted, signIn)
     }
 
     func resumeSession(showDeleted: Bool) -> Bool {
@@ -91,7 +91,7 @@ final class BulletinFeed {
 
     /// The row for `id` from the list, the copy on disk or, `fetched`, the backend; nil for a
     /// deleted bulletin.
-    func summary(forId id: Int) async throws -> (summary: Summary, fetched: Bool)? {
+    func summary(forId id: Int, for signIn: SignIn) async throws -> (summary: Summary, fetched: Bool)? {
         if let existing = items.first(where: { $0.id == id }) {
             guard !existing.isDeleted else {
                 Self.logger.info("summary(forId:) skipped in-memory deleted bulletin id=\(id, privacy: .public)")
@@ -108,7 +108,7 @@ final class BulletinFeed {
         }
         let detail: BulletinAPI.BulletinDetail
         do {
-            detail = try await fetchDetail(id)
+            detail = try await fetchDetail(id, signIn)
         } catch {
             Self.logger.error("summary(forId:) fetch failed id=\(id, privacy: .public) error=\(error.localizedDescription, privacy: .private)")
             throw error
@@ -179,7 +179,7 @@ enum BulletinDetails {
     }
 
     static func fetch(id: Int, for signIn: SignIn) async throws -> BulletinAPI.BulletinDetail {
-        let fresh = try await apiClient.getBulletin(id: id)
+        let fresh = try await apiClient.getBulletin(id: id, for: signIn)
         if signIn.isCurrent { BulletinFiles.shared.saveBulletinDetail(fresh) }
         return fresh
     }

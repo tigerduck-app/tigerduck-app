@@ -106,7 +106,7 @@ struct ClubOccurrencesTests {
     }
 
     @Test("a return to the app refreshes the club feed along with the course changes, as the first load does")
-    func publicFeedsTakeTheClubs() async throws {
+    func backendFeedsTakeTheClubs() async throws {
         try await withExclusiveRealDefaults {
             Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending)
             defer { Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending) }
@@ -124,7 +124,8 @@ struct ClubOccurrencesTests {
             SettingsAPIStub.enqueue(.init(statusCode: 200, body: Models.envelope("")), for: base.appending(path: "activities"))
             SettingsAPIStub.enqueue(.init(statusCode: 200, body: Models.envelope("")), for: base.appending(path: "clubs"))
 
-            await SchoolRefresh.publicFeeds(
+            await SchoolRefresh.backendFeeds(
+                for: testSignIn,
                 courseChanges: CourseChangeStore(hasCompletedOnboarding: { false }),
                 subscriptions: subscriptions, activities: feed, directory: directory
             )?.value

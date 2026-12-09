@@ -75,19 +75,21 @@ enum SchoolRefresh {
         }
     }
 
-    static func courseChanges() async {
-        _ = await CourseChangeStore.shared.refresh()
+    static func courseChanges(for signIn: SignIn) async {
+        _ = await CourseChangeStore.shared.refresh(for: signIn)
     }
 
-    /// Starts refreshing the school's public feeds, course changes and the subscribed clubs'
-    /// activities, on the first load and on every return to the app. Both are conditional GETs, so
-    /// an unchanged feed costs a 304. Returns the club fetch, if one started.
+    /// Starts refreshing the student's course changes and the subscribed clubs' activities, on the
+    /// first load and on every return to the app. Both name the copy the app
+    /// holds, so an unchanged feed is answered without its content. Returns the club fetch, if one
+    /// started.
     @discardableResult
-    static func publicFeeds(
+    static func backendFeeds(
+        for signIn: SignIn,
         courseChanges: CourseChangeStore = .shared,
         subscriptions: ClubSubscriptions = .shared, activities: ClubActivities = .shared, directory: ClubDirectory = .shared
     ) -> Task<Void, Never>? {
-        Task { await courseChanges.refresh() }
+        Task { await courseChanges.refresh(for: signIn) }
         return clubActivities(subscriptions: subscriptions, activities: activities, directory: directory)
     }
 

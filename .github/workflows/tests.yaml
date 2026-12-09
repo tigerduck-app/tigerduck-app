@@ -55,6 +55,7 @@ env:
     TigerDuckTests/BrowserPageScriptsTests
     TigerDuckTests/BrowserPageUITests
     TigerDuckTests/BrowserSiteSignInPageTests
+    TigerDuckTests/BulletinScreensTests
     TigerDuckTests/CalendarDayListScreenTests
     TigerDuckTests/CalendarMonthSwipeScreenTests
     TigerDuckTests/ClassTableCalendarMenuTests

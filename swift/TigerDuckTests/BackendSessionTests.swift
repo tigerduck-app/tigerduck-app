@@ -1926,6 +1926,26 @@ struct BackendSignInTests {
         }
     }
 
+    @Test("a backend with no session is signed in whether TigerSync is on or off", arguments: [true, false])
+    func signsInWhateverTigerSyncSays(syncOn: Bool) async throws {
+        try await withExclusiveRealDefaults {
+            let saved = Defaults[.cloudSyncEnabled]
+            defer { Defaults[.cloudSyncEnabled, for: testSignIn] = saved }
+            Defaults[.cloudSyncEnabled, for: testSignIn] = syncOn
+            let backend = BackendFixture(signedIn: false)
+            SettingsAPIStub.enqueue(BackendFixture.loginReply(access: "A9", refresh: "R9"), for: backend.loginURL)
+            let auth = AuthService(keychainHasCredentials: { false }, notificationCenter: NotificationCenter())
+            auth.authTokenManager = backend.manager
+
+            await SecureStore.$sharedForTesting.withValue(MemoryKeychain.signedIn()) {
+                await auth.ensureBackendSignedIn()
+            }
+
+            #expect(backend.recorder.stored(AuthTokenManager.refreshTokenKey) == "R9")
+            #expect(SettingsAPIStub.requests(for: backend.loginURL).count == 1)
+        }
+    }
+
     @Test("an unlock signs a signed-out backend back in")
     func unlockSignsTheBackendIn() async throws {
         let backend = BackendFixture(signedIn: false)

@@ -157,8 +157,6 @@ nonisolated extension Defaults.Keys {
 
     static let academicCalendarCache = Key<Data>("academicCalendarCache", default: Data())
     static let academicCalendarETag = Key<String>("academicCalendarETag", default: "")
-    static let courseChangesCache = Key<Data>("courseChangesCache", default: Data())
-    static let courseChangesETag = Key<String>("courseChangesETag", default: "")
 
     static let pushServerEnabled = Key<Bool>(
         AppConstants.UserDefaultsKeys.pushServerEnabled,
@@ -238,6 +236,11 @@ nonisolated extension AccountKeys {
     )
     /// The account's `club_subscriptions` document as this device holds it (`ClubSubscriptionsDocument`).
     static let clubSubscriptions = AccountKey<Data?>("clubSubscriptions")
+    /// The course changes of the courses in `courseChangesList`, as the backend answered them.
+    static let courseChanges = AccountKey<Data>("courseChanges", default: Data())
+    /// `CourseChangeList.key` of the request `courseChanges` answers.
+    static let courseChangesList = AccountKey<String>("courseChangesList", default: "")
+    static let courseChangesVersion = AccountKey<String>("courseChangesVersion", default: "")
     static let clubSubscriptionsPushPending = AccountKey<Bool>("clubSubscriptionsPushPending", default: false)
     static let cloudSyncEnabled = AccountKey<Bool>(
         AppConstants.UserDefaultsKeys.cloudSyncEnabled,

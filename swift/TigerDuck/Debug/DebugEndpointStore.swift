@@ -76,7 +76,7 @@ nonisolated enum DebugEndpointStore {
         stored.forget()
         if written {
             await AcademicCalendarStore.shared.endpointDidChange()
-            await CourseChangeStore.shared.endpointDidChange()
+            await CourseChangeStore.shared.endpointDidChange(for: AccountSession.school.startingSignIn)
             await BulletinsViewModel.endpointDidChange()
             await AppHomeFetch.endpointDidChange()
         }
@@ -88,7 +88,7 @@ nonisolated enum DebugEndpointStore {
         KeychainManager.delete(key: keychainKey)
         stored.forget()
         AcademicCalendarStore.shared.endpointDidChange()
-        CourseChangeStore.shared.endpointDidChange()
+        CourseChangeStore.shared.endpointDidChange(for: AccountSession.school.currentSignIn)
         BulletinsViewModel.endpointDidChange()
         AppHomeFetch.endpointDidChange()
     }
