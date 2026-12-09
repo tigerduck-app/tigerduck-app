@@ -49,6 +49,9 @@ nonisolated enum AppConstants {
         static let libraryTokenExpiry = "library_token_expiry"
         static let moodleToken = "moodle_token"
         static let moodlePrivateToken = "moodle_private_token"
+        /// A digest of the student id whose display settings and layouts the device holds
+        /// (`DisplayChoicesOwner`).
+        static let displayChoicesOwner = "display_choices_owner"
         static let pushDeviceId = "push_device_id"
         static let pushDeviceSecret = "push_device_secret"
     }

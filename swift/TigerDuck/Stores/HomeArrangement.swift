@@ -2,19 +2,16 @@ import Defaults
 import Foundation
 
 /// The signed-in student's home page sections and tab bar tabs: the account's `home_layout`
-/// document, which is also what the device shows.
+/// document, which is also what the device shows. It stays through a sign-out for the same
+/// student's return (`DisplayChoicesOwner`).
 @MainActor
-final class HomeArrangement: AccountScoped {
+final class HomeArrangement {
     static let shared = HomeArrangement()
 
     let box: StampedDocumentBox<HomeLayoutDocument>
 
     init(now: @escaping () -> Date = { Date() }) {
         box = StampedDocumentBox(saved: .homeLayoutDocument, unsent: .homeLayoutPushPending, now: now)
-    }
-
-    static func forgetAccount(in storage: AccountStorage) {
-        shared.forget()
     }
 
     func forget() {

@@ -4,7 +4,7 @@ import WidgetKit
 
 extension Font {
     static func courseName(_ size: CGFloat, weight: Font.Weight) -> Font {
-        .system(size: size * CGFloat(CourseCardFontScale.renderScale(CourseCardFontScaleStore().read())), weight: weight)
+        .system(size: size * CGFloat(CourseCardFontScale.widgetRenderScale(CourseCardFontScaleStore().read())), weight: weight)
     }
 }
 

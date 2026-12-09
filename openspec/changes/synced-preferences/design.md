@@ -94,9 +94,14 @@ with the `SignIn`: the document is also what the device shows, so a value and it
 drift apart. An entry in `Migrations/` gives the device's current values to the student signed in
 at the update, and `docs/account-state.md` gets the rows. On iOS the widgets draw course names
 from the App Group's copy of the text size, which follows the document; the Mac's stay at the
-default (decision record 0004). A sign-in on a device that keeps no account first clears both
-documents: what they hold was set with nobody signed in, as the Mac's settings allow. The Mac
+default (decision record 0004). A sign-out leaves both documents on the device, with their times
+and unsent marks, and notes a digest of the student id: the same student who signs in again,
+TigerSync on or off, finds them. A sign-in of anyone else on a device that keeps no account
+clears both, what was set with nobody signed in, as the Mac's settings allow, included. The Mac
 neither reads nor writes `home_layout`.
+A text size chosen in an earlier build is kept at the nearest step to what it drew, as the range
+grew to 0.5 to 2.0 and the default size by a tenth. The widgets keep the base size their fixed
+rows are laid out for, and draw a size past what the rows hold at the limit.
 When nobody is signed in at the update the old values are dropped: the device no longer knows
 whose they were, and the next student to sign in must not send them on as their own. The Mac's
 tabs stay as they are.
@@ -125,6 +130,11 @@ replace what the phone changed last week.
 - [A phone and a tablet want different tabs] → the owner chose to sync them; the Mac keeps its own.
 - [A student who updates while signed out loses their display settings and layout] → once, and
   only then; the other choice is the next student's account carrying them.
+- [A setting changed on the device while nobody is signed in, as the Mac allows] → it is the
+  returning student's, sent with its newer time, and goes when anyone else signs in.
+- [A change the backend has not taken when the student signs out] → it is sent when the same
+  student signs in again and lost when anyone else does, so the sign-out warns of it while
+  TigerSync is on.
 - [`club_subscriptions` gains a key older apps do not know] → both apps keep unknown keys when they
   write (decision record 0030).
 

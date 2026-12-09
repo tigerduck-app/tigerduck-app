@@ -43,7 +43,7 @@ extension SignOutPlan {
             PortalLinks.UnreadablePages.self,
             ImportedClassTableStore.self, BulletinsViewModel.self, AcademicCalendarStore.self, DemoAccount.self,
             ClubSubscriptions.self, CourseChangeStore.self, PenPalPreferences.self,
-            PenPalRefresh.self, ScheduleDisplay.self, HomeArrangement.self,
+            PenPalRefresh.self,
         ]
         #if os(iOS)
         stores.append(BrowserData.self)

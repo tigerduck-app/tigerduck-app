@@ -82,12 +82,17 @@ backend stamps.
 ### Requirement: These choices belong to the account
 
 The synced display settings and layouts SHALL be the signed-in student's: another student who
-signs in on the device SHALL get their own. The values the device had before the update SHALL go
+signs in on the device SHALL get their own, and nothing of the earlier student's. A sign-out SHALL
+leave them on the device for the same student's return. The values the device had before the update SHALL go
 to the student signed in at the update, and to nobody when nobody is signed in then.
 
 #### Scenario: Another student signs in
 - **WHEN** student A, who hides the room, signs out and student B signs in on the same phone
 - **THEN** B sees B's own setting, or the default, not A's
+
+#### Scenario: The same student signs in again
+- **WHEN** A signs out and signs in again on the phone, with TigerSync on or off
+- **THEN** A's settings and layouts are as A left them
 
 #### Scenario: Updated while signed out
 - **WHEN** A signed out before the update, the app updates with nobody signed in, and B signs in
