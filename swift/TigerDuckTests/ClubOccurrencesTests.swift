@@ -61,6 +61,8 @@ struct ClubOccurrencesTests {
             #expect(shown.map(\.clubName) == ["Wind Band"])
             #expect(shown.map(\.color) == [0xD35400])
             #expect(feed.occurrences(on: [day.addingTimeInterval(3600)]).isEmpty)
+            #expect(feed.occurrences(on: [day], of: [(93, 0x1ABC9C)]).map(\.color) == [0x1ABC9C])
+            #expect(feed.occurrences(on: [day], of: []).isEmpty)
         }
     }
 
@@ -96,12 +98,27 @@ struct ClubOccurrencesTests {
             SettingsAPIStub.enqueue(.init(statusCode: 200, body: Models.envelope("")), for: base.appending(path: "activities"))
             SettingsAPIStub.enqueue(.init(statusCode: 200, body: Models.envelope("")), for: base.appending(path: "clubs"))
 
-            #expect(SchoolRefresh.clubActivities(subscriptions: subscriptions, activities: feed, directory: directory) == nil)
+            let people = ImportedClassTableStore(fileURL: root.appending(path: "imported.json"), signedInStudentId: { "B11300000" })
+            let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: false)
+            var record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
+            let penPal = { ImportedPerson(id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: [], penPal: record) }
+            people.update(for: testSignIn) { $0 = [penPal()] }
+
+            #expect(SchoolRefresh.clubActivities(subscriptions: subscriptions, activities: feed, directory: directory, people: people) == nil)
             #expect(SettingsAPIStub.requests(under: base).isEmpty)
 
-            subscriptions.subscribe(93, for: testSignIn)
-            await SchoolRefresh.clubActivities(subscriptions: subscriptions, activities: feed, directory: directory)?.value
+            record.clubs = [.init(id: 93, color: nil)]
+            people.update(for: testSignIn) { $0 = [penPal()] }
+            await SchoolRefresh.clubActivities(subscriptions: subscriptions, activities: feed, directory: directory, people: people)?.value
             #expect(Set(SettingsAPIStub.requests(under: base).compactMap { $0.url?.lastPathComponent }) == ["activities", "clubs"])
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: Models.envelope("")), for: base.appending(path: "activities"))
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: Models.envelope("")), for: base.appending(path: "clubs"))
+            people.update(for: testSignIn) { $0 = [] }
+            let shared = SettingsAPIStub.requests(under: base).count
+
+            subscriptions.subscribe(93, for: testSignIn)
+            await SchoolRefresh.clubActivities(subscriptions: subscriptions, activities: feed, directory: directory, people: people)?.value
+            #expect(SettingsAPIStub.requests(under: base).count > shared)
         }
     }
 

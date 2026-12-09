@@ -13,8 +13,10 @@ final class PenPalRefresh: AccountScoped {
     static let shared = PenPalRefresh()
 
     nonisolated struct Assignments: Equatable, Sendable {
+        typealias Element = PenPalAPI.Assignment
+
         let version: String
-        let items: [PenPalAPI.Assignment]
+        let items: [Element]
     }
 
     /// Each pen pal's assignments by pairing, held only while the app runs: they carry another
@@ -40,6 +42,10 @@ final class PenPalRefresh: AccountScoped {
         self.client = client
         self.now = now
         courses = PenPalCourseLookups(list: list, currentTerm: currentTerm, lookUpTerm: lookUpTerm)
+    }
+
+    func show(_ items: [PenPalAPI.Assignment], of id: UUID) {
+        assignments[id] = Assignments(version: "", items: items)
     }
 
     static func forgetAccount(in storage: AccountStorage) {
@@ -194,5 +200,11 @@ private extension ImportedPerson {
         penPal?.colors = colors
         penPal?.applied.classTable = answer.version
         importedAt = time
+    }
+}
+
+extension PenPalRefresh.Assignments {
+    func unfinished(courseNo: String, semester: String) -> [PenPalAPI.Assignment] {
+        items.filter { !$0.done && $0.courseNo == courseNo && $0.semester == semester }
     }
 }

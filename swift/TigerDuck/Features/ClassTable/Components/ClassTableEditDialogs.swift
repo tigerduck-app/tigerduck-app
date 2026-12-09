@@ -18,7 +18,8 @@ struct ClassTableEditDialogs: ViewModifier {
                     periods: viewModel.selection.coursePeriods,
                     date: viewModel.selection.date,
                     slot: viewModel.selection.currentClassSlot,
-                    showsMoodle: viewModel.shownPerson == nil
+                    showsMoodle: viewModel.shownPerson == nil,
+                    shared: viewModel.people.sharedAssignment, sharedNow: viewModel.people.current
                 )
                 .linkRouting()
             }

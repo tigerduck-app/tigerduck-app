@@ -44,7 +44,7 @@ struct CourseMoodleDestination: View {
             #else
             EmptyView()
             #endif
-        case .syllabus:
+        case .syllabus, .sharedAssignment:
             EmptyView()
         }
     }

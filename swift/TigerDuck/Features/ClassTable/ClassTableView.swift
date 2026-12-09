@@ -126,7 +126,7 @@ struct ClassTableView: View {
     }
 
     private var pageAccessState: NTUSTProtectedAccessState {
-        if viewModel.shownPerson != nil { return viewModel.courses.isEmpty ? .empty : .content }
+        if viewModel.shownPerson != nil { return viewModel.hasGrid ? .content : .empty }
         return NTUSTProtectedAccessState(signedIn: app.authService.hasStoredCredentials, isEmpty: !viewModel.hasGrid)
     }
 

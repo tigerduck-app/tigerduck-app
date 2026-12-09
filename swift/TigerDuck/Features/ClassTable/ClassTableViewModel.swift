@@ -58,7 +58,7 @@ final class ClassTableViewModel {
                 self?.reloadFromCache()
             },
             // An empty list of days still reads the feed, the subscriptions and the club names.
-            StoreObservation(read: { _ = clubs.occurrences(on: []) }) { [weak self] in
+            StoreObservation(read: { _ = (clubs.occurrences(on: []), importedTables.people.map(\.penPal?.clubs)) }) { [weak self] in
                 self?.refreshClubs()
             },
         ]
@@ -159,7 +159,8 @@ final class ClassTableViewModel {
     var hasGrid: Bool { !courses.isEmpty || !grid.clubs.isEmpty }
 
     func refreshClubs(now: Date = AppClock.now()) {
-        grid.showClubs(on: showsClubs ? (1...7).map { Self.nextDate(onWeekday: $0, from: now) } : [])
+        let shared = shownPerson.map { $0.sharedClubs(in: currentSemester) }
+        grid.showClubs(on: showsClubs || shared?.isEmpty == false ? (1...7).map { Self.nextDate(onWeekday: $0, from: now) } : [], of: shared)
     }
 
     func selectClubs(_ overlapping: [ClubOccurrence]) {
@@ -193,11 +194,11 @@ final class ClassTableViewModel {
     }
 
     func hasAssignment(for courseNo: String) -> Bool {
-        shownPerson == nil && assignments.hasUnfinished(for: courseNo)
+        shownPerson == nil ? assignments.hasUnfinished(for: courseNo) : people.hasAssignment(courseNo: courseNo, semester: currentSemester)
     }
 
     func assignmentsFor(courseNo: String) -> [AssignmentStore.Assignment] {
-        shownPerson == nil ? assignments.unfinished(for: courseNo) : []
+        shownPerson == nil ? assignments.unfinished(for: courseNo) : people.assignments(courseNo: courseNo, semester: currentSemester)
     }
 
     func presentConflictPicker(courseA: CourseStore.Course, courseB: CourseStore.Course, weekday: Int, periodId: String) {

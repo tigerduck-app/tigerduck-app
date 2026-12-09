@@ -88,3 +88,19 @@ extension ImportedPerson {
         return !Set(term.courseNos).isSubset(of: term.courses.map(\.courseNo))
     }
 }
+
+extension ImportedPerson {
+    /// The clubs a class table of this person draws: a pen pal's as last read, in the term clubs
+    /// are drawn for. Only the iPhone's class table draws clubs.
+    func sharedClubs(in semester: String) -> [(id: Int, color: UInt32)] {
+        #if os(iOS)
+        guard semester == SchoolTerms.available().first else { return [] }
+        return (penPal?.clubs ?? []).map { club in
+            let color = club.color.flatMap(ClubSubscriptionsDocument.color(hex:))
+            return (club.id, color ?? ClubSubscriptions.defaultColor(of: club.id, palette: TigerDuckTheme.coursePaletteHexes))
+        }
+        #else
+        return []
+        #endif
+    }
+}
