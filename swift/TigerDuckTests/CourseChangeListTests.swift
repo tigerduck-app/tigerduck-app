@@ -36,7 +36,7 @@ struct CourseChangeListTests {
         #expect(list.key.hasPrefix("1151|"))
     }
 
-    @Test("an imported class table's courses of the current term are listed with the student's own")
+    @Test("an imported class table's and a pen pal's courses of the current term are listed with the student's own")
     func listsAnImportedClassTable() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: "CourseChangeListTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -50,10 +50,17 @@ struct CourseChangeListTests {
             terms: [.init(semester: term, courseNos: ["EE1010002"]), .init(semester: "0991", courseNos: ["PE1010003"])]
         )
         try #require(imported.add(code, nickname: "Ming", courses: [:], for: testSignIn) != nil)
+        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+        let penPal = ImportedPerson(
+            id: UUID(), studentId: "B11300009", nickname: "Hua", importedAt: Date(), sharedAt: nil,
+            terms: [.init(semester: term, courseNos: ["CH1010004"], courses: [])],
+            penPal: ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
+        )
+        imported.update(for: testSignIn) { $0.append(penPal) }
 
         let list = CourseChangeList.current(courses: courses, imported: imported)
 
         #expect(list.term == term)
-        #expect(list.courses == ["CS3001301", "EE1010002", "MA1010001"])
+        #expect(list.courses == ["CH1010004", "CS3001301", "EE1010002", "MA1010001"])
     }
 }

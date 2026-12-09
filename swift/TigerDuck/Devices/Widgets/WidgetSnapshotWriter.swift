@@ -108,6 +108,7 @@ final class WidgetSnapshotWriter {
         let people = importedPeople().map { person in
             var friend = input
             friend.courses = person.courses(in: semester)
+            if person.penPal != nil { friend.colorMap = person.ownerColors(in: semester) }
             friend.customNames = [:]
             friend.quietDayKeys = Self.quietDayKeys(calendar: calendar, optedIn: [], now: now)
             return WidgetPersonSnapshot(

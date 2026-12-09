@@ -25,21 +25,26 @@ final class PenPalRefresh: AccountScoped {
     @ObservationIgnored private let preferences: PenPalPreferences
     @ObservationIgnored private let client: PenPalClient
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored let courses: PenPalCourseLookups
     @ObservationIgnored private let gate = FullSyncGate()
     @ObservationIgnored private var asked: SignIn?
 
     init(
         list: ImportedClassTableStore = .shared, preferences: PenPalPreferences = .shared,
-        client: PenPalClient = PenPalClient(), now: @escaping () -> Date = { Date() }
+        client: PenPalClient = PenPalClient(), now: @escaping () -> Date = { Date() },
+        currentTerm: @escaping () -> String = { SchoolTerms.current },
+        lookUpTerm: @escaping PenPalCourseLookups.TermLookup = PenPalCourseLookups.atSchool
     ) {
         self.list = list
         self.preferences = preferences
         self.client = client
         self.now = now
+        courses = PenPalCourseLookups(list: list, currentTerm: currentTerm, lookUpTerm: lookUpTerm)
     }
 
     static func forgetAccount(in storage: AccountStorage) {
         shared.assignments = [:]
+        shared.courses.forget()
     }
 
     func refresh(for signIn: SignIn) async {
@@ -68,6 +73,7 @@ final class PenPalRefresh: AccountScoped {
         for id in list.people.filter({ $0.penPal != nil }).map(\.id) {
             for shared in Shared.allCases { await read(shared, of: id, for: signIn) }
         }
+        courses.lookUpCurrentTerm(for: signIn) { [weak self] in self?.mayRead(for: signIn) == true }
     }
 
     private func take(_ answer: PenPalAPI.List, etag: String?, for signIn: SignIn) -> Bool {

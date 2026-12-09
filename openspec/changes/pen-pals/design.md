@@ -380,7 +380,8 @@ device kept syncing.
 
 `ShownPersonModel` keeps drawing a person from memory after the store lost them, and the widgets
 hold a snapshot of their own. Removing a pen pal therefore also switches a class table screen
-showing them back to the student's own and writes the widgets and the Watch again.
+showing them back to the student's own and writes the widgets again; the Watch's payload
+holds only the student's own class table.
 
 Lost: a pen pal store of its own beside the imported one. Order, sections, switching and widgets
 would each be written twice.

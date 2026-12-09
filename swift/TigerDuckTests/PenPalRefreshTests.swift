@@ -34,6 +34,16 @@ struct PenPalRefreshTests {
         return #"{"terms": [{"semester": "1151", "courses": [\#(rows)]}], "version": "\#(version)"}"#
     }
 
+    @MainActor
+    private final class Lookups {
+        var asked: [[String]] = []
+        var found: [SDCourse]?
+    }
+
+    private final class Clock: @unchecked Sendable {
+        var now = PenPalRefreshTests.now
+    }
+
     private final class World {
         let base = SettingsAPIStub.uniqueBaseURL()
         let folder = FileManager.default.temporaryDirectory
@@ -41,12 +51,16 @@ struct PenPalRefreshTests {
         let list: ImportedClassTableStore
         let preferences: PenPalPreferences
         let refresh: PenPalRefresh
+        let lookups: Lookups
+        let clock = Clock()
 
         @MainActor
         init() {
             let config = URLSessionConfiguration.ephemeral
             config.protocolClasses = [SettingsAPIStub.self]
             let base = base
+            let lookups = Lookups()
+            self.lookups = lookups
             list = ImportedClassTableStore(
                 fileURL: folder.appendingPathComponent("imported_class_tables.json"), signedInStudentId: { "B11300000" }
             )
@@ -54,7 +68,11 @@ struct PenPalRefreshTests {
             refresh = PenPalRefresh(
                 list: list, preferences: preferences,
                 client: PenPalClient(baseURL: { base }, session: URLSession(configuration: config), auth: .signedIn { "Bearer session" }),
-                now: { PenPalRefreshTests.now }
+                now: { [clock] in clock.now }, currentTerm: { "1151" },
+                lookUpTerm: { [lookups] _, courseNos in
+                    lookups.asked.append(courseNos)
+                    return lookups.found
+                }
             )
         }
 
@@ -323,6 +341,93 @@ struct PenPalRefreshTests {
             #expect(world.list.people[1].nickname == "小明")
             #expect(world.list.people[1].placement == .other)
         }
+    }
+
+    @Test("the current term's missing courses are looked up once per class table read, again after a failure, and keep the details held")
+    func theCurrentTermIsLookedUp() async throws {
+        try await Self.withSyncOn { world in
+            func table(_ version: String, _ numbers: [String]) -> String {
+                let rows = numbers.map { ##"{"course_no": "\##($0)", "color": \##($0 == "CS1010001" ? "\"#D35400\"" : "null")}"## }
+                return ##"""
+                {"terms": [{"semester": "1151", "courses": [\##(rows.joined(separator: ", "))]},
+                           {"semester": "1142", "courses": [{"course_no": "EE1010002", "color": null}]}], "version": "\##(version)"}
+                """##
+            }
+            func refresh() async {
+                await world.refresh.refresh(for: testSignIn)
+                await world.refresh.courses.running?.value
+            }
+            world.list([Self.listed()], etag: "\"v1\"")
+            world.answer(world.path(Self.ming, "/class-table"), table("a1", ["CS1010001", "XX0000000"]))
+            world.answer("/pen-pals", status: 304)
+            world.answer("/pen-pals", status: 304)
+
+            await refresh()
+            #expect(world.lookups.asked == [["CS1010001", "XX0000000"]])
+            #expect(world.list.people.first?.courses(in: "1151").isEmpty == true)
+
+            world.lookups.found = [SDCourse(courseNo: "CS1010001", courseName: "資料結構", semester: "1151")]
+            await refresh()
+            await refresh()
+
+            #expect(world.lookups.asked.count == 2)
+            let course = try #require(world.list.people.first?.courses(in: "1151").first)
+            #expect(course.courseName == "資料結構")
+            #expect(course.ownerColorHex == 0xD35400)
+            #expect(world.list.people.first?.lacksDetails(in: "1151") == true)
+            #expect(world.list.people.first?.courses(in: "1142").isEmpty == true)
+
+            world.clock.now = Self.now.addingTimeInterval(60)
+            world.lookups.found = [SDCourse(courseNo: "MA1010001", courseName: "微積分", semester: "1151")]
+            world.list([Self.listed(versions: Versions(classTable: "a2"))], etag: "\"v2\"")
+            world.answer(world.path(Self.ming, "/class-table"), table("a2", ["CS1010001", "XX0000000", "MA1010001"]))
+            await refresh()
+
+            #expect(world.lookups.asked.last == ["XX0000000", "MA1010001"])
+            let courses = try #require(world.list.people.first?.courses(in: "1151"))
+            #expect(courses.map(\.courseName) == ["資料結構", "微積分"])
+            #expect(courses.last?.ownerColorHex == ColorState.unassignedHex(for: "MA1010001", palette: TigerDuckTheme.coursePaletteHexes))
+        }
+    }
+
+    @Test("a shown pen pal's term without details is looked up quietly, again after a failure and then no more; an imported class table's is left alone")
+    func aShownTermIsLookedUpOnce() async throws {
+        let world = World()
+        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+        let terms = [ImportedPerson.Term(semester: "1142", courseNos: ["EE1010002", "XX0000000"], courses: [])]
+        let penPal = ImportedPerson(
+            id: UUID(), studentId: "B11300009", nickname: "阿明", importedAt: Self.now, sharedAt: nil, terms: terms,
+            penPal: ImportedPerson.PenPal(name: nil, pairedAt: Self.now, allowsMe: allows, iAllow: allows)
+        )
+        let copy = ImportedPerson(id: UUID(), studentId: "B11300010", nickname: "Copy", importedAt: Self.now, sharedAt: nil, terms: terms)
+        let signIn = AccountSession.school.currentSignIn
+        world.list.update(for: signIn) { $0 = [penPal, copy] }
+        var lookups = 0, redraws = 0
+        var found: [SDCourse]? = nil
+        let model = ShownPersonModel(store: world.list) { _, _, _ in
+            lookups += 1
+            return found
+        }
+        func show(_ id: UUID) async {
+            world.list.show(id)
+            model.showStoredPerson()
+            await model.lookUpMissingDetails(semester: "1142") { redraws += 1 }?.value
+        }
+
+        await show(copy.id)
+        #expect(lookups == 0)
+
+        await show(penPal.id)
+        #expect((lookups, redraws) == (1, 0))
+        #expect(!model.showsLookupFailed)
+
+        found = [SDCourse(courseNo: "EE1010002", courseName: "電路學", semester: "1142")]
+        await show(penPal.id)
+        await show(penPal.id)
+
+        #expect((lookups, redraws) == (2, 1))
+        #expect(!model.showsLookupFailed)
+        #expect(world.list.people.first?.courses(in: "1142").map(\.courseName) == ["電路學"])
     }
 
     @Test("nothing is read while TigerSync is off, for the demo account, or for a sign-in that ended")

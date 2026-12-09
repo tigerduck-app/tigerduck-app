@@ -31,7 +31,10 @@ struct ImportedPerson: Identifiable {
     }
 
     func courses(in semester: String) -> [SDCourse] {
-        terms.first { $0.semester == semester }?.courses ?? []
+        let courses = terms.first { $0.semester == semester }?.courses ?? []
+        let colors = ownerColors(in: semester)
+        for course in courses { course.ownerColorHex = penPal == nil ? nil : ColorState.hex(of: course.courseNo, in: colors) }
+        return courses
     }
 }
 
