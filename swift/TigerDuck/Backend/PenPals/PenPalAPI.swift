@@ -111,7 +111,7 @@ nonisolated enum PenPalAPI {
     }
 
     struct Clubs: Decodable, Equatable, Sendable {
-        struct Club: Decodable, Equatable, Sendable {
+        struct Club: Codable, Equatable, Sendable {
             let id: Int
             let color: String?
         }

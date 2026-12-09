@@ -2,12 +2,15 @@ import Foundation
 
 extension ImportedPerson {
     /// What makes a person in the class table list a pen pal: what the backend last said of the
-    /// pairing, and the version of each thing last read of the other student.
+    /// pairing, and what was last read of the other student with the version each read named.
     nonisolated struct PenPal: Codable, Equatable, Sendable {
+        nonisolated enum Shared: CaseIterable, Sendable {
+            case classTable, clubs, assignments
+        }
+
         nonisolated struct Applied: Codable, Equatable, Sendable {
             var classTable: String?
             var clubs: String?
-            var assignments: String?
         }
 
         var name: String?
@@ -16,7 +19,11 @@ extension ImportedPerson {
         var iAllow: PenPalAPI.Allows
         var paused = false
         var pausedBy: PenPalAPI.PausedBy?
+        var listed: PenPalAPI.Versions?
         var applied = Applied()
+        var clubs: [PenPalAPI.Clubs.Club] = []
+        /// The owner's colours as `#RRGGBB`, by semester and then course number.
+        var colors: [String: [String: String]] = [:]
     }
 }
 
@@ -31,6 +38,44 @@ extension ImportedPerson.PenPal {
         iAllow = try container.decode(PenPalAPI.Allows.self, forKey: .iAllow)
         paused = (try? container.decodeIfPresent(Bool.self, forKey: .paused)) ?? false
         pausedBy = try? container.decodeIfPresent(PenPalAPI.PausedBy.self, forKey: .pausedBy)
+        listed = try? container.decodeIfPresent(PenPalAPI.Versions.self, forKey: .listed)
         applied = (try? container.decodeIfPresent(Applied.self, forKey: .applied)) ?? Applied()
+        clubs = (try? container.decodeIfPresent([PenPalAPI.Clubs.Club].self, forKey: .clubs)) ?? []
+        colors = (try? container.decodeIfPresent([String: [String: String]].self, forKey: .colors)) ?? [:]
+    }
+
+    init(_ listed: PenPalAPI.PenPal) {
+        self.init(name: listed.name, pairedAt: listed.pairedAt, allowsMe: listed.allowsMe, iAllow: listed.iAllow)
+        take(listed)
+    }
+
+    /// Takes what the list says of the pairing, and drops the clubs the backend would no longer
+    /// answer with their version, so that clubs allowed again unchanged are read again.
+    mutating func take(_ listed: PenPalAPI.PenPal) {
+        name = listed.name
+        pairedAt = listed.pairedAt
+        allowsMe = listed.allowsMe
+        iAllow = listed.iAllow
+        paused = listed.paused
+        pausedBy = listed.pausedBy
+        self.listed = listed.versions
+        if !mayRead(.clubs) { dropClubs() }
+    }
+
+    mutating func dropClubs() {
+        clubs = []
+        applied.clubs = nil
+    }
+
+    /// Whether the backend would answer a read of `shared`, as the list last said. Assignments
+    /// go with a frozen class table as with their own switch.
+    func mayRead(_ shared: Shared) -> Bool {
+        guard !paused, let listed else { return false }
+        switch shared {
+        case .classTable: return allowsMe.liveClassTable && listed.classTable != PenPalAPI.Versions.refused
+        case .clubs: return allowsMe.clubs && listed.clubs != PenPalAPI.Versions.refused
+        case .assignments:
+            return allowsMe.liveClassTable && allowsMe.assignments && listed.assignments != PenPalAPI.Versions.refused
+        }
     }
 }

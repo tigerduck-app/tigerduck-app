@@ -97,6 +97,7 @@ struct ClassTableView: View {
                 viewModel.loader.triggerRefresh(authService: app.authService)
                 let signIn = app.authService.session.currentSignIn
                 Task { await SchoolRefresh.courseChanges(for: signIn) }
+                SchoolRefresh.penPals(for: signIn)
                 if Defaults[.cloudSyncEnabled] {
                     Task { await app.fullSync.sync() }
                 }

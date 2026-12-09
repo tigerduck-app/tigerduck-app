@@ -40,6 +40,7 @@ final class SceneActivation {
         Task { [app] in await app.documents.sync() }
         let signIn = app.authService.session.currentSignIn
         Task { await SchoolRefresh.courseChanges(for: signIn) }
+        SchoolRefresh.penPals(for: signIn)
     }
 
     func becameActive() {

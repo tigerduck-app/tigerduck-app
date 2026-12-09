@@ -331,6 +331,11 @@ stores.
 kept in the file; writing the document takes the pen pals out of it in order, and reading it
 reorders the pen pals among themselves and leaves each imported class table where it was.
 
+A pen pal's entry in the file holds the versions the list last named beside the ones applied,
+so a read that failed is tried again after a 304, and the clubs and the owner's colours last
+read. Their assignments stay in memory and are read again after a launch: they carry another
+student's descriptions, which would otherwise be rewritten with the file on every rename.
+
 Lost: imported class tables in the document. Their course lists are other students', who shared a
 code and did not agree to the backend holding it (the owner's decision, 2026-12-09).
 

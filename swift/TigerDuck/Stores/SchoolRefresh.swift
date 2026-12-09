@@ -79,6 +79,10 @@ enum SchoolRefresh {
         _ = await CourseChangeStore.shared.refresh(for: signIn)
     }
 
+    static func penPals(for signIn: SignIn) {
+        Task { await PenPalRefresh.shared.refresh(for: signIn) }
+    }
+
     /// Starts refreshing the student's course changes and the subscribed clubs' activities, on the
     /// first load and on every return to the app. Both name the copy the app
     /// holds, so an unchanged feed is answered without its content. Returns the club fetch, if one
@@ -90,6 +94,7 @@ enum SchoolRefresh {
         subscriptions: ClubSubscriptions = .shared, activities: ClubActivities = .shared, directory: ClubDirectory = .shared
     ) -> Task<Void, Never>? {
         Task { await courseChanges.refresh(for: signIn) }
+        penPals(for: signIn)
         return clubActivities(subscriptions: subscriptions, activities: activities, directory: directory)
     }
 

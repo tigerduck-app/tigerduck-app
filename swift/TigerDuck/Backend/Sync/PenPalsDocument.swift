@@ -64,8 +64,6 @@ nonisolated struct PenPalsDocument: StampedDocument {
         ownNickname = StampedValue(value: nickname, at: stamp)
     }
 
-    /// A write stores nothing of a pairing that ended, so an entry sent for one would be sent
-    /// again after every read.
     func keepingEntries(of ids: Set<String>) -> Self {
         var kept = self
         kept.penPals = penPals.filter { ids.contains($0.key) }
