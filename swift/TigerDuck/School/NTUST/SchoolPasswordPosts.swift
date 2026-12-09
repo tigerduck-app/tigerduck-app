@@ -37,13 +37,29 @@ nonisolated enum SchoolPasswordPosts {
         StoredPasswordLockoutBackoff.ntust.setRefusals((0, nil), for: signIn)
     }
 
-    private static let storedPasswordPostsSent = OSAllocatedUnfairLock(initialState: 0)
+    /// `count` posts of the stored password this launch; `isUnanswered` while the automatic
+    /// sign-in that sent the last one is still under way.
+    struct Sent: Sendable {
+        var count = 0
+        var isUnanswered = false
+    }
 
-    /// How many times this launch posted the stored password to the school.
-    static var storedPasswordPostCount: Int { storedPasswordPostsSent.withLock { $0 } }
+    private static let storedPasswordPostsSent = OSAllocatedUnfairLock(initialState: (sent: Sent(), isSigningIn: false))
+
+    static var sentStoredPasswordPosts: Sent { storedPasswordPostsSent.withLock { $0.sent } }
 
     static func noteStoredPasswordPosted() {
-        storedPasswordPostsSent.withLock { $0 += 1 }
+        storedPasswordPostsSent.withLock {
+            $0.sent.count += 1
+            $0.sent.isUnanswered = $0.isSigningIn
+        }
+    }
+
+    private static func noteAutomaticSignIn(began: Bool) {
+        storedPasswordPostsSent.withLock {
+            $0.isSigningIn = began
+            $0.sent.isUnanswered = false
+        }
     }
 
     private static let storedPasswordPosts = AsyncSerialLock()
@@ -58,11 +74,14 @@ nonisolated enum SchoolPasswordPosts {
         _ body: nonisolated(nonsending) () async throws -> T
     ) async rethrows -> T {
         await storedPasswordPosts.acquire()
+        noteAutomaticSignIn(began: true)
         do {
             let result = try await body()
+            noteAutomaticSignIn(began: false)
             await storedPasswordPosts.release()
             return result
         } catch {
+            noteAutomaticSignIn(began: false)
             await storedPasswordPosts.release()
             throw error
         }

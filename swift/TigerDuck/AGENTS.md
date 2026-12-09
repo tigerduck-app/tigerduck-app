@@ -74,8 +74,9 @@ Each rule below has one home; call it instead of writing the rule again.
 - Asking a server again before its failure shows as a red status dot:
   `TransientRetry.run` in `Support/Concurrency/TransientRetry.swift`, around the request of a fetch
   that records a status. It waits 1, 3 and 5 seconds, only after a failure of the network or the
-  server (`isTransient`), never after a refusal or a try that posted the stored password, which
-  the school counts toward a lockout, and never for the demo account. A refresh the user asks
+  server (`isTransient`), never after a refusal or a try that posted the stored password or began
+  while a sign-in that posted it was under way, which the school counts toward a lockout, and
+  never for the demo account. A refresh the user asks
   for calls `TransientRetry.hurry()` before any guard that would drop it. The library code keeps
   its own retry (`LibraryPasswordRetry`, the code cycle's backoff) and is not wrapped.
 - A long-press or right-click menu: `appContextMenu` in `UI/ContextMenu/`, never SwiftUI's

@@ -79,7 +79,7 @@ nonisolated enum MoodleWebserviceClient {
         do {
             (data, response) = try await session.data(for: request, delegate: CredentialPostDelegate())
         } catch let urlError as URLError {
-            throw MoodleWebserviceError.transientNetwork(underlying: urlError.localizedDescription)
+            throw MoodleWebserviceError.network(urlError)
         }
         guard let http = response as? HTTPURLResponse else {
             throw MoodleWebserviceError.malformedResponse(detail: "No HTTP response")

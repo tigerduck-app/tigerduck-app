@@ -127,7 +127,7 @@ nonisolated enum MoodleFileTransfer {
     private static func mapped(_ error: any Error) -> any Error {
         guard let urlError = error as? URLError else { return error }
         if urlError.code == .cancelled { return CancellationError() }
-        return MoodleWebserviceError.transientNetwork(underlying: urlError.localizedDescription)
+        return MoodleWebserviceError.network(urlError)
     }
 }
 

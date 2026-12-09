@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import TigerDuck
 
@@ -19,7 +20,7 @@ struct TransientRetryTests {
     }
 
     private static func policy(_ sleeper: ManualSleeper) -> TransientRetry.Policy {
-        .init(delays: TransientRetry.Policy.standard.delays) { await sleeper.sleep(for: $0) }
+        .init(delays: TransientRetry.Policy.standard.delays, sleep: { await sleeper.sleep(for: $0) }) { .init() }
     }
 
     private static func answer(of fetch: Fetch, for server: ServerKind? = nil) async -> (Result<Int, any Error>, [Duration]) {
@@ -76,6 +77,7 @@ struct TransientRetryTests {
         MoodleWebserviceError.invalidCredentials,
         MoodleWebserviceError.siteMaintenance,
         MoodleWebserviceError.httpStatus(code: 403),
+        MoodleWebserviceError.network(URLError(.serverCertificateUntrusted)),
         PushAPIError.httpStatus(401, body: ""),
         PushAPIError.notSignedIn,
         LibraryServiceError.loginFailed(""),
@@ -103,6 +105,7 @@ struct TransientRetryTests {
         URLError(.notConnectedToInternet),
         URLError(.cannotConnectToHost),
         MoodleWebserviceError.transientNetwork(underlying: ""),
+        MoodleWebserviceError.network(URLError(.timedOut)),
         MoodleWebserviceError.httpStatus(code: 502),
         PushAPIError.httpStatus(503, body: ""),
         SSOLoginError.networkError(URLError(.timedOut)),
@@ -115,13 +118,35 @@ struct TransientRetryTests {
     @Test("a try that posted the stored password is the last, whatever its failure")
     func aPasswordPostIsNotSentAgain() async {
         let sleeper = ManualSleeper()
+        let posts = OSAllocatedUnfairLock(initialState: SchoolPasswordPosts.Sent())
+        var policy = Self.policy(sleeper)
+        policy.passwordPosts = { posts.withLock { $0 } }
         var tries = 0
 
-        let answer: Int? = await TransientRetry.$policyForTesting.withValue(Self.policy(sleeper)) {
+        let answer: Int? = await TransientRetry.$policyForTesting.withValue(policy) {
             try? await TransientRetry.run {
                 tries += 1
-                SchoolPasswordPosts.noteStoredPasswordPosted()
+                posts.withLock { $0.count += 1 }
                 throw URLError(.timedOut)
+            }
+        }
+
+        #expect(answer == nil)
+        #expect(tries == 1)
+        #expect(await sleeper.requestedDurations.isEmpty)
+    }
+
+    @Test("a try that began while a sign-in's password post was unanswered is the last")
+    func aJoinedPasswordPostIsNotSentAgain() async {
+        let sleeper = ManualSleeper()
+        var policy = Self.policy(sleeper)
+        policy.passwordPosts = { .init(count: 1, isUnanswered: true) }
+        var tries = 0
+
+        let answer: Int? = await TransientRetry.$policyForTesting.withValue(policy) {
+            try? await TransientRetry.run {
+                tries += 1
+                throw MoodleWebserviceError.network(URLError(.timedOut))
             }
         }
 

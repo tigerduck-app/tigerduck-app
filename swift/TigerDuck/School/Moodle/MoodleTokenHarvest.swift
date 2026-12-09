@@ -76,9 +76,7 @@ nonisolated enum MoodleTokenHarvest {
         do {
             return try await session.data(for: request, delegate: delegate)
         } catch let urlError as URLError {
-            throw MoodleWebserviceError.transientNetwork(
-                underlying: urlError.localizedDescription,
-            )
+            throw MoodleWebserviceError.network(urlError)
         }
     }
 

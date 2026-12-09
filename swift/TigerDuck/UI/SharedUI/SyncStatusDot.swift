@@ -70,7 +70,6 @@ struct SyncStatusDot: View {
         }
     }
 
-    /// Nothing shows while every source answered: only a load under way and a failure do.
     static func isShown(summary: ServerStatus, isLoading: Bool, showsDetails: Bool) -> Bool {
         isLoading || summary == .failed || showsDetails
     }

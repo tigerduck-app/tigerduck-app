@@ -4,11 +4,13 @@ enum TransientRetry {
     nonisolated struct Policy: Sendable {
         let delays: [Duration]
         let sleep: @Sendable (Duration) async -> Void
+        var passwordPosts: @Sendable () -> SchoolPasswordPosts.Sent = { SchoolPasswordPosts.sentStoredPasswordPosts }
 
-        static let standard = Policy(delays: [.seconds(1), .seconds(3), .seconds(5)]) {
-            try? await AppClock.sleep(until: ContinuousClock.now + $0)
-        }
-        static let none = Policy(delays: []) { _ in }
+        static let standard = Policy(
+            delays: [.seconds(1), .seconds(3), .seconds(5)],
+            sleep: { try? await AppClock.sleep(until: ContinuousClock.now + $0) }
+        )
+        static let none = Policy(delays: [], sleep: { _ in })
     }
 
     @TaskLocal nonisolated static var policyForTesting: Policy?
@@ -21,8 +23,9 @@ enum TransientRetry {
 
     /// `operation`'s answer, asked again after each wait of the policy while it fails with a
     /// passing failure; then the last failure. `server` shows as loading from the first failure on.
-    /// A try during which the stored password was posted is the last: the school may have counted
-    /// a refusal whose answer was lost.
+    /// A try during which the stored password was posted, or that began while a sign-in that
+    /// posted it was still under way and may have joined it, is the last: the school may have
+    /// counted a refusal whose answer was lost.
     nonisolated static func run<T>(
         for server: ServerKind? = nil,
         isolation: isolated (any Actor)? = #isolation,
@@ -31,14 +34,14 @@ enum TransientRetry {
         let policy = policy
         var failures = 0
         while true {
-            let passwordPosts = SchoolPasswordPosts.storedPasswordPostCount
+            let passwordPosts = policy.passwordPosts()
             do {
                 let answer = try await operation()
                 if failures > 0 { await RetryWaits.shared.ended(for: server) }
                 return answer
             } catch {
                 guard failures < policy.delays.count, isTransient(error), !Task.isCancelled,
-                      SchoolPasswordPosts.storedPasswordPostCount == passwordPosts
+                      !passwordPosts.isUnanswered, policy.passwordPosts().count == passwordPosts.count
                 else {
                     if failures > 0 { await RetryWaits.shared.ended(for: server) }
                     throw error
@@ -72,7 +75,7 @@ enum TransientRetry {
             return connectivityCodes.contains(error.code)
         case let error as MoodleWebserviceError:
             switch error {
-            case .transientNetwork: return true
+            case .transientNetwork(_, let code): return code.map(connectivityCodes.contains) ?? true
             case .httpStatus(let code): return code >= 500
             default: return false
             }

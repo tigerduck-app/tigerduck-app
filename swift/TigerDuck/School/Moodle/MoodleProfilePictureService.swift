@@ -61,7 +61,7 @@ nonisolated enum MoodleProfilePictureService {
         do {
             (data, response) = try await session.data(for: request, delegate: CredentialPostDelegate())
         } catch let urlError as URLError {
-            throw MoodleWebserviceError.transientNetwork(underlying: urlError.localizedDescription)
+            throw MoodleWebserviceError.network(urlError)
         }
         if let moodleError = MoodleWebserviceError.from(jsonData: data) { throw moodleError }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
