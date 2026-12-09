@@ -2,14 +2,14 @@ import Defaults
 import Foundation
 import os
 
-/// Runs the club document's sync for the signed-in account while cloud sync is on. One run goes at
-/// a time; calls during a run get one more run after it, which reads the server's copy again.
+/// Runs a stamped document's sync for the signed-in account while cloud sync is on. One run goes
+/// at a time; calls during a run get one more run after it, which reads the server's copy again.
 @MainActor
-final class ClubSubscriptionsSyncer {
+final class StampedDocumentSyncer<Store: StampedDocumentStore> {
     /// The settings client of a sign-in, or nil when the backend has no session to send with.
     typealias Client = (SignIn) async -> SettingsDocumentClient?
 
-    private let subscriptions: ClubSubscriptions
+    private let store: Store
     private let startingSignIn: () async -> SignIn
     private let client: Client
     private let gate = FullSyncGate()
@@ -19,17 +19,17 @@ final class ClubSubscriptionsSyncer {
     private(set) var finishedRuns = 0
 
     init(
-        subscriptions: ClubSubscriptions = .shared,
+        store: Store,
         startingSignIn: @escaping () async -> SignIn = { await AccountSession.school.startingSignIn },
         client: @escaping Client
     ) {
-        self.subscriptions = subscriptions
+        self.store = store
         self.startingSignIn = startingSignIn
         self.client = client
     }
 
-    convenience init(authTokenManager: AuthTokenManager) {
-        self.init(client: SettingsDocumentClient.signedIn(with: authTokenManager))
+    convenience init(store: Store, authTokenManager: AuthTokenManager) {
+        self.init(store: store, client: SettingsDocumentClient.signedIn(with: authTokenManager))
     }
 
     /// Whether a run failed, reading or writing, since the last one that landed for this sign-in;
@@ -60,7 +60,7 @@ final class ClubSubscriptionsSyncer {
     }
 
     func retryUnacknowledged() {
-        guard Defaults[.cloudSyncEnabled], subscriptions.hasUnsentChanges || owesRun else { return }
+        guard Defaults[.cloudSyncEnabled], store.hasUnsentChanges || owesRun else { return }
         Task { await sync() }
     }
 
@@ -73,21 +73,37 @@ final class ClubSubscriptionsSyncer {
         guard Defaults[.cloudSyncEnabled], let client = await client(signIn) else { return .skipped }
         let mayWrite = { signIn.isCurrent && Defaults[.cloudSyncEnabled] }
         do {
-            let synced = try await ClubSubscriptionsSync.sync(
-                local: subscriptions.document,
+            let synced = try await StampedDocumentSync.sync(
+                local: store.document,
                 client: client,
                 stored: stored,
                 mayWrite: mayWrite
             )
             guard let synced, mayWrite() else { return .skipped }
-            subscriptions.adopt(synced, for: signIn)
+            store.adopt(synced, for: signIn)
             owed.set(false, for: signIn)
             return .synced
         } catch {
             guard !FullSyncRunner.isCancellation(error), mayWrite() else { return .skipped }
             owed.set(true, for: signIn)
-            AppLogger.sync.error("club subscriptions sync failed: \(error.localizedDescription, privacy: .private)")
+            AppLogger.sync.error("\(Store.Document.namespace, privacy: .public) sync failed: \(error.localizedDescription, privacy: .private)")
             return .failed
         }
+    }
+}
+
+typealias ClubSubscriptionsSyncer = StampedDocumentSyncer<ClubSubscriptions>
+
+extension StampedDocumentSyncer where Store == ClubSubscriptions {
+    convenience init(
+        subscriptions: ClubSubscriptions = .shared,
+        startingSignIn: @escaping () async -> SignIn = { await AccountSession.school.startingSignIn },
+        client: @escaping Client
+    ) {
+        self.init(store: subscriptions, startingSignIn: startingSignIn, client: client)
+    }
+
+    convenience init(authTokenManager: AuthTokenManager) {
+        self.init(store: .shared, authTokenManager: authTokenManager)
     }
 }
