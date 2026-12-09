@@ -123,7 +123,7 @@ struct ClassTableListRows: UIViewRepresentable {
                 var content = cell.defaultContentConfiguration()
                 content.attributedText = row.title(font: content.textProperties.font, traits: cell.traitCollection)
                 cell.contentConfiguration = content
-                let open: UICellAccessory? = row.penPal.map { id in .detail(displayed: .always) { self?.parent?.openPenPal(id) } }
+                let open: UICellAccessory? = row.penPal.map { id in Self.detailButton { self?.parent?.openPenPal(id) } }
                 let reorder = UICellAccessory.reorder(displayed: .always, options: .init(showsVerticalSeparator: false))
                 cell.accessories = [open, row.id == nil ? nil : reorder].compactMap(\.self)
                 cell.nameLength = (row.name as NSString).length
@@ -177,6 +177,18 @@ struct ClassTableListRows: UIViewRepresentable {
             let change = parent.store.move(id, to: placement, before: next, for: AccountSession.school.currentSignIn)
             if change == .failed { parent.dialogs.showsSaveFailed = true }
             if change != .saved { show(animated: true) }
+        }
+
+        /// The system's detail accessory has no size option and draws larger than the row's text.
+        private static func detailButton(_ open: @escaping () -> Void) -> UICellAccessory {
+            let button = UIButton(type: .system)
+            button.setImage(UIImage(systemName: "info.circle"), for: .normal)
+            button.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(textStyle: .body), forImageIn: .normal)
+            button.addAction(UIAction { _ in open() }, for: .primaryActionTriggered)
+            button.sizeToFit()
+            return .customView(configuration: .init(
+                customView: button, placement: .trailing(displayed: .always, at: UICellAccessory.Placement.position(before: .reorder()))
+            ))
         }
 
         private func person(_ id: UUID?) -> ImportedPerson? {

@@ -217,7 +217,8 @@ struct ClassTableListTests {
             "Frozen, \(String(format: String(localized: "a11y_pen_pal_frozen"), day))", "Never read",
         ])
         let live = try #require(Self.cell(list, 1, 0) as? ClassTableListCell)
-        #expect(live.accessories.map(\.accessoryType) == [.detail, .reorder])
+        #expect(live.accessories.count == 2)
+        #expect(live.accessories.last?.accessoryType == .reorder)
         #expect(Self.cell(list, 0, 2)?.accessories.map(\.accessoryType) == [.reorder])
         #expect(live.accessibilityTraits.contains(.button))
         #expect(live.accessibilityCustomActions?.map(\.name) == [
