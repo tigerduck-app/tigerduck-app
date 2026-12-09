@@ -10,7 +10,7 @@ struct ClassTableView: View {
         isClassDay: { SchoolCalendar.isClassDay($0) }
     )
     @State private var export = ClassTableExportState()
-    @State private var shareModel: ClassTableShareModel?
+    @State private var codeModel: PenPalCodeModel?
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @State private var scroll = ScrollState()
     @State private var tableSwitches = 0
@@ -122,7 +122,7 @@ struct ClassTableView: View {
             .modifier(ClassTableEditDialogs(viewModel: viewModel, editor: viewModel.editor))
             .classTableExportSheets($export)
             .modifier(ClassTablePersonDialogs(people: viewModel.people))
-            .classTableShareSheet(model: $shareModel, signIn: app.authService.session.currentSignIn)
+            .penPalCodeSheet(model: $codeModel, signIn: app.authService.session.currentSignIn)
     }
 
     private var pageAccessState: NTUSTProtectedAccessState {
@@ -141,7 +141,7 @@ struct ClassTableView: View {
                     SyncStatusDot(servers: ServerKind.classTableSources, lastSynced: .schoolData)
                     ClassTableHeaderMenu(
                         viewModel: viewModel, canExportPicture: !viewModel.courses.isEmpty,
-                        export: $export, shareModel: $shareModel
+                        export: $export, codeModel: $codeModel
                     )
                 }
             }

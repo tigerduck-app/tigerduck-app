@@ -107,10 +107,12 @@ TimetableSoloCell.swift
 # sheet in AddCourseMacLayout.swift
 SearchSheetChrome.swift
 
-# Features/ClassTable — the Class Tables list and a pen pal's switches, which only the iPhone's
-# class table settings open
+# Features/ClassTable — the Class Tables list, a pen pal's switches and pairing, which only the
+# iPhone opens
 ClassTableListMark.swift
 ClassTableListView.swift
+PenPalCodeSheet.swift
+PenPalPrompts.swift
 PenPalSwitchesView.swift
 
 # Features/ClassTable — club subscriptions and their activities, which only the iPhone class table

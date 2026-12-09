@@ -142,6 +142,27 @@ struct PenPalRefreshTests {
         }
     }
 
+    @Test("a nickname for a pen pal the list holds is given at once, and one typed while the list cannot be read is given by the read that lists them")
+    func aNicknameWaitsForTheList() async throws {
+        try await Self.withSyncOn { world in
+            world.answer("/pen-pals", status: 500)
+            await world.refresh.name(Self.ming, "  阿明 ", for: testSignIn)
+            #expect(world.list.people.isEmpty)
+
+            world.list([Self.listed(), Self.listed(Self.hua, studentId: "B11300010")], etag: "\"v1\"")
+            world.answer(world.path(Self.ming, "/class-table"), Self.classTable())
+            world.answer(world.path(Self.hua, "/class-table"), Self.classTable())
+            await world.refresh.refresh(for: testSignIn)
+            #expect(world.list.people.map(\.nickname) == ["阿明", "王小明 B11300010"])
+
+            let reads = world.requests("/pen-pals").count
+            await world.refresh.name(Self.hua, "小華", for: testSignIn)
+            await world.refresh.name(Self.hua, "  ", for: testSignIn)
+            #expect(world.list.people.map(\.nickname) == ["阿明", "小華"])
+            #expect(world.requests("/pen-pals").count == reads)
+        }
+    }
+
     @Test("only the read whose version changed is made, and it records the version the answer names")
     func oneChangedVersion() async throws {
         try await Self.withSyncOn { world in

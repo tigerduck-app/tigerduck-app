@@ -22,6 +22,14 @@ enum ClassTableSwitcherEntry: Equatable, Identifiable {
         .filter { !$0.isEmpty }
     }
 
+    #if os(iOS)
+    static let importTitleKey: LocalizedStringResource = "action_scan"
+    static let importSymbol = "qrcode.viewfinder"
+    #else
+    static let importTitleKey: LocalizedStringResource = "class_table_import"
+    static let importSymbol = "plus"
+    #endif
+
     static func userName(studentId: String?) -> String {
         guard let studentId, !studentId.isEmpty else { return String(localized: "common_not_signed_in") }
         return studentId
@@ -38,7 +46,7 @@ enum ClassTableSwitcherEntry: Equatable, Identifiable {
 
     var title: String {
         switch self {
-        case .importClassTable: String(localized: "class_table_import")
+        case .importClassTable: String(localized: Self.importTitleKey)
         case .person(_, let nickname, _): nickname
         case .user(let name, _): name
         case .others: String(localized: ImportedPerson.Placement.other.titleKey)
@@ -91,7 +99,12 @@ enum ClassTableOtherPersonAction: Hashable {
 
     /// A pairing ends on the pen pal's page in the class table list, which asks the backend.
     static func sections(isPenPal: Bool) -> [[ClassTableOtherPersonAction]] {
-        [[.exportScreenshot, .exportCalendar], [.importClassTable], isPenPal ? [.rename] : [.rename, .deleteUser]]
+        let people: [ClassTableOtherPersonAction] = isPenPal ? [.rename] : [.rename, .deleteUser]
+        #if os(iOS)
+        return [[.exportScreenshot, .exportCalendar], people]
+        #else
+        return [[.exportScreenshot, .exportCalendar], [.importClassTable], people]
+        #endif
     }
 
     var title: String {
@@ -134,7 +147,7 @@ struct ClassTableSwitcherMenuItems: View {
                         Button {
                             entry.choose(in: store, requestImport: requestImport)
                         } label: {
-                            Label(entry.title, systemImage: "plus")
+                            Label(entry.title, systemImage: ClassTableSwitcherEntry.importSymbol)
                         }
                     case .others(let people):
                         Menu(entry.title) {

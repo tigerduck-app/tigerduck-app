@@ -30,6 +30,8 @@ final class PenPalRefresh: AccountScoped {
     @ObservationIgnored let courses: PenPalCourseLookups
     @ObservationIgnored private let gate = FullSyncGate()
     @ObservationIgnored private var asked: SignIn?
+    // shortcut: held in memory, so quitting before a read lists the pen pal loses the nickname; store it if that is reported.
+    @ObservationIgnored private var nicknames: [UUID: String] = [:]
 
     init(
         list: ImportedClassTableStore = .shared, preferences: PenPalPreferences = .shared,
@@ -48,8 +50,18 @@ final class PenPalRefresh: AccountScoped {
         assignments[id] = Assignments(version: "", items: items)
     }
 
+    /// A nickname for a pen pal just paired, whom the list may not hold yet; the read that
+    /// lists them gives it.
+    func name(_ id: UUID, _ nickname: String, for signIn: SignIn) async {
+        let name = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard signIn.isCurrent, !name.isEmpty, list.rename(id, to: name, for: signIn) == .skipped else { return }
+        nicknames[id] = name
+        await refresh(for: signIn)
+    }
+
     static func forgetAccount(in storage: AccountStorage) {
         shared.assignments = [:]
+        shared.nicknames = [:]
         shared.courses.forget()
     }
 
@@ -111,6 +123,10 @@ final class PenPalRefresh: AccountScoped {
         let shown = list.shownPersonID
         guard list.update(for: signIn, penPalsETag: .some(etag), { $0 = people }) == .saved else { return false }
         if let shown, let pairing = replaced[shown] { list.show(pairing) }
+        for (id, name) in nicknames where listed.contains(id) {
+            list.rename(id, to: name, for: signIn)
+            nicknames[id] = nil
+        }
         let kept = assignments.filter { record($0.key)?.mayRead(.assignments) == true }
         if kept.count != assignments.count { assignments = kept }
         return true

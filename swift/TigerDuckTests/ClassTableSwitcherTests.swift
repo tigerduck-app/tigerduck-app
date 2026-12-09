@@ -136,7 +136,7 @@ struct ClassTableSwitcherTests {
         let sections = menu.children.compactMap { $0 as? UIMenu }
         let titles = sections.map { $0.children.map(\.title) }
         let other = String(localized: "class_table_list_section_other")
-        let expected = [[String(localized: "class_table_import")], ["B11300000", "Ming"], ["Hua"], [other]]
+        let expected = [[String(localized: "action_scan")], ["B11300000", "Ming"], ["Hua"], [other]]
         #expect(titles == (opensUpward ? expected : expected.reversed().map { $0.reversed() }))
         #expect(sections.count == menu.children.count)
         #expect(sections.allSatisfy { $0.options.contains(.displayInline) })
@@ -364,15 +364,14 @@ struct ClassTableSwitcherTests {
         #expect(recognizer.startedOnClassTable)
     }
 
-    @Test("someone else's menu has the screenshot and calendar exports, import, rename and delete user, and nothing else")
+    @Test("someone else's menu has the screenshot and calendar exports, rename and delete user, and nothing else")
     func otherPersonMenu() {
         #expect(ClassTableOtherPersonAction.sections(isPenPal: false) == [
-            [.exportScreenshot, .exportCalendar], [.importClassTable], [.rename, .deleteUser],
+            [.exportScreenshot, .exportCalendar], [.rename, .deleteUser],
         ])
         #expect(ClassTableOtherPersonAction.sections(isPenPal: false).joined().map(\.title) == [
             String(localized: "class_table_export_screenshot"),
             String(localized: "class_table_export_ics"),
-            String(localized: "class_table_import"),
             String(localized: "class_table_rename_title"),
             String(localized: "class_table_delete_user"),
         ])
@@ -449,7 +448,7 @@ struct ClassTableSwitcherTests {
             let hosted = try await host(store, requestImport: { imports.value += 1 })
             defer { hosted.window.hideClosingMenus() }
             let other = String(localized: "class_table_list_section_other")
-            let first = target == "import" ? String(localized: "class_table_import") : target == "Lin" ? other : target
+            let first = target == "import" ? String(localized: "action_scan") : target == "Lin" ? other : target
 
             let (finger, start) = try await pressTab(hosted, until: first)
             var at = Self.center(of: try #require(Self.menuItem(first, in: hosted.window)), in: hosted.window)
@@ -489,7 +488,7 @@ struct ClassTableSwitcherTests {
             hosted.window.saveSnapshot(
                 as: "class-table-menu-\(look.testDescription)-\(Int(width))-\(language)-\(UIDevice.current.systemVersion)"
             )
-            #expect(Self.menuItem(String(localized: "class_table_import"), in: hosted.window) != nil)
+            #expect(Self.menuItem(String(localized: "action_scan"), in: hosted.window) != nil)
             try finger.up(at: start)
         }
     }

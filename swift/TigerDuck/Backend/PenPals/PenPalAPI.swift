@@ -142,6 +142,10 @@ nonisolated enum PenPalAPI {
         let version: String
     }
 
+    struct Inviter: Decodable, Equatable, Sendable {
+        let student: Student
+    }
+
     struct IssuedCode: Decodable, Equatable, Sendable {
         let id: UUID
         let code: String

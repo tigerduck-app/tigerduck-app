@@ -4,14 +4,13 @@ struct ClassTableHeaderMenu: View {
     let viewModel: ClassTableViewModel
     let canExportPicture: Bool
     @Binding var export: ClassTableExportState
-    @Binding var shareModel: ClassTableShareModel?
+    @Binding var codeModel: PenPalCodeModel?
     var schoolTerm: @MainActor (_ code: String, _ ownTable: Bool) -> SchoolCalendar.Term? = {
         SchoolCalendar.term($0, ownTable: $1)
     }
 
     @Environment(AppEnvironment.self) private var app: AppEnvironment?
     @Environment(\.requestClassTableImport) private var requestImport
-    @State private var shareAvailability = ClassTableShareModel.AvailabilityMemo()
     // Read here and passed on to the export, whose renderer does not inherit
     // this view's environment.
     @Environment(\.colorScheme) private var colorScheme
@@ -46,21 +45,12 @@ struct ClassTableHeaderMenu: View {
         }
         Section {
             Button {
-                openShareSheet()
+                guard let app, let studentId = app.authService.storedStudentId else { return }
+                codeModel = PenPalCodeModel(signIn: app.authService.session.currentSignIn, studentId: studentId)
             } label: {
                 Label(String(localized: "class_table_share"), systemImage: "qrcode")
             }
-            .disabled(export.isExporting || !ClassTableShareModel.canShare(
-                studentId: app?.authService.storedStudentId,
-                shownTerm: .init(semester: viewModel.currentSemester, courses: viewModel.courses),
-                semesters: viewModel.availableSemesters,
-                memo: shareAvailability
-            ))
-            Button {
-                requestImport()
-            } label: {
-                Label(String(localized: "class_table_import"), systemImage: "qrcode.viewfinder")
-            }
+            .disabled(export.isExporting || app?.authService.storedStudentId == nil)
         }
         Section {
             exportButton
@@ -166,20 +156,6 @@ struct ClassTableHeaderMenu: View {
                 export.showsFailed = true
             }
         }
-    }
-
-    private func openShareSheet() {
-        guard let studentId = app?.authService.storedStudentId else { return }
-        let terms = ClassTableShareModel.terms(
-            in: viewModel.availableSemesters,
-            shownTerm: .init(semester: viewModel.currentSemester, courses: viewModel.courses)
-        )
-        guard !terms.isEmpty else { return }
-        shareModel = ClassTableShareModel(
-            studentId: studentId,
-            terms: terms,
-            semesterLabel: viewModel.displayLabel(for:)
-        )
     }
 }
 
