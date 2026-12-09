@@ -80,7 +80,7 @@ struct ClassTableImportScannerView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button(String(localized: "action_cancel"), role: .cancel) {}
-                Button(String(localized: "action_import")) { model.linkOpened(enteredLink) }
+                Button(String(localized: "action_import")) { model.linkOpened(enteredLink, fromAlert: true) }
                     .disabled(enteredLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .classTableImportPrompts(model, onConfirmScreen: false)

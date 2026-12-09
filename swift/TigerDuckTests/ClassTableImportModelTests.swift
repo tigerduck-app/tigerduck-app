@@ -161,6 +161,15 @@ struct ClassTableImportModelTests {
         #expect(lookup.calls.isEmpty)
     }
 
+    @Test("a link typed into the scanner's alert is read once that alert has closed, so its own alert is not lost with it")
+    func aTypedLinkWaitsForItsAlert() async throws {
+        let model = makeModel()
+        model.linkOpened(Self.damaged, fromAlert: true)
+        #expect(model.prompt == nil)
+        await try #require(model.linkTask).value
+        #expect(model.prompt == .invalid)
+    }
+
     @Test("a second link replaces the code, lookup or prompt an import shows, and nothing of the first is saved")
     func secondLinkReplacesFirst() async throws {
         let gate = Gate()

@@ -111,9 +111,9 @@ final class ClassTableImportModel: Identifiable {
     /// The code a link opened, in place of anything this import shows, so a newer link replaces
     /// an older one. A link the decoder does not take says the code is damaged: no camera is
     /// there to try another code with.
-    func linkOpened(_ text: String) {
+    func linkOpened(_ text: String, fromAlert: Bool = false) {
         guard !isFinished else { return }
-        let closesAlert = prompt != nil || linkTask != nil || pairing.step != nil
+        let closesAlert = fromAlert || prompt != nil || linkTask != nil || pairing.step != nil
         cancel()
         guard closesAlert else {
             read(link: text)
