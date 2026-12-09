@@ -67,13 +67,13 @@ final class ImportedClassTableStore: AccountScoped {
     var shownPersonID: UUID? { shownPerson?.id }
 
     var shownTable: ShownTable {
-        ShownTable(personID: shownPersonID, importedAt: shownPerson?.importedAt, lookups: picked.lookups)
+        ShownTable(personID: shownPersonID, importedAt: shownPerson?.importedAt, courseRevision: picked.courseRevision)
     }
 
     struct ShownTable: Equatable {
         let personID: UUID?
         let importedAt: Date?
-        let lookups: Int
+        let courseRevision: Int
     }
 
     /// Runs after the student renamed or moved someone.
@@ -185,7 +185,7 @@ final class ImportedClassTableStore: AccountScoped {
         )
         guard save(people: updated, owner: owner, for: signIn) else { return .failed }
         people = updated
-        picked.lookups += 1
+        picked.courseRevision += 1
         return .saved
     }
 

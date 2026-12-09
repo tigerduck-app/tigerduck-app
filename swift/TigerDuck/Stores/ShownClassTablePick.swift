@@ -2,8 +2,7 @@ import Foundation
 
 nonisolated struct ShownClassTablePick {
     private(set) var id: UUID?
-    /// A course lookup changes no id or date of the table shown, so its count tells one apart.
-    var lookups = 0
+    var courseRevision = 0
     private var previous: UUID??
 
     mutating func show(_ new: UUID?) {

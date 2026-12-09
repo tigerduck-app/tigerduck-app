@@ -143,7 +143,8 @@ struct PushRegistrationServiceTests {
                 Defaults[.syncAssignments],
                 Defaults[.syncAssignmentReminders],
                 Defaults[.syncLiveActivity],
-                Defaults[.syncPreferencesPushPending]
+                Defaults[.syncPreferencesPushPending],
+                Defaults[.cloudSyncEnabled]
             )
             defer {
                 Defaults[.syncCourses] = saved.0
@@ -153,6 +154,7 @@ struct PushRegistrationServiceTests {
                 Defaults[.syncAssignmentReminders] = saved.4
                 Defaults[.syncLiveActivity] = saved.5
                 Defaults[.syncPreferencesPushPending] = saved.6
+                Defaults[.cloudSyncEnabled, for: testSignIn] = saved.7
             }
             try await body()
         }
@@ -413,7 +415,7 @@ struct PushRegistrationServiceTests {
         }.last
     }
 
-    @Test("a confirmed turn-off throws when the backend fails or still says on, and returns once it says off", arguments: [PenPalPausingSwitch.tigerSync, .courses])
+    @Test("a confirmed turn-off throws and leaves the device's switch on when the backend fails or still says on, and turns it off once the backend says off", arguments: [PenPalPausingSwitch.tigerSync, .courses])
     func confirmedTurnOff(which: PenPalPausingSwitch) async throws {
         try await Self.withSyncPreferences {
             let field = which == .tigerSync ? "cloud_sync_enabled" : "sync_courses"
@@ -423,19 +425,51 @@ struct PushRegistrationServiceTests {
             let off = Data(String(decoding: stillOn, as: UTF8.self).replacingOccurrences(of: "\"\(field)\": true", with: "\"\(field)\": false").utf8)
             #expect(off != stillOn)
             let failed = Data(#"{"error":"internal_error","message":"internal_error"}"#.utf8)
+            Defaults[.syncCourses] = true
+            Defaults[.cloudSyncEnabled, for: testSignIn] = true
+            func isOn() -> Bool { which == .tigerSync ? Defaults[.cloudSyncEnabled] : Defaults[.syncCourses] }
 
             for (status, body) in [(500, failed), (200, stillOn)] {
                 SettingsAPIStub.enqueue(.init(statusCode: status, body: body), for: Self.preferencesURL(baseURL))
                 await #expect(throws: (any Error).self) { try await service.confirmOff(which, for: testSignIn) }
+                #expect(isOn())
             }
             SettingsAPIStub.enqueue(.init(statusCode: 200, body: off), for: Self.preferencesURL(baseURL))
             try await service.confirmOff(which, for: testSignIn)
+            #expect(!isOn())
 
             let sent = try SettingsAPIStub.requests(for: Self.preferencesURL(baseURL)).compactMap { request in
                 try JSONSerialization.jsonObject(with: try #require(SettingsAPIStub.bodyData(from: request))) as? [String: Bool]
             }
             #expect(sent == Array(repeating: [field: false], count: 3))
     
+        }
+    }
+
+    @Test("a write of the switches queued behind a confirmed course turn-off sends the course switch as off")
+    func aQueuedWriteFollowsTheTurnOff() async throws {
+        try await Self.withSyncPreferences {
+            Defaults[.syncCourses] = true
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let service = Self.makeService(baseURL: baseURL)
+            let gate = SettingsAPIStub.ReplyGate()
+            defer { gate.open() }
+            let stillOn = String(decoding: Self.preferencesBody(bulletinPushEnabled: true), as: UTF8.self)
+            let off = Data(stillOn.replacingOccurrences(of: "\"sync_courses\": true", with: "\"sync_courses\": false").utf8)
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: off, gate: gate), for: Self.preferencesURL(baseURL))
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: off), for: Self.preferencesURL(baseURL))
+
+            let turnOff = Task { try await service.confirmOff(.courses, for: testSignIn) }
+            try await waitUntil { SettingsAPIStub.requests(for: Self.preferencesURL(baseURL)).count == 1 }
+            let queued = Task { await service.updateSyncPreferences() }
+            gate.open()
+            try await turnOff.value
+            await queued.value
+
+            let last = try #require(SettingsAPIStub.requests(for: Self.preferencesURL(baseURL)).last)
+            let body = try #require(SettingsAPIStub.bodyData(from: last))
+            let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+            #expect(sent["sync_courses"] as? Bool == false)
         }
     }
 

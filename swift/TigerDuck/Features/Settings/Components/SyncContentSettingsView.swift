@@ -20,7 +20,6 @@ struct SyncContentSettingsView: View {
 
     var body: some View {
         let signIn = app.authService.session.currentSignIn
-        // A switch changed while a confirmed turn-off is out would send the course switch as still on.
         return Form {
             Section {
                 if cloudSyncEnabled {
@@ -92,7 +91,6 @@ struct SyncContentSettingsView: View {
                 }
             }
         }
-        .disabled(syncOff.isSending)
         .navigationTitle(String(localized: "sync_content_nav_label"))
         .toastHost()
         .reenableConflictAlert()
