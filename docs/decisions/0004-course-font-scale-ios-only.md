@@ -9,8 +9,9 @@ Class-table cells on a phone are narrow, so a setting scales the course-name fon
 range, 0.6…1.2× in slider units that render sites multiply by `baselineMultiplier` (1.4).
 `CourseCardFontScaleStore` keeps the value in the App Group `UserDefaults` suite
 (`group.org.ntust.app.TigerDuck`) so the widget extension reads what the app writes, and
-`AppPreferences.courseCardFontScale` writes the snapped value and asks `WidgetReloadCoordinator` for a
-debounced timeline reload. The same sources build the native macOS app and its widgets, and the
+`ScheduleDisplay` (`swift/TigerDuck/Stores/ScheduleDisplay.swift`), which holds the account's synced
+value, writes the snapped value there on iOS and asks `WidgetReloadCoordinator` for a debounced
+timeline reload. The same sources build the native macOS app and its widgets, and the
 Watch app shows the day's classes too.
 
 ## Decision
@@ -20,7 +21,8 @@ Watch app shows the day's classes too.
 - macOS: the Mac class table keeps a fixed `.callout.weight(.semibold)` course-name font
   (`MacClassTableView.courseCell` in `swift/TigerDuck/Platform/Mac/MacClassTableView+Grid.swift`)
   and `MacSettingsScene` has no slider. The Mac widgets share the widget views and read the
-  store, but nothing on the Mac moves it off the default, so they render at the baseline. Mac
+  store, but nothing on the Mac moves it off the default, a value synced from a phone included, so
+  they render at the baseline. Mac
   surfaces are sized for a desktop window.
 - watchOS: the Watch app and its complication (`swift/TigerDuckWatchWidget/`) use their own App
   Group (`group.org.ntust.app.TigerDuck.watch`) and do not read the scale. They show course names

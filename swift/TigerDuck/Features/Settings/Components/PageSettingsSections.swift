@@ -1,4 +1,3 @@
-import Defaults
 import SwiftUI
 
 struct HomeDisplayToggles: View {
@@ -15,23 +14,24 @@ struct HomeDisplayToggles: View {
 }
 
 struct ClassTableDisplayToggles: View {
-    @Bindable var preferences: AppPreferences
-    @Default(.outlineRequiredCourses) private var outlineRequiredCourses
-    #if os(iOS)
-    @Default(.pinTodayCoursesOnClassTable) private var pinTodayCourses
-    #endif
-
     var body: some View {
         #if os(iOS)
-        Toggle(SettingsRow.pinTodayCourses.label, isOn: $pinTodayCourses)
+        Toggle(SettingsRow.pinTodayCourses.label, isOn: binding(.pinToday))
             .settingsRow(.pinTodayCourses)
         #endif
-        Toggle(SettingsRow.showClassroom.label, isOn: $preferences.showClassroomInClassTable)
+        Toggle(SettingsRow.showClassroom.label, isOn: binding(.room))
             .settingsRow(.showClassroom)
-        Toggle(SettingsRow.outlineRequiredCourses.label, isOn: $outlineRequiredCourses)
+        Toggle(SettingsRow.outlineRequiredCourses.label, isOn: binding(.outlineRequired))
             .settingsRow(.outlineRequiredCourses)
-        Toggle(SettingsRow.showAllPeriods.label, isOn: $preferences.alwaysShowAllPeriods)
+        Toggle(SettingsRow.showAllPeriods.label, isOn: binding(.allPeriods))
             .settingsRow(.showAllPeriods)
+    }
+
+    private func binding(_ flag: ScheduleDisplay.Flag) -> Binding<Bool> {
+        Binding(
+            get: { ScheduleDisplay.shared.isOn(flag) },
+            set: { ScheduleDisplay.shared.set(flag, $0, for: AccountSession.school.currentSignIn) }
+        )
     }
 }
 

@@ -48,17 +48,17 @@ struct WhatsNewSchoolMailPagesTests {
         let bar = StandInBar([.home, .classTable, .announcements, .calendar])
         #expect(WhatsNewPage.asksAboutMail(bar))
 
-        WhatsNewPage.applyMailRecommendation(to: bar)
+        WhatsNewPage.applyMailRecommendation(to: bar, for: testSignIn)
         #expect(bar.configuredTabs == [.home, .classTable, .announcements, .schoolMail])
 
         #expect(!WhatsNewPage.asksAboutMail(bar))
-        WhatsNewPage.applyMailRecommendation(to: bar)
+        WhatsNewPage.applyMailRecommendation(to: bar, for: testSignIn)
         #expect(bar.configuredTabs == [.home, .classTable, .announcements, .schoolMail])
     }
 
     @Test func applyingAddsMailLeftOfMoreWhenThereIsRoom() {
         let bar = StandInBar([.home, .gpa])
-        WhatsNewPage.applyMailRecommendation(to: bar)
+        WhatsNewPage.applyMailRecommendation(to: bar, for: testSignIn)
         #expect(bar.configuredTabs == [.home, .gpa, .schoolMail])
     }
 
@@ -66,7 +66,7 @@ struct WhatsNewSchoolMailPagesTests {
         let full: [AppFeature] = [.home, .classTable, .gpa, .announcements]
         let bar = StandInBar(full)
         #expect(!WhatsNewPage.asksAboutMail(bar))
-        WhatsNewPage.applyMailRecommendation(to: bar)
+        WhatsNewPage.applyMailRecommendation(to: bar, for: testSignIn)
         #expect(bar.configuredTabs == full)
     }
 
@@ -97,10 +97,14 @@ struct WhatsNewSchoolMailPagesTests {
 
 @MainActor
 private final class StandInBar: WhatsNewBottomBarState {
-    var configuredTabs: [AppFeature]
+    private(set) var configuredTabs: [AppFeature]
 
     init(_ configuredTabs: [AppFeature]) {
         self.configuredTabs = configuredTabs
+    }
+
+    func setConfiguredTabs(_ tabs: [AppFeature], for signIn: SignIn) {
+        configuredTabs = tabs
     }
 }
 #endif

@@ -203,11 +203,8 @@ final class AppEnvironment {
         }
         #if os(iOS)
         BulletinPushOptOutMigration.runIfNeeded()
-        let tabsPinned = DefaultTabsPinMigration.runIfNeeded()
-        if LibraryTabAddMigration.runIfNeeded() || tabsPinned {
-            preferences.configuredTabs = AppPreferences.decodeConfiguredTabs(Defaults[.configuredTabsData])
-                ?? AppFeature.defaultTabs
-        }
+        DefaultTabsPinMigration.runIfNeeded()
+        LibraryTabAddMigration.runIfNeeded()
         ClubIgnoresDocumentMoveMigration.runIfNeeded()
         LiveActivitySnapshotPurgeMigration.runIfNeeded()
         MailDiagnosticsPurgeMigration.runIfNeeded()
@@ -219,6 +216,7 @@ final class AppEnvironment {
             preferences.flipToLibraryEnabled = Defaults[.flipToLibraryEnabled]
         }
         #endif
+        SyncedDisplayAccountMoveMigration.runIfNeeded(signedIn: authService.hasStoredCredentials)
         Task(priority: .utility) { @MainActor in
             #if os(iOS)
             await PendingReminderPurgeMigration.runIfNeeded()

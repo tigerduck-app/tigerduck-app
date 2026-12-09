@@ -15,7 +15,6 @@ struct FontSizeSettingsView: View {
     @State private var lastHapticScale: Double?
 
     var body: some View {
-        @Bindable var preferences = app.preferences
         List {
             let preview = String(localized: "settings_font_size_preview_section")
             Section {
@@ -38,7 +37,10 @@ struct FontSizeSettingsView: View {
                             .font(.system(size: 13))
                             .foregroundStyle(.secondary)
                         Slider(
-                            value: $preferences.courseCardFontScale,
+                            value: Binding(
+                                get: { app.preferences.courseCardFontScale },
+                                set: { ScheduleDisplay.shared.setCardTextScale($0, for: app.authService.session.currentSignIn) }
+                            ),
                             in: CourseCardFontScale.minimum...CourseCardFontScale.maximum,
                             step: CourseCardFontScale.step
                         )
@@ -76,7 +78,7 @@ struct FontSizeSettingsView: View {
                 .settingsItem(size)
 
                 Button {
-                    app.preferences.courseCardFontScale = CourseCardFontScale.default
+                    ScheduleDisplay.shared.setCardTextScale(CourseCardFontScale.default, for: app.authService.session.currentSignIn)
                 } label: {
                     Text(reset)
                         .foregroundStyle(.primary)

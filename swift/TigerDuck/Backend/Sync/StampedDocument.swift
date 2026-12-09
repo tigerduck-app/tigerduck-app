@@ -47,7 +47,12 @@ nonisolated protocol StampedDocument: Equatable, Sendable {
     /// A value another writer left unreadable, or without its time, reads as absent.
     init(json: Data)
     func json() -> Data
+    /// The stamp of an edit made at `now`, later than every value the document holds.
+    func stamp(at now: Date) -> DocumentStamp
     static func merged(local: Self, server: Self) -> Self
+    /// What the device keeps of the merged document: a value this build cannot use gives way to
+    /// `own`'s, the one the device held.
+    func kept(over own: Self) -> Self
     /// The document without the values its own rule has expired by `now`. A write leaves them
     /// out, and nothing is written for them alone: two devices that disagree on the date would
     /// otherwise write one in and out of the document in turn.
@@ -55,7 +60,24 @@ nonisolated protocol StampedDocument: Equatable, Sendable {
 }
 
 nonisolated extension StampedDocument {
+    func kept(over own: Self) -> Self { self }
+
     func unexpired(at now: Date) -> Self { self }
+}
+
+/// A stamped value's wire form, `{"value": true, "at": "2026-12-09T02:00:00.000Z"}`.
+nonisolated struct StampedWire<Value: Codable & Equatable & Sendable>: Codable {
+    var value: Value
+    var at: String
+
+    init(_ stamped: StampedValue<Value>) {
+        value = stamped.value
+        at = stamped.at.text
+    }
+
+    var stamped: StampedValue<Value>? {
+        DocumentStamp(at).map { StampedValue(value: value, at: $0) }
+    }
 }
 
 nonisolated enum StampedDocumentSync {

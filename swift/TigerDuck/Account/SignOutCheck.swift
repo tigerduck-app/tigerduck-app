@@ -12,6 +12,7 @@ struct SignOutCheck {
     func deletesUnsyncedData() async -> Bool {
         let unsent = await app.cloudSyncCoordinator.holdsUnsentEdits() || app.pushCoordinator.holdsUnsentCourseUploads
             || !AcademicCalendarStore.shared.unacknowledgedHolidayIDs.isEmpty || PenPalPreferences.shared.hasUnsentChanges
+            || ScheduleDisplay.shared.box.hasUnsentChanges || HomeArrangement.shared.box.hasUnsentChanges
         return Self.signOutDeletesUnsyncedData(
             heldSignOutData(),
             cloudSyncEnabled: app.cloudSyncEnabled,

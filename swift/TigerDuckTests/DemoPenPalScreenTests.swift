@@ -19,12 +19,12 @@ struct DemoPenPalScreenTests {
             try await withAccessibilityAutomation {
                 let signIn = testSignIn
                 let saved = (
-                    Defaults[.classTableSelectedSemester, for: signIn], Defaults[.showClassroomInClassTable], Defaults[.ssoLoginTimestamp]
+                    Defaults[.classTableSelectedSemester, for: signIn], HeldScheduleDisplay(), Defaults[.ssoLoginTimestamp]
                 )
                 let clubs = DemoScreensTests.Clubs()
                 defer {
                     Defaults[.classTableSelectedSemester, for: signIn] = saved.0
-                    Defaults[.showClassroomInClassTable] = saved.1
+                    saved.1.restore()
                     Defaults[.ssoLoginTimestamp, for: signIn] = saved.2
                     clubs.remove()
                     PenPalRefresh.shared.show([], of: DemoFixture.PenPal.id)
@@ -40,7 +40,7 @@ struct DemoPenPalScreenTests {
 
                 let model = ClassTableViewModel(courses: folder.cache.courses, importedTables: folder.classmates, clubs: clubs.feed)
                 let term = SchoolTerms.current
-                Defaults[.showClassroomInClassTable] = true
+                saved.1.set(.room, true)
                 SchoolAccountKeys.pickSemester(term, for: signIn)
                 model.pickSemester(term, for: signIn)
                 folder.classmates.show(DemoFixture.PenPal.id)

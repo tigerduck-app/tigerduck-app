@@ -37,14 +37,6 @@ struct AppDisplayToggles {
         didSet { Defaults[.showAbsoluteAssignmentTime] = showAbsoluteAssignmentTime }
     }
 
-    var alwaysShowAllPeriods: Bool = Defaults[.alwaysShowAllPeriods] {
-        didSet { Defaults[.alwaysShowAllPeriods] = alwaysShowAllPeriods }
-    }
-
-    var showClassroomInClassTable: Bool = Defaults[.showClassroomInClassTable] {
-        didSet { Defaults[.showClassroomInClassTable] = showClassroomInClassTable }
-    }
-
     var flipToLibraryEnabled: Bool = Defaults[.flipToLibraryEnabled] {
         didSet { Defaults[.flipToLibraryEnabled] = flipToLibraryEnabled }
     }
