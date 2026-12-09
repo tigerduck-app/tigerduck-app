@@ -227,6 +227,7 @@ struct ClassTableListTests {
         #expect(coordinator.deleteAction(at: IndexPath(item: 1, section: 0)) == nil)
         #expect(coordinator.deleteAction(at: IndexPath(item: 0, section: 2)) != nil)
         let detail = try #require(live.descendants(ofType: UIControl.self).first { !String(describing: type(of: $0)).contains("Reorder") })
+        #expect((detail as? UIButton)?.preferredSymbolConfigurationForImage(in: .normal) == UIImage.SymbolConfiguration(textStyle: .body))
         detail.sendActions(for: .primaryActionTriggered)
         #expect(opened == [pals[0].id])
         opened = []
