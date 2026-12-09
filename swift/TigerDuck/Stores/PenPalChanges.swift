@@ -21,6 +21,18 @@ struct PenPalChanges {
         }
     }
 
+    /// Whether turning TigerSync or course sync off on this device pauses the student's pen
+    /// pals; nil when the backend did not say.
+    func isLastSharingDevice(for signIn: SignIn) async -> Bool? {
+        if signIn.isDemo { return false }
+        do {
+            return try await client.list(etag: nil, for: signIn)?.list.lastSharingDevice
+        } catch {
+            AppLogger.breadcrumb("last sharing device not read: \(error)", category: "penPals")
+            return nil
+        }
+    }
+
     func end(_ id: UUID, for signIn: SignIn) async throws {
         do {
             if !signIn.isDemo { try await client.end(id, for: signIn) }

@@ -50,6 +50,7 @@
 - [x] 8.5 Show shared class tables on the Mac without pairing or switches, say there that pairing is not available when a `PENPAL` link is opened, ask there too before TigerSync or course sync goes off and close a pen pal's open course sheet when they stop being drawn, draw the demo account's pen pal although its TigerSync is always off, and give the demo account its made-up pen pal and a code that pairs nobody, opening an Android issue for the same entry in the shared `demo.json`; verify with the macOS build, a demo account test offline and the App Store screenshot script's class table shots
 - [ ] 8.6 Give the owner every new user-facing string as files for approval before pushing, and add the What's New page; verify the approved keys are in `app-translation` and `check_keys.py` passes
 - [ ] 8.7 Run the touched on-screen suites one at a time, the whole phone target, the iOS 18 list in the VM, the macOS build and the repository's checks on xs-mac
+- [x] 8.8 Ask before a switch pauses pen pals only on the last device that shares, by the list's `last_sharing_device`, on iOS and the Mac
 
 ## 9. iOS release
 

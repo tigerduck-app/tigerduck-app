@@ -154,6 +154,12 @@ A pen pal in the list:
  "versions": {"class_table": "9f2c…", "clubs": "0", "assignments": "41ab…"}}
 ```
 
+Beside `pen_pals` the list answers `last_sharing_device`: whether the calling device is the only
+one of the caller's with TigerSync and course sync both on, as the backend holds them, an
+operator's override included. Only there does turning one off pause the pairings, so only there
+does the app ask first. Two devices that read `false` at the same moment and both turn a switch
+off pause the pairings unasked; the preferences route does not check what an app read.
+
 `PATCH` changes the switches its body names and no other; an app sends the one the student
 toggled, so a device showing an older state of another switch cannot put it back.
 

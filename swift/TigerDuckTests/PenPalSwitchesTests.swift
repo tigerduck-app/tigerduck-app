@@ -30,6 +30,7 @@ struct PenPalSwitchesTests {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("PenPalSwitchesTests-\(UUID().uuidString)", isDirectory: true)
         let list: ImportedClassTableStore
+        let changes: PenPalChanges
         let model: PenPalSwitchesModel
         let reads: Reads
 
@@ -50,7 +51,8 @@ struct PenPalSwitchesTests {
             let copy = ImportedPerson(id: UUID(), studentId: "B11300010", nickname: "Copy", importedAt: Date(), sharedAt: nil, terms: [])
             list.update(for: testSignIn, penPalsETag: .some("\"v1\"")) { $0 = [penPal, copy] }
             let client = PenPalClient(baseURL: { base }, session: URLSession(configuration: config), auth: .signedIn { "Bearer session" })
-            model = PenPalSwitchesModel(changes: PenPalChanges(list: list, client: client) { [reads] _ in reads.count += 1 })
+            changes = PenPalChanges(list: list, client: client) { [reads] _ in reads.count += 1 }
+            model = PenPalSwitchesModel(changes: changes)
         }
 
         deinit { try? FileManager.default.removeItem(at: folder) }
@@ -126,6 +128,24 @@ struct PenPalSwitchesTests {
         #expect(!world.model.showsFailed)
         #expect(world.list.people.map(\.nickname) == ["Copy"])
         #expect(SettingsAPIStub.requests(for: world.url).isEmpty)
+    }
+
+    @Test("whether this device is the last that shares is the backend's answer, unknown when it gave none or could not be reached, and never asked for the demo account")
+    func theLastSharingDevice() async throws {
+        let world = World()
+        let listURL = try #require(URL(string: world.base.absoluteString + "/pen-pals"))
+        for (field, expected) in [(#", "last_sharing_device": true"#, true), (#", "last_sharing_device": false"#, false), ("", nil)] as [(String, Bool?)] {
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(#"{"pen_pals": [], "version": "1"\#(field)}"#.utf8)), for: listURL)
+            #expect(await world.changes.isLastSharingDevice(for: testSignIn) == expected, "\(field)")
+        }
+        SettingsAPIStub.enqueue(.noReply, for: listURL)
+        #expect(await world.changes.isLastSharingDevice(for: testSignIn) == nil)
+        let sent = SettingsAPIStub.requests(for: listURL)
+        #expect(sent.count == 4)
+        #expect(sent.allSatisfy { $0.value(forHTTPHeaderField: "If-None-Match") == nil })
+
+        #expect(await world.changes.isLastSharingDevice(for: DemoAccountTests.demoSignIn()) == false)
+        #expect(SettingsAPIStub.requests(for: listURL).count == 4)
     }
 
     @Test("ending takes the pen pal off the list, also when the backend no longer knows the pairing, and a failure keeps them")

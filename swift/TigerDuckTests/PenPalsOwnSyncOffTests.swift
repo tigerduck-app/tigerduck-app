@@ -124,37 +124,114 @@ struct PenPalsOwnSyncOffTests {
         }
     }
 
+    private static func asking(hasPenPals: Bool = true, isLast: Bool? = true) -> SyncOffQuestion {
+        SyncOffQuestion(hasPenPals: { hasPenPals }, isLastSharingDevice: { _ in isLast })
+    }
+
     private static func question(
         _ on: Binding<Bool>, _ which: PenPalPausingSwitch = .tigerSync, hasPenPals: Bool = true, for signIn: SignIn = testSignIn
-    ) -> SyncOffQuestion {
-        let question = SyncOffQuestion(hasPenPals: { hasPenPals })
+    ) async -> SyncOffQuestion {
+        let question = asking(hasPenPals: hasPenPals)
         question.binding(which, on, for: signIn).wrappedValue = false
+        await question.reading?.value
         return question
     }
 
-    @Test("without a pen pal a switch goes off at once, turning one on is never asked about, and the question names the switch that was turned")
-    func nothingToAsk() {
+    @Test("without a pen pal a switch goes off at once, turning one on is never asked about, the question names the switch that was turned, and only that switch of that account shows off while the answer is read")
+    func nothingToAsk() async {
         var on = true
         let plain = Binding(get: { on }, set: { on = $0 })
 
-        let none = Self.question(plain, hasPenPals: false)
+        let none = await Self.question(plain, hasPenPals: false)
         #expect(!on)
         #expect(none.asked == nil)
 
-        let some = SyncOffQuestion(hasPenPals: { true })
+        let some = Self.asking()
         some.binding(.courses, plain, for: testSignIn).wrappedValue = true
         #expect(on)
         #expect(some.asked == nil)
 
-        some.binding(.courses, plain, named: "sync_content_nav_label", for: testSignIn).wrappedValue = false
+        let named = some.binding(.courses, plain, named: "sync_content_nav_label", for: testSignIn)
+        named.wrappedValue = false
+        #expect(!some.isSending)
+        #expect(on)
+        #expect(!named.wrappedValue)
+        #expect(some.binding(.courses, plain, for: testSignIn).wrappedValue)
+        #expect(some.binding(.courses, plain, named: "sync_content_nav_label", for: TestSignIn().signIn).wrappedValue)
+        some.binding(.tigerSync, plain, for: testSignIn).wrappedValue = false
+        await some.reading?.value
+        #expect(named.wrappedValue)
+        #expect(some.asked?.which == .courses)
         #expect(some.asked.map { String(localized: $0.nameKey) } == String(localized: "sync_content_nav_label"))
-        #expect(Self.question(plain, .courses).asked.map { String(localized: $0.nameKey) } == String(localized: "sync_content_class_table_all"))
+        let plainlyNamed = await Self.question(plain, .courses)
+        #expect(plainlyNamed.asked.map { String(localized: $0.nameKey) } == String(localized: "sync_content_class_table_all"))
+    }
+
+    @Test("a device that is not the last to share turns a switch off without a question, and the last one, or one the backend did not answer, asks", arguments: [PenPalPausingSwitch.tigerSync, .courses])
+    func onlyTheLastDeviceAsks(which: PenPalPausingSwitch) async {
+        for (isLast, asks) in [(false, false), (true, true), (nil, true)] as [(Bool?, Bool)] {
+            var on = true
+            var ran = 0
+            let question = Self.asking(isLast: isLast)
+            question.binding(which, Binding(get: { on }, set: { on = $0 }), for: testSignIn) { ran += 1 }.wrappedValue = false
+            await question.reading?.value
+
+            #expect((question.asked != nil) == asks, "\(String(describing: isLast))")
+            #expect(on == asks, "\(String(describing: isLast))")
+            #expect(ran == (asks ? 0 : 1), "\(String(describing: isLast))")
+            #expect(!question.isSending)
+        }
+    }
+
+    @Test("a switch turned back on while the answer is read stays on, and the answer then asks and turns off nothing")
+    func turnedBackOnMeanwhile() async {
+        var on = true
+        var writes = 0
+        var answer: CheckedContinuation<Bool?, Never>?
+        let question = SyncOffQuestion(hasPenPals: { true }) { _ in await withCheckedContinuation { answer = $0 } }
+        let toggle = question.binding(.courses, Binding(get: { on }, set: { on = $0; writes += 1 }), for: testSignIn)
+
+        toggle.wrappedValue = false
+        #expect(!toggle.wrappedValue)
+        toggle.wrappedValue = true
+        #expect(toggle.wrappedValue)
+        #expect(!question.isSending)
+        await Task.yield()
+        answer?.resume(returning: false)
+        await question.reading?.value
+
+        #expect(on)
+        #expect(writes == 0)
+        #expect(question.asked == nil)
+        #expect(!question.isSending)
+    }
+
+    @Test("an answer that comes after a sign-out, or after the switch went off another way, asks and turns off nothing")
+    func aLateAnswer() async {
+        var on = true
+        let old = TestSignIn()
+        let signedOut = SyncOffQuestion(hasPenPals: { true }) { _ in
+            old.signOut()
+            return false
+        }
+        signedOut.binding(.tigerSync, Binding(get: { on }, set: { on = $0 }), for: old.signIn).wrappedValue = false
+        await signedOut.reading?.value
+        #expect(on)
+        #expect(signedOut.asked == nil)
+
+        let offMeanwhile = SyncOffQuestion(hasPenPals: { true }) { _ in
+            on = false
+            return true
+        }
+        offMeanwhile.binding(.tigerSync, Binding(get: { on }, set: { on = $0 }), for: testSignIn).wrappedValue = false
+        await offMeanwhile.reading?.value
+        #expect(offMeanwhile.asked == nil)
     }
 
     @Test("with a pen pal a switch stays on while the student is asked and while the change is sent, and goes off once the backend took it", arguments: [PenPalPausingSwitch.tigerSync, .courses])
     func asksAndWaits(which: PenPalPausingSwitch) async throws {
         var on = true
-        let question = Self.question(Binding(get: { on }, set: { on = $0 }), which)
+        let question = await Self.question(Binding(get: { on }, set: { on = $0 }), which)
         #expect(on)
         #expect(question.asked?.which == which)
         var sent: [PenPalPausingSwitch] = []
@@ -177,7 +254,7 @@ struct PenPalsOwnSyncOffTests {
     @Test("a switch stays on and the failure shows when the backend cannot be reached", arguments: [PenPalPausingSwitch.tigerSync, .courses])
     func staysOnWithoutTheBackend(which: PenPalPausingSwitch) async throws {
         var on = true
-        let question = Self.question(Binding(get: { on }, set: { on = $0 }), which)
+        let question = await Self.question(Binding(get: { on }, set: { on = $0 }), which)
 
         await question.turnOff(try #require(question.asked)) { _, _ in throw URLError(.notConnectedToInternet) }?.value
 
@@ -192,20 +269,23 @@ struct PenPalsOwnSyncOffTests {
         let plain = Binding(get: { on }, set: { on = $0 })
         let old = TestSignIn()
 
-        let stale = Self.question(plain, for: old.signIn)
+        let stale = await Self.question(plain, for: old.signIn)
         await stale.turnOff(try #require(stale.asked)) { _, _ in old.signOut() }?.value
         #expect(on)
-        let asked = try #require(Self.question(plain, for: old.signIn).asked)
+        let whileSignedIn = TestSignIn()
+        let later = await Self.question(plain, for: whileSignedIn.signIn)
+        let asked = try #require(later.asked)
+        whileSignedIn.signOut()
         #expect(stale.turnOff(asked) { _, _ in Issue.record("sent for an account that had signed out before the answer") } == nil)
         let gone = TestSignIn()
-        let failed = Self.question(plain, for: gone.signIn)
+        let failed = await Self.question(plain, for: gone.signIn)
         await failed.turnOff(try #require(failed.asked)) { _, _ in
             gone.signOut()
             throw URLError(.timedOut)
         }?.value
         #expect(!failed.showsFailed)
 
-        let twice = Self.question(plain)
+        let twice = await Self.question(plain)
         let again = try #require(twice.asked)
         let first = twice.turnOff(again) { _, _ in }
         #expect(twice.turnOff(again) { _, _ in Issue.record("sent twice") } == nil)
@@ -217,8 +297,9 @@ struct PenPalsOwnSyncOffTests {
     func runsTheScreensPart() async throws {
         var on = true
         var ran = 0
-        let question = SyncOffQuestion(hasPenPals: { true })
+        let question = Self.asking()
         question.binding(.courses, Binding(get: { on }, set: { on = $0 }), for: testSignIn) { ran += 1 }.wrappedValue = false
+        await question.reading?.value
         #expect(ran == 0)
 
         await question.turnOff(try #require(question.asked)) { _, _ in }?.value
@@ -240,7 +321,7 @@ struct PenPalsOwnSyncOffTests {
 
     @Test("a switch turned off on screen goes back on and the question names it and says every pen pal will be paused, with the off button the destructive one", arguments: [PenPalPausingSwitch.tigerSync, .courses])
     func theQuestionOnScreen(which: PenPalPausingSwitch) async throws {
-        let question = SyncOffQuestion(hasPenPals: { true })
+        let question = Self.asking()
         let window = try ClubScreensTests.show(Host(question: question, which: which), look: ClubScreensTests.looks[0])
         defer { window.isHidden = true }
         var found: UISwitch?
