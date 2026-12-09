@@ -100,9 +100,7 @@ final class PenPalPreferences: AccountScoped, StampedDocumentStore {
 
 extension ImportedPerson {
     /// What a pen pal is called until the student names them.
-    var defaultNickname: String {
-        [penPal?.name, studentId].compactMap { $0 }.joined(separator: " ")
-    }
+    var defaultNickname: String { PenPalStudent.defaultNickname(name: penPal?.name, studentId: studentId) }
 }
 
 extension PenPalsDocument {

@@ -349,7 +349,7 @@ with the database can read it; the promise is about what the apps and the portal
 
 A pen pal is drawn by `ShownPersonModel`, the switcher, the gestures and the widgets' snapshot as
 an imported class table is. New on the device are the API client, the list refresh, the pairing
-screens, the switches screen, the nickname button, the colours and the assignment section, which
+screens, the switches screen, the colours and the assignment section, which
 reuses the course sheet's own assignment rows and the grid's mark.
 
 Those rows list assignments that are not done, by title and due time, and open Moodle on a tap;

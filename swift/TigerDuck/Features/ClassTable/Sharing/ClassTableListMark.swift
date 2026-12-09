@@ -4,7 +4,7 @@ extension ImportedPerson {
     /// A frozen class table carries the day it was last read, as the backend serves none since.
     /// One never read has nothing to be out of date.
     func listMark(ownSyncOff: Bool) -> ClassTableListRows.Row.Mark? {
-        guard let penPal else { return .imported }
+        guard let penPal else { return nil }
         if penPal.paused || ownSyncOff { return .paused }
         return penPal.allowsMe.liveClassTable || terms.isEmpty ? nil : .frozen(importedAt)
     }
@@ -13,7 +13,6 @@ extension ImportedPerson {
 extension ClassTableListRows.Row.Mark {
     var symbol: String {
         switch self {
-        case .imported: "square.and.arrow.down"
         case .paused: "pause.circle"
         case .frozen: "snowflake"
         }
@@ -26,7 +25,6 @@ extension ClassTableListRows.Row.Mark {
 
     var spoken: String {
         switch self {
-        case .imported: String(localized: "a11y_class_table_imported")
         case .paused: String(localized: "a11y_pen_pal_paused")
         case .frozen: String(format: String(localized: "a11y_pen_pal_frozen"), day ?? "")
         }
