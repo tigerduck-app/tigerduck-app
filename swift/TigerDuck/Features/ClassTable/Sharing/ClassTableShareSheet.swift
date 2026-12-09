@@ -123,7 +123,6 @@ extension View {
     }
 }
 #else
-/// The share code of the student's own class table, reached from the class table's settings.
 struct ClassTableExportPage: View {
     let studentId: String?
     @State private var model: ClassTableShareModel?

@@ -28,8 +28,6 @@ private struct ClassTableImportHost: ViewModifier {
     /// for its permission.
     @State private var linkModel: ClassTableImportModel?
     @State private var codeModel: PenPalCodeModel?
-    /// The scanner asked for the pairing code, shown only once the scanner is gone, as the root
-    /// presents both.
     @State private var showsCodeAfterScanner = false
     /// The sheets shown here sit outside MainTabView's window reader.
     @State private var hostWindow = HostWindow()
@@ -78,17 +76,15 @@ private struct ClassTableImportHost: ViewModifier {
     }
 
     private func openHeldLink() -> HeldLinkOpening {
-        // A link replaces what an open scanner, or an earlier link's import, shows, inside it,
-        // unless that one belongs to an account that has signed out since.
-        let inPlace: ClassTableImportModel? = if let importModel, !importModel.isFinished, importModel.isOfCurrentSignIn {
+        let openImportOfThisAccount: ClassTableImportModel? = if let importModel, !importModel.isFinished, importModel.isOfCurrentSignIn {
             importModel
         } else if let linkModel, !linkModel.isIdle, !linkModel.isFinished, linkModel.isOfCurrentSignIn {
             linkModel
         } else {
             nil
         }
-        if let inPlace {
-            if let text = HeldShareLink.shared.take(in: app) { inPlace.linkOpened(text) }
+        if let openImportOfThisAccount {
+            if let text = HeldShareLink.shared.take(in: app) { openImportOfThisAccount.linkOpened(text) }
             return .done
         }
         let windowCannotShowTheImport = !hostWindow.mayBeForeground || hostWindow.isPresenting

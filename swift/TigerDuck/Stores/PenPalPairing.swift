@@ -217,8 +217,7 @@ final class PenPalRequest {
     private(set) var step: Step?
     private(set) var isBusy = false
     @ObservationIgnored private var asked: (code: String, signIn: SignIn)?
-    /// Moves when the student leaves, so an answer that comes after changes nothing.
-    @ObservationIgnored private var turn = 0
+    @ObservationIgnored private var departures = 0
     @ObservationIgnored private let world: PenPalPairingWorld
 
     init(world: PenPalPairingWorld? = nil) {
@@ -244,11 +243,11 @@ final class PenPalRequest {
 
     private func send<Answer>(_ request: () async throws -> Answer, then: (Answer) -> Void) async {
         guard let asked else { return }
-        let turn = turn
+        let departures = departures
         isBusy = true
         let answer: Result<Answer, any Error>
         do { answer = .success(try await request()) } catch { answer = .failure(error) }
-        guard turn == self.turn else { return }
+        guard departures == self.departures else { return }
         isBusy = false
         guard asked.signIn.isCurrent else { return cancel() }
         switch answer {
@@ -260,13 +259,13 @@ final class PenPalRequest {
     func poll() async {
         guard case .waiting(let owner) = step, let asked else { return }
         guard asked.signIn.isCurrent else { return cancel() }
-        let turn = turn
+        let departures = departures
         do {
             let state = try await world.client.look(asked.code, for: asked.signIn)
-            guard turn == self.turn, asked.signIn.isCurrent else { return }
+            guard departures == self.departures, asked.signIn.isCurrent else { return }
             show(state, owner: owner)
         } catch let refusal as PenPalAPI.Refusal {
-            guard turn == self.turn else { return }
+            guard departures == self.departures else { return }
             step = .failed(PenPalPairingFailure(refusal))
         } catch {
             // The backend ends a request it has not been asked about for 10 seconds, and the
@@ -287,7 +286,7 @@ final class PenPalRequest {
                 }
             }
         }
-        turn += 1
+        departures += 1
         isBusy = false
         step = nil
         asked = nil

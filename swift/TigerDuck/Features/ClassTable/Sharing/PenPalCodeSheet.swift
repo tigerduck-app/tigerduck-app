@@ -37,7 +37,6 @@ struct PenPalCodeSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
-                        // The root presents the scanner, and only once this sheet is gone.
                         hostWindow.closePresentations { if $0 { requestImport() } }
                     } label: {
                         Label(String(localized: "action_scan"), systemImage: "qrcode.viewfinder")

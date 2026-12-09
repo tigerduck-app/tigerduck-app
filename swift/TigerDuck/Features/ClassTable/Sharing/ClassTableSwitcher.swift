@@ -22,7 +22,6 @@ enum ClassTableSwitcherEntry: Equatable, Identifiable {
         .filter { !$0.isEmpty }
     }
 
-    /// The iPhone's entry opens the scanner, which reads a pairing code and a share code alike.
     #if os(iOS)
     static let importTitleKey: LocalizedStringResource = "action_scan"
     static let importSymbol = "qrcode.viewfinder"
