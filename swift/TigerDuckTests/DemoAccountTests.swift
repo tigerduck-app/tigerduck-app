@@ -45,6 +45,7 @@ struct DemoAccountTests {
         var courseChanges: [Data] = []
         var clubs: [ClubCard] = []
         var clubActivities: [ClubActivity] = []
+        var penPalAssignments: [PenPalAPI.Assignment] = []
         var subscribedClubs: [Int] = []
         var droppedClubs: [Int] = []
         var servicesSignedOut = 0
@@ -87,6 +88,7 @@ struct DemoAccountTests {
                 calls.clubs = clubs
                 calls.clubActivities = activities
             },
+            showPenPalAssignments: { assignments, _ in calls.penPalAssignments = assignments },
             dropClubs: { ids, _, _ in calls.droppedClubs += ids },
             dropScores: { NTUSTScoreService.invalidateCache(studentId: $0, files: ScoreReportFiles(folders: cache.folders)) },
             signOutServices: { calls.servicesSignedOut += 1 },
@@ -104,7 +106,7 @@ struct DemoAccountTests {
         let raw = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         #expect(Set(raw.keys) == [
             "anchor", "studentId", "school-password", "library-password", "mail", "libraryQr", "courses", "classmates",
-            "assignments", "bulletins", "calendar", "courseChanges", "scores", "clubs", "moodle", "emptyClassroom",
+            "penPal", "assignments", "bulletins", "calendar", "courseChanges", "scores", "clubs", "moodle", "emptyClassroom",
             "informationSystem",
         ])
 
@@ -238,7 +240,23 @@ struct DemoAccountTests {
         #expect(bulletins.count == 2)
         #expect(bulletins.allSatisfy { cache.bulletins.loadBulletinDetail(id: $0.id)?.bodyMd?.isEmpty == false })
 
-        #expect(folder.classmates.people.map(\.nickname) == ["Duckling"])
+        #expect(folder.classmates.people.map(\.nickname) == ["Duckling", "Lin Hsiao-Hu B11308966"])
+        let penPal = try #require(folder.classmates.people.last)
+        let allowed = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: true)
+        #expect((penPal.id, penPal.penPal?.allowsMe, penPal.penPal?.iAllow) == (DemoFixture.PenPal.id, allowed, allowed))
+        #expect(penPal.terms.first?.courses.map(\.courseName) == ["Data Structures", "Computer Networks", "Badminton"])
+        #expect(penPal.penPal?.colors[semester]?["CS3011301"] == "#F06292")
+        #expect(penPal.penPal?.clubs == [PenPalAPI.Clubs.Club(id: 990002, color: "#4DD0E1")])
+        #expect(ImportedPerson.PenPal.Shared.allCases.allSatisfy { penPal.penPal?.mayRead($0) == true })
+        #expect(calls.penPalAssignments.map(\.title) == ["Homework 3: Balanced Binary Trees", "Lab 1: Packet Capture"])
+        #expect(calls.penPalAssignments.allSatisfy { $0.semester == semester && $0.dueAt != nil && !$0.done && !$0.description.isEmpty })
+        folder.classmates.update(for: signIn) { people in
+            for index in people.indices where people[index].penPal != nil {
+                people[index].terms = people[index].terms.map { ImportedPerson.Term(semester: "1141", courseNos: $0.courseNos, courses: $0.courses) }
+            }
+        }
+        account.write(try #require(account.fixture), for: signIn)
+        #expect(calls.penPalAssignments.map(\.semester) == ["1141", "1141"], "the assignments follow the term the pen pal is listed in")
         #expect(calls.subscribedClubs == [990001, 990002])
         #expect(calls.clubs.count == 2)
         #expect(ServerKind.allCases.allSatisfy { statuses.status(for: $0) == .ok })
@@ -311,7 +329,7 @@ struct DemoAccountTests {
         #expect(ScoreReportFiles(folders: folder.cache.folders).loadScoreReport(studentId: Self.studentId) == nil)
     }
 
-    @Test("a launch behind the lock screen resumes the demo sign-in and its clubs, and a classmate removed stays removed")
+    @Test("a launch behind the lock screen resumes the demo sign-in, its clubs and its pen pal's assignments, and a classmate removed stays removed")
     func aLockedLaunchResumesTheDemo() async throws {
         let folder = Folder()
         let calls = Calls()
@@ -340,16 +358,18 @@ struct DemoAccountTests {
         let classmate = try #require(folder.classmates.people.first)
         folder.classmates.delete(classmate.id, for: auth.session.signIns.currentSignIn)
         calls.clubs = []
+        calls.penPalAssignments = []
         keychain.isLocked = true
         SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: locked) }
         #expect(calls.clubs.count == 2)
+        #expect(calls.penPalAssignments.count == 2)
         keychain.isLocked = false
         SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: unlocked) }
 
         #expect(locked.signIns.currentSignIn.isDemo)
         #expect(unlocked.signIns.currentSignIn.isDemo)
         #expect(folder.cache.courses.loadCourses(semester: CourseSelectionService.currentSemesterCode()).count == 5)
-        #expect(folder.classmates.people.isEmpty)
+        #expect(folder.classmates.people.map(\.id) == [DemoFixture.PenPal.id])
         #expect(calls.syncTurnedOff == 3)
     }
 

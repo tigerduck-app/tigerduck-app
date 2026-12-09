@@ -29,6 +29,12 @@ struct DemoAccount: AccountScoped {
         NTUSTSessionManager.shared.markLoginSuccess(for: signIn)
         write(fixture, for: signIn)
         importClassmates(of: fixture, for: signIn)
+        if let penPal = fixture.penPal {
+            let person = penPal.person(in: language(), semester: CourseSelectionService.currentSemesterCode(), now: now())
+            stores.classmates.update(for: signIn) { people in
+                if !people.contains(where: { $0.id == person.id }) { people.append(person) }
+            }
+        }
         for club in fixture.clubs ?? [] where club.subscribed == true { stores.subscribeClub(club.id, signIn) }
         if fixture.libraryQr?.fakeLoggedIn == true, !stores.libraryIsKept() {
             stores.signInLibrary(fixture.normalizedStudentId, fixture.libraryPassword)
@@ -46,7 +52,7 @@ struct DemoAccount: AccountScoped {
         guard let kept = storedAccountIsDemoIfReadable() else {
             if Defaults[stores.demoSignedIn], !current.isDemo {
                 startSignIn(in: session)
-                showClubs(of: fixture)
+                showUnstored(of: fixture)
             }
             return
         }
@@ -107,15 +113,19 @@ struct DemoAccount: AccountScoped {
         if let scores = fixture.scores?.report(in: language, currentTerm: semester, enrolledCredits: enrolled) {
             stores.keepScores(scores, fixture.normalizedStudentId, signIn)
         }
-        showClubs(of: fixture)
+        showUnstored(of: fixture)
     }
 
-    /// The clubs live in memory only, so a launch behind the lock screen, which writes nothing else,
-    /// shows them again.
-    private func showClubs(of fixture: DemoFixture) {
+    /// The clubs and the pen pal's assignments live in memory only, so a launch behind the lock
+    /// screen, which writes nothing else, shows them again.
+    private func showUnstored(of fixture: DemoFixture) {
         let language = language()
         let clubs = fixture.clubs ?? []
         stores.showClubs(clubs.map { $0.card(in: language) }, clubs.flatMap { $0.activities(in: language, from: now()) })
+        guard let penPal = fixture.penPal else { return }
+        let listed = stores.classmates.people.first { $0.id == DemoFixture.PenPal.id }?.terms.first?.semester
+        let semester = listed ?? CourseSelectionService.currentSemesterCode()
+        stores.showPenPalAssignments(penPal.shared(in: language, semester: semester), DemoFixture.PenPal.id)
     }
 
     private func writeCourses(
@@ -178,6 +188,9 @@ struct DemoStores {
     var showClubs: (_ clubs: [ClubCard], _ activities: [ClubActivity]) -> Void = {
         ClubDirectory.shared.show($0)
         ClubActivities.shared.show($1)
+    }
+    var showPenPalAssignments: (_ assignments: [PenPalAPI.Assignment], _ id: UUID) -> Void = {
+        PenPalRefresh.shared.show($0, of: $1)
     }
     var dropClubs: (_ ids: [Int], _ withUnsentMark: Bool, _ signIn: SignIn) -> Void = {
         ClubSubscriptions.shared.forget($0, withUnsentMark: $1, for: $2)

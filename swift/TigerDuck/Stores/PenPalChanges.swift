@@ -7,12 +7,14 @@ struct PenPalChanges {
     var client = PenPalClient()
     var readListAgain: @MainActor (SignIn) -> Void = { SchoolRefresh.penPals(for: $0) }
 
+    /// The demo account's pen pal is on no backend, so its changes are the list's alone.
     func allow(_ shared: ImportedPerson.PenPal.Shared, _ value: Bool, of id: UUID, for signIn: SignIn) async throws {
         do {
-            let answer = try await client.allow(PenPalAPI.AllowChange(shared, value), of: id, for: signIn)
+            let answered = signIn.isDemo ? nil : try await client.allow(PenPalAPI.AllowChange(shared, value), of: id, for: signIn).iAllow
             edit(for: signIn) { people in
-                guard let index = people.firstIndex(where: { $0.id == id }) else { return }
-                people[index].penPal?.iAllow = answer.iAllow
+                guard let index = people.firstIndex(where: { $0.id == id }), var allows = people[index].penPal?.iAllow else { return }
+                allows[shared] = value
+                people[index].penPal?.iAllow = answered ?? allows
             }
         } catch PenPalAPI.Refusal.penPalNotFound {
             remove(id, for: signIn)
@@ -21,7 +23,7 @@ struct PenPalChanges {
 
     func end(_ id: UUID, for signIn: SignIn) async throws {
         do {
-            try await client.end(id, for: signIn)
+            if !signIn.isDemo { try await client.end(id, for: signIn) }
         } catch PenPalAPI.Refusal.penPalNotFound {
             // The other student or another device ended it first.
         }

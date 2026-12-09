@@ -219,6 +219,27 @@ struct PenPalPairingTests {
         #expect(offline.code != nil)
     }
 
+    @Test("the demo account shows a code no backend issued, asks for nothing, and reads a pairing link as unavailable")
+    func theDemoAccount() async throws {
+        let world = World()
+        let demo = DemoAccountTests.demoSignIn()
+        let model = PenPalCodeModel(signIn: demo, studentId: "B11308964", world: PenPalPairingWorld(client: world.pairing.client))
+
+        await model.poll()
+        let code = try #require(model.code)
+        #expect(code.link == "HTTPS://SHARE.TIGERDUCK.APP/PENPAL/00000000000000000000000000")
+        #expect(PenPalLink.code(in: code.link) != nil)
+        #expect(model.failure == nil)
+        await model.poll()
+        #expect(model.code == code)
+        #expect(model.close() == nil)
+
+        let request = PenPalRequest(world: PenPalPairingWorld(client: world.pairing.client))
+        await request.opened(Self.code, for: demo)
+        #expect(request.step == .failed(.demo))
+        #expect(world.sent == 0)
+    }
+
     @Test("an accept the backend refuses says why, and one whose request left shows the next code without a word", arguments: [
         ("request_gone", PenPalPairingFailure?.none), ("already_pen_pals", .already), ("pen_pal_unavailable", .otherSyncOff),
         ("sync_off", .needsSync), ("pen_pal_limit", .limit),

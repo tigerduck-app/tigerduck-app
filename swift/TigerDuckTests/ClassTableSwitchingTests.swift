@@ -131,7 +131,7 @@ struct ClassTableSwitchingTests {
         }
     }
 
-    @Test("the page keeps the class table on screen until it follows the store")
+    @Test("the page keeps the class table on screen until it follows the store, and then closes a course sheet of the one it showed")
     func aSwitchWaitsForThePage() throws {
         try Self.withCatalogue(["1151", "1142", "1141"], storedPick: nil) {
             let people = try Self.people(Folder())
@@ -142,10 +142,14 @@ struct ClassTableSwitchingTests {
             viewModel.showShownTable()
             #expect(viewModel.shownPerson?.id == people.ming.id)
 
+            viewModel.selection.select(today: try #require(viewModel.courses.first), now: Date())
+            viewModel.showShownTable()
+            #expect(viewModel.selection.course != nil)
             people.store.show(nil)
             #expect(viewModel.shownPerson?.id == people.ming.id)
             viewModel.showShownTable()
             #expect(viewModel.shownPerson == nil)
+            #expect(viewModel.selection.course == nil)
         }
     }
 

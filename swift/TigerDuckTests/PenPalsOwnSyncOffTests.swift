@@ -79,6 +79,29 @@ struct PenPalsOwnSyncOffTests {
         #expect(store.shownPersonID == copy.id)
     }
 
+    @Test("the demo account's pen pal is drawn although its TigerSync is off")
+    func theDemoAccount() throws {
+        let suiteName = "PenPalsOwnSyncOffTests.\(UUID().uuidString)"
+        let suite = try #require(UserDefaults(suiteName: suiteName))
+        let root = FileManager.default.temporaryDirectory.appending(path: suiteName)
+        defer {
+            suite.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let key = AccountKey<Bool>("cloudSyncEnabled", default: false, suite: suite)
+        let store = ImportedClassTableStore(
+            fileURL: root.appending(path: "imported.json"), signedInStudentId: { "B11308964" },
+            ownSync: CloudSyncPreference(key: key, isDemo: { true })
+        )
+        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: true)
+        let record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
+        let penPal = ImportedPerson(id: UUID(), studentId: "B11308966", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: [], penPal: record)
+        store.update(for: testSignIn) { $0 = [penPal] }
+
+        #expect(!store.listsPenPalsAsPaused)
+        #expect(store.drawn.map(\.id) == [penPal.id])
+    }
+
     @Test("above a frozen class table the day it was last read takes the credits' place, above a paused one the paused mark does, and any other shows the credits", arguments: ClubScreensTests.looks)
     func theOwnerLabel(look: ClubScreensTests.Look) async throws {
         try await withAccessibilityAutomation {
@@ -109,7 +132,7 @@ struct PenPalsOwnSyncOffTests {
         return question
     }
 
-    @Test("without a pen pal a switch goes off at once, and turning one on is never asked about")
+    @Test("without a pen pal a switch goes off at once, turning one on is never asked about, and the question names the switch that was turned")
     func nothingToAsk() {
         var on = true
         let plain = Binding(get: { on }, set: { on = $0 })
@@ -122,6 +145,10 @@ struct PenPalsOwnSyncOffTests {
         some.binding(.courses, plain, for: testSignIn).wrappedValue = true
         #expect(on)
         #expect(some.asked == nil)
+
+        some.binding(.courses, plain, named: "sync_content_nav_label", for: testSignIn).wrappedValue = false
+        #expect(some.asked.map { String(localized: $0.nameKey) } == String(localized: "sync_content_nav_label"))
+        #expect(Self.question(plain, .courses).asked.map { String(localized: $0.nameKey) } == String(localized: "sync_content_class_table_all"))
     }
 
     @Test("with a pen pal a switch stays on while the student is asked and while the change is sent, and goes off once the backend took it", arguments: [PenPalPausingSwitch.tigerSync, .courses])

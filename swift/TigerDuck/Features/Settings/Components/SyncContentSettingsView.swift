@@ -12,12 +12,6 @@ struct SyncContentSettingsView: View {
     @Default(.syncCourseNames) private var syncCourseNames
     @State private var syncOff = SyncOffQuestion()
 
-    /// The backend pauses and resumes pen pals by this device's course switch, once it holds it.
-    private func readPenPals(after sent: Task<Void, Never>, for signIn: SignIn) {
-        guard ImportedClassTableStore.shared.hasPenPals else { return }
-        SchoolRefresh.penPals(for: signIn, after: sent)
-    }
-
     var body: some View {
         let signIn = app.authService.session.currentSignIn
         return Form {
@@ -58,7 +52,7 @@ struct SyncContentSettingsView: View {
                 Section {
                     toggle("sync_content_class_table_all", isOn: syncOff.binding(.courses, $syncCourses, for: signIn) {
                         syncCourseColors = app.edits.syncsCourseColors(coursesNowOn: false)
-                        readPenPals(after: app.pushSchedule.pushSyncPreferences(), for: signIn)
+                        SyncOffQuestion.readPenPals(after: app.pushSchedule.pushSyncPreferences(), for: signIn)
                     })
                         .onChange(of: syncCourses) { old, new in
                             if new && !old {
@@ -67,7 +61,7 @@ struct SyncContentSettingsView: View {
                             }
                             syncCourseColors = app.edits.syncsCourseColors(coursesNowOn: new)
                             let sent = app.pushSchedule.pushSyncPreferences()
-                            if new && !old { readPenPals(after: sent, for: signIn) }
+                            if new && !old { SyncOffQuestion.readPenPals(after: sent, for: signIn) }
                         }
 
                     toggle("cloud_sync_course_colours", isOn: $syncCourseColors)

@@ -239,6 +239,63 @@
     }
   ],
 
+  "penPal": {
+    "studentId": "B11308966",
+    "name": { "zh": "林小虎", "en": "Lin Hsiao-Hu" },
+    "courses": [
+      {
+        "courseNo": "CS3005301",
+        "name": { "zh": "資料結構", "en": "Data Structures" },
+        "instructor": { "zh": "王小明", "en": "Wang Hsiao-Ming" },
+        "credits": 3,
+        "classroom": "TR-513",
+        "colorHex": "#4DB6AC",
+        "schedule": { "1": ["2", "3", "4"], "3": ["6", "7"] },
+        "classroomMap": { "3-6": "TR-215", "3-7": "TR-215" }
+      },
+      {
+        "courseNo": "CS3011301",
+        "name": { "zh": "計算機網路", "en": "Computer Networks" },
+        "instructor": { "zh": "林志豪", "en": "Lin Chih-Hao" },
+        "credits": 3,
+        "classroom": "RB-105",
+        "colorHex": "#F06292",
+        "schedule": { "3": ["3", "4"], "5": ["8"] }
+      },
+      {
+        "courseNo": "PE1018301",
+        "name": { "zh": "羽球", "en": "Badminton" },
+        "instructor": { "zh": "張育成", "en": "Chang Yu-Cheng" },
+        "credits": 0,
+        "classroom": "Gym",
+        "colorHex": "#9575CD",
+        "schedule": { "5": ["3", "4"] }
+      }
+    ],
+    "clubs": [{ "id": 990002, "colorHex": "#4DD0E1" }],
+    "assignments": [
+      {
+        "id": 910001,
+        "courseNo": "CS3005301",
+        "title": { "zh": "作業三：平衡二元樹", "en": "Homework 3: Balanced Binary Trees" },
+        "due": "2026-10-15T23:59",
+        "description": {
+          "zh": "實作 AVL 樹的插入與刪除，並附上測試結果。\n以 PDF 繳交報告。",
+          "en": "Implement insertion and deletion for an AVL tree and include your test results.\nSubmit the report as a PDF."
+        }
+      },
+      {
+        "id": 910002,
+        "courseNo": "CS3011301",
+        "title": { "zh": "實驗一：封包擷取", "en": "Lab 1: Packet Capture" },
+        "due": "2026-10-22T18:00",
+        "description": {
+          "zh": "用 Wireshark 擷取一次 HTTP 連線，說明三向交握的每個封包。",
+          "en": "Capture one HTTP connection with Wireshark and explain each packet of the three-way handshake."
+        }
+      }
+    ]
+  },
   "assignments": [
     {
       "id": "900001",

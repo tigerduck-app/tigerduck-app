@@ -100,20 +100,22 @@ struct MacLoginView: View {
             .keyboardShortcut(.defaultAction)
             .disabled(!canSubmit)
 
-            VStack(spacing: 4) {
-                Toggle(
-                    String(localized: "settings_sync_toggle_label"),
-                    isOn: app.cloudSyncSwitch
-                )
-                .toggleStyle(.switch)
-                .frame(maxWidth: 280)
-                Text(String(localized: "settings_sync_brief_description"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+            if !isSigningInAgain {
+                VStack(spacing: 4) {
+                    Toggle(
+                        String(localized: "settings_sync_toggle_label"),
+                        isOn: app.cloudSyncSwitch
+                    )
+                    .toggleStyle(.switch)
                     .frame(maxWidth: 280)
+                    Text(String(localized: "settings_sync_brief_description"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 280)
+                }
+                .padding(.top, 8)
             }
-            .padding(.top, 8)
 
             Button(String(localized: "settings_check_server_status")) {
                 openURL(AppURLs.serverStatus)
@@ -152,6 +154,8 @@ struct MacLoginView: View {
         }
         .screenCaptureProtected()
     }
+
+    private var isSigningInAgain: Bool { app.authService.hasStoredCredentials }
 
     private var canSubmit: Bool {
         !studentId.trimmingCharacters(in: .whitespaces).isEmpty &&

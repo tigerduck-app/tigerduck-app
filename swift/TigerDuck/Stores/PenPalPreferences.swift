@@ -88,7 +88,7 @@ final class PenPalPreferences: AccountScoped, StampedDocumentStore {
         edit(&next, stored.stamp(at: now()))
         guard next != stored else { return }
         save(next, for: signIn)
-        Defaults[.penPalsDocumentPushPending, for: signIn] = true
+        if !signIn.isDemo { Defaults[.penPalsDocumentPushPending, for: signIn] = true }
         onChange?()
     }
 

@@ -9,6 +9,7 @@ nonisolated struct DemoFixture: Decodable, Sendable {
     let libraryQr: LibraryQR?
     let courses: [Course]?
     let classmates: [Classmate]?
+    let penPal: PenPal?
     let assignments: [Assignment]?
     let bulletins: [Bulletin]?
     let calendar: [CalendarEntry]?
@@ -20,7 +21,7 @@ nonisolated struct DemoFixture: Decodable, Sendable {
     let informationSystem: [PortalEntry]?
 
     enum CodingKeys: String, CodingKey {
-        case studentId, libraryQr, courses, classmates, assignments, bulletins, calendar, moodle, emptyClassroom
+        case studentId, libraryQr, courses, classmates, penPal, assignments, bulletins, calendar, moodle, emptyClassroom
         case informationSystem, courseChanges, scores, clubs
         case schoolPassword = "school-password"
         case libraryPassword = "library-password"
@@ -46,6 +47,27 @@ nonisolated struct DemoFixture: Decodable, Sendable {
         let studentId: String
         let nickname: DemoText
         let courses: [Course]?
+    }
+
+    struct PenPal: Decodable, Sendable {
+        struct Club: Decodable, Sendable {
+            let id: Int
+            let colorHex: String?
+        }
+
+        struct Assignment: Decodable, Sendable {
+            let id: Int
+            let courseNo: String
+            let title: DemoText
+            let due: String
+            let description: DemoText?
+        }
+
+        let studentId: String
+        let name: DemoText
+        let courses: [Course]?
+        let clubs: [Club]?
+        let assignments: [Assignment]?
     }
 
     struct Assignment: Decodable, Sendable {

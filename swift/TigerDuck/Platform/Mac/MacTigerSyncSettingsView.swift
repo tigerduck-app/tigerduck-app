@@ -12,12 +12,14 @@ struct MacTigerSyncSettingsView: View {
     @State private var asksToSignInAgain = false
     @State private var showSignIn = false
     @State private var refreshTimer: Timer?
+    @State private var syncOff = SyncOffQuestion()
 
     private static let childIndent: CGFloat = 16
 
     var body: some View {
         @Bindable var state = app
         @Bindable var conflicts = app.conflicts
+        let signIn = app.authService.session.currentSignIn
         Form {
             Section {
                 Toggle(String(localized: "sync_essential_toggle"), isOn: .constant(true))
@@ -27,7 +29,8 @@ struct MacTigerSyncSettingsView: View {
             }
 
             Section {
-                Toggle(String(localized: "sync_courses_toggle"), isOn: app.cloudSyncSwitch)
+                Toggle(String(localized: "sync_courses_toggle"), isOn: syncOff.binding(.tigerSync, app.cloudSyncSwitch, for: signIn))
+                    .disabled(syncOff.isSending)
                     .onChange(of: state.cloudSyncEnabled) { old, newValue in
                         if newValue && !old {
                             if syncCourses { app.conflicts.markCategoryReenabled(.courses) }
@@ -43,16 +46,17 @@ struct MacTigerSyncSettingsView: View {
 
             if state.cloudSyncEnabled {
                 Section {
-                    Toggle(String(localized: "sync_content_nav_label"), isOn: syncedContent)
+                    Toggle(String(localized: "sync_content_nav_label"), isOn: syncCourses
+                        ? syncOff.binding(.courses, syncedContent, named: "sync_content_nav_label", for: signIn) : syncedContent)
 
                     if syncedContentOn {
                         Text(String(localized: "cloud_sync_class_table"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
-                        Toggle(String(localized: "sync_content_class_table_all"), isOn: Binding(
+                        Toggle(String(localized: "sync_content_class_table_all"), isOn: syncOff.binding(.courses, Binding(
                             get: { syncCourses },
                             set: { setCourses($0); commit() }
-                        ))
+                        ), for: signIn))
                         .padding(.leading, Self.childIndent)
                         Toggle(String(localized: "cloud_sync_course_colours"), isOn: Binding(
                             get: { syncCourseColors },
@@ -69,31 +73,7 @@ struct MacTigerSyncSettingsView: View {
                 }
             }
 
-            Section(String(localized: "sync_status_nav_label")) {
-                if let s = snapshot {
-                    syncStatusRow(
-                        label: String(localized: "push_server_status_device_registration"),
-                        ok: s.registration.lastRegisteredAt != nil,
-                        okText: String(localized: "push_server_status_done"),
-                        badText: String(localized: "push_server_pending_incomplete")
-                    )
-                    if asksToSignInAgain {
-                        LabeledContent(String(localized: "common_auto_sign_in_failed")) {
-                            Button(String(localized: "action_sign_in_again")) { showSignIn = true }
-                        }
-                    } else if let error = s.registration.lastError {
-                        LabeledContent(String(localized: "push_server_latest_error")) {
-                            Text(error).foregroundStyle(.red).font(.caption)
-                        }
-                    }
-                    LabeledContent(String(localized: "cloud_sync_device_id")) {
-                        Text(s.uuid)
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                    }
-                }
-            }
+            MacSyncStatusSection(snapshot: snapshot, asksToSignInAgain: asksToSignInAgain) { showSignIn = true }
 
             Section {
                 Link(destination: AppURLs.learnMoreTigerSync) {
@@ -138,6 +118,7 @@ struct MacTigerSyncSettingsView: View {
             + Text("\n")
             + Text(app.conflicts.reenableConflict?.description ?? "")
         }
+        .syncOffQuestion(syncOff) { syncOff.turnOff($0, send: app.pushSchedule.confirmOff) }
         .sheet(isPresented: $showSignIn) {
             MacLoginView(showsSkipButton: false, onSignedIn: { showSignIn = false })
                 .frame(minWidth: 460, idealWidth: 520, minHeight: 520, idealHeight: 560)
@@ -183,21 +164,9 @@ struct MacTigerSyncSettingsView: View {
     }
 
     private func commit() {
-        app.pushSchedule.pushSyncPreferences()
+        let sent = app.pushSchedule.pushSyncPreferences()
+        SyncOffQuestion.readPenPals(after: sent, for: app.authService.session.currentSignIn)
         app.conflicts.checkPendingConflicts()
     }
-
-    @ViewBuilder
-    private func syncStatusRow(label: String, ok: Bool, okText: String, badText: String) -> some View {
-        LabeledContent(label) {
-            HStack(spacing: 6) {
-                Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(ok ? .green : .orange)
-                Text(ok ? okText : badText)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
 }
-
 #endif

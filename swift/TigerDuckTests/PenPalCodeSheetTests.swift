@@ -215,6 +215,8 @@ struct PenPalCodeSheetTests {
         #expect(ShareCodeReading(" share.tigerduck.app/penpal/\(Self.code.lowercased())/\n") == .pairing(Self.code))
         #expect(ShareCodeReading("HTTPS://SHARE.TIGERDUCK.APP/PENPAL/SHORT") == .invalid)
         #expect(ShareCodeReading("HTTPS://SHARE.TIGERDUCK.APP/NEWER/SHORT") == .needsUpdate)
+        #expect(ClassTableImportModel.Prompt.noPairing.title == String(localized: "pen_pal_unavailable_mac"))
+        #expect(ClassTableImportModel.Prompt.noPairing.message == nil)
     }
 }
 #endif

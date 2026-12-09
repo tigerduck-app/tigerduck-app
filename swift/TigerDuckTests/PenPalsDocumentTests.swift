@@ -233,6 +233,23 @@ struct PenPalsDocumentTests {
         }
     }
 
+    @Test("a rename of the demo account's pen pal is kept and not marked unsent")
+    func theDemoAccountsRename() async throws {
+        try await withExclusiveRealDefaults {
+            Defaults.reset(.penPalsDocument, .penPalsDocumentPushPending)
+            defer { Defaults.reset(.penPalsDocument, .penPalsDocumentPushPending) }
+            let folder = Folder()
+            let list = folder.list([Self.penPal(Self.ming)])
+            let preferences = PenPalPreferences(list: list, now: { Self.at(1).date })
+            list.onEdit = { preferences.recordList(for: $0) }
+
+            list.rename(Self.ming, to: "阿明", for: DemoAccountTests.demoSignIn())
+
+            #expect(preferences.stored.penPals[Document.key(Self.ming)]?.nickname?.value == "阿明")
+            #expect(!preferences.hasUnsentChanges)
+        }
+    }
+
     @Test("a write keeps a pairing the device does not know and sends no entry of one the list lost, and the order the backend pruned settles")
     func unknownPairingsSurviveAndEndedOnesAreNotSent() async throws {
         try await withExclusiveRealDefaults {

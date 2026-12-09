@@ -19,6 +19,8 @@ final class ClassTableImportModel: Identifiable {
         case noCode
         /// A code a newer app wrote: a format version or a share type this one does not know.
         case needsUpdate
+        /// A pairing code read on the Mac, which shows shared class tables and pairs no one.
+        case noPairing
         case ownCode
         case replace(Job)
         case lookupFailed(Job)
@@ -102,7 +104,7 @@ final class ClassTableImportModel: Identifiable {
             #if os(iOS)
             Task { await pairing.opened(code, for: account.signIn) }
             #else
-            prompt = .needsUpdate
+            prompt = .noPairing
             #endif
         }
         return true
@@ -289,6 +291,8 @@ extension ClassTableImportModel.Prompt {
             String(format: String(localized: "class_table_import_replace_title"), job.nickname)
         case .lookupFailed:
             String(localized: "class_table_import_lookup_failed")
+        case .noPairing:
+            String(localized: "pen_pal_unavailable_mac")
         }
     }
 
@@ -299,7 +303,7 @@ extension ClassTableImportModel.Prompt {
         case .needsUpdate: String(localized: "share_code_needs_update_message")
         case .ownCode: String(localized: "class_table_import_own_code_message")
         case .replace: String(localized: "class_table_import_replace_message")
-        case .lookupFailed, .saveFailed: nil
+        case .lookupFailed, .saveFailed, .noPairing: nil
         }
     }
 }
