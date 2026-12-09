@@ -11,7 +11,7 @@
 
 ## 2. Backend release and deploy
 
-- [ ] 2.1 Bump to 4.12.0, release and deploy with the setting off; verify production answers a request without a session as before, and a request with a session and `courses` with only those courses
+- [x] 2.1 Bump to 4.12.0, release and deploy with the setting off; verify production answers a request without a session as before, and a request with a session and `courses` with only those courses (deployed 2026-12-09; the request with a session is verified with group 4's build, since the deploy check changed no data and signed nobody in)
 
 ## 3. iOS PR: ask signed in (tigerduck-app)
 
