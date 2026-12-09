@@ -36,6 +36,38 @@ struct WidgetSnapshotWriterTests {
         withExtendedLifetime(writer) {}
     }
 
+    @Test func aPenPalIsWrittenWithTheirNameAndTheOwnersColours() throws {
+        let suite = "WidgetSnapshotWriterTests.\(UUID().uuidString)"
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let store = WidgetSnapshotStore(appGroupIdentifier: suite)
+        let term = CourseSelectionService.currentSemesterCode()
+        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+        var record = ImportedPerson.PenPal(name: "王小明", pairedAt: Date(), allowsMe: allows, iAllow: allows)
+        record.colors = [term: ["CS1010001": "#D35400"]]
+        let courses = [
+            SDCourse(courseNo: "CS1010001", courseName: "資料結構", schedule: [2: ["3", "4"]], semester: term),
+            SDCourse(courseNo: "MA1010001", courseName: "微積分", schedule: [3: ["1"]], semester: term),
+        ]
+        let penPal = ImportedPerson(
+            id: UUID(), studentId: "B11300009", nickname: "阿明", importedAt: Date(), sharedAt: nil,
+            terms: [.init(semester: term, courseNos: courses.map(\.courseNo), courses: courses)], penPal: record
+        )
+        let writer = WidgetSnapshotWriter(
+            isLoggedIn: { true }, accentColorHex: { 0x007AFF }, store: store,
+            coordinator: WidgetReloadCoordinator(reloader: NoReload()), importedPeople: { [penPal] }
+        )
+
+        writer.regenerate()
+
+        let written = try #require(store.readPeople().first)
+        #expect((written.id, written.name) == (penPal.id.uuidString, "阿明"))
+        #expect(written.snapshot.courses.map(\.courseNo) == ["CS1010001", "MA1010001"])
+        #expect(written.snapshot.courses.first?.colorHex == 0xD35400)
+        #expect(written.snapshot.courses.last?.colorHex
+            == ColorState.unassignedHex(for: "MA1010001", palette: TigerDuckTheme.coursePaletteHexes))
+        withExtendedLifetime(writer) {}
+    }
+
     @MainActor
     private final class Settings {
         var appLanguage = LanguageManager.system

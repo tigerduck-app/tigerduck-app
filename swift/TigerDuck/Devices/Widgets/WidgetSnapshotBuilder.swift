@@ -5,7 +5,7 @@ enum WidgetSnapshotBuilder {
     struct Input {
         var courses: [SDCourse]
         var customNames: [String: String]
-        let colorMap: [String: UInt32]
+        var colorMap: [String: UInt32]
         let isLoggedIn: Bool
         let accentColorHex: UInt32
         let now: Date
@@ -22,8 +22,7 @@ enum WidgetSnapshotBuilder {
                 displayName: resolveDisplayName(course: course, customNames: input.customNames),
                 classroom: course.classroom,
                 schedule: course.schedule,
-                colorHex: input.colorMap[course.courseNo]
-                    ?? ColorState.unassignedHex(for: course.courseNo, palette: TigerDuckTheme.coursePaletteHexes),
+                colorHex: ColorState.hex(of: course.courseNo, in: input.colorMap),
                 skippedDates: Set(course.skippedDates),
                 classroomMap: course.classroomMap,
                 changes: snapshotChanges(of: course, changes: input.changes),

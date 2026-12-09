@@ -379,6 +379,10 @@ final class ColorState: @unchecked Sendable {
         palette[hashIndex(for: courseNo, paletteCount: palette.count)]
     }
 
+    nonisolated static func hex(of courseNo: String, in map: [String: UInt32]) -> UInt32 {
+        map[courseNo] ?? unassignedHex(for: courseNo, palette: TigerDuckTheme.coursePaletteHexes)
+    }
+
     private nonisolated static func hashIndex(for courseNo: String, paletteCount: Int) -> Int {
         var h = 0
         for c in courseNo.unicodeScalars {

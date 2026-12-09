@@ -77,3 +77,14 @@ extension ImportedPerson.PenPal {
         }
     }
 }
+
+extension ImportedPerson {
+    func ownerColors(in semester: String) -> [String: UInt32] {
+        (penPal?.colors[semester] ?? [:]).compactMapValues(ClubSubscriptionsDocument.color(hex:))
+    }
+
+    func lacksDetails(in semester: String) -> Bool {
+        guard let term = terms.first(where: { $0.semester == semester }) else { return false }
+        return !Set(term.courseNos).isSubset(of: term.courses.map(\.courseNo))
+    }
+}
