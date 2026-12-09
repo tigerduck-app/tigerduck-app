@@ -76,7 +76,7 @@ final class ShownPersonModel {
     }
 
     private func refresh(semester: String, for signIn: SignIn) async -> TermRefresh {
-        guard !isRefreshing, let person = shownPerson,
+        guard !signIn.isDemo, !isRefreshing, let person = shownPerson,
               let term = person.terms.first(where: { $0.semester == semester }) else { return .nothingToShow }
         isRefreshing = true
         defer { isRefreshing = false }

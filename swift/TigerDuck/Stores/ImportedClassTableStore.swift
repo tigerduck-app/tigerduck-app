@@ -60,7 +60,7 @@ final class ImportedClassTableStore: AccountScoped {
     /// A device reads pen pals only while its own TigerSync is on. With it off it draws none of
     /// them, not even as last read, and the list alone still names them.
     var drawn: [ImportedPerson] { listsPenPalsAsPaused ? people.filter { $0.penPal == nil } : people }
-    var listsPenPalsAsPaused: Bool { ownSync?.isEnabled == false }
+    var listsPenPalsAsPaused: Bool { ownSync?.pausesPenPals == true }
     var hasPenPals: Bool { people.contains { $0.penPal != nil } }
 
     var shownPerson: ImportedPerson? { drawn.first { $0.id == picked.id } }

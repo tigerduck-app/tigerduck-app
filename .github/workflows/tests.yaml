@@ -75,6 +75,7 @@ env:
     TigerDuckTests/CourseColorPickerSheetTests
     TigerDuckTests/CourseDetailRootBarTests
     TigerDuckTests/CourseSyllabusPageTests
+    TigerDuckTests/DemoPenPalScreenTests
     TigerDuckTests/DemoScreensTests
     TigerDuckTests/EmptyClassroomLayoutTests
     TigerDuckTests/ForwardPagingLockTests

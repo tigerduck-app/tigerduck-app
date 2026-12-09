@@ -6,11 +6,16 @@ import Observation
 @Observable
 final class CloudSyncPreference {
     private let cloudSyncEnabled: AccountKey<Bool>
+    private let isDemo: @MainActor () -> Bool
     @ObservationIgnored private var handler: ((Bool) -> Void)?
     @ObservationIgnored private var observation: (any Defaults.Observation)?
 
-    init(key cloudSyncEnabled: AccountKey<Bool> = .cloudSyncEnabled) {
+    init(
+        key cloudSyncEnabled: AccountKey<Bool> = .cloudSyncEnabled,
+        isDemo: @escaping @MainActor () -> Bool = { AccountSession.school.currentSignIn.isDemo }
+    ) {
         self.cloudSyncEnabled = cloudSyncEnabled
+        self.isDemo = isDemo
         observation = Defaults.observe(cloudSyncEnabled, options: []) { [weak self] change in
             let enabled = change.newValue
             // KVO calls back on the writer's thread. Every writer is on the
@@ -28,6 +33,8 @@ final class CloudSyncPreference {
         access(keyPath: \.isEnabled)
         return Defaults[cloudSyncEnabled]
     }
+
+    var pausesPenPals: Bool { !isEnabled && !isDemo() }
 
     /// The sign-out turns TigerSync off for the sign-in that follows it.
     func setEnabled(_ enabled: Bool, for signIn: SignIn) {

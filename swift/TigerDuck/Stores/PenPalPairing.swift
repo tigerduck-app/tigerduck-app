@@ -5,6 +5,8 @@ import Observation
 /// A pairing link, read in every form a share code's link is.
 nonisolated enum PenPalLink {
     private static let type = "/PENPAL/"
+    /// A code the backend never issues, for the demo account to show.
+    static let demo = ClassTableShareCode.shareHost + type + String(repeating: "0", count: 26)
     private static let alphabet = Set("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
 
     private static func rest(of text: String) -> Substring? {
@@ -105,6 +107,12 @@ final class PenPalCodeModel: Identifiable {
 
     func poll() async {
         guard !isClosed, paired == nil, !isAnswering, failure == nil || failure == .unreachable else { return }
+        if signIn.isDemo {
+            if (code?.expiresAt ?? .distantPast) <= AppClock.now() {
+                code = Code(id: UUID(), link: PenPalLink.demo, expiresAt: AppClock.now().addingTimeInterval(600))
+            }
+            return
+        }
         // The backend says when a code has run out; the device's clock may be wrong.
         guard let code else { return await issue() }
         do {
@@ -148,10 +156,11 @@ final class PenPalCodeModel: Identifiable {
         await takeBack(code.id)
     }
 
-    func close() {
+    @discardableResult
+    func close() -> Task<Void, Never>? {
         isClosed = true
-        guard let code, paired == nil else { return }
-        Task { await takeBack(code.id) }
+        guard let code, paired == nil, !signIn.isDemo else { return nil }
+        return Task { await takeBack(code.id) }
     }
 
     private func issue() async {

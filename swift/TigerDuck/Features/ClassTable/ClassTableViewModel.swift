@@ -137,7 +137,9 @@ final class ClassTableViewModel {
     }
 
     func showShownTable() {
+        let shown = shownPerson?.id
         people.showStoredPerson()
+        if shownPerson?.id != shown { selection = ClassTableSelection() }
         if shownPerson != nil { editor.closeDialogs() }
         let semester = shownPerson?.semester(keeping: currentSemester)
             ?? SchoolTerms.selected(storedPick: Defaults[.classTableSelectedSemester])

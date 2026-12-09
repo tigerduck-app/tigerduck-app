@@ -114,6 +114,20 @@ struct PenPalSwitchesTests {
         #expect(world.reads.count == 1)
     }
 
+    @Test("the demo account's pen pal takes a switch and its ending without the backend")
+    func theDemoAccountsPenPal() async throws {
+        let world = World()
+        let demo = DemoAccountTests.demoSignIn()
+
+        await world.model.set(.clubs, to: true, of: Self.ming, from: Self.off, for: demo)?.value
+        #expect(world.iAllow == PenPalAPI.Allows(liveClassTable: Self.off.liveClassTable, clubs: true, assignments: Self.off.assignments))
+        await world.model.end(Self.ming, for: demo)?.value
+
+        #expect(!world.model.showsFailed)
+        #expect(world.list.people.map(\.nickname) == ["Copy"])
+        #expect(SettingsAPIStub.requests(for: world.url).isEmpty)
+    }
+
     @Test("ending takes the pen pal off the list, also when the backend no longer knows the pairing, and a failure keeps them")
     func ending() async throws {
         let failed = World()

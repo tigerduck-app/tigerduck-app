@@ -7,6 +7,7 @@ import SwiftUI
 final class SyncOffQuestion {
     struct Asked {
         let which: PenPalPausingSwitch
+        let nameKey: LocalizedStringResource
         let signIn: SignIn
         let turnOff: () -> Void
     }
@@ -22,8 +23,10 @@ final class SyncOffQuestion {
 
     /// `confirmed` runs after a turn-off the backend took, which can be after the screen with
     /// the switch has gone and no longer follows the change.
+    /// `named` is the title of a switch that turns `which` off along with others.
     func binding(
-        _ which: PenPalPausingSwitch, _ plain: Binding<Bool>, for signIn: SignIn, confirmed: @escaping () -> Void = {}
+        _ which: PenPalPausingSwitch, _ plain: Binding<Bool>, named: LocalizedStringResource? = nil, for signIn: SignIn,
+        confirmed: @escaping () -> Void = {}
     ) -> Binding<Bool> {
         Binding(
             get: { plain.wrappedValue },
@@ -32,7 +35,7 @@ final class SyncOffQuestion {
                     plain.wrappedValue = on
                     return
                 }
-                asked = Asked(which: which, signIn: signIn) {
+                asked = Asked(which: which, nameKey: named ?? which.nameKey, signIn: signIn) {
                     plain.wrappedValue = false
                     confirmed()
                 }
@@ -68,10 +71,18 @@ extension PenPalPausingSwitch {
     }
 }
 
+extension SyncOffQuestion {
+    /// The backend pauses and resumes pen pals by this device's course switch, once it holds it.
+    static func readPenPals(after sent: Task<Void, Never>, for signIn: SignIn) {
+        guard ImportedClassTableStore.shared.hasPenPals else { return }
+        SchoolRefresh.penPals(for: signIn, after: sent)
+    }
+}
+
 extension View {
     func syncOffQuestion(_ question: SyncOffQuestion, turnOff: @escaping (SyncOffQuestion.Asked) -> Void) -> some View {
         @Bindable var question = question
-        let name = question.asked.map { String(localized: $0.which.nameKey) } ?? ""
+        let name = question.asked.map { String(localized: $0.nameKey) } ?? ""
         return alert(
             String(format: String(localized: "sync_off_pen_pals_title"), name),
             isPresented: Binding(get: { question.asked != nil }, set: { if !$0 { question.asked = nil } }),
