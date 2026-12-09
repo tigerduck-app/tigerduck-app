@@ -286,6 +286,14 @@ struct PenPalsDocumentTests {
 
             #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET", "PUT", "GET"])
             #expect(preferences.stored.order?.value == [Document.key(Self.ming)])
+
+            var ended = stored
+            ended["pen_pals"] = [String: Any]()
+            SettingsAPIStub.enqueue(try Fixtures.found(ended, revision: 6), for: url)
+            #expect(await syncer.sync() == .synced)
+
+            #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET", "PUT", "GET", "GET"])
+            #expect(preferences.stored.penPals.isEmpty)
         }
     }
 

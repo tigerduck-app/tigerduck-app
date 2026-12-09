@@ -90,12 +90,13 @@ struct ClassTableView: View {
                 scroll.geometry = geometry
             }
             .refreshable {
+                let signIn = app.authService.session.currentSignIn
+                SchoolRefresh.penPals(for: signIn)
                 guard viewModel.shownPerson == nil else {
                     await viewModel.refreshShownPerson()
                     return
                 }
                 viewModel.loader.triggerRefresh(authService: app.authService)
-                let signIn = app.authService.session.currentSignIn
                 Task { await SchoolRefresh.courseChanges(for: signIn) }
                 if Defaults[.cloudSyncEnabled] {
                     Task { await app.fullSync.sync() }

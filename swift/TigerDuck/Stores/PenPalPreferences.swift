@@ -31,10 +31,11 @@ final class PenPalPreferences: AccountScoped, StampedDocumentStore {
         stored = PenPalsDocument()
     }
 
-    /// What the sync sends: the entries of the pen pals the list holds, which are the pairings the
-    /// backend last listed.
+    /// What the sync sends. With nothing unsent it sends no entry, so an entry the backend dropped
+    /// from a write, as it does for a pairing that ended, is not sent again after every read.
     var document: PenPalsDocument {
-        stored.keepingEntries(of: Set(list.people.filter { $0.penPal != nil }.map { PenPalsDocument.key($0.id) }))
+        guard hasUnsentChanges else { return stored.keepingEntries(of: []) }
+        return stored.keepingEntries(of: Set(list.people.filter { $0.penPal != nil }.map { PenPalsDocument.key($0.id) }))
     }
 
     var hasUnsentChanges: Bool { Defaults[.penPalsDocumentPushPending] }
@@ -47,6 +48,24 @@ final class PenPalPreferences: AccountScoped, StampedDocumentStore {
 
     func recordList(for signIn: SignIn) {
         change(for: signIn) { $0.record(list.people, at: $1) }
+    }
+
+    /// An imported class table that became the pen pal `people` holds under one of `ids` keeps
+    /// its nickname, section and place, stamped at the time they paired: what another device
+    /// chose for the pen pal since then is newer and wins the merge.
+    func keepImports(_ ids: [UUID], in people: [ImportedPerson], for signIn: SignIn) {
+        change(for: signIn) { document, _ in
+            for person in people where ids.contains(person.id) {
+                guard let pairedAt = person.penPal?.pairedAt else { continue }
+                let stamp = DocumentStamp(pairedAt)
+                let entry = document.penPals[PenPalsDocument.key(person.id)]
+                if entry?.nickname == nil {
+                    document.setNickname(person.nickname == person.defaultNickname ? "" : person.nickname, of: person.id, at: stamp)
+                }
+                if entry?.section == nil { document.setSection(person.placement.rawValue, of: person.id, at: stamp) }
+                if (document.order?.at.date ?? .distantPast) < stamp.date { document.recordOrder(people, at: stamp) }
+            }
+        }
     }
 
     /// A document the list could not be saved with is not kept either: the next rename or move
@@ -96,11 +115,15 @@ extension PenPalsDocument {
 
     /// A new order keeps the pairings `people` lacks, which another device of the student may hold.
     mutating func record(_ people: [ImportedPerson], at stamp: DocumentStamp) {
-        let penPals = people.filter { $0.penPal != nil }
-        for person in penPals {
+        for person in people where person.penPal != nil {
             setNickname(person.nickname == person.defaultNickname ? "" : person.nickname, of: person.id, at: stamp)
             setSection(person.placement.rawValue, of: person.id, at: stamp)
         }
+        recordOrder(people, at: stamp)
+    }
+
+    mutating func recordOrder(_ people: [ImportedPerson], at stamp: DocumentStamp) {
+        let penPals = people.filter { $0.penPal != nil }
         let ids = penPals.map { Self.key($0.id) }
         guard ordered(Self.byPairing(penPals)) != ids else { return }
         order = StampedValue(value: ids + (order?.value ?? []).filter { !ids.contains($0) }, at: stamp)

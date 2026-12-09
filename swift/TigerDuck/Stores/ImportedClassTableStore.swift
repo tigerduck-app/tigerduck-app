@@ -18,9 +18,9 @@ struct ImportedPerson: Identifiable {
     let id: UUID
     let studentId: String?
     var nickname: String
-    let importedAt: Date
+    var importedAt: Date
     let sharedAt: Date?
-    let terms: [Term]
+    var terms: [Term]
     var placement = Placement.rotation
     var penPal: PenPal?
 
