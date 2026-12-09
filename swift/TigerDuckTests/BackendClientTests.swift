@@ -41,6 +41,21 @@ struct BackendClientTests {
         #expect(!APIVersionGate.retires(status: 404, code: nil))
     }
 
+    @Test("A request made while the app is in the background says so, and one made on screen does not", arguments: [true, false])
+    func aBackgroundRequestSaysSo(inBackground: Bool) async throws {
+        let base = SettingsAPIStub.uniqueBaseURL()
+        let url = try #require(URL(string: base.absoluteString + "/app-home"))
+        SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data("{}".utf8)), for: url)
+        let client = BackendClient(baseURL: { base }, session: Self.stubSession(), isInBackground: { inBackground })
+        var request = BackendRequest("GET", "app-home")
+        request.authenticated = false
+
+        _ = try await client.send(request)
+
+        #expect(SettingsAPIStub.requests(for: url).map { $0.value(forHTTPHeaderField: "TigerDuck-App-State") }
+            == [inBackground ? "background" : nil])
+    }
+
     @Test("A colour edit of a course whose number holds a slash reaches the backend's one course key")
     func courseKeyWithASlashReachesItsCourse() async throws {
         let base = SettingsAPIStub.uniqueBaseURL()
