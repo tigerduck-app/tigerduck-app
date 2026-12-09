@@ -7,7 +7,6 @@ import Foundation
 enum DisplayChoicesOwner {
     private static let key = AppConstants.KeychainKeys.displayChoicesOwner
 
-    /// Notes the student signing out, or nobody when the sign-out could not read who it was.
     static func remember(_ studentId: String?) {
         guard let studentId else { return KeychainManager.delete(key: key) }
         KeychainManager.saveString(key: key, value: mark(of: studentId))

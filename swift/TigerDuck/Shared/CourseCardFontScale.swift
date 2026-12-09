@@ -17,7 +17,6 @@ nonisolated enum CourseCardFontScale {
         normalize(scale) * baselineMultiplier
     }
 
-    /// A scale past what a widget's rows hold draws at the limit there.
     static func widgetRenderScale(_ scale: Double) -> Double {
         min(max(normalize(scale), widgetScales.lowerBound), widgetScales.upperBound) * widgetMultiplier
     }
@@ -70,7 +69,6 @@ nonisolated final class CourseCardFontScaleStore {
         return CourseCardFontScale.normalize(raw)
     }
 
-    /// The scale the slider was last moved to, or nil when it never was.
     func chosen() -> Double? {
         defaults.object(forKey: Self.storageKey) as? Double ?? migrateLegacyValue()
     }
