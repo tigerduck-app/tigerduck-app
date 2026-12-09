@@ -390,8 +390,8 @@ struct PenPalRefreshTests {
         }
     }
 
-    @Test("a shown pen pal's term without details is looked up quietly, again after a failure and then no more; an imported class table's is left alone")
-    func aShownTermIsLookedUpOnce() async throws {
+    @Test("a drawn term without details is looked up, again after a failure and then no more; an imported class table's is left alone")
+    func aDrawnTermIsLookedUp() async throws {
         let world = World()
         let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
         let terms = [ImportedPerson.Term(semester: "1142", courseNos: ["EE1010002", "XX0000000"], courses: [])]
@@ -400,33 +400,22 @@ struct PenPalRefreshTests {
             penPal: ImportedPerson.PenPal(name: nil, pairedAt: Self.now, allowsMe: allows, iAllow: allows)
         )
         let copy = ImportedPerson(id: UUID(), studentId: "B11300010", nickname: "Copy", importedAt: Self.now, sharedAt: nil, terms: terms)
-        let signIn = AccountSession.school.currentSignIn
-        world.list.update(for: signIn) { $0 = [penPal, copy] }
-        var lookups = 0, redraws = 0
-        var found: [SDCourse]? = nil
-        let model = ShownPersonModel(store: world.list) { _, _, _ in
-            lookups += 1
-            return found
-        }
-        func show(_ id: UUID) async {
-            world.list.show(id)
-            model.showStoredPerson()
-            await model.lookUpMissingDetails(semester: "1142") { redraws += 1 }?.value
-        }
+        world.list.update(for: testSignIn) { $0 = [penPal, copy] }
+        let drawn = world.list.shownTable
 
-        await show(copy.id)
-        #expect(lookups == 0)
+        await world.refresh.courses.lookUp(copy.id, in: "1142", for: testSignIn).value
+        #expect(world.lookups.asked.isEmpty)
 
-        await show(penPal.id)
-        #expect((lookups, redraws) == (1, 0))
-        #expect(!model.showsLookupFailed)
+        await world.refresh.courses.lookUp(penPal.id, in: "1142", for: testSignIn).value
+        #expect(world.lookups.asked.count == 1)
+        #expect(world.list.shownTable == drawn)
 
-        found = [SDCourse(courseNo: "EE1010002", courseName: "電路學", semester: "1142")]
-        await show(penPal.id)
-        await show(penPal.id)
+        world.lookups.found = [SDCourse(courseNo: "EE1010002", courseName: "電路學", semester: "1142")]
+        await world.refresh.courses.lookUp(penPal.id, in: "1142", for: testSignIn).value
+        await world.refresh.courses.lookUp(penPal.id, in: "1142", for: testSignIn).value
 
-        #expect((lookups, redraws) == (2, 1))
-        #expect(!model.showsLookupFailed)
+        #expect(world.lookups.asked.count == 2)
+        #expect(world.list.shownTable != drawn)
         #expect(world.list.people.first?.courses(in: "1142").map(\.courseName) == ["電路學"])
     }
 

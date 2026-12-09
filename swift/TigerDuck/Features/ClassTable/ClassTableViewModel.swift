@@ -120,7 +120,7 @@ final class ClassTableViewModel {
             today.reload()
             courses = shownPerson.courses(in: currentSemester)
             grid.courseChanges = SchoolCalendar.changes
-            people.lookUpMissingDetails(semester: currentSemester) { [weak self] in self?.reloadFromCache() }
+            PenPalRefresh.shared.courses.lookUp(shownPerson.id, in: currentSemester, for: AccountSession.school.currentSignIn)
             return
         }
         guard !followNewestSemesterIfUnpicked() else { return }
