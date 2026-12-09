@@ -93,7 +93,7 @@ extension HomeLayoutDocument {
             let stamp = (entry["at"] as? String).flatMap(DocumentStamp.init)
             if format <= Self.format, let value, let stamp, part.reads(value) {
                 parts[part] = .read(StampedValue(value: value, at: stamp), format: format)
-            } else if format > Self.format || (value != nil && stamp != nil),
+            } else if format > Self.format || (entry["value"] != nil && stamp != nil),
                       let whole = try? JSONSerialization.data(withJSONObject: entry, options: [.sortedKeys]) {
                 parts[part] = .foreign(whole)
             }

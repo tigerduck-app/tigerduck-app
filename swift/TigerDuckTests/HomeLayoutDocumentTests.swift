@@ -119,6 +119,10 @@ struct HomeLayoutDocumentTests {
         #expect(merged.kept(over: own) == own)
         #expect(merged.kept(over: Document()) == Document())
         #expect(Document.merged(local: server, server: Document()) == Document())
+
+        let scalar = Document(json: Data(#"{"tabs": {"value": "phone", "format": 1, "at": "\#(stamp)"}}"#.utf8))
+        #expect(Document.merged(local: own, server: scalar).parts[.tabs] == scalar.parts[.tabs])
+        #expect(scalar.parts[.tabs] != nil && scalar.readable(.tabs) == nil)
     }
 
     @Test("with only a newer build's part to differ, nothing is written")

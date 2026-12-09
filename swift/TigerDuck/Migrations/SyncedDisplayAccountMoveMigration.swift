@@ -1,11 +1,11 @@
 import Defaults
 import Foundation
 
-/// The class table's display settings, the home page's layout and the tab bar's tabs were kept
-/// for the device; they are now the account's, in its `schedule_display` and `home_layout`
-/// documents. What the device holds goes to the student signed in, each value that differs from
-/// its default stamped older than any change so that one made since on another device wins, and
-/// to nobody when no one is signed in: the next student to sign in must not send it on as theirs.
+/// Moves the device-wide display settings, home page layout and tabs of an earlier build into the
+/// signed-in student's `schedule_display` and `home_layout` documents. Each value that differs
+/// from its default is stamped older than any change, so that one made on another device wins.
+/// With no one signed in they go to nobody: the next student to sign in must not send them on as
+/// theirs.
 enum SyncedDisplayAccountMoveMigration {
     private static let doneKey = "SyncedDisplayAccountMoveMigration.v1.done"
 
