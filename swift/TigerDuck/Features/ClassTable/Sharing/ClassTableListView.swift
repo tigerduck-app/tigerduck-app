@@ -124,7 +124,8 @@ struct ClassTableListRows: UIViewRepresentable {
                 content.attributedText = row.title(font: content.textProperties.font, traits: cell.traitCollection)
                 cell.contentConfiguration = content
                 let open: UICellAccessory? = row.penPal.map { id in .detail(displayed: .always) { self?.parent?.openPenPal(id) } }
-                cell.accessories = [open, row.id == nil ? nil : .reorder(displayed: .always)].compactMap(\.self)
+                let reorder = UICellAccessory.reorder(displayed: .always, options: .init(showsVerticalSeparator: false))
+                cell.accessories = [open, row.id == nil ? nil : reorder].compactMap(\.self)
                 cell.nameLength = (row.name as NSString).length
                 cell.activate = { self?.tapped(row, onName: false) }
                 cell.accessibilityLabel = [row.name, row.mark?.spoken].compactMap(\.self).joined(separator: ", ")
