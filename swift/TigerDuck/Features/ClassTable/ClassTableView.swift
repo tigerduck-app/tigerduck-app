@@ -92,8 +92,7 @@ struct ClassTableView: View {
             .refreshable {
                 let signIn = app.authService.session.currentSignIn
                 guard viewModel.shownPerson == nil else {
-                    await SchoolRefresh.penPalsRead(for: signIn)
-                    await viewModel.refreshShownPerson()
+                    await viewModel.refreshShownPerson { await SchoolRefresh.penPalsRead(for: signIn) }
                     return
                 }
                 SchoolRefresh.penPals(for: signIn)
