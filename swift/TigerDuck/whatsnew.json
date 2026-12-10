@@ -1028,5 +1028,21 @@
         { "symbol": "checklist", "title": "Assignments", "body": "Fixes how assignments and their grades are shown." }
       ]
     }
+  },
+  "4.2.2": {
+    "zh-TW": {
+      "title": "4.2.2 更新內容",
+      "items": [
+        { "symbol": "person.text.rectangle", "title": "暱稱", "body": "修正課表標題暱稱。" },
+        { "symbol": "person.2.fill", "title": "筆友", "body": "修正下拉重新整理筆友課表時的錯誤。" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.2",
+      "items": [
+        { "symbol": "person.text.rectangle", "title": "Nickname", "body": "Fixes the nickname in the class table title." },
+        { "symbol": "person.2.fill", "title": "Pen pals", "body": "Fixes an error when pulling to refresh a pen pal's class table." }
+      ]
+    }
   }
 }

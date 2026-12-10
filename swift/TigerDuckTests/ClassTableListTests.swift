@@ -155,7 +155,7 @@ struct ClassTableListTests {
         try await waitUntil { switches() == 0 }
     }
 
-    @Test("the student's own nickname names their row in the list and in the switcher, and clearing it shows the student ID again")
+    @Test("the student's own nickname names their row in the list, in the switcher and above their class table, and clearing it shows the student ID again")
     func ownNickname() async throws {
         try await withExclusiveRealDefaults {
             PenPalPreferences.shared.forget()
@@ -173,6 +173,9 @@ struct ClassTableListTests {
             PenPalPreferences.shared.setOwnNickname("我", for: testSignIn)
             let rotation = try #require(ClassTableSwitcherEntry.sections(in: people.store, userName: "B11300000").dropFirst().first)
             #expect(rotation.first?.title == "我")
+            #expect(PenPalPreferences.shared.tableName(of: nil, studentId: "B11300000") == "我")
+            #expect(PenPalPreferences.shared.tableName(of: nil, studentId: nil) == nil)
+            #expect(PenPalPreferences.shared.tableName(of: people.store.people.first, studentId: "B11300000") == "Ming")
         }
     }
 

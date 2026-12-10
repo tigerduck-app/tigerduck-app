@@ -106,7 +106,7 @@ struct MacClassTableView: View {
         let store = viewModel.people.store
         if store.hasImportedClassTables {
             let userName = ClassTableSwitcherEntry.userName(studentId: app.authService.storedStudentId)
-            let name = viewModel.shownPerson?.nickname ?? userName
+            let name = viewModel.shownPerson?.nickname ?? PenPalPreferences.shared.ownName(or: userName)
             Menu {
                 ClassTableSwitcherMenuItems(store: store, userName: userName)
             } label: {
