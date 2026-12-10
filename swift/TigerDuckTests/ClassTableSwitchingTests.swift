@@ -534,6 +534,33 @@ struct ClassTableSwitchingTests {
         #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
     }
 
+    @Test("a pull-to-refresh whose action was cancelled still reads the pen pals and looks the shown person up")
+    func cancelledPullStillRefreshes() async throws {
+        let defaults = UserDefaults.standard
+        let savedTerms = defaults.stringArray(forKey: Self.catalogueKey)
+        let savedPick = Defaults[.classTableSelectedSemester]
+        defer {
+            defaults.set(savedTerms, forKey: Self.catalogueKey)
+            Defaults[.classTableSelectedSemester, for: testSignIn] = savedPick
+        }
+        defaults.set(["1151", "1142", "1141"], forKey: Self.catalogueKey)
+        Defaults[.classTableSelectedSemester, for: testSignIn] = nil
+        let people = try Self.people(Folder())
+        let viewModel = ClassTableViewModel(importedTables: people.store) { _, _, _ in
+            Task.isCancelled ? nil : [Self.course("CS1010001", "Data Structures", semester: "1151", classroom: "TR-313")]
+        }
+        Self.show(people.ming.id, in: people, on: viewModel)
+        var readWhileCancelled: Bool?
+
+        let pull = Task { await viewModel.refreshShownPerson { readWhileCancelled = Task.isCancelled } }
+        pull.cancel()
+        await pull.value
+
+        #expect(readWhileCancelled == false)
+        #expect(!viewModel.people.showsLookupFailed)
+        #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
+    }
+
     @Test("a lookup that fails for a person removed while it ran shows no alert")
     func lookupOfARemovedPersonFailsSilently() async throws {
         let defaults = UserDefaults.standard

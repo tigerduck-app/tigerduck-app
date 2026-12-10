@@ -71,8 +71,13 @@ final class ShownPersonModel {
         case nothingToShow
     }
 
-    func refresh(semester: String) async -> TermRefresh {
-        await AccountSession.school.withSignIn { await refresh(semester: semester, for: $0) }
+    /// SwiftUI cancels a `refreshable` action when the view it belongs to updates during it, and
+    /// `read` updates the view, so the refresh runs in a task of its own.
+    func refresh(semester: String, after read: @escaping @MainActor () async -> Void) async -> TermRefresh {
+        await Task {
+            await read()
+            return await AccountSession.school.withSignIn { await refresh(semester: semester, for: $0) }
+        }.value
     }
 
     private func refresh(semester: String, for signIn: SignIn) async -> TermRefresh {
