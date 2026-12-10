@@ -81,7 +81,7 @@ final class ShownPersonModel {
         isRefreshing = true
         defer { isRefreshing = false }
         guard let refreshed = await lookUpTerm(term.semester, term.courseNos, term.courses) else {
-            showsLookupFailed = true
+            showsLookupFailed = store.people.contains { $0.id == person.id }
             return .nothingToShow
         }
         let change = store.updateCourses(

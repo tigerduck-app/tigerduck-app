@@ -29,6 +29,7 @@ private struct ClassTableImportHost: ViewModifier {
     @State private var linkModel: ClassTableImportModel?
     @State private var codeModel: PenPalCodeModel?
     @State private var showsCodeAfterScanner = false
+    @State private var pairingAfterScanner: ClassTableImportModel?
     /// The sheets shown here sit outside MainTabView's window reader.
     @State private var hostWindow = HostWindow()
     @State private var keyWindowChanges = 0
@@ -41,7 +42,19 @@ private struct ClassTableImportHost: ViewModifier {
                     codeModel = PenPalCodeModel(signIn: auth.session.currentSignIn, studentId: studentId)
                 }
                 showsCodeAfterScanner = false
+                if let pairing = pairingAfterScanner {
+                    pairingAfterScanner = nil
+                    guard pairing.isOfCurrentSignIn else { return pairing.cancel() }
+                    linkModel?.cancel()
+                    linkModel = pairing
+                    app.router.openFromWidget(.classTable)
+                }
             }) { ClassTableImportScannerView(model: $0, onShare: { showsCodeAfterScanner = true }) }
+            .onChange(of: importModel?.pairing.isIdle) { _, isIdle in
+                guard isIdle == false, let importModel else { return }
+                pairingAfterScanner = importModel
+                self.importModel = nil
+            }
             .penPalCodeSheet(model: $codeModel, signIn: app.authService.session.currentSignIn)
             .classTableImportPrompts(linkModel, onConfirmScreen: false)
             .penPalRequestPrompts(linkModel)
@@ -78,6 +91,8 @@ private struct ClassTableImportHost: ViewModifier {
     private func openHeldLink() -> HeldLinkOpening {
         let openImportOfThisAccount: ClassTableImportModel? = if let importModel, !importModel.isFinished, importModel.isOfCurrentSignIn {
             importModel
+        } else if let pairingAfterScanner, pairingAfterScanner.isOfCurrentSignIn {
+            pairingAfterScanner
         } else if let linkModel, !linkModel.isIdle, !linkModel.isFinished, linkModel.isOfCurrentSignIn {
             linkModel
         } else {

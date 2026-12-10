@@ -205,5 +205,26 @@ struct PenPalSwitchesTests {
             try await waitUntil { !shownListLabels(in: window).contains { $0.contains("B11300009") } }
         }
     }
+
+    @Test("the confirmation to remove a pen pal opens from its button, not from the whole page")
+    func removalConfirmationOpensFromItsButton() async throws {
+        let world = World()
+        let view = NavigationStack { PenPalSwitchesView(store: world.list, id: Self.ming, model: world.model) }
+        let window = try ClubScreensTests.show(view, look: ClubScreensTests.looks[0])
+        defer { window.isHidden = true }
+        try await waitUntil { window.rootViewController?.view.descendants(ofType: UISwitch.self).count == 3 }
+
+        world.model.asksToEnd = true
+
+        try await waitUntil { window.rootViewController?.presentedViewController != nil }
+        let dialog = try #require(window.rootViewController?.presentedViewController)
+        window.saveSnapshot(as: "pen-pal-remove-confirmation-\(UIDevice.current.systemVersion)")
+        // iOS 18 shows the dialog as a sheet, which has no source view.
+        if let popover = dialog.popoverPresentationController, let source = popover.sourceView {
+            let anchor = source.convert(popover.sourceRect, to: window)
+            #expect(anchor.height < window.bounds.height / 3, "\(anchor)")
+        }
+        window.rootViewController?.dismiss(animated: false)
+    }
 }
 #endif

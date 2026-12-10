@@ -17,7 +17,8 @@ enum PenPalPrompt: Equatable {
 
     var title: String {
         switch self {
-        case .confirm, .waiting: String(localized: "pen_pal_add_title")
+        case .confirm: String(localized: "pen_pal_add_title")
+        case .waiting: String(localized: "pen_pal_waiting_title")
         case .asked: String(localized: "pen_pal_request_title")
         case .paired: String(localized: "pen_pal_added_title")
         case .failed(let failure): failure.title
@@ -115,7 +116,7 @@ private struct PenPalPrompts: ViewModifier {
         switch prompt {
         case .confirm:
             Button(String(localized: "action_cancel"), role: .cancel) { answer(.cancel) }
-            Button(String(localized: "pen_pal_invite")) { answer(.invite) }
+            Button(String(localized: "pen_pal_accept")) { answer(.invite) }
         case .waiting:
             Button(String(localized: "action_cancel"), role: .cancel) { answer(.cancel) }
         case .asked:

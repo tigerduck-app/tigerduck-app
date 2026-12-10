@@ -116,8 +116,8 @@ struct PenPalCodeSheetTests {
     private static let ming = PenPalStudent(name: "王小明", studentId: "B11300009")
 
     @Test("each step of pairing is one alert with its own words and buttons", arguments: [
-        (PenPalPrompt.confirm(ming), "pen_pal_add_title", "王小明 B11300009", ["action_cancel", "pen_pal_invite"]),
-        (.waiting(ming), "pen_pal_add_title", "王小明 B11300009", ["action_cancel"]),
+        (PenPalPrompt.confirm(ming), "pen_pal_add_title", "王小明 B11300009", ["action_cancel", "pen_pal_accept"]),
+        (.waiting(ming), "pen_pal_waiting_title", "王小明 B11300009", ["action_cancel"]),
         (.asked(ming), "pen_pal_request_title", "王小明 B11300009", ["pen_pal_refuse", "pen_pal_accept"]),
         (.paired(PairedPenPal(id: UUID(), student: ming)), "pen_pal_added_title", String(localized: "pen_pal_added_message"), ["action_done"]),
         (.failed(.refused), "pen_pal_refused", nil, ["action_confirm"]),
@@ -160,7 +160,7 @@ struct PenPalCodeSheetTests {
         func buttons() -> [String] { (window.rootViewController?.presentedViewController as? UIAlertController)?.actions.compactMap(\.title) ?? [] }
 
         prompted.prompt = .waiting(Self.ming)
-        try await waitUntil { title() == String(localized: "pen_pal_add_title") }
+        try await waitUntil { title() == String(localized: "pen_pal_waiting_title") }
         prompted.prompt = .paired(PairedPenPal(id: UUID(), student: Self.ming))
         try await waitUntil { title() == String(localized: "pen_pal_added_title") }
         #expect(buttons() == [String(localized: "action_done")])

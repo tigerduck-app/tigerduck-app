@@ -91,11 +91,12 @@ struct ClassTableView: View {
             }
             .refreshable {
                 let signIn = app.authService.session.currentSignIn
-                SchoolRefresh.penPals(for: signIn)
                 guard viewModel.shownPerson == nil else {
+                    await SchoolRefresh.penPalsRead(for: signIn)
                     await viewModel.refreshShownPerson()
                     return
                 }
+                SchoolRefresh.penPals(for: signIn)
                 viewModel.loader.triggerRefresh(authService: app.authService)
                 Task { await SchoolRefresh.courseChanges(for: signIn) }
                 if Defaults[.cloudSyncEnabled] {
