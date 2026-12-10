@@ -27,10 +27,8 @@ private struct ClassTableImportHost: ViewModifier {
     /// A link's import, apart from the scanner's, so opening a link never starts the camera or asks
     /// for its permission.
     @State private var linkModel: ClassTableImportModel?
-    @State private var shareModel: ClassTableShareModel?
-    /// The share sheet the scanner hands over, shown only once the scanner is gone, as the root
-    /// presents both.
-    @State private var shareAfterScanner: ClassTableShareModel?
+    @State private var codeModel: PenPalCodeModel?
+    @State private var showsCodeAfterScanner = false
     /// The sheets shown here sit outside MainTabView's window reader.
     @State private var hostWindow = HostWindow()
     @State private var keyWindowChanges = 0
@@ -38,11 +36,15 @@ private struct ClassTableImportHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .fullScreenCover(item: $importModel, onDismiss: {
-                shareModel = shareAfterScanner
-                shareAfterScanner = nil
-            }) { ClassTableImportScannerView(model: $0, onShare: { shareAfterScanner = $0 }) }
-            .classTableShareSheet(model: $shareModel, signIn: app.authService.session.currentSignIn)
+                let auth = app.authService
+                if showsCodeAfterScanner, let studentId = auth.storedStudentId {
+                    codeModel = PenPalCodeModel(signIn: auth.session.currentSignIn, studentId: studentId)
+                }
+                showsCodeAfterScanner = false
+            }) { ClassTableImportScannerView(model: $0, onShare: { showsCodeAfterScanner = true }) }
+            .penPalCodeSheet(model: $codeModel, signIn: app.authService.session.currentSignIn)
             .classTableImportPrompts(linkModel, onConfirmScreen: false)
+            .penPalRequestPrompts(linkModel)
             .sheet(item: Binding(get: { linkModel?.pending }, set: { if $0 == nil { linkModel?.cancel() } })) { pending in
                 if let linkModel {
                     ClassTableImportConfirmView(model: linkModel, code: pending.code)
@@ -63,7 +65,7 @@ private struct ClassTableImportHost: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: UIWindow.didBecomeKeyNotification)) { _ in
                 keyWindowChanges += 1
             }
-            // Last, so the share sheet shown here can open the scanner too.
+            // Last, so the pairing code shown here can open the scanner too.
             .environment(\.requestClassTableImport) {
                 guard importModel == nil else { return }
                 importModel = .live(authService: app.authService)
@@ -74,16 +76,15 @@ private struct ClassTableImportHost: ViewModifier {
     }
 
     private func openHeldLink() -> HeldLinkOpening {
-        // A link replaces what an open scanner, or an earlier link's import, shows, inside it.
-        let inPlace: ClassTableImportModel? = if let importModel, !importModel.isFinished {
+        let openImportOfThisAccount: ClassTableImportModel? = if let importModel, !importModel.isFinished, importModel.isOfCurrentSignIn {
             importModel
-        } else if let linkModel, !linkModel.isIdle, !linkModel.isFinished {
+        } else if let linkModel, !linkModel.isIdle, !linkModel.isFinished, linkModel.isOfCurrentSignIn {
             linkModel
         } else {
             nil
         }
-        if let inPlace {
-            if let text = HeldShareLink.shared.take(in: app) { inPlace.linkOpened(text) }
+        if let openImportOfThisAccount {
+            if let text = HeldShareLink.shared.take(in: app) { openImportOfThisAccount.linkOpened(text) }
             return .done
         }
         let windowCannotShowTheImport = !hostWindow.mayBeForeground || hostWindow.isPresenting

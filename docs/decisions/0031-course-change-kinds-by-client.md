@@ -1,6 +1,7 @@
 # 0031. The course change feed sends each client only the kinds it reads
 
-Status: accepted
+Status: accepted. Amended by [0033](0033-course-changes-and-bulletins-need-a-session.md): the feed
+now needs a session.
 
 ## Context
 

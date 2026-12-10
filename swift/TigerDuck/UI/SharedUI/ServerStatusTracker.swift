@@ -43,6 +43,7 @@ final class ServerStatusTracker {
 
     var statuses: [ServerKind: ServerStatus] = [:]
     private(set) var notes: [ServerKind: String] = [:]
+    private var retrying: [ServerKind: Int] = [:]
     @ObservationIgnored private var isDemo = SignInBound(empty: false)
 
     /// The demo's data is the bundled file's, and `DemoRequestRefusal` refuses its every request,
@@ -78,6 +79,14 @@ final class ServerStatusTracker {
 
     func note(for server: ServerKind) -> String? {
         notes[server]
+    }
+
+    func noteRetrying(_ server: ServerKind, began: Bool) {
+        retrying[server] = max(0, (retrying[server] ?? 0) + (began ? 1 : -1))
+    }
+
+    func isRetrying(_ server: ServerKind) -> Bool {
+        (retrying[server] ?? 0) > 0
     }
 
     func reset() {

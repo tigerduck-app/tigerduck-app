@@ -194,6 +194,7 @@ enum SSOLoginService {
             throw SSOLoginError.invalidResponse
         }
         let (session, signIn) = (visit.session, visit.signIn)
+        if !interactive { SchoolPasswordPosts.noteStoredPasswordPosted() }
         let (loginData, loginResponse) = try await SSOForms.postForm(
             session: session, url: actionURL, fields: payload, signIn: signIn,
             delegate: CredentialPostDelegate()

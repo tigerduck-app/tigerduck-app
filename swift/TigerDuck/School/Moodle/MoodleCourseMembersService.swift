@@ -62,7 +62,7 @@ nonisolated enum MoodleCourseMembersService {
         do {
             (data, response) = try await session.data(for: download, delegate: MoodleFileTransfer.redirectGuard(for: download))
         } catch let urlError as URLError {
-            throw MoodleWebserviceError.transientNetwork(underlying: urlError.localizedDescription)
+            throw MoodleWebserviceError.network(urlError)
         }
         guard let http = response as? HTTPURLResponse, http.statusCode == 200, http.mimeType?.hasPrefix("image/") == true else {
             throw MoodleWebserviceError.malformedResponse(detail: "not a picture")

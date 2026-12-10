@@ -59,22 +59,6 @@ nonisolated extension Defaults.Keys {
         AppConstants.UserDefaultsKeys.showAbsoluteAssignmentTime,
         default: false
     )
-    static let alwaysShowAllPeriods = Key<Bool>(
-        AppConstants.UserDefaultsKeys.alwaysShowAllPeriods,
-        default: false
-    )
-    static let showClassroomInClassTable = Key<Bool>(
-        AppConstants.UserDefaultsKeys.showClassroomInClassTable,
-        default: true
-    )
-    static let pinTodayCoursesOnClassTable = Key<Bool>(
-        AppConstants.UserDefaultsKeys.pinTodayCoursesOnClassTable,
-        default: false
-    )
-    static let outlineRequiredCourses = Key<Bool>(
-        AppConstants.UserDefaultsKeys.outlineRequiredCourses,
-        default: false
-    )
     static let pinMyselfInCourseMembers = Key<Bool>(
         AppConstants.UserDefaultsKeys.pinMyselfInCourseMembers,
         default: true
@@ -92,9 +76,6 @@ nonisolated extension Defaults.Keys {
     static let flipToLibraryEnabled = Key<Bool>(
         AppConstants.UserDefaultsKeys.flipToLibraryEnabled,
         default: false
-    )
-    static let homeSectionLayoutData = Key<Data?>(
-        AppConstants.UserDefaultsKeys.homeSectionLayout
     )
     static let visualPreset = Key<VisualPreset>(
         AppConstants.UserDefaultsKeys.visualPreset,
@@ -157,8 +138,6 @@ nonisolated extension Defaults.Keys {
 
     static let academicCalendarCache = Key<Data>("academicCalendarCache", default: Data())
     static let academicCalendarETag = Key<String>("academicCalendarETag", default: "")
-    static let courseChangesCache = Key<Data>("courseChangesCache", default: Data())
-    static let courseChangesETag = Key<String>("courseChangesETag", default: "")
 
     static let pushServerEnabled = Key<Bool>(
         AppConstants.UserDefaultsKeys.pushServerEnabled,
@@ -238,6 +217,11 @@ nonisolated extension AccountKeys {
     )
     /// The account's `club_subscriptions` document as this device holds it (`ClubSubscriptionsDocument`).
     static let clubSubscriptions = AccountKey<Data?>("clubSubscriptions")
+    /// The course changes of the courses in `courseChangesList`, as the backend answered them.
+    static let courseChanges = AccountKey<Data>("courseChanges", default: Data())
+    /// `CourseChangeList.key` of the request `courseChanges` answers.
+    static let courseChangesList = AccountKey<String>("courseChangesList", default: "")
+    static let courseChangesVersion = AccountKey<String>("courseChangesVersion", default: "")
     static let clubSubscriptionsPushPending = AccountKey<Bool>("clubSubscriptionsPushPending", default: false)
     static let cloudSyncEnabled = AccountKey<Bool>(
         AppConstants.UserDefaultsKeys.cloudSyncEnabled,
@@ -255,8 +239,6 @@ nonisolated extension AccountKeys {
     static let holidayOverridesAwaitingUpload = AccountKey<[Int]>(
         "holidayOverridesAwaitingUpload", default: []
     )
-    /// The club activities ignored on this device, by activity id, with the `yyyy-MM-dd` day of each.
-    static let ignoredClubActivities = AccountKey<[String: String]>("ignoredClubActivities", default: [:])
     static let lastSeenCoursesResetAt = AccountKey<Date?>("lastSeenCoursesResetAt")
     static let libraryStoredPasswordRefusals = AccountKey<Int>("libraryStoredPasswordRefusals", default: 0)
     static let libraryStoredPasswordRefusedAt = AccountKey<Date?>("libraryStoredPasswordRefusedAt")
@@ -280,6 +262,15 @@ nonisolated extension AccountKeys {
     )
     static let ntustStoredPasswordRefusals = AccountKey<Int>("ntustStoredPasswordRefusals", default: 0)
     static let ntustStoredPasswordRefusedAt = AccountKey<Date?>("ntustStoredPasswordRefusedAt")
+    /// The account's `home_layout` document as this device holds it (`HomeLayoutDocument`).
+    static let homeLayoutDocument = AccountKey<Data?>("homeLayoutDocument")
+    static let homeLayoutPushPending = AccountKey<Bool>("homeLayoutPushPending", default: false)
+    /// The account's `pen_pals` document as this device holds it (`PenPalsDocument`).
+    static let penPalsDocument = AccountKey<Data?>("penPalsDocument")
+    static let penPalsDocumentPushPending = AccountKey<Bool>("penPalsDocumentPushPending", default: false)
+    /// The account's `schedule_display` document as this device holds it (`ScheduleDisplayDocument`).
+    static let scheduleDisplayDocument = AccountKey<Data?>("scheduleDisplayDocument")
+    static let scheduleDisplayPushPending = AccountKey<Bool>("scheduleDisplayPushPending", default: false)
     static let pendingConflictCategories = AccountKey<Set<SyncCategory>>("pendingConflictCategories", default: [])
     static let schoolDataSyncedAt = AccountKey<Date?>("schoolDataSyncedAt")
     static let semesterResetAt = AccountKey<[String: Date]>("semesterResetAt", default: [:])

@@ -3,7 +3,8 @@ import SwiftUI
 
 nonisolated extension MoodleMember {
     var name: String { MoodlePersonName.displayName(fullName) }
-    var studentId: String? { idNumber ?? MoodlePersonName.studentId(fullName) }
+    /// In upper case as NTUST writes it, whichever case Moodle holds.
+    var studentId: String? { (idNumber ?? MoodlePersonName.studentId(fullName)).map(AuthService.normalizedStudentId) }
     /// Never Moodle's own field, which NTUST's Moodle fills with the degree level, and only for the
     /// signed-in student.
     var department: NTUSTDepartment? { NTUSTDepartment(studentId: studentId) }

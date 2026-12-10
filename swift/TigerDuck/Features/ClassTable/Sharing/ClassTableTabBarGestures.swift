@@ -176,7 +176,7 @@ final class ClassTableTabBarHandler: NSObject, UIContextMenuInteractionDelegate,
         }
         return UIAction(
             title: entry.title,
-            image: entry == .importClassTable ? UIImage(systemName: "plus") : nil,
+            image: entry == .importClassTable ? UIImage(systemName: ClassTableSwitcherEntry.importSymbol) : nil,
             state: entry.isShown ? .on : .off
         ) { _ in choose(entry) }
     }

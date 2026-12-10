@@ -47,7 +47,7 @@ final class WidgetSnapshotWriter {
         coordinator: WidgetReloadCoordinator? = nil,
         courseProvider: CanonicalCourseProvider? = nil,
         isProtectedDataAvailable: (@MainActor () -> Bool)? = nil,
-        importedPeople: @escaping @MainActor () -> [ImportedPerson] = { ImportedClassTableStore.shared.people },
+        importedPeople: @escaping @MainActor () -> [ImportedPerson] = { ImportedClassTableStore.shared.drawn },
         schoolCalendar: @escaping @MainActor () -> (calendar: AcademicCalendar, optedIn: Set<Int>) = {
             (AcademicCalendarStore.shared.calendar, AcademicCalendarStore.shared.optedInHolidayIDs)
         }
@@ -108,6 +108,7 @@ final class WidgetSnapshotWriter {
         let people = importedPeople().map { person in
             var friend = input
             friend.courses = person.courses(in: semester)
+            if person.penPal != nil { friend.colorMap = person.ownerColors(in: semester) }
             friend.customNames = [:]
             friend.quietDayKeys = Self.quietDayKeys(calendar: calendar, optedIn: [], now: now)
             return WidgetPersonSnapshot(

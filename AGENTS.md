@@ -62,6 +62,11 @@ the same build folder.
 - Reuse before writing: search the whole repository for an implementation of each concept a
   change needs, and use, extend or extract it into one shared place for every caller. Before
   every push, follow the `review-before-push` skill.
+- A fix made before a branch's first push goes into the commit it corrects
+  (`git commit --fixup=<sha>`, then `git rebase --autosquash --gpg-sign origin/dev`), so a pull
+  request opens without commits that fix its own earlier ones. `git diff ORIG_HEAD HEAD` is empty
+  when the fold kept the tested tree. A fix made after the push is a new commit: rewriting a
+  pushed branch moves review comments off their lines.
 - One-time upgrade compatibility code goes only in `swift/TigerDuck/Migrations/`.
 - Label issues and pull requests as `docs/issue-triage.md` says.
 - Localized strings come from the `app-translation` submodule, which takes its own pull requests.

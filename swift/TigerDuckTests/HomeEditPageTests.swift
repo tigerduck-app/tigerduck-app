@@ -52,8 +52,8 @@ struct HomeEditPageTests {
 
     @Test func eachQuickFunctionMovesUpAndDownAsADragOntoItsNeighbourDoes() async throws {
         try await withExclusiveRealDefaults {
-            let saved = Defaults[.homeSectionLayoutData]
-            defer { Defaults[.homeSectionLayoutData] = saved }
+            let saved = HeldHomeArrangement()
+            defer { saved.restore() }
             try await withAccessibilityAutomation {
                 let features: [AppFeature] = [.library, .calendar, .gpa]
                 let viewModel = HomeViewModel()
@@ -92,8 +92,8 @@ struct HomeEditPageTests {
 
     @Test func eachSectionMovesUpAndDownAmongTheSectionsShown() async throws {
         try await withExclusiveRealDefaults {
-            let saved = Defaults[.homeSectionLayoutData]
-            defer { Defaults[.homeSectionLayoutData] = saved }
+            let saved = HeldHomeArrangement()
+            defer { saved.restore() }
             try await withAccessibilityAutomation {
                 let viewModel = HomeViewModel()
                 viewModel.layout.sections = [
@@ -203,7 +203,7 @@ struct HomeEditPageTests {
     }
 
     static func savedLayout() -> [HomeSection]? {
-        Defaults[.homeSectionLayoutData].flatMap { try? JSONDecoder().decode([HomeSection].self, from: $0) }
+        HomeArrangement.shared.sections
     }
 
     struct EditingHome: View {

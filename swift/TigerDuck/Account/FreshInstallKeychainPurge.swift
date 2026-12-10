@@ -14,6 +14,7 @@ enum FreshInstallKeychainPurge {
             AppConstants.KeychainKeys.libraryTokenExpiry,
             AppConstants.KeychainKeys.moodleToken,
             AppConstants.KeychainKeys.moodlePrivateToken,
+            AppConstants.KeychainKeys.displayChoicesOwner,
             AuthTokenManager.accessTokenKey,
             AuthTokenManager.refreshTokenKey,
             AuthTokenManager.expiresAtKey,

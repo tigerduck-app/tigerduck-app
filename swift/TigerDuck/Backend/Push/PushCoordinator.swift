@@ -14,6 +14,10 @@ nonisolated enum FullSyncOutcome: Equatable, Sendable {
     case synced
     case failed
     case skipped
+
+    func after(_ earlier: FullSyncOutcome) -> FullSyncOutcome {
+        self == .failed ? .failed : earlier
+    }
 }
 
 protocol PushTokenSource: AnyObject {
@@ -38,9 +42,7 @@ final class PushCoordinator {
     let ledger: SendLedger
     let registration: PushRegistrationService
     private let uploads: BackendUploads
-    #if os(iOS)
     private let relay: PushTokenRelay
-    #endif
     let scheduleSync: ScheduleSyncService
 
     private let logger = Logger(subsystem: "org.ntust.app.TigerDuck", category: "Push.Coord")
@@ -78,9 +80,7 @@ final class PushCoordinator {
             signIns: signIns,
             deviceClass: PushDeviceClass.resolvedForBuild
         )
-        #if os(iOS)
         self.relay = PushTokenRelay(registration: registration)
-        #endif
         self.scheduleSync = ScheduleSyncService(
             identity: identity,
             apiClient: resolvedClient,
@@ -106,9 +106,7 @@ final class PushCoordinator {
         let firstStart = !run.isStarted
         if firstStart {
             run.isStarted = true
-            #if os(iOS)
             relay.start()
-            #endif
         }
         logger.info("enabling push stack (firstStart=\(firstStart, privacy: .public), requestPermission=\(requestPermission, privacy: .public))")
 
@@ -219,6 +217,7 @@ final class PushCoordinator {
     }
 
     func returnedToApp() {
+        relay.relayHeldToken()
         let started = run.isStarted
         Task { await registration.returnedToApp(reportsPermission: started) }
     }
@@ -249,9 +248,7 @@ final class PushCoordinator {
         ledger.forget(SendLedger.Channel.credentials)
         logger.info("disabling push stack")
 
-        #if os(iOS)
         relay.stop()
-        #endif
         await scheduleSync.cancelRequest()
         await scheduleSync.awaitInflight()
         scheduleSync.resendScheduleOnNextSync()

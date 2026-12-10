@@ -28,7 +28,8 @@ public school data. Every `AccountScoped` type must be in one account's list in 
 | Delivered notifications of the account | `AuthService.logout()` and again at the end of the sign-out calls; School Mail's thread stays |
 | Answers shared between callers (Moodle enrolment, classroom usage, enrolled course numbers) | `AuthService.endSchoolSession(departing:)` |
 | Imported class tables of the account (`imported_class_tables.json`) | `ImportedClassTableStore.forgetAccount(in:)` deletes the file by name, and `removeAll()` empties the store in memory, both in `SignOutPlan.school(_:)` |
-| The demo account's course changes, written over the public feed in `courseChangesCache`, its clubs, shown in `ClubDirectory` and `ClubActivities` in memory only, and the server statuses it shows as ok in `ServerStatusTracker` | `DemoAccount.leave(for:)`, which the sign-out and `DemoAccount.resume`, when the kept key is no longer the demo's, both run: it empties the feed and its ETag, drops the demo's own club subscriptions, shows the stored clubs again and resets the server statuses |
+| The demo account's clubs, shown in `ClubDirectory` and `ClubActivities` in memory only, and the server statuses it shows as ok in `ServerStatusTracker` | `DemoAccount.leave(for:)`, which the sign-out and `DemoAccount.resume`, when the kept key is no longer the demo's, both run: it empties the demo's course changes, drops the demo's own club subscriptions, shows the stored clubs again and resets the server statuses |
+| The class table's display settings and the home page's layout and tabs (`scheduleDisplayDocument`, `homeLayoutDocument`, with their unsent marks) | kept at a sign-out for the same student's return: `AuthService.logout()` notes a digest of the student id in the Keychain's `displayChoicesOwner`, and a sign-in on a device that keeps no account, as anyone else, clears them (`DisplayChoicesOwner.forgetChoices(unlessOwnedBy:)`) |
 | Moodle file downloads in flight | `MoodleFileDownloads.cancelAll()`, in the first step of `SignOutPlan.school(_:)` |
 | `AppEnvironment`'s conflicts, pending overrides, refreshes and polling | `SignOutPlan.school(_:)` |
 | Courses deleted in the last two minutes, which a full sync keeps hidden | `LocalEdits.recentCourseDeletions` holds them for one sign-in of the school `AccountSession` (`SignInBound`) |
@@ -52,6 +53,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 |---|---|---|---|
 | keychain | `accessTokenKey` | school | `swift/TigerDuck/Backend/Auth/AuthTokenPair.swift` `clear` |
 | keychain | `departingSessionKey` | school | `swift/TigerDuck/Backend/Auth/DepartingSessionList.swift` `store` |
+| keychain | `displayChoicesOwner` | device |  |
 | keychain | `expiresAtKey` | school | `swift/TigerDuck/Backend/Auth/AuthTokenPair.swift` `clear` |
 | keychain | `libraryPassword` | library | `swift/TigerDuck/School/Library/LibraryService.swift` `forgetAccount` |
 | keychain | `libraryToken` | library | `swift/TigerDuck/School/Library/LibraryService.swift` `clearToken` |
@@ -72,7 +74,6 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `accentGradientOnLiveActivities` | device |  |
 | defaults | `accentGradientOnWatch` | device |  |
 | defaults | `accentGradientOnWidgets` | device |  |
-| defaults | `alwaysShowAllPeriods` | device |  |
 | defaults | `appAppearance` | device |  |
 | defaults | `appHasBeenInstalled` | device |  |
 | defaults | `appHome` | device |  |
@@ -97,9 +98,10 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `clubSubscriptions` | school | `swift/TigerDuck/Stores/Clubs/ClubSubscriptions.swift` `forget` |
 | defaults | `clubSubscriptionsPushPending` | school | `swift/TigerDuck/Stores/Clubs/ClubSubscriptions.swift` `forget` |
 | defaults | `configuredTabsData` | device |  |
-| defaults | `courseChangesCache` | device |  |
 | defaults | `crashLaunchAccounts` | device |  |
-| defaults | `courseChangesETag` | device |  |
+| defaults | `courseChanges` | school | `swift/TigerDuck/School/Calendar/CourseChangeStore.swift` `forgetAccount` |
+| defaults | `courseChangesList` | school | `swift/TigerDuck/School/Calendar/CourseChangeStore.swift` `forgetAccount` |
+| defaults | `courseChangesVersion` | school | `swift/TigerDuck/School/Calendar/CourseChangeStore.swift` `forgetAccount` |
 | defaults | `courseRowIdsSeen` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
 | defaults | `defaultAppIcon` | device |  |
 | defaults | `demoSignedIn` | school | `swift/TigerDuck/Account/Demo/DemoAccount.swift` `forgetAccount` and `swift/TigerDuck/Account/Demo/DemoAccount.swift` `leave` |
@@ -111,8 +113,8 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `holidayOverrideEditFloors` | school | `swift/TigerDuck/School/Calendar/AcademicCalendarStore.swift` `forgetHolidayOverrides` |
 | defaults | `holidayOverridesAwaitingUpload` | school | `swift/TigerDuck/School/Calendar/AcademicCalendarStore.swift` `forgetHolidayOverrides` |
 | defaults | `homeAssignmentFilter` | device |  |
-| defaults | `homeSectionLayoutData` | device |  |
-| defaults | `ignoredClubActivities` | school | `swift/TigerDuck/Stores/Clubs/ClubActivities.swift` `forgetAccount` |
+| defaults | `homeLayoutDocument` | school | `swift/TigerDuck/Stores/HomeArrangement.swift` `forget` |
+| defaults | `homeLayoutPushPending` | school | `swift/TigerDuck/Stores/HomeArrangement.swift` `forget` |
 | defaults | `invertSliderDirection` | device |  |
 | defaults | `isAssignmentReminderEnabled` | device |  |
 | defaults | `isLiveActivityEnabled` | device |  |
@@ -134,14 +136,16 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `ntustCredentialsPresent` | school | `swift/TigerDuck/Account/AuthService.swift` `markCredentialsChanged` |
 | defaults | `ntustStoredPasswordRefusals` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
 | defaults | `ntustStoredPasswordRefusedAt` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
-| defaults | `outlineRequiredCourses` | device |  |
+| defaults | `penPalsDocument` | school | `swift/TigerDuck/Stores/PenPalPreferences.swift` `forget` |
+| defaults | `penPalsDocumentPushPending` | school | `swift/TigerDuck/Stores/PenPalPreferences.swift` `forget` |
 | defaults | `pendingConflictCategories` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
 | defaults | `pendingCrashReports` | device |  |
 | defaults | `pinMyselfInCourseMembers` | device |  |
-| defaults | `pinTodayCoursesOnClassTable` | device |  |
 | defaults | `pushDeviceSecretRefused` | device |  |
 | defaults | `pushServerEnabled` | device |  |
 | defaults | `pushServerURLOverride` | device |  |
+| defaults | `scheduleDisplayDocument` | school | `swift/TigerDuck/Stores/ScheduleDisplay.swift` `forget` |
+| defaults | `scheduleDisplayPushPending` | school | `swift/TigerDuck/Stores/ScheduleDisplay.swift` `forget` |
 | defaults | `schoolDataSyncedAt` | school | `swift/TigerDuck/Account/SchoolAccountKeys.swift` `forgetAccount` |
 | defaults | `semesterResetAt` | school | `swift/TigerDuck/Persistence/CourseFiles.swift` `forgetAccount` |
 | defaults | `semesterResetClocks` | school | `swift/TigerDuck/Persistence/CourseFiles.swift` `forgetAccount` |
@@ -149,7 +153,6 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `showAbsoluteAssignmentTime` | device |  |
 | defaults | `showAssignmentScenario` | device |  |
 | defaults | `showClassPreparingScenario` | device |  |
-| defaults | `showClassroomInClassTable` | device |  |
 | defaults | `showInClassScenario` | device |  |
 | defaults | `shownServerPopupIds` | device |  |
 | defaults | `skippedUpdateVersion` | device |  |

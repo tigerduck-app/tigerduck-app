@@ -10,11 +10,11 @@ struct ClassTableView: View {
         isClassDay: { SchoolCalendar.isClassDay($0) }
     )
     @State private var export = ClassTableExportState()
-    @State private var shareModel: ClassTableShareModel?
+    @State private var codeModel: PenPalCodeModel?
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @State private var scroll = ScrollState()
     @State private var tableSwitches = 0
-    @Default(.pinTodayCoursesOnClassTable) private var pinsTodayCourses
+    private var pinsTodayCourses: Bool { ScheduleDisplay.shared.isOn(.pinToday) }
 
     var body: some View {
         if embedded {
@@ -90,12 +90,14 @@ struct ClassTableView: View {
                 scroll.geometry = geometry
             }
             .refreshable {
+                let signIn = app.authService.session.currentSignIn
+                SchoolRefresh.penPals(for: signIn)
                 guard viewModel.shownPerson == nil else {
                     await viewModel.refreshShownPerson()
                     return
                 }
                 viewModel.loader.triggerRefresh(authService: app.authService)
-                Task { await SchoolRefresh.courseChanges() }
+                Task { await SchoolRefresh.courseChanges(for: signIn) }
                 if Defaults[.cloudSyncEnabled] {
                     Task { await app.fullSync.sync() }
                 }
@@ -120,11 +122,11 @@ struct ClassTableView: View {
             .modifier(ClassTableEditDialogs(viewModel: viewModel, editor: viewModel.editor))
             .classTableExportSheets($export)
             .modifier(ClassTablePersonDialogs(people: viewModel.people))
-            .classTableShareSheet(model: $shareModel, signIn: app.authService.session.currentSignIn)
+            .penPalCodeSheet(model: $codeModel, signIn: app.authService.session.currentSignIn)
     }
 
     private var pageAccessState: NTUSTProtectedAccessState {
-        if viewModel.shownPerson != nil { return viewModel.courses.isEmpty ? .empty : .content }
+        if viewModel.shownPerson != nil { return viewModel.hasGrid ? .content : .empty }
         return NTUSTProtectedAccessState(signedIn: app.authService.hasStoredCredentials, isEmpty: !viewModel.hasGrid)
     }
 
@@ -139,7 +141,7 @@ struct ClassTableView: View {
                     SyncStatusDot(servers: ServerKind.classTableSources, lastSynced: .schoolData)
                     ClassTableHeaderMenu(
                         viewModel: viewModel, canExportPicture: !viewModel.courses.isEmpty,
-                        export: $export, shareModel: $shareModel
+                        export: $export, codeModel: $codeModel
                     )
                 }
             }

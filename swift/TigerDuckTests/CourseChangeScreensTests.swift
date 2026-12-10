@@ -47,12 +47,12 @@ struct CourseChangeScreensTests {
             try await withAccessibilityAutomation {
                 let signIn = testSignIn
                 let storedPick = Defaults[.classTableSelectedSemester, for: signIn]
-                let storedFeed = Defaults[.courseChangesCache]
-                let showedRooms = Defaults[.showClassroomInClassTable]
+                let storedFeed = Defaults[.courseChanges]
+                let showedRooms = HeldScheduleDisplay()
                 defer {
                     Defaults[.classTableSelectedSemester, for: signIn] = storedPick
-                    Defaults[.courseChangesCache] = storedFeed
-                    Defaults[.showClassroomInClassTable] = showedRooms
+                    Defaults[.courseChanges, for: testSignIn] = storedFeed
+                    showedRooms.restore()
                 }
                 let root = FileManager.default.temporaryDirectory.appending(path: "CourseChangeScreens-\(UUID().uuidString)")
                 defer { try? FileManager.default.removeItem(at: root) }
@@ -62,8 +62,8 @@ struct CourseChangeScreensTests {
                 let term = SchoolTerms.current
                 let now = AppClock.now()
                 @MainActor func day(_ weekday: Int) -> [String] { [TaipeiTime.dayKey(for: ClassTableViewModel.nextDate(onWeekday: weekday, from: now))] }
-                Defaults[.showClassroomInClassTable] = true
-                Defaults[.courseChangesCache] = CourseChangesTests.feed([
+                showedRooms.set(.room, true)
+                Defaults[.courseChanges, for: testSignIn] = CourseChangesTests.feed([
                     CourseChangesTests.row(1, "assessment", course: "CS3001301", days: day(1), values: Self.exam),
                     CourseChangesTests.row(2, "online", course: "CS3002301", days: day(2)),
                     CourseChangesTests.row(3, "assessment", course: "GE3005301", days: day(4), values: Self.exam),

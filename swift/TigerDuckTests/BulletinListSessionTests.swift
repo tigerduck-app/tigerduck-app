@@ -22,12 +22,15 @@ struct BulletinListSessionTests {
         let baseURL: URL
         let id = Int.random(in: 1_000_000_000...2_000_000_000)
 
-        init() {
+        init(_ account: AccountSession) {
             baseURL = SettingsAPIStub.uniqueBaseURL()
             let config = URLSessionConfiguration.ephemeral
             config.protocolClasses = [SettingsAPIStub.self]
             let baseURL = baseURL
-            client = BulletinAPIClient(baseURLProvider: { baseURL }, session: URLSession(configuration: config))
+            client = BulletinAPIClient(
+                baseURLProvider: { baseURL }, session: URLSession(configuration: config),
+                auth: .signedIn(in: account.signIns) { "Bearer session" }
+            )
         }
 
         func listURL(cursor: Int? = nil) -> URL {
@@ -62,7 +65,7 @@ struct BulletinListSessionTests {
         try await withExclusiveRealDefaults {
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let (older, newer, newest) = (stub.id, stub.id + 1, stub.id + 2)
             stub.serve(Self.page([newer], next: older))
             stub.serve(Self.page([older]), cursor: older)
@@ -85,7 +88,7 @@ struct BulletinListSessionTests {
         try await withExclusiveRealDefaults {
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let (kept, gap, newest) = (stub.id, stub.id + 1, stub.id + 2)
             stub.serve(Self.page([kept]))
             stub.serve(Self.page([newest], next: gap))
@@ -109,7 +112,7 @@ extension BulletinListSessionTests {
             defer { Defaults[.bulletinsSyncedAt, for: testSignIn] = saved }
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             stub.serve(Self.page([stub.id]))
             let model = BulletinsViewModel(feed: BulletinFeed(apiClient: stub.client, for: account.signIns.currentSignIn), account: account)
             #expect(Defaults[.bulletinsSyncedAt] == nil)
@@ -130,7 +133,7 @@ extension BulletinListSessionTests {
             let saved = Defaults[.bulletinsSyncedAt]
             defer { Defaults[.bulletinsSyncedAt, for: testSignIn] = saved }
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             stub.serve(Self.page([stub.id]))
             await BulletinsViewModel(feed: BulletinFeed(apiClient: stub.client, for: account.signIns.currentSignIn), account: account).refresh()
             #expect(Defaults[.bulletinsSyncedAt] != nil)
@@ -155,7 +158,7 @@ extension BulletinListSessionTests {
             defer { Defaults[.bulletinsSyncedAt, for: testSignIn] = saved }
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let departed = stub.id, next = stub.id + 1
             stub.serve(Self.page([departed]))
             let model = BulletinsViewModel(feed: BulletinFeed(apiClient: stub.client, for: account.signIns.currentSignIn), account: account)
@@ -186,7 +189,7 @@ extension BulletinListSessionTests {
             defer { Defaults[.bulletinsSyncedAt, for: testSignIn] = saved }
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let gate = Self.serveHeld(Self.page([stub.id]), for: stub.listURL())
             let model = BulletinsViewModel(feed: BulletinFeed(apiClient: stub.client, for: account.signIns.currentSignIn), account: account)
             let refresh = Task { await model.refresh() }
@@ -211,7 +214,7 @@ extension BulletinListSessionTests {
             defer { Defaults[.bulletinsSyncedAt, for: testSignIn] = saved }
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let (kept, newest) = (stub.id, stub.id + 1)
             stub.serve(Self.page([kept]))
             await BulletinsViewModel(feed: BulletinFeed(apiClient: stub.client, for: account.signIns.currentSignIn), account: account).loadIfNeeded()
@@ -238,7 +241,7 @@ extension BulletinListSessionTests {
             defer { Defaults[.bulletinsSyncedAt, for: testSignIn] = saved }
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let (older, newer) = (stub.id, stub.id + 1)
             stub.serve(Self.page([newer], next: older))
             let gate = Self.serveHeld(Self.page([older]), for: stub.listURL(cursor: older))
@@ -262,7 +265,7 @@ extension BulletinListSessionTests {
             defer { Defaults[.bulletinsSyncedAt, for: testSignIn] = saved }
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let (older, newer) = (stub.id, stub.id + 1)
             stub.serve(Self.page([newer], next: older))
             let gate = Self.serveHeld(Self.page([older]), for: stub.listURL(cursor: older))
@@ -289,7 +292,7 @@ extension BulletinListSessionTests {
             defer { Defaults[.bulletinsSyncedAt, for: testSignIn] = saved }
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let (old, new) = (Stub(), Stub())
+            let (old, new) = (Stub(account), Stub(account))
             old.serve(Self.page([old.id]))
             await BulletinsViewModel(feed: BulletinFeed(apiClient: old.client, for: account.signIns.currentSignIn), account: account).loadIfNeeded()
             #expect(Self.cachedIds.contains(old.id))
@@ -315,7 +318,7 @@ extension BulletinListSessionTests {
             defer { Defaults[.bulletinsSyncedAt, for: testSignIn] = saved }
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let (kept, fresh) = (stub.id, stub.id + 1)
             stub.serve(Self.page([kept]))
             let model = BulletinsViewModel(feed: BulletinFeed(apiClient: stub.client, for: account.signIns.currentSignIn), account: account)
@@ -340,7 +343,7 @@ extension BulletinListSessionTests {
             defer { Defaults[.bulletinsSyncedAt, for: testSignIn] = saved }
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let (kept, fresh) = (stub.id, stub.id + 1)
             stub.serve(Self.page([kept]))
             let model = BulletinsViewModel(feed: BulletinFeed(apiClient: stub.client, for: account.signIns.currentSignIn), account: account)
@@ -366,7 +369,7 @@ extension BulletinListSessionTests {
             defer { Defaults[.bulletinsSyncedAt, for: testSignIn] = saved }
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let (older, kept, fresh) = (stub.id, stub.id + 1, stub.id + 2)
             stub.serve(Self.page([kept], next: older))
             let model = BulletinsViewModel(feed: BulletinFeed(apiClient: stub.client, for: account.signIns.currentSignIn), account: account)
@@ -391,7 +394,7 @@ extension BulletinListSessionTests {
         try await withExclusiveRealDefaults {
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let (kept, tapped) = (stub.id, stub.id + 1)
             stub.serve(Self.page([kept]))
             let model = BulletinsViewModel(feed: BulletinFeed(apiClient: stub.client, for: account.signIns.currentSignIn), account: account)
@@ -416,7 +419,7 @@ extension BulletinListSessionTests {
             defer { Defaults[.bulletinsSyncedAt, for: testSignIn] = saved }
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let (tapped, fresh) = (stub.id, stub.id + 1)
             let gate = Self.serveHeld(Self.detail(tapped), for: stub.detailURL(tapped))
             let model = BulletinsViewModel(feed: BulletinFeed(apiClient: stub.client, for: account.signIns.currentSignIn), account: account)
@@ -441,7 +444,7 @@ extension BulletinListSessionTests {
         try await withExclusiveRealDefaults {
             BulletinsViewModel.forgetListSession()
             defer { BulletinsViewModel.forgetListSession() }
-            let stub = Stub()
+            let stub = Stub(account)
             let (shown, hidden) = (stub.id, stub.id + 1)
             stub.serve(Self.page([shown, hidden], orgs: [shown: "TEST-A", hidden: "TEST-B"]))
             let model = BulletinsViewModel(feed: BulletinFeed(apiClient: stub.client, for: account.signIns.currentSignIn), account: account)
@@ -470,11 +473,11 @@ extension BulletinListSessionTests {
             let olderPage = try decode(Self.page([stale], next: base + 30))
             let held = CancellationIgnoringPages()
             let feed = BulletinFeed(
-                page: { cursor, _ in
+                page: { cursor, _, _ in
                     guard let cursor else { return firstPages.removeFirst() }
                     return await held.answer(cursor, with: olderPage)
                 },
-                detail: { _ in throw URLError(.badURL) },
+                detail: { _, _ in throw URLError(.badURL) },
                 for: account.signIns.currentSignIn
             )
             let model = BulletinsViewModel(feed: feed, account: account)

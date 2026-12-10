@@ -19,6 +19,10 @@ struct SheetFlickTests {
         }
     }
 
+    /// 300 points at 2,000 points a second. At 3,300, UIKit leaves a sheet without the flick at
+    /// its large detent, where a slower one settles it at the medium.
+    static let flick = Duration.milliseconds(150)
+
     static let drags = [
         Drag(speed: SheetFlick.minimumSpeed, travel: SheetFlick.minimumTravel, closes: true),
         Drag(speed: 3_000, travel: 300, closes: true),
@@ -110,7 +114,7 @@ struct SheetFlickTests {
             try await Task.sleep(for: .seconds(1))
         }
 
-        try await Self.drag(in: window, over: .milliseconds(90), from: 300)
+        try await Self.drag(in: window, over: Self.flick, from: 300)
         if pushed {
             try await waitUntil { stack.detent == .medium || !stack.isPresented }
             #expect(stack.isPresented)
@@ -146,7 +150,24 @@ struct SheetFlickTests {
         let (probe, window) = try await Self.present(from: .large)
         defer { window.isHidden = true }
 
-        try await Self.drag(in: window, over: .milliseconds(90), from: 300)
+        try await Self.drag(in: window, over: Self.flick, from: 300)
+        try await waitUntil { !probe.isPresented }
+    }
+
+    @Test("a flick whose steps a busy main thread delivers late still closes the sheet")
+    func flickDeliveredLate() async throws {
+        let (probe, window) = try await Self.present(from: .large)
+        defer { window.isHidden = true }
+        let busy = Task { @MainActor in
+            while !Task.isCancelled {
+                usleep(50_000)
+                await Task.yield()
+            }
+        }
+        defer { busy.cancel() }
+
+        try await Self.drag(in: window, over: Self.flick, from: 300)
+        busy.cancel()
         try await waitUntil { !probe.isPresented }
     }
 
@@ -158,7 +179,7 @@ struct SheetFlickTests {
             window.isHidden = true
         }
 
-        try await Self.drag(in: window, over: .milliseconds(90), from: 300)
+        try await Self.drag(in: window, over: Self.flick, from: 300)
         try await waitUntil { probe.detent == .medium || !probe.isPresented }
         #expect(probe.isPresented)
     }
@@ -184,7 +205,7 @@ struct SheetFlickTests {
             window.isHidden = true
         }
 
-        try await Self.drag(in: window, over: .milliseconds(90), from: 300)
+        try await Self.drag(in: window, over: Self.flick, from: 300)
         try await Self.settle()
         #expect(probe.isPresented)
         #expect(probe.detent == .large)
@@ -226,7 +247,7 @@ struct SheetFlickTests {
             try await Task.sleep(for: .seconds(1.5))
             #expect(presence.isPresented)
 
-            try await Self.drag(in: window, over: .milliseconds(90), from: 300)
+            try await Self.drag(in: window, over: Self.flick, from: 300)
             try await waitUntil { !presence.isPresented }
         }
     }

@@ -49,7 +49,9 @@ struct HomeBrowsePage: View {
         )
         .refreshable {
             viewModel.triggerRefresh(authService: app.authService)
-            Task { await SchoolRefresh.courseChanges() }
+            let signIn = app.authService.session.currentSignIn
+            Task { await SchoolRefresh.courseChanges(for: signIn) }
+            SchoolRefresh.penPals(for: signIn)
             if Defaults[.cloudSyncEnabled] {
                 Task { await app.fullSync.sync() }
             }

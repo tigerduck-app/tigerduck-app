@@ -91,6 +91,7 @@ nonisolated final class BackendClient: Sendable {
     private let auth: BackendAuth
     private let versionGate: APIVersionGate?
     private let editClock: @Sendable () -> EditTime
+    private let isInBackground: @Sendable () async -> Bool
     typealias SendSpan = (edit: EditTime, start: EditTime, end: EditTime)
     typealias SendEndObserver = @Sendable (_ key: String, _ span: SendSpan, _ signIn: SignIn) -> Void
     private static let keptSpans = 32
@@ -104,13 +105,15 @@ nonisolated final class BackendClient: Sendable {
         session: URLSession = BackendClient.session,
         auth: BackendAuth = .none,
         versionGate: APIVersionGate? = nil,
-        editClock: @escaping @Sendable () -> EditTime = { EditTime.now() }
+        editClock: @escaping @Sendable () -> EditTime = { EditTime.now() },
+        isInBackground: @escaping @Sendable () async -> Bool = { await AppStateHeader.isInBackground }
     ) {
         self.baseURL = baseURL
         self.session = session
         self.auth = auth
         self.versionGate = versionGate
         self.editClock = editClock
+        self.isInBackground = isInBackground
     }
 
     func hasAuthSession() async -> Bool {
@@ -213,6 +216,7 @@ nonisolated final class BackendClient: Sendable {
     private func send(
         _ shape: BackendRequest, as attempt: Attempt, building build: () throws -> BackendRequest
     ) async throws -> BackendResponse {
+        let inBackground = await isInBackground()
         var authorization: String?
         var sent: String?
         var signIn: SignIn?
@@ -230,9 +234,9 @@ nonisolated final class BackendClient: Sendable {
         let request = try build()
         var urlRequest = try makeURLRequest(request)
         if let authorization { urlRequest.setValue(authorization, forHTTPHeaderField: "Authorization") }
-        let (data, response) = request.postsCredentials
-            ? try await session.data(for: urlRequest, delegate: CredentialPostDelegate())
-            : try await session.data(for: urlRequest)
+        if inBackground { urlRequest.setValue(AppStateHeader.background, forHTTPHeaderField: AppStateHeader.name) }
+        let delegate = request.postsCredentials ? CredentialPostDelegate() : nil
+        let (data, response) = try await session.data(for: urlRequest, delegate: delegate)
         guard let http = response as? HTTPURLResponse else { throw PushAPIError.invalidResponse }
         let answer = BackendResponse(data: data, http: http)
         if (200..<300).contains(http.statusCode) || request.acceptsEveryStatus { return answer }

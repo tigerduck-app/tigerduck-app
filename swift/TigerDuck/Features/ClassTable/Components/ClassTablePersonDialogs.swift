@@ -6,7 +6,10 @@ struct ClassTablePersonDialogs: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alert(String(localized: "class_table_rename_title"), isPresented: $people.isRenamingPerson) {
-                TextField(String(localized: "class_table_nickname"), text: $people.nicknameDraft)
+                TextField(
+                    people.nicknamePlaceholder.isEmpty ? String(localized: "class_table_nickname") : people.nicknamePlaceholder,
+                    text: $people.nicknameDraft
+                )
                 Button(String(localized: "action_save")) {
                     people.saveNickname()
                 }

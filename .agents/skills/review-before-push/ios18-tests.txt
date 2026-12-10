@@ -1,0 +1,13 @@
+SearchDrawerFirstOpenTests
+NavigationBarSearchTests
+SettingsSearchScreenTests
+ContextMenuScreenTests
+ClassTableClubMenuTests
+ClassTableMenuScreenTests
+LocationCardScreenTests
+CalendarMonthSwipeScreenTests/arrows()
+CalendarMonthSwipeScreenTests/pushed()
+CalendarMonthSwipeScreenTests/resized()
+CalendarMonthSwipeScreenTests/turnDuringTheWait()
+CalendarMonthSwipeScreenTests/voiceOver()
+MoreHomeLayoutTests

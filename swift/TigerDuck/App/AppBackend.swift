@@ -18,6 +18,7 @@ struct AppBackend {
     init(authTokenManager: AuthTokenManager, pushCoordinator: PushCoordinator, identity: PushIdentity,
          cloudSync: CloudSyncCoordinator, account: AccountSession) {
         self.authTokenManager = authTokenManager
+        BackendAuth.registerAccount(authTokenManager.backendAuth)
         self.pushCoordinator = pushCoordinator
         self.identity = identity
         cloudSyncCoordinator = cloudSync
@@ -39,7 +40,7 @@ final class AppSyncParts {
     private(set) lazy var conflicts = SyncConflicts(app: app)
     private(set) lazy var pushSchedule = PushScheduleSync(app: app)
     private(set) lazy var activation = SceneActivation(app: app)
-    private(set) lazy var clubSubscriptions = ClubSubscriptionsSyncer(authTokenManager: app.authTokenManager)
+    private(set) lazy var documents = StampedDocumentSyncs(authTokenManager: app.authTokenManager)
     #if os(iOS)
     private(set) lazy var liveActivity = LiveActivityRefresher(app: app)
     private(set) lazy var notificationSettings = NotificationSettingsSyncer(

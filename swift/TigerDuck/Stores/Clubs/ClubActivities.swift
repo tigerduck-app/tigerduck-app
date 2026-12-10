@@ -1,4 +1,3 @@
-import Defaults
 import Foundation
 import TigerDuckCore
 
@@ -33,9 +32,6 @@ final class ClubActivities {
     static let shared = ClubActivities()
 
     private(set) var activities: [ClubActivity] = []
-    /// The activities this account ignores, by id, with each one's day. They stay on this device,
-    /// and one whose day has passed is dropped.
-    private(set) var ignored: [Int: String]
     @ObservationIgnored private let files: ClubFiles
     @ObservationIgnored private let client: ClubAPIClient
     @ObservationIgnored let subscriptions: ClubSubscriptions
@@ -54,34 +50,11 @@ final class ClubActivities {
         self.client = client
         self.subscriptions = subscriptions
         self.directory = directory
-        ignored = Self.storedIgnored(from: AppClock.now())
         showStored()
     }
 
     func setIgnored(_ ignore: Bool, _ activity: ClubOccurrence, for signIn: SignIn) {
-        guard signIn.isCurrent, (ignored[activity.id] == activity.day) != ignore else { return }
-        var next = Self.storedIgnored(from: AppClock.now())
-        next[activity.id] = ignore ? activity.day : nil
-        ignored = next
-        Defaults[.ignoredClubActivities, for: signIn] = Self.storable(next)
-    }
-
-    /// Writes the ignores back without the ones whose day has passed, which reading already leaves out.
-    func dropPassedIgnores(for signIn: SignIn) {
-        let kept = Self.storedIgnored(from: AppClock.now())
-        if kept.count != Defaults[.ignoredClubActivities, for: signIn].count {
-            Defaults[.ignoredClubActivities, for: signIn] = Self.storable(kept)
-        }
-    }
-
-    private static func storable(_ ignored: [Int: String]) -> [String: String] {
-        Dictionary(uniqueKeysWithValues: ignored.map { (String($0), $1) })
-    }
-
-    private static func storedIgnored(from now: Date) -> [Int: String] {
-        let today = TaipeiTime.dayKey(for: now)
-        let kept = Defaults[.ignoredClubActivities].compactMap { id, day in Int(id).flatMap { day >= today ? ($0, day) : nil } }
-        return Dictionary(kept, uniquingKeysWith: { first, _ in first })
+        subscriptions.setIgnored(ignore, activity: activity.id, day: activity.day, for: signIn)
     }
 
     func showStored() {
@@ -126,13 +99,15 @@ final class ClubActivities {
 
     /// The activities of subscribed clubs on `days`, by day, start and priority. Only an activity
     /// that starts and ends on one day with both times has a place (`ClubActivity.oneDay`).
-    func occurrences(on days: [Date]) -> [ClubOccurrence] {
+    /// With `shared`, the activities of those clubs instead, as on a pen pal's class table: what
+    /// the student ignores is about their own.
+    func occurrences(on days: [Date], of shared: [(id: Int, color: UInt32)]? = nil) -> [ClubOccurrence] {
         Self.occurrences(
             of: activities,
             on: Set(days.map(TaipeiTime.dayKey(for:))),
-            clubs: subscriptions.subscribedIDs.map { ($0, subscriptions.color(of: $0)) },
+            clubs: shared ?? subscriptions.subscribedIDs.map { ($0, subscriptions.color(of: $0)) },
             names: Dictionary(directory.clubs.map { ($0.id, directory.displayName(of: $0)) }, uniquingKeysWith: { first, _ in first }),
-            ignored: ignored
+            ignored: shared == nil ? subscriptions.ignoredActivities : [:]
         )
     }
 
@@ -153,12 +128,5 @@ final class ClubActivities {
             )
         }
         .sorted { ($0.day, $0.start, $0.priority, $0.id) < ($1.day, $1.start, $1.priority, $1.id) }
-    }
-}
-
-extension ClubActivities: AccountScoped {
-    static func forgetAccount(in storage: AccountStorage) {
-        Defaults.reset(.ignoredClubActivities)
-        shared.ignored = [:]
     }
 }

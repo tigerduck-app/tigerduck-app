@@ -36,6 +36,13 @@ struct AccountSwitchTests {
             keep(.holidayNotifyOverrides)
             keep(.holidayOverridesAwaitingUpload)
             keep(.bulletinsSyncedAt)
+            keep(.courseChanges)
+            keep(.courseChangesList)
+            keep(.courseChangesVersion)
+            keep(.scheduleDisplayDocument)
+            keep(.scheduleDisplayPushPending)
+            keep(.homeLayoutDocument)
+            keep(.homeLayoutPushPending)
             keep(.ntustStoredPasswordRefusals)
             keep(.ntustStoredPasswordRefusedAt)
             keep(.libraryStoredPasswordRefusals)
@@ -57,8 +64,11 @@ struct AccountSwitchTests {
             restores.append { Defaults[key, for: testSignIn] = value }
         }
 
+        @MainActor
         func restore() {
             restores.forEach { $0() }
+            ScheduleDisplay.shared.box.reload()
+            HomeArrangement.shared.box.reload()
         }
     }
 
@@ -139,6 +149,9 @@ struct AccountSwitchTests {
             Defaults[.holidayNotifyOverrides, for: testSignIn] = [12]
             Defaults[.holidayOverridesAwaitingUpload, for: testSignIn] = [12]
             Defaults[.bulletinsSyncedAt, for: testSignIn] = Date()
+            Defaults[.courseChanges, for: testSignIn] = CourseChangesTests.feed([CourseChangesTests.row(1, "cancelled")])
+            Defaults[.courseChangesList, for: testSignIn] = "1151|list"
+            Defaults[.courseChangesVersion, for: testSignIn] = "version"
             SchoolPasswordPosts.setStoredPasswordRefusals((1, Date()), for: testSignIn)
             #if os(iOS)
             Defaults[.browserZoom, for: testSignIn] = ["moodle2.ntust.edu.tw": 120]
@@ -155,6 +168,8 @@ struct AccountSwitchTests {
                 && !Defaults[.assignmentMarksSyncedOnce] && Defaults[.lastSeenCoursesResetAt] == nil
                 && Defaults[.holidayNotifyOverrides].isEmpty && Defaults[.holidayOverridesAwaitingUpload].isEmpty
                 && Defaults[.bulletinsSyncedAt] == nil && SchoolPasswordPosts.storedPasswordRefusals.count == 0
+                && Defaults[.courseChanges].isEmpty && Defaults[.courseChangesList].isEmpty
+                && Defaults[.courseChangesVersion].isEmpty
             #if os(iOS)
             empty = empty && Defaults[.browserZoom].isEmpty && Defaults[.browserDesktopSites].isEmpty
             #endif
@@ -275,6 +290,52 @@ struct AccountSwitchTests {
                 // Dropped at the sign-out and again at the sign-in.
                 #expect(BrowserData.shared.storeResets >= browserResets + 2)
                 #endif
+            }
+        }
+    }
+
+    @Test("display settings and layouts stay through a sign-out for the same student, times and unsent marks included, and go when anyone else signs in, what was set with nobody signed in too")
+    func displayChoicesStayForTheSameStudentOnly() async throws {
+        try await withExclusiveRealDefaults {
+            let saved = SavedDefaults()
+            defer { saved.restore() }
+            let device = Device()
+            defer { try? FileManager.default.removeItem(at: device.root) }
+            let auth = Self.auth()
+            auth.signOutStoredAccount = { await SignOutPlan.school(auth: auth).run(in: device.storage)?.value }
+            ScheduleDisplay.shared.forget()
+            HomeArrangement.shared.forget()
+
+            try await SecureStore.$sharedForTesting.withValue(device.keychain) {
+                ScheduleDisplay.shared.set(.room, false, for: testSignIn)
+                HomeArrangement.shared.setTabs([.home, .calendar], for: testSignIn)
+
+                #expect(await auth.login(studentId: Self.first, password: "first-password"))
+                #expect(ScheduleDisplay.shared.isOn(.room))
+                #expect(!ScheduleDisplay.shared.box.hasUnsentChanges)
+                #expect(HomeArrangement.shared.tabs == AppFeature.defaultTabs)
+
+                ScheduleDisplay.shared.set(.outlineRequired, true, for: testSignIn)
+                HomeArrangement.shared.setTabs([.home, .calendar], for: testSignIn)
+                let held = ScheduleDisplay.shared.box.document
+                await SignOutPlan.school(auth: auth).run(in: device.storage)?.value
+                #expect(ScheduleDisplay.shared.box.document == held)
+
+                #expect(await auth.login(studentId: Self.first, password: "first-password"))
+                #expect(ScheduleDisplay.shared.box.document == held)
+                #expect(ScheduleDisplay.shared.box.hasUnsentChanges)
+                #expect(HomeArrangement.shared.tabs == [.home, .calendar])
+
+                #expect(await auth.login(studentId: Self.second, password: "second-password"))
+                #expect(ScheduleDisplay.shared.box.document == ScheduleDisplayDocument())
+                #expect(!ScheduleDisplay.shared.box.hasUnsentChanges)
+                #expect(Defaults[.scheduleDisplayDocument] == nil)
+                #expect(HomeArrangement.shared.tabs == AppFeature.defaultTabs)
+                #expect(Defaults[.homeLayoutDocument] == nil)
+
+                await SignOutPlan.school(auth: auth).run(in: device.storage)?.value
+                #expect(await auth.login(studentId: Self.first, password: "first-password"))
+                #expect(!ScheduleDisplay.shared.isOn(.outlineRequired))
             }
         }
     }

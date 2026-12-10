@@ -11,7 +11,8 @@ struct SignOutCheck {
 
     func deletesUnsyncedData() async -> Bool {
         let unsent = await app.cloudSyncCoordinator.holdsUnsentEdits() || app.pushCoordinator.holdsUnsentCourseUploads
-            || !AcademicCalendarStore.shared.unacknowledgedHolidayIDs.isEmpty
+            || !AcademicCalendarStore.shared.unacknowledgedHolidayIDs.isEmpty || PenPalPreferences.shared.hasUnsentChanges
+            || (app.cloudSyncEnabled && Self.displayChoicesAreUnsent)
         return Self.signOutDeletesUnsyncedData(
             heldSignOutData(),
             cloudSyncEnabled: app.cloudSyncEnabled,
@@ -20,6 +21,12 @@ struct SignOutCheck {
             pendingChecks: Defaults[.pendingConflictCategories],
             unsent: unsent
         )
+    }
+
+    /// The display settings and layouts stay on the device for the same student's return; a
+    /// change the backend has not taken is lost once anyone else signs in.
+    private static var displayChoicesAreUnsent: Bool {
+        ScheduleDisplay.shared.box.hasUnsentChanges || HomeArrangement.shared.box.hasUnsentChanges
     }
 
     func leavesSyncedDataOnThisEndpoint() -> Bool {

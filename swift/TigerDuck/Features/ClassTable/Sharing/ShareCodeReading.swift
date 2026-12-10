@@ -6,12 +6,17 @@ nonisolated enum ShareCodeReading: Equatable {
     case invalid
     case needsUpdate
     case code(ClassTableShareCode)
+    case pairing(String)
 
     var code: ClassTableShareCode? {
         if case .code(let code) = self { code } else { nil }
     }
 
     init(_ text: String) {
+        if PenPalLink.isOne(text) {
+            self = PenPalLink.code(in: text).map(Self.pairing) ?? .invalid
+            return
+        }
         do {
             self = .code(try ClassTableShareCode.decode(text))
         } catch ClassTableShareCodeError.unknownPrefix {

@@ -428,13 +428,13 @@ struct TimeSliderViewModelTests {
     @Test("the time machine marks only the assessment's day and shows an online class in place of its room")
     func timeMachineCarriesAssessmentsAndOnlineClasses() async throws {
         try await withExclusiveRealDefaults {
-            let saved = Defaults[.courseChangesCache]
-            defer { Defaults[.courseChangesCache] = saved }
+            let saved = Defaults[.courseChanges]
+            defer { Defaults[.courseChanges, for: testSignIn] = saved }
             let allDays = Dictionary(uniqueKeysWithValues: (1...7).map { ($0, ["3", "4"]) })
             let course = SDCourse(courseNo: "TEST100", courseName: "Test", classroom: "TR-313", schedule: allDays)
             let today = AcademicCalendar.startOfDay(AppClock.now())
             let tomorrow = try #require(TaipeiTime.calendar.date(byAdding: .day, value: 1, to: today))
-            Defaults[.courseChangesCache] = CourseChangesTests.feed([
+            Defaults[.courseChanges, for: testSignIn] = CourseChangesTests.feed([
                 CourseChangesTests.row(
                     1, "assessment", course: "TEST100", days: [TaipeiTime.dayKey(for: today)],
                     values: ["note_zh": "期中考", "note_en": "Midterm exam"]

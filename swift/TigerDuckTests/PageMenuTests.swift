@@ -217,7 +217,7 @@ struct PageMenuScreenTests {
                 let preferences = AppPreferences()
                 let state = page.state(preferences)
                 let (window, host) = try Self.show(Self.header(of: page, Fixtures()), state: state, preferences: preferences)
-                defer { window.isHidden = true }
+                defer { window.hideClosingMenus() }
 
                 let items = try await Self.openMenu(labeled: page.menuLabel, in: window)
                 #expect(items.compactMap(\.accessibilityLabel) == page.items)
@@ -256,14 +256,14 @@ struct PageMenuScreenTests {
                 Spacer()
             }
             let (window, _) = try Self.show(header, state: state, preferences: preferences)
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
             let items = try await Self.openMenu(labeled: Page.library.menuLabel, in: window)
             #expect(items.compactMap(\.accessibilityLabel) == [String(localized: "settings_library_sign_out")])
 
-            window.isHidden = true
+            window.hideClosingMenus()
             state.library.isSignedIn = false
             let (signedOut, _) = try Self.show(header, state: state, preferences: preferences)
-            defer { signedOut.isHidden = true }
+            defer { signedOut.hideClosingMenus() }
             try await waitUntil { accessibilityElement(labeled: title, in: signedOut) != nil }
             #expect(accessibilityElement(labeled: Page.library.menuLabel, in: signedOut) == nil)
         }
@@ -277,7 +277,7 @@ struct PageMenuScreenTests {
             signedIn.school.isSignedIn = true
             for state in [Screen.allOpenButSchool(preferences), signedIn] {
                 let (window, _) = try Self.show(Self.bulletinsToolbar(Fixtures()), state: state, preferences: preferences)
-                defer { window.isHidden = true }
+                defer { window.hideClosingMenus() }
                 try await waitUntil { accessibilityElement(labeled: String(localized: "bulletin_show_unread_only_action"), in: window) != nil }
                 #expect(accessibilityElement(labeled: String(localized: "action_more_actions"), in: window) == nil)
             }
@@ -299,7 +299,7 @@ struct PageMenuScreenTests {
                 Spacer()
             }
             let (window, _) = try Self.show(menu, state: Screen.allOpenButSchool(preferences), preferences: preferences)
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
 
             let items = try await Self.openMenu(labeled: String(localized: "class_table_more_actions"), in: window)
             #expect(items.compactMap(\.accessibilityLabel) == [
@@ -317,7 +317,7 @@ struct PageMenuScreenTests {
                 let fixtures = Fixtures()
                 let before = (fixtures.reminders.isAssignmentReminderEnabled, fixtures.reminders.isLiveActivityEnabled)
                 let (window, _) = try Self.show(Self.header(of: .home, fixtures), state: Screen.closed, preferences: AppPreferences())
-                defer { window.isHidden = true }
+                defer { window.hideClosingMenus() }
 
                 let items = try await Self.openMenu(labeled: Page.home.menuLabel, in: window)
                 let reason = String(localized: SettingsGate.tigerSync.reasonKey)
@@ -348,7 +348,7 @@ struct PageMenuScreenTests {
             try await withAccessibilityAutomation {
                 let row = SettingsRow.mailDisplayName
                 let (window, host) = try Self.show(Self.header(of: .mail, Fixtures()), state: Screen.closed, preferences: AppPreferences())
-                defer { window.isHidden = true }
+                defer { window.hideClosingMenus() }
                 let reason = String(localized: try #require(row.closedReason(in: Screen.closed)))
 
                 let items = try await Self.openMenu(labeled: Page.mail.menuLabel, in: window)
@@ -380,7 +380,7 @@ struct PageMenuScreenTests {
                 let (window, _) = try Self.show(
                     Self.bulletinsToolbar(fixtures), state: Screen.closed, preferences: AppPreferences()
                 )
-                defer { window.isHidden = true }
+                defer { window.hideClosingMenus() }
 
                 let unreadOnly = String(localized: "bulletin_show_unread_only_action")
                 try await waitUntil { accessibilityElement(labeled: unreadOnly, in: window) != nil }
@@ -412,7 +412,7 @@ struct PageMenuScreenTests {
                     Self.header(of: .mail, fixtures), state: Screen.allOpenButSchool(AppPreferences()),
                     preferences: AppPreferences()
                 )
-                defer { window.isHidden = true }
+                defer { window.hideClosingMenus() }
 
                 let filter = String(localized: "school_mail_unread_only")
                 try await waitUntil { accessibilityElement(labeled: filter, in: window) != nil }
@@ -444,7 +444,7 @@ struct PageMenuScreenTests {
             }
             .pageMenu(.browser)
             let (window, host) = try Self.show(more, state: state, preferences: preferences)
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
 
             let label = String(localized: "action_settings")
             @MainActor func buttons() -> [NSObject] {
@@ -472,7 +472,7 @@ struct PageMenuScreenTests {
                 let (window, _) = try Self.show(
                     Self.header(of: page, Fixtures()), state: page.state(preferences), preferences: preferences, look: look
                 )
-                defer { window.isHidden = true }
+                defer { window.hideClosingMenus() }
                 try await waitUntil { accessibilityElement(labeled: page.menuLabel, in: window) != nil }
                 try await Task.sleep(for: .milliseconds(400))
                 window.saveSnapshot(as: "page-menu-\(page)-\(look.name)-closed-\(Self.language)")

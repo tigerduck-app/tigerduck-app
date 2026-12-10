@@ -6,12 +6,14 @@ final class SceneActivation {
     private unowned let app: AppEnvironment
     private var refreshTask: Task<Void, Never>?
     private var returnTask: Task<Void, Never>?
+    private var courseChangeList: StoreObservation?
 
     init(app: AppEnvironment) {
         self.app = app
     }
 
     func sceneAppeared() {
+        followCourseChangeList()
         refresh()
         startCloudSyncIfEnabled()
         #if os(iOS)
@@ -19,6 +21,26 @@ final class SceneActivation {
         ArchiveCache.shared.sweep()
         #endif
         app.updateNotifyCoordinator.checkInBackground()
+    }
+
+    private func followCourseChangeList() {
+        guard courseChangeList == nil else { return }
+        courseChangeList = StoreObservation(
+            read: {
+                _ = (CourseStore.shared.revision, ImportedClassTableStore.shared.revision, AcademicCalendarStore.shared.calendar)
+            },
+            onChange: { [app] in
+                let signIn = app.authService.session.currentSignIn
+                Task { await CourseChangeStore.shared.listChanged(for: signIn) }
+            }
+        )
+    }
+
+    func backendSignedIn() {
+        Task { [app] in await app.documents.sync() }
+        let signIn = app.authService.session.currentSignIn
+        Task { await SchoolRefresh.courseChanges(for: signIn) }
+        SchoolRefresh.penPals(for: signIn)
     }
 
     func becameActive() {
@@ -33,7 +55,7 @@ final class SceneActivation {
             #endif
             return
         }
-        SchoolRefresh.publicFeeds()
+        SchoolRefresh.backendFeeds(for: app.authService.session.currentSignIn)
         refreshAppHome()
         returnTask = Task { [app] in
             #if os(iOS)
@@ -74,18 +96,15 @@ final class SceneActivation {
     func refresh(recheckSubmissions: Bool = false) {
         guard app.hasCompletedOnboarding, !app.authService.session.currentSignIn.isDemo else { return }
         app.feed.startPolling(pollNow: false)
-        SchoolRefresh.publicFeeds()
+        SchoolRefresh.backendFeeds(for: app.authService.session.currentSignIn)
         refreshAppHome()
         refreshTask?.cancel()
+        TransientRetry.hurry()
         let signIn = app.authService.session.currentSignIn
         refreshTask = Task { [app] in
             // Behind a captive Wi-Fi login page the link is "satisfied" but egress is blocked, and
             // the pinned NTUST hosts would fail with an ATS error; say "no internet" instead.
-            guard await NetworkMonitor.shared.isReachable() else {
-                NTUSTSessionManager.shared.loadingState = .error(String(localized: "error_network_unavailable"))
-                return
-            }
-            NTUSTSessionManager.shared.loadingState = .loading
+            guard await SchoolRefresh.begin(for: signIn) else { return }
             if recheckSubmissions { MoodleEnrolledCoursesService.dropSharedAnswer() }
             await RefreshOrder.run(
                 pull: { await app.fullSync.sync(followUpIfBusy: true) },

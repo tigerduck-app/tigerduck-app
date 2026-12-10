@@ -73,7 +73,7 @@ struct ClassTableMenuScreenTests {
     func courseMenu(look: ClubScreensTests.Look) async throws {
         try await Self.withTable { model in
             let window = try Self.show(model, look: look)
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
             try await Self.waitForTable(in: window)
             let frame = try #require(Self.element(naming: "Calculus", in: window)).accessibilityFrame
             let center = window.convert(CGPoint(x: frame.midX, y: frame.midY), from: window.screen.coordinateSpace)
@@ -94,7 +94,7 @@ struct ClassTableMenuScreenTests {
     func pairMenu(look: ClubScreensTests.Look) async throws {
         try await Self.withTable { model in
             let window = try Self.show(model, look: look)
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
             try await Self.waitForTable(in: window)
             let frame = try #require(Self.element(naming: "Botany", in: window)).accessibilityFrame
             let center = window.convert(CGPoint(x: frame.midX, y: frame.midY), from: window.screen.coordinateSpace)
@@ -132,7 +132,7 @@ struct ClassTableMenuScreenTests {
     func laneMenus() async throws {
         try await Self.withTable { model in
             let window = try Self.show(model, look: ClubScreensTests.looks[0])
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
             try await Self.waitForTable(in: window)
             let anchor = try #require(window.descendants(ofType: ContextMenuAnchorView.self).first)
             let page = try #require(anchor.hostView)

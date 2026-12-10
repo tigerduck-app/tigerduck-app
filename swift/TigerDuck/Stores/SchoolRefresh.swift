@@ -2,13 +2,17 @@ import Foundation
 
 enum SchoolRefresh {
     /// Shows the loading state; false, with the offline error shown instead, without a network.
-    static func begin(for signIn: SignIn) async -> Bool {
-        guard await NetworkMonitor.shared.isReachable() else {
-            showOffline(for: signIn)
-            return false
-        }
-        NTUSTSessionManager.shared.loadingState = .loading
-        return true
+    /// A refresh that was cancelled, or whose sign-in ended, shows neither.
+    static func begin(
+        for signIn: SignIn, on indicator: any LoadingIndicator = NTUSTSessionManager.shared,
+        isReachable: () async -> Bool = { await NetworkMonitor.shared.isReachable() }
+    ) async -> Bool {
+        indicator.loadingState = .loading
+        let starts = indicator.loadingStarts
+        if await TransientRetry.reachable(isReachable) { return true }
+        if !Task.isCancelled { showOffline(for: signIn, on: indicator) }
+        if indicator.loadingStarts == starts, indicator.loadingState == .loading { indicator.loadingState = .loaded }
+        return false
     }
 
     /// The demo shows its bundled data as loaded, replacing an error an earlier account left, since
@@ -56,14 +60,20 @@ enum SchoolRefresh {
         _ = await CourseDetails.refreshCoursesMissingClassroom(semester: semester, for: signIn)
     }
 
+    private static func holdsClubFeed(_ subscriptions: ClubSubscriptions = .shared, _ people: ImportedClassTableStore = .shared) -> Bool {
+        subscriptions.hasSubscriptions || people.drawn.contains { $0.penPal?.clubs.isEmpty == false }
+    }
+
     /// Starts fetching the club activity feed and, once its `max-age` has passed, the club
-    /// directory, without holding up the caller; nothing while the account subscribes to no club.
-    /// The stores are observable, so what reads them changes once the answers land.
+    /// directory, without holding up the caller; nothing while the account subscribes to no club
+    /// and no pen pal shares one. The stores are observable, so what reads them changes once the
+    /// answers land.
     @discardableResult
     static func clubActivities(
-        subscriptions: ClubSubscriptions = .shared, activities: ClubActivities = .shared, directory: ClubDirectory = .shared
+        subscriptions: ClubSubscriptions = .shared, activities: ClubActivities = .shared, directory: ClubDirectory = .shared,
+        people: ImportedClassTableStore = .shared
     ) -> Task<Void, Never>? {
-        guard subscriptions.hasSubscriptions else { return nil }
+        guard holdsClubFeed(subscriptions, people) else { return nil }
         return Task {
             async let feed: Void = activities.refresh()
             await directory.refresh()
@@ -71,19 +81,40 @@ enum SchoolRefresh {
         }
     }
 
-    static func courseChanges() async {
-        _ = await CourseChangeStore.shared.refresh()
+    static func courseChanges(for signIn: SignIn) async {
+        _ = await CourseChangeStore.shared.refresh(for: signIn)
     }
 
-    /// Starts refreshing the school's public feeds, course changes and the subscribed clubs'
-    /// activities, on the first load and on every return to the app. Both are conditional GETs, so
-    /// an unchanged feed costs a 304. Returns the club fetch, if one started.
+    /// The backend pauses pen pals by the switches it holds for this device, so a read that
+    /// follows a switch waits for the switch to be sent.
+    static func penPals(for signIn: SignIn, after sent: Task<Void, Never>) {
+        Task {
+            await sent.value
+            penPals(for: signIn)
+        }
+    }
+
+    static func penPals(for signIn: SignIn) {
+        // The clubs a pen pal comes to share can be the account's first reason to hold the feed.
+        let heldTheFeed = holdsClubFeed()
+        Task {
+            await PenPalRefresh.shared.refresh(for: signIn)
+            if !heldTheFeed { clubActivities() }
+        }
+    }
+
+    /// Starts refreshing the student's course changes and the subscribed clubs' activities, on the
+    /// first load and on every return to the app. Both name the copy the app
+    /// holds, so an unchanged feed is answered without its content. Returns the club fetch, if one
+    /// started.
     @discardableResult
-    static func publicFeeds(
+    static func backendFeeds(
+        for signIn: SignIn,
         courseChanges: CourseChangeStore = .shared,
         subscriptions: ClubSubscriptions = .shared, activities: ClubActivities = .shared, directory: ClubDirectory = .shared
     ) -> Task<Void, Never>? {
-        Task { await courseChanges.refresh() }
+        Task { await courseChanges.refresh(for: signIn) }
+        penPals(for: signIn)
         return clubActivities(subscriptions: subscriptions, activities: activities, directory: directory)
     }
 

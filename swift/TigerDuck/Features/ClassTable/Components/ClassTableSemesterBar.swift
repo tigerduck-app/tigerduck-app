@@ -23,13 +23,13 @@ struct ClassTableSemesterBar: View {
 
             Spacer()
 
-            ownerLabel
+            switcher
         }
         .padding(.horizontal)
     }
 
     @ViewBuilder
-    private var ownerLabel: some View {
+    private var switcher: some View {
         if viewModel.people.store.hasImportedClassTables {
             Menu {
                 ClassTableSwitcherMenuItems(
@@ -38,7 +38,7 @@ struct ClassTableSemesterBar: View {
                 )
             } label: {
                 HStack(spacing: TigerDuckTheme.Spacing.xs) {
-                    Text(creditsLabel)
+                    ownerLabel
                     if isUpdatingImport {
                         ProgressView()
                             .controlSize(.small)
@@ -51,18 +51,47 @@ struct ClassTableSemesterBar: View {
             }
             .menuOrder(.fixed)
             .accessibilityLabel(Text("a11y_class_table_switch"))
-            .accessibilityValue(Text(creditsLabel))
+            .accessibilityValue(Text(ownerLabel.spoken))
         } else {
-            Text(creditsLabel)
+            ownerLabel
                 .font(TigerDuckTheme.Typography.body)
                 .foregroundStyle(Color.textSecondary)
         }
     }
 
-    private var creditsLabel: String {
-        let credits = String(format: String(localized: "class_table_total_credits_value"), viewModel.grid.totalCredits.creditsText)
-        let owner = viewModel.shownPerson?.nickname ?? app.authService.storedStudentId
-        guard let owner, !owner.isEmpty else { return credits }
-        return "\(owner) · \(credits)"
+    private var ownerLabel: ClassTableOwnerLabel {
+        ClassTableOwnerLabel(
+            owner: viewModel.shownPerson?.nickname ?? app.authService.storedStudentId,
+            credits: String(format: String(localized: "class_table_total_credits_value"), viewModel.grid.totalCredits.creditsText),
+            mark: viewModel.shownPerson?.listMark(ownSyncOff: false)
+        )
+    }
+}
+
+/// A class table the backend no longer serves is not the owner's current one, so its mark takes
+/// the place of the credits it would add up to.
+struct ClassTableOwnerLabel: View {
+    let owner: String?
+    let credits: String
+    let mark: ClassTableListRows.Row.Mark?
+
+    private var name: String? { owner.flatMap { $0.isEmpty ? nil : $0 } }
+
+    var spoken: String {
+        [name, mark?.spoken ?? credits].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        if let mark, let name {
+            HStack(spacing: TigerDuckTheme.Spacing.xs) {
+                Text(verbatim: "\(name) ·")
+                Image(systemName: mark.symbol).imageScale(.small)
+                if let day = mark.day { Text(verbatim: day).monospacedDigit() }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: spoken))
+        } else {
+            Text(verbatim: spoken)
+        }
     }
 }

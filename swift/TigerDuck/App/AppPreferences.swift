@@ -22,8 +22,6 @@ final class AppPreferences {
         var courseLabelsChange: () -> Void = {}
     }
 
-    @ObservationIgnored private let debouncedWidgetReload = WidgetReloadCoordinator()
-
     var accentColorHex: Int {
         get { toggles.accentColorHex }
         set { toggles.accentColorHex = newValue }
@@ -74,14 +72,8 @@ final class AppPreferences {
         get { toggles.showAbsoluteAssignmentTime }
         set { toggles.showAbsoluteAssignmentTime = newValue }
     }
-    var alwaysShowAllPeriods: Bool {
-        get { toggles.alwaysShowAllPeriods }
-        set { toggles.alwaysShowAllPeriods = newValue }
-    }
-    var showClassroomInClassTable: Bool {
-        get { toggles.showClassroomInClassTable }
-        set { toggles.showClassroomInClassTable = newValue }
-    }
+    var alwaysShowAllPeriods: Bool { ScheduleDisplay.shared.isOn(.allPeriods) }
+    var showClassroomInClassTable: Bool { ScheduleDisplay.shared.isOn(.room) }
     var flipToLibraryEnabled: Bool {
         get { toggles.flipToLibraryEnabled }
         set { toggles.flipToLibraryEnabled = newValue }
@@ -101,18 +93,7 @@ final class AppPreferences {
         ("color_name_cyan", 0x5AC8FA),
     ]
 
-    var courseCardFontScale: Double = CourseCardFontScaleStore().read() {
-        didSet {
-            let newSnapped = CourseCardFontScale.normalize(courseCardFontScale)
-            let oldSnapped = CourseCardFontScale.normalize(oldValue)
-            guard newSnapped != oldSnapped else { return }
-            CourseCardFontScaleStore().write(newSnapped)
-            let coordinator = debouncedWidgetReload
-            Task { @MainActor in
-                coordinator.requestReload()
-            }
-        }
-    }
+    var courseCardFontScale: Double { ScheduleDisplay.shared.cardTextScale }
 
     var appLanguage: String = Defaults[.appLanguage] {
         didSet {
@@ -165,17 +146,10 @@ final class AppPreferences {
         return features.isEmpty ? nil : features
     }
 
-    var configuredTabs: [AppFeature] = {
-        AppPreferences.decodeConfiguredTabs(Defaults[.configuredTabsData]) ?? AppFeature.defaultTabs
-    }() {
-        didSet {
-            do {
-                let data = try JSONEncoder().encode(configuredTabs.map(\.rawValue))
-                Defaults[.configuredTabsData] = data
-            } catch {
-                AppLogger.captureError(error, context: ["phase": "configuredTabs.encode"])
-            }
-        }
+    var configuredTabs: [AppFeature] { HomeArrangement.shared.tabs }
+
+    func setConfiguredTabs(_ tabs: [AppFeature], for signIn: SignIn) {
+        HomeArrangement.shared.setTabs(tabs, for: signIn)
     }
 
     #if os(macOS)

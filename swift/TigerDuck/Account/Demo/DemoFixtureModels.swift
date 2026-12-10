@@ -28,6 +28,38 @@ extension DemoFixture.Assignment {
     }
 }
 
+extension DemoFixture.PenPal {
+    static let id = UUID(uuidString: "DE300000-0000-4000-8000-00000000DE30") ?? UUID()
+
+    func person(in language: DemoLanguage, semester: String, now: Date) -> ImportedPerson {
+        let courses = (courses ?? []).filter { CourseSelectionService.isCourseNo(Substring($0.courseNo)) }
+        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: true)
+        var record = ImportedPerson.PenPal(name: name.text(in: language), pairedAt: now, allowsMe: allows, iAllow: allows)
+        record.listed = PenPalAPI.Versions(classTable: "demo", clubs: "demo", assignments: "demo")
+        record.clubs = (clubs ?? []).map { PenPalAPI.Clubs.Club(id: $0.id, color: $0.colorHex) }
+        record.colors = [semester: Dictionary(courses.compactMap { course in course.colorHex.map { (course.courseNo, $0) } }) { first, _ in first }]
+        var person = ImportedPerson(
+            id: Self.id, studentId: studentId, nickname: "", importedAt: now, sharedAt: nil,
+            terms: [ImportedPerson.Term(
+                semester: semester, courseNos: courses.map(\.courseNo),
+                courses: courses.map { $0.course(in: language, semester: semester, onMoodle: false) }
+            )],
+            penPal: record
+        )
+        person.nickname = person.defaultNickname
+        return person
+    }
+
+    func shared(in language: DemoLanguage, semester: String) -> [PenPalAPI.Assignment] {
+        (assignments ?? []).map {
+            PenPalAPI.Assignment(
+                id: $0.id, semester: semester, courseNo: $0.courseNo, title: $0.title.text(in: language), dueAt: DemoTime.date($0.due),
+                cutoffAt: nil, description: $0.description?.text(in: language) ?? "", done: false
+            )
+        }
+    }
+}
+
 extension DemoFixture.CalendarEntry {
     func event(index: Int) -> SDCalendarEvent? {
         guard let date = DemoTime.date(self.date) else { return nil }

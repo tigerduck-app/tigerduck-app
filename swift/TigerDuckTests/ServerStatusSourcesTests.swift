@@ -91,4 +91,45 @@ struct ServerStatusSourcesTests {
             #expect(next.loadingState == .loading)
         }
     }
+
+    @Test("A refresh shows as loading while it asks for the network, then the offline error without one")
+    func aRefreshStartsLoading() async {
+        let online = Indicator()
+        #expect(await SchoolRefresh.begin(for: testSignIn, on: online) { online.loadingState == .loading })
+        #expect(online.loadingState == .loading)
+
+        let offline = Indicator()
+        #expect(await !SchoolRefresh.begin(for: testSignIn, on: offline) { false })
+        #expect(offline.loadingState == .error(String(localized: "error_network_unavailable")))
+    }
+
+    @Test("A refresh whose sign-in ended while it asked for the network leaves nothing loading")
+    func anEndedRefreshStopsLoading() async {
+        let signIns = SignInSeries()
+        let ended = signIns.currentSignIn
+        let indicator = Indicator()
+
+        let began = await SchoolRefresh.begin(for: ended, on: indicator) {
+            signIns.end()
+            return false
+        }
+
+        #expect(!began)
+        #expect(indicator.loadingState == .loaded)
+    }
+
+    @Test("A refresh that ended after the next account started loading leaves that state alone")
+    func anEndedRefreshLeavesTheNextLoad() async {
+        let signIns = SignInSeries()
+        let ended = signIns.currentSignIn
+        let indicator = Indicator()
+
+        _ = await SchoolRefresh.begin(for: ended, on: indicator) {
+            signIns.end()
+            indicator.loadingState = .loading
+            return false
+        }
+
+        #expect(indicator.loadingState == .loading)
+    }
 }

@@ -5,6 +5,7 @@ struct TabEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tabs: [AppFeature] = []
+    @State private var tabsWhenOpened: [AppFeature] = []
     @State private var draggingTab: AppFeature?
     @State private var tabDragLocation: CGPoint = .zero
     @State private var tabFingerOffset: CGSize = .zero
@@ -169,14 +170,15 @@ struct TabEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "tab_editor_apply_action")) {
-                        app.preferences.configuredTabs = tabs
+                        if tabs != tabsWhenOpened { app.preferences.setConfiguredTabs(tabs, for: app.authService.session.currentSignIn) }
                         dismiss()
                     }
                 }
             }
         }
         .onAppear {
-            tabs = app.preferences.configuredTabs
+            tabsWhenOpened = app.preferences.configuredTabs
+            tabs = tabsWhenOpened
         }
     }
 

@@ -67,6 +67,6 @@ struct CourseRequireOptionTests {
     }
 
     @Test func requiredCoursesAreNotOutlinedUntilTheUserTurnsItOn() {
-        #expect(!Defaults.Keys.outlineRequiredCourses.defaultValue)
+        #expect(!ScheduleDisplay.Flag.outlineRequired.defaultValue)
     }
 }

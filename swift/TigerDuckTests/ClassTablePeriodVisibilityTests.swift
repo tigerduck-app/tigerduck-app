@@ -9,14 +9,14 @@ import Testing
 struct ClassTablePeriodVisibilityTests {
     @Test func flippingTheToggle_widensTheGridWithoutAReload() async throws {
         try await withExclusiveRealDefaults {
-            let saved = Defaults[.alwaysShowAllPeriods]
-            defer { Defaults[.alwaysShowAllPeriods] = saved }
+            let display = HeldScheduleDisplay()
+            defer { display.restore() }
 
-            Defaults[.alwaysShowAllPeriods] = false
+            display.set(.allPeriods, false)
             let viewModel = ClassTableViewModel()
             #expect(viewModel.grid.activePeriods(withClubs: false).map(\.id) == AppConstants.Periods.defaultVisible)
 
-            Defaults[.alwaysShowAllPeriods] = true
+            display.set(.allPeriods, true)
 
             try await waitUntil { viewModel.grid.showsAllPeriods }
             #expect(viewModel.grid.activePeriods(withClubs: false).map(\.id) == AppConstants.Periods.chronologicalOrder)
@@ -25,15 +25,15 @@ struct ClassTablePeriodVisibilityTests {
 
     @Test func flippingTheToggle_clearsTheCellRoleCache() async throws {
         try await withExclusiveRealDefaults {
-            let saved = Defaults[.alwaysShowAllPeriods]
-            defer { Defaults[.alwaysShowAllPeriods] = saved }
+            let display = HeldScheduleDisplay()
+            defer { display.restore() }
 
-            Defaults[.alwaysShowAllPeriods] = false
+            display.set(.allPeriods, false)
             let viewModel = ClassTableViewModel()
             _ = viewModel.grid.cellRole(weekday: 1, periodIndex: 0, withClubs: false)
             #expect(!viewModel.grid.cellRoleCache.isEmpty)
 
-            Defaults[.alwaysShowAllPeriods] = true
+            display.set(.allPeriods, true)
 
             try await waitUntil { viewModel.grid.cellRoleCache.isEmpty }
         }

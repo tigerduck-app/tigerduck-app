@@ -202,6 +202,7 @@ final class AuthService {
 
     func logout() {
         let loggingOutStudentId = storedStudentId
+        DisplayChoicesOwner.remember(loggingOutStudentId)
         KeychainManager.delete(key: AppConstants.KeychainKeys.studentId)
         KeychainManager.delete(key: AppConstants.KeychainKeys.password)
         Task { [moodleTokens = deps.moodleTokens] in await moodleTokens.signOut() }

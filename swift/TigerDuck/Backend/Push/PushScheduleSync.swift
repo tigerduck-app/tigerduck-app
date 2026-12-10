@@ -120,13 +120,18 @@ final class PushScheduleSync {
         try await app.pushCoordinator.registration.updateServerPushOptOut(optOut)
     }
 
+    func confirmOff(_ which: PenPalPausingSwitch, for signIn: SignIn) async throws {
+        try await app.pushCoordinator.registration.confirmOff(which, for: signIn)
+    }
+
     func updateBulletinPushEnabled(_ enabled: Bool) async throws {
         try await app.pushCoordinator.registration.updateBulletinPushEnabled(enabled)
     }
 
-    func pushSyncPreferences() {
+    @discardableResult
+    func pushSyncPreferences() -> Task<Void, Never> {
         let reg = app.pushCoordinator.registration
-        Task.detached {
+        return Task.detached {
             await reg.updateSyncPreferences()
         }
     }

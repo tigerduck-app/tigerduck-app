@@ -8,6 +8,85 @@ import os
 @MainActor
 struct PushRegistrationServiceTests {
 
+    #if os(iOS)
+    private static func relay(
+        to service: PushRegistrationService,
+        holding token: OSAllocatedUnfairLock<Data?>,
+        isEnabled: Bool = true
+    ) -> PushTokenRelay {
+        PushTokenRelay(registration: service, source: .init(
+            isEnabled: { isEnabled }, waitUntilEnabled: {},
+            heldToken: { token.withLock { $0 } }, eachUpdate: { _ in }
+        ))
+    }
+
+    private static func registeredService(_ baseURL: URL) async -> PushRegistrationService {
+        let service = makeService(baseURL: baseURL)
+        expectAttempt(baseURL, registrations: 1)
+        await service.update(deviceToken: Data([0x01, 0x02]))
+        await service.awaitPendingRegistration()
+        return service
+    }
+
+    private static func sentPushToStartTokens(_ baseURL: URL) throws -> [String] {
+        try sentRegistrations(baseURL).filter { tokenKind($0) == "push_to_start" }
+            .compactMap { ($0["push_token"] as? [String: Any])?["token_value"] as? String }
+    }
+
+    @Test("a start sends the push-to-start token the system holds though it reports no change")
+    func startSendsTheHeldPushToStartToken() async throws {
+        let baseURL = SettingsAPIStub.uniqueBaseURL()
+        let service = await Self.registeredService(baseURL)
+
+        Self.expectAttempt(baseURL, registrations: 2)
+        let relay = Self.relay(to: service, holding: .init(initialState: Data([0xA1, 0xB2])))
+        relay.start()
+        await relay.task?.value
+        await service.awaitPendingRegistration()
+
+        #expect(try Self.sentPushToStartTokens(baseURL) == ["a1b2"])
+    }
+
+    @Test("a return to the app sends a token the system held none of at the start")
+    func aReturnSendsATokenHeldSince() async throws {
+        let baseURL = SettingsAPIStub.uniqueBaseURL()
+        let service = await Self.registeredService(baseURL)
+        let held = OSAllocatedUnfairLock<Data?>(initialState: nil)
+        let relay = Self.relay(to: service, holding: held)
+        relay.start()
+        await relay.task?.value
+        #expect(relay.relayHeldToken() == nil)
+
+        Self.expectAttempt(baseURL, registrations: 2)
+        held.withLock { $0 = Data([0xA1, 0xB2]) }
+        await relay.relayHeldToken()?.value
+        await service.awaitPendingRegistration()
+
+        #expect(try Self.sentPushToStartTokens(baseURL) == ["a1b2"])
+    }
+
+    @Test("a relay that is stopped, or has Live Activities off, sends no held token")
+    func aRelayNotRunningSendsNoHeldToken() async throws {
+        let baseURL = SettingsAPIStub.uniqueBaseURL()
+        let service = await Self.registeredService(baseURL)
+        let held = OSAllocatedUnfairLock<Data?>(initialState: Data([0xA1, 0xB2]))
+
+        let off = Self.relay(to: service, holding: held, isEnabled: false)
+        off.start()
+        await off.task?.value
+        #expect(off.relayHeldToken() == nil)
+
+        let stopped = Self.relay(to: service, holding: .init(initialState: nil))
+        stopped.start()
+        await stopped.task?.value
+        stopped.stop()
+        #expect(stopped.relayHeldToken() == nil)
+
+        await service.awaitPendingRegistration()
+        #expect(try Self.sentPushToStartTokens(baseURL).isEmpty)
+    }
+    #endif
+
     private static func makeService(
         baseURL: URL,
         debounces: OSAllocatedUnfairLock<[Duration]> = .init(initialState: []),
@@ -143,7 +222,8 @@ struct PushRegistrationServiceTests {
                 Defaults[.syncAssignments],
                 Defaults[.syncAssignmentReminders],
                 Defaults[.syncLiveActivity],
-                Defaults[.syncPreferencesPushPending]
+                Defaults[.syncPreferencesPushPending],
+                Defaults[.cloudSyncEnabled]
             )
             defer {
                 Defaults[.syncCourses] = saved.0
@@ -153,6 +233,7 @@ struct PushRegistrationServiceTests {
                 Defaults[.syncAssignmentReminders] = saved.4
                 Defaults[.syncLiveActivity] = saved.5
                 Defaults[.syncPreferencesPushPending] = saved.6
+                Defaults[.cloudSyncEnabled, for: testSignIn] = saved.7
             }
             try await body()
         }
@@ -411,6 +492,89 @@ struct PushRegistrationServiceTests {
             let json = try JSONSerialization.jsonObject(with: body) as? [String: Any]
             return json?["cloud_sync_enabled"] as? Bool
         }.last
+    }
+
+    @Test("a confirmed turn-off throws and leaves the device's switch on when the backend fails or still says on, and turns it off once the backend says off", arguments: [PenPalPausingSwitch.tigerSync, .courses])
+    func confirmedTurnOff(which: PenPalPausingSwitch) async throws {
+        try await Self.withSyncPreferences {
+            let field = which == .tigerSync ? "cloud_sync_enabled" : "sync_courses"
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let service = Self.makeService(baseURL: baseURL)
+            let stillOn = Self.preferencesBody(bulletinPushEnabled: true)
+            let off = Data(String(decoding: stillOn, as: UTF8.self).replacingOccurrences(of: "\"\(field)\": true", with: "\"\(field)\": false").utf8)
+            #expect(off != stillOn)
+            let failed = Data(#"{"error":"internal_error","message":"internal_error"}"#.utf8)
+            Defaults[.syncCourses] = true
+            Defaults[.cloudSyncEnabled, for: testSignIn] = true
+            func isOn() -> Bool { which == .tigerSync ? Defaults[.cloudSyncEnabled] : Defaults[.syncCourses] }
+
+            for (status, body) in [(500, failed), (200, stillOn)] {
+                SettingsAPIStub.enqueue(.init(statusCode: status, body: body), for: Self.preferencesURL(baseURL))
+                await #expect(throws: (any Error).self) { try await service.confirmOff(which, for: testSignIn) }
+                #expect(isOn())
+            }
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: off), for: Self.preferencesURL(baseURL))
+            try await service.confirmOff(which, for: testSignIn)
+            #expect(!isOn())
+
+            let sent = try SettingsAPIStub.requests(for: Self.preferencesURL(baseURL)).compactMap { request in
+                try JSONSerialization.jsonObject(with: try #require(SettingsAPIStub.bodyData(from: request))) as? [String: Bool]
+            }
+            #expect(sent == Array(repeating: [field: false], count: 3))
+    
+        }
+    }
+
+    @Test("a write of the switches queued behind a confirmed course turn-off sends the course switch as off")
+    func aQueuedWriteFollowsTheTurnOff() async throws {
+        try await Self.withSyncPreferences {
+            Defaults[.syncCourses] = true
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let service = Self.makeService(baseURL: baseURL)
+            let gate = SettingsAPIStub.ReplyGate()
+            defer { gate.open() }
+            let stillOn = String(decoding: Self.preferencesBody(bulletinPushEnabled: true), as: UTF8.self)
+            let off = Data(stillOn.replacingOccurrences(of: "\"sync_courses\": true", with: "\"sync_courses\": false").utf8)
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: off, gate: gate), for: Self.preferencesURL(baseURL))
+            SettingsAPIStub.enqueue(.init(statusCode: 200, body: off), for: Self.preferencesURL(baseURL))
+
+            let turnOff = Task { try await service.confirmOff(.courses, for: testSignIn) }
+            try await waitUntil { SettingsAPIStub.requests(for: Self.preferencesURL(baseURL)).count == 1 }
+            let queued = Task { await service.updateSyncPreferences() }
+            gate.open()
+            try await turnOff.value
+            await queued.value
+
+            let last = try #require(SettingsAPIStub.requests(for: Self.preferencesURL(baseURL)).last)
+            let body = try #require(SettingsAPIStub.bodyData(from: last))
+            let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+            #expect(sent["sync_courses"] as? Bool == false)
+        }
+    }
+
+    @Test("a confirmed course turn-off whose answer never came leaves the device's switches to be sent again, as still on")
+    func lostCourseTurnOffIsResent() async throws {
+        try await Self.withSyncPreferences {
+            Defaults[.syncPreferencesPushPending] = false
+            Defaults[.syncCourses] = true
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let service = Self.makeService(baseURL: baseURL)
+
+            await #expect(throws: (any Error).self) { try await service.confirmOff(.courses, for: testSignIn) }
+            #expect(Defaults[.syncPreferencesPushPending])
+
+            SettingsAPIStub.enqueue(
+                .init(statusCode: 200, body: Self.preferencesBody(bulletinPushEnabled: true)), for: Self.preferencesURL(baseURL)
+            )
+            await service.resendSyncPreferencesIfPending()
+
+            let patches = SettingsAPIStub.requests(for: Self.preferencesURL(baseURL))
+            let last = try #require(patches.last)
+            let body = try #require(SettingsAPIStub.bodyData(from: last))
+            let resent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+            #expect(resent["sync_courses"] as? Bool == true)
+            #expect(!Defaults[.syncPreferencesPushPending])
+        }
     }
 
     @Test("a TigerSync switch PATCH waits for the one before it, so turning it off and on at once leaves the server on")

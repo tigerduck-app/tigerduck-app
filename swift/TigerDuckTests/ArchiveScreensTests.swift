@@ -85,8 +85,9 @@ struct ArchiveScreensTests {
             _ = accessibilityElement(labeled: Self.longName, in: window)?.accessibilityActivate()
             try await waitUntil { window.rootViewController?.presentedViewController != nil }
             let shown = try #require(window.rootViewController?.presentedViewController)
-            // Quick Look titles its bar once the file has loaded.
-            try await waitUntil { shown.transitionCoordinator == nil && Self.barTitle(in: shown.view) != nil }
+            // Quick Look titles its bar once the file has loaded. Its first start on a new simulator
+            // has taken over a minute on CI.
+            try await waitUntil(timeout: .seconds(180)) { shown.transitionCoordinator == nil && Self.barTitle(in: shown.view) != nil }
             window.saveSnapshot(as: "archive-file-\(look.testDescription)-\(Self.language)")
             window.rootViewController?.dismiss(animated: false)
         }

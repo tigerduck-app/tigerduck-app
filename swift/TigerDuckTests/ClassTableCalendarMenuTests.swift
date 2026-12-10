@@ -11,7 +11,7 @@ struct ClassTableCalendarMenuTests {
     typealias Menus = PageMenuScreenTests
 
     enum Table: String, CaseIterable, CustomTestStringConvertible {
-        case own, other
+        case own, other, penPal
 
         var testDescription: String { rawValue }
 
@@ -20,11 +20,13 @@ struct ClassTableCalendarMenuTests {
             return switch self {
             case .own:
                 [String(localized: "add_course_title"), String(localized: "class_table_subscribe_clubs"),
-                 String(localized: "class_table_share"), String(localized: "class_table_import")]
+                 String(localized: "class_table_share")]
                     + exports + [String(localized: "action_settings"), String(localized: "class_table_reset_title")]
             case .other:
-                exports + [String(localized: "class_table_import"), String(localized: "class_table_rename_title"),
-                             String(localized: "action_settings"), String(localized: "class_table_delete_user")]
+                exports + [String(localized: "class_table_rename_title"),
+                           String(localized: "action_settings"), String(localized: "class_table_delete_user")]
+            case .penPal:
+                Table.other.items.filter { $0 != String(localized: "class_table_delete_user") }
             }
         }
     }
@@ -33,7 +35,7 @@ struct ClassTableCalendarMenuTests {
     @Observable
     final class Box {
         var export = ClassTableExportState()
-        var shareModel: ClassTableShareModel?
+        var codeModel: PenPalCodeModel?
     }
 
     private struct Header: View {
@@ -49,7 +51,7 @@ struct ClassTableCalendarMenuTests {
                     Spacer()
                     ClassTableHeaderMenu(
                         viewModel: viewModel, canExportPicture: true,
-                        export: $box.export, shareModel: $box.shareModel, schoolTerm: { _, _ in term }
+                        export: $box.export, codeModel: $box.codeModel, schoolTerm: { _, _ in term }
                     )
                 }
                 .padding()
@@ -87,7 +89,7 @@ struct ClassTableCalendarMenuTests {
             }
             model.reloadFromCache()
             return Shown(model: model, ming: nil)
-        case .other:
+        case .other, .penPal:
             let calculus = SDCourse(courseNo: "MA1010001", courseName: "微積分", schedule: [2: ["1", "2"]], semester: semester)
             let ming = try #require(people.add(
                 ClassTableShareCode(format: .tigerDuck, studentId: "B11300001", sharedAt: nil, terms: [
@@ -95,6 +97,10 @@ struct ClassTableCalendarMenuTests {
                 ]),
                 nickname: "Ming", courses: [semester: [calculus]], for: testSignIn
             ))
+            if table == .penPal {
+                let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+                people.update(for: testSignIn) { $0[0].penPal = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows) }
+            }
             people.show(ming.id)
             model.showShownTable()
             return Shown(model: model, ming: ming)
@@ -127,7 +133,7 @@ struct ClassTableCalendarMenuTests {
             let shown = try Self.show(table, in: folder)
             let box = Box()
             let window = try Self.window(shown, box: box, term: Self.term(shown.model.currentSemester), look: Menus.Look.all[0])
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
 
             let items = try await Menus.openMenu(labeled: Self.menuLabel, in: window)
             #expect(items.compactMap(\.accessibilityLabel) == table.items)
@@ -160,7 +166,7 @@ struct ClassTableCalendarMenuTests {
         try await withAccessibilityAutomation {
             let folder = Folder()
             let window = try Self.window(try Self.show(.own, in: folder), box: Box(), term: nil, look: Menus.Look.all[0])
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
 
             let items = try await Menus.openMenu(labeled: Self.menuLabel, in: window)
             let item = try #require(items.first { $0.accessibilityLabel == Self.exportItem })
@@ -175,7 +181,7 @@ struct ClassTableCalendarMenuTests {
             let folder = Folder()
             let shown = try Self.show(table, in: folder)
             let window = try Self.window(shown, box: Box(), term: Self.term(shown.model.currentSemester), look: look)
-            defer { window.isHidden = true }
+            defer { window.hideClosingMenus() }
 
             let items = try await Menus.openMenu(labeled: Self.menuLabel, in: window)
             #expect(items.allSatisfy { $0.accessibilityFrame.maxX <= window.frame.maxX + 0.5 })

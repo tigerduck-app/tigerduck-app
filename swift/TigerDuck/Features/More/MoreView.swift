@@ -99,6 +99,8 @@ struct MoreHome<Settings: View>: View {
         .toolbar { toolbar }
     }
 
+    private static var gearSize: CGFloat { HeaderMenuButton<EmptyView>.height }
+
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if #available(iOS 26, *) {
@@ -107,24 +109,30 @@ struct MoreHome<Settings: View>: View {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(destination: settings) {
                     Image(systemName: "gearshape.fill")
-                        .font(.title2)
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(.primary)
-                        .frame(width: 44, height: 44)
+                        .frame(width: Self.gearSize, height: Self.gearSize)
                         .glassEffect(.regular.interactive(), in: .circle)
+                        .frame(width: 44, height: 44, alignment: .trailing)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(localized: "feature_settings"))
             }
             .sharedBackgroundVisibility(.hidden)
         } else {
+            // iOS 18 keeps the removed bar title as a label with clear text that VoiceOver still reads.
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 0, height: 0).accessibilityHidden(true) }
             ToolbarItem(placement: .topBarLeading) { heading }
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(destination: settings) {
                     Image(systemName: "gearshape.fill")
-                        .font(.title2)
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(Color.textPrimary)
-                        .frame(width: 44, height: 44)
+                        .frame(width: Self.gearSize, height: Self.gearSize)
                         .background(.ultraThinMaterial, in: Circle())
+                        .frame(width: 44, height: 44, alignment: .trailing)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(localized: "feature_settings"))
@@ -138,5 +146,6 @@ struct MoreHome<Settings: View>: View {
             .font(TigerDuckTheme.Typography.title)
             .foregroundStyle(Color.textPrimary)
             .fixedSize()
+            .accessibilityAddTraits(.isHeader)
     }
 }

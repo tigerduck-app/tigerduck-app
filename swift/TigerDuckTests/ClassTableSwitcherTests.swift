@@ -136,7 +136,7 @@ struct ClassTableSwitcherTests {
         let sections = menu.children.compactMap { $0 as? UIMenu }
         let titles = sections.map { $0.children.map(\.title) }
         let other = String(localized: "class_table_list_section_other")
-        let expected = [[String(localized: "class_table_import")], ["B11300000", "Ming"], ["Hua"], [other]]
+        let expected = [[String(localized: "action_scan")], ["B11300000", "Ming"], ["Hua"], [other]]
         #expect(titles == (opensUpward ? expected : expected.reversed().map { $0.reversed() }))
         #expect(sections.count == menu.children.count)
         #expect(sections.allSatisfy { $0.options.contains(.displayInline) })
@@ -220,7 +220,7 @@ struct ClassTableSwitcherTests {
     func gesturesOnTheShownBar() async throws {
         let people = try Self.people(Folder())
         let hosted = try await host(people.store)
-        defer { hosted.window.isHidden = true }
+        defer { hosted.window.hideClosingMenus() }
 
         #expect(hosted.bar.window === hosted.window)
         let barFrame = hosted.bar.convert(hosted.bar.bounds, to: hosted.window)
@@ -239,9 +239,9 @@ struct ClassTableSwitcherTests {
         let here = Count()
         let elsewhere = Count()
         let hosted = try await host(people.store, requestImport: { here.value += 1 })
-        defer { hosted.window.isHidden = true }
+        defer { hosted.window.hideClosingMenus() }
         let other = try await host(people.store, requestImport: { elsewhere.value += 1 })
-        defer { other.window.isHidden = true }
+        defer { other.window.hideClosingMenus() }
 
         ClassTableSwitcherEntry.importClassTable.choose(in: people.store, requestImport: hosted.handler.requestImport)
 
@@ -253,7 +253,7 @@ struct ClassTableSwitcherTests {
     func longPressOnlyOnTheClassTableTab() async throws {
         let people = try Self.people(Folder())
         let hosted = try await host(people.store)
-        defer { hosted.window.isHidden = true }
+        defer { hosted.window.hideClosingMenus() }
         let interaction = try #require(hosted.bar.interactions.compactMap { $0 as? UIContextMenuInteraction }.first)
 
         let onTab = hosted.handler.contextMenuInteraction(
@@ -269,7 +269,7 @@ struct ClassTableSwitcherTests {
     func longPressPreviewHasNoPlatter() async throws {
         let people = try Self.people(Folder())
         let hosted = try await host(people.store)
-        defer { hosted.window.isHidden = true }
+        defer { hosted.window.hideClosingMenus() }
         let interaction = try #require(hosted.bar.interactions.compactMap { $0 as? UIContextMenuInteraction }.first)
         let configuration = try #require(hosted.handler.contextMenuInteraction(
             interaction, configurationForMenuAtLocation: CGPoint(x: hosted.tab.midX, y: hosted.tab.midY)
@@ -298,7 +298,7 @@ struct ClassTableSwitcherTests {
     func doubleTapCycles() async throws {
         let people = try Self.people(Folder())
         let hosted = try await host(people.store)
-        defer { hosted.window.isHidden = true }
+        defer { hosted.window.hideClosingMenus() }
         let center = CGPoint(x: hosted.tab.midX, y: hosted.tab.midY)
 
         hosted.handler.doubleTapped(at: center, startedOnClassTable: false)
@@ -319,7 +319,7 @@ struct ClassTableSwitcherTests {
     func doubleTapGoesBackAfterAPause() async throws {
         let people = try Self.people(Folder())
         let hosted = try await host(people.store)
-        defer { hosted.window.isHidden = true }
+        defer { hosted.window.hideClosingMenus() }
         let center = CGPoint(x: hosted.tab.midX, y: hosted.tab.midY)
         let start = ContinuousClock.now
         people.store.show(people.ming.id)
@@ -339,7 +339,7 @@ struct ClassTableSwitcherTests {
     func doubleTapDelaysNothing() async throws {
         let people = try Self.people(Folder())
         let hosted = try await host(people.store)
-        defer { hosted.window.isHidden = true }
+        defer { hosted.window.hideClosingMenus() }
 
         let recognizer = try #require(hosted.bar.gestureRecognizers?.compactMap { $0 as? ClassTableTabDoubleTap }.first)
         #expect(recognizer.numberOfTapsRequired == 2)
@@ -364,19 +364,19 @@ struct ClassTableSwitcherTests {
         #expect(recognizer.startedOnClassTable)
     }
 
-    @Test("someone else's menu has the screenshot and calendar exports, import, rename and delete user, and nothing else")
+    @Test("someone else's menu has the screenshot and calendar exports, rename and delete user, and nothing else")
     func otherPersonMenu() {
-        #expect(ClassTableOtherPersonAction.sections == [
-            [.exportScreenshot, .exportCalendar], [.importClassTable], [.rename, .deleteUser],
+        #expect(ClassTableOtherPersonAction.sections(isPenPal: false) == [
+            [.exportScreenshot, .exportCalendar], [.rename, .deleteUser],
         ])
-        #expect(ClassTableOtherPersonAction.sections.joined().map(\.title) == [
+        #expect(ClassTableOtherPersonAction.sections(isPenPal: false).joined().map(\.title) == [
             String(localized: "class_table_export_screenshot"),
             String(localized: "class_table_export_ics"),
-            String(localized: "class_table_import"),
             String(localized: "class_table_rename_title"),
             String(localized: "class_table_delete_user"),
         ])
-        #expect(ClassTableOtherPersonAction.sections.joined().filter { $0.role == .destructive } == [.deleteUser])
+        #expect(ClassTableOtherPersonAction.sections(isPenPal: false).joined().filter { $0.role == .destructive } == [.deleteUser])
+        #expect(ClassTableOtherPersonAction.sections(isPenPal: true).last == [.rename])
     }
 
     private struct CourseCells: View {
@@ -400,7 +400,7 @@ struct ClassTableSwitcherTests {
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 400)
         window.rootViewController = UIHostingController(rootView: CourseCells())
         window.makeKeyAndVisible()
-        defer { window.isHidden = true }
+        defer { window.hideClosingMenus() }
         let page = try #require(window.rootViewController?.view)
         try await waitUntil { page.interactions.contains { $0 is UIContextMenuInteraction } }
         let menus = try #require(page.interactions.compactMap { $0 as? UIContextMenuInteraction }.first)
@@ -446,9 +446,9 @@ struct ClassTableSwitcherTests {
             let store = try Self.everyPlacement(Folder())
             let imports = Count()
             let hosted = try await host(store, requestImport: { imports.value += 1 })
-            defer { hosted.window.isHidden = true }
+            defer { hosted.window.hideClosingMenus() }
             let other = String(localized: "class_table_list_section_other")
-            let first = target == "import" ? String(localized: "class_table_import") : target == "Lin" ? other : target
+            let first = target == "import" ? String(localized: "action_scan") : target == "Lin" ? other : target
 
             let (finger, start) = try await pressTab(hosted, until: first)
             var at = Self.center(of: try #require(Self.menuItem(first, in: hosted.window)), in: hosted.window)
@@ -480,7 +480,7 @@ struct ClassTableSwitcherTests {
             let names = ["Wolfeschlegelsteinhausenbergerdorff from the Club", "王小明的室友兼社團學長兼家教學生", "Wei", "Lin"]
             let store = try Self.everyPlacement(Folder(), names: names)
             let hosted = try await host(store, width: width, look: look)
-            defer { hosted.window.isHidden = true }
+            defer { hosted.window.hideClosingMenus() }
 
             let (finger, start) = try await pressTab(hosted, until: names[1])
             try await Task.sleep(for: .milliseconds(600))
@@ -488,7 +488,7 @@ struct ClassTableSwitcherTests {
             hosted.window.saveSnapshot(
                 as: "class-table-menu-\(look.testDescription)-\(Int(width))-\(language)-\(UIDevice.current.systemVersion)"
             )
-            #expect(Self.menuItem(String(localized: "class_table_import"), in: hosted.window) != nil)
+            #expect(Self.menuItem(String(localized: "action_scan"), in: hosted.window) != nil)
             try finger.up(at: start)
         }
     }

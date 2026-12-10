@@ -52,7 +52,7 @@ final class ClassTableLoader {
         guard !hasWarmedCaches else { return }
         hasWarmedCaches = true
         await authService.session.withSignIn { signIn in
-            owner?.grid.clubFeed.dropPassedIgnores(for: signIn)
+            owner?.grid.clubFeed.subscriptions.dropExpiredIgnores(for: signIn)
             await SchoolRefresh.missingTerms(authService: authService, for: signIn)
         }
         guard let table = owner else { return }
@@ -121,6 +121,7 @@ final class ClassTableLoader {
     }
 
     func triggerRefresh(authService: AuthService, semester: String? = nil) {
+        TransientRetry.hurry()
         guard !refreshing.value, let table = owner else { return }
         refreshing.value = true
         let signIn = authService.session.currentSignIn

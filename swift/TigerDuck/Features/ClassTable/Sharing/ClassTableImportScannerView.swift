@@ -1,7 +1,6 @@
 #if os(iOS)
 import AVFoundation
 import Combine
-import Defaults
 import PhotosUI
 import SwiftUI
 import Vision
@@ -9,8 +8,8 @@ import VisionKit
 
 struct ClassTableImportScannerView: View {
     @Bindable var model: ClassTableImportModel
-    /// Takes the user's share sheet, for the presenter to show once this screen has closed.
-    let onShare: (ClassTableShareModel) -> Void
+    /// Asks the presenter for the pairing code, to show once this screen has closed.
+    let onShare: () -> Void
     @Environment(AppEnvironment.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -19,7 +18,6 @@ struct ClassTableImportScannerView: View {
     @State private var photo: PhotosPickerItem?
     @State private var isEnteringLink = false
     @State private var enteredLink = ""
-    @State private var ownTerms: [ClassTableShareModel.Term] = []
     @State private var torch = ScannerTorch()
 
     private enum Camera {
@@ -48,20 +46,18 @@ struct ClassTableImportScannerView: View {
                 .padding(.bottom, TigerDuckTheme.Spacing.lg)
             }
             .environment(\.colorScheme, .dark)
-            .navigationTitle(String(localized: "class_table_import"))
+            .navigationTitle(String(localized: "action_scan"))
             .navigationBarTitleDisplayMode(.inline)
             // The bar takes its dark scheme only over a background it shows.
             .toolbarBackground(.black, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
-                if let studentId = app.authService.storedStudentId, !ownTerms.isEmpty {
+                if app.authService.storedStudentId != nil {
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
                             model.cancel()
-                            onShare(ClassTableShareModel(
-                                studentId: studentId, terms: ownTerms, semesterLabel: ClassTableImportSummary.semesterLabel
-                            ))
+                            onShare()
                             dismiss()
                         } label: {
                             Label(String(localized: "class_table_share"), systemImage: "qrcode")
@@ -84,16 +80,16 @@ struct ClassTableImportScannerView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button(String(localized: "action_cancel"), role: .cancel) {}
-                Button(String(localized: "action_import")) { model.linkOpened(enteredLink) }
+                Button(String(localized: "action_import")) { model.linkOpened(enteredLink, fromAlert: true) }
                     .disabled(enteredLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .classTableImportPrompts(model, onConfirmScreen: false)
+            .penPalRequestPrompts(model)
             .sheet(item: Binding(get: { model.pending }, set: { if $0 == nil { model.cancel() } })) { pending in
                 ClassTableImportConfirmView(model: model, code: pending.code)
             }
         }
         .task { camera = await Self.cameraState() }
-        .onAppear { ownTerms = Self.ownTerms(studentId: app.authService.storedStudentId) }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, camera == .denied else { return }
             Task { camera = await Self.cameraState() }
@@ -171,14 +167,6 @@ struct ClassTableImportScannerView: View {
     /// A code the camera finds while a link is typed would open its screen under the alert.
     private func scanned(_ text: String) -> Bool {
         !isEnteringLink && model.scanned(text)
-    }
-
-    /// The terms the class table's share sheet offers, from the cache; none when the user has
-    /// nothing to share or a student ID no code can hold.
-    private static func ownTerms(studentId: String?) -> [ClassTableShareModel.Term] {
-        guard let studentId, ClassTableShareCode.isUpperAlphanumerics(studentId.uppercased()[...]) else { return [] }
-        let semester = SchoolTerms.selected(storedPick: Defaults[.classTableSelectedSemester])
-        return ClassTableShareModel.terms(in: ClassTableViewModel.semesterOptions(including: semester))
     }
 
     private static func cameraState() async -> Camera {

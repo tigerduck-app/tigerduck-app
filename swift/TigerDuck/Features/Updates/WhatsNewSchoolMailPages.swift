@@ -2,7 +2,8 @@
 import SwiftUI
 
 protocol WhatsNewBottomBarState: AnyObject {
-    var configuredTabs: [AppFeature] { get set }
+    var configuredTabs: [AppFeature] { get }
+    func setConfiguredTabs(_ tabs: [AppFeature], for signIn: SignIn)
 }
 
 extension AppPreferences: WhatsNewBottomBarState {}
@@ -36,16 +37,16 @@ extension WhatsNewPage {
         confirm: WhatsNewText(en: "Apply Recommended Arrangement", zhHant: "套用建議排列"),
         decline: WhatsNewText(en: "Keep Mine", zhHant: "保留目前設定"),
         isApplicable: { asksAboutMail($0.preferences) },
-        apply: { applyMailRecommendation(to: $0.preferences) }
+        apply: { applyMailRecommendation(to: $0.preferences, for: $0.authService.session.currentSignIn) }
     )
 
     static func asksAboutMail(_ state: some WhatsNewBottomBarState) -> Bool {
         recommendedTabsWithMail(state.configuredTabs) != nil
     }
 
-    static func applyMailRecommendation(to state: some WhatsNewBottomBarState) {
+    static func applyMailRecommendation(to state: some WhatsNewBottomBarState, for signIn: SignIn) {
         if let tabs = recommendedTabsWithMail(state.configuredTabs) {
-            state.configuredTabs = tabs
+            state.setConfiguredTabs(tabs, for: signIn)
         }
     }
 

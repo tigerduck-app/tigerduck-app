@@ -1,6 +1,5 @@
 #if os(macOS)
 import SwiftUI
-import Defaults
 
 struct MacClassTableCourseCell: View {
     let viewModel: ClassTableViewModel
@@ -9,7 +8,7 @@ struct MacClassTableCourseCell: View {
     var showsRooms = false
     var meeting: CourseTimeSlot? = nil
 
-    @Default(.outlineRequiredCourses) private var outlineRequiredCourses
+    private var outlineRequiredCourses: Bool { ScheduleDisplay.shared.isOn(.outlineRequired) }
 
     private var isViewingCurrentSemester: Bool {
         viewModel.currentSemester == SchoolTerms.current
@@ -18,7 +17,7 @@ struct MacClassTableCourseCell: View {
     private static let ignoredMarkSize: CGFloat = 11
 
     var body: some View {
-        let color = TigerDuckTheme.courseColor(for: course.courseNo)
+        let color = course.color
         let ignored = viewModel.editor.ignoresAssignments(of: course.courseNo)
         return VStack(alignment: .leading, spacing: 3) {
             CourseName(course.displayName, isAssessment: meeting?.assessment != nil)

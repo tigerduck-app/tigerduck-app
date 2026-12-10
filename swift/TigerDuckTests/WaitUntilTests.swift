@@ -20,6 +20,8 @@ struct WaitUntilTests {
         func sleep(until deadline: Instant, tolerance: Duration?) async throws {
             now = now.advanced(by: sleeps.isEmpty ? now.duration(to: deadline) : sleeps.removeFirst())
         }
+
+        func pass(_ duration: Duration) { now = now.advanced(by: duration) }
     }
 
     @Test func aWakeLatePastTheTimeoutLeavesTheWaitItsTime() async throws {
@@ -38,6 +40,19 @@ struct WaitUntilTests {
         await withKnownIssue {
             try await waitUntil(timeout: .seconds(1), clock: clock) {
                 polls += 1
+                return false
+            }
+        }
+        #expect(polls == 11)
+    }
+
+    @Test func aConditionSlowToAnswerCountsAsALateWakeDoes() async {
+        let clock = ScriptedClock(sleeps: [])
+        var polls = 0
+        await withKnownIssue {
+            try await waitUntil(timeout: .seconds(1), clock: clock) {
+                polls += 1
+                clock.pass(.seconds(1))
                 return false
             }
         }

@@ -92,6 +92,7 @@ final class ScoreViewModel {
     }
 
     func triggerRefresh(authService: AuthService, force: Bool = true) {
+        if force { TransientRetry.hurry() }
         guard !isRefreshing else { return }
         // Pinned to MainActor: `refresh` writes `manager.loadingState` and `@Observable` state that
         // SwiftUI reads on main, and a `Task` without an actor inherits the enclosing isolation, so
@@ -138,23 +139,30 @@ final class ScoreViewModel {
         inFlightRefresh = owner
         defer { if inFlightRefresh == owner { inFlightRefresh = nil } }
         errorMessage = nil
-        let reachable = await isReachable()
-        guard signIn.isCurrent, inFlightRefresh == owner else { return }
+        manager.loadingState = .loading
+        let starts = manager.loadingStarts
+        let reachable = await TransientRetry.reachable(isReachable)
+        guard signIn.isCurrent, inFlightRefresh == owner else {
+            if manager.loadingStarts == starts, manager.loadingState == .loading {
+                manager.loadingState = .loaded
+            }
+            return
+        }
         guard reachable else {
             let message = String(localized: "error_network_unavailable")
             errorMessage = message
             manager.loadingState = .error(message)
             return
         }
-        manager.loadingState = .loading
-        let starts = manager.loadingStarts
 
         let outcome: Result<(report: ScoreReport, cachedAt: Date), any Error>
         do {
-            #if DEBUG
-            try await ServerFailureSimulator.shared.check(.scoreSystem)
-            #endif
-            outcome = .success(try await fetch())
+            outcome = .success(try await TransientRetry.run {
+                #if DEBUG
+                try await ServerFailureSimulator.shared.check(.scoreSystem)
+                #endif
+                return try await fetch()
+            })
         } catch {
             outcome = .failure(error)
         }

@@ -39,16 +39,16 @@ struct ClassTableClubMenuTests {
         try await withExclusiveRealDefaults {
             try await withAccessibilityAutomation {
                 let signIn = testSignIn
-                let saved = (Defaults[.classTableSelectedSemester, for: signIn], Defaults[.courseChangesCache])
+                let saved = (Defaults[.classTableSelectedSemester, for: signIn], Defaults[.courseChanges])
                 let clubs = DemoScreensTests.Clubs()
                 defer {
                     Defaults[.classTableSelectedSemester, for: signIn] = saved.0
-                    Defaults[.courseChangesCache] = saved.1
-                    Defaults.reset(.ignoredClubActivities)
+                    Defaults[.courseChanges, for: testSignIn] = saved.1
+                    Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending)
                     clubs.remove()
                 }
                 let folder = DemoAccountTests.Folder()
-                try clubs.write(DemoAccountTests.account(folder, courseChanges: { Defaults[.courseChangesCache] = $0 }))
+                try clubs.write(DemoAccountTests.account(folder, courseChanges: { feed, _ in Defaults[.courseChanges, for: testSignIn] = feed }))
                 let model = ClassTableViewModel(
                     courses: folder.cache.courses, importedTables: folder.classmates, clubs: clubs.feed
                 )
@@ -61,11 +61,43 @@ struct ClassTableClubMenuTests {
                     .padding(.top, 60)
                     .environment(AppPreferences())
                 let window = try ClubScreensTests.show(table, look: look, height: 1100)
-                defer { window.isHidden = true }
+                defer { window.hideClosingMenus() }
                 let club = try #require(model.grid.clubs.values.joined().first)
                 try await waitUntil { accessibilityElement(labeled: TimetableClubBlock.spoken(club), in: window) != nil }
                 try await body(model, window, club)
             }
+        }
+    }
+
+    @Test("a shown pen pal's class table draws their clubs in their colours until they stop sharing them, an imported one draws none, and the student's own come back")
+    func aPenPalsClubs() async throws {
+        try await Self.withClubTable { model, _, club in
+            let own = model.grid.clubs
+            let store = model.people.store
+            let term = [ImportedPerson.Term(semester: SchoolTerms.current, courseNos: [], courses: [])]
+            let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: false)
+            var record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
+            record.clubs = [.init(id: club.clubID, color: "#123456")]
+            let penPal = ImportedPerson(id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: term, penPal: record)
+            let copy = ImportedPerson(id: UUID(), studentId: "B11300010", nickname: "Copy", importedAt: Date(), sharedAt: nil, terms: term)
+            store.update(for: testSignIn) { $0 = [penPal, copy] }
+            let drawn = { model.grid.clubs.values.joined().map { [$0.clubID, Int($0.color)] } }
+
+            store.show(penPal.id)
+            model.showShownTable()
+            #expect(!drawn().isEmpty)
+            #expect(Set(drawn()) == [[club.clubID, 0x123456]])
+
+            store.update(for: testSignIn) { $0[0].penPal?.dropClubs() }
+            try await waitUntil { model.grid.clubs.isEmpty }
+
+            store.show(copy.id)
+            model.showShownTable()
+            #expect(model.grid.clubs.isEmpty)
+
+            store.show(nil)
+            model.showShownTable()
+            #expect(model.grid.clubs == own)
         }
     }
 

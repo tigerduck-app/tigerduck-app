@@ -10,7 +10,9 @@ struct BulletinRows: View {
     @Environment(AppEnvironment.self) private var app
 
     var body: some View {
-        if viewModel.items.isEmpty {
+        if !app.authService.hasStoredCredentials {
+            BulletinsSignedOutRow { app.router.presentNTUSTLogin() }
+        } else if viewModel.items.isEmpty {
             switch viewModel.loadState {
             case .idle, .loading:
                 ProgressView().padding(.vertical, 60)
@@ -96,5 +98,19 @@ struct BulletinRows: View {
             return viewModel.filteredItems.filter { !readState.isRead($0.id) }
         }
         return viewModel.filteredItems
+    }
+}
+
+struct BulletinsSignedOutRow: View {
+    let onSignIn: () -> Void
+
+    var body: some View {
+        LoginRequiredView(
+            layout: .page,
+            title: String(localized: "common_not_signed_in"),
+            message: String(localized: "bulletin_sign_in_required_message"),
+            onPrimary: onSignIn
+        )
+        .centeredListRow()
     }
 }

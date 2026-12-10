@@ -99,7 +99,8 @@ final class ClassroomUsageService {
             let usage: CampusUsage
             do {
                 usage = try await attempt.isDemo
-                    ? DemoClassrooms.usage(on: day) : fetch(number, credentials: credentials, attempt: attempt)
+                    ? DemoClassrooms.usage(on: day)
+                    : TransientRetry.run { try await fetch(number, credentials: credentials, attempt: attempt) }
                 try check(attempt)
             } catch {
                 noteFailure(error, for: attempt)

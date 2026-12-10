@@ -29,6 +29,12 @@ struct DemoAccount: AccountScoped {
         NTUSTSessionManager.shared.markLoginSuccess(for: signIn)
         write(fixture, for: signIn)
         importClassmates(of: fixture, for: signIn)
+        if let penPal = fixture.penPal {
+            let person = penPal.person(in: language(), semester: CourseSelectionService.currentSemesterCode(), now: now())
+            stores.classmates.update(for: signIn) { people in
+                if !people.contains(where: { $0.id == person.id }) { people.append(person) }
+            }
+        }
         for club in fixture.clubs ?? [] where club.subscribed == true { stores.subscribeClub(club.id, signIn) }
         if fixture.libraryQr?.fakeLoggedIn == true, !stores.libraryIsKept() {
             stores.signInLibrary(fixture.normalizedStudentId, fixture.libraryPassword)
@@ -46,7 +52,7 @@ struct DemoAccount: AccountScoped {
         guard let kept = storedAccountIsDemoIfReadable() else {
             if Defaults[stores.demoSignedIn], !current.isDemo {
                 startSignIn(in: session)
-                showClubs(of: fixture)
+                showUnstored(of: fixture)
             }
             return
         }
@@ -78,8 +84,10 @@ struct DemoAccount: AccountScoped {
     /// next launch's `resume` finishes an end cut short.
     func leave(for signIn: SignIn, afterCurrentDemo: Bool) {
         if afterCurrentDemo { stores.statuses.reset() }
-        stores.keepCourseChanges(Data())
-        stores.dropClubs((fixture?.clubs ?? []).map(\.id), afterCurrentDemo, signIn)
+        stores.keepCourseChanges(Data(), signIn)
+        let clubs = fixture?.clubs ?? []
+        let activities = clubs.flatMap { $0.activities(in: language(), from: now()) }.map(\.id)
+        stores.dropClubs(clubs.map(\.id), activities, afterCurrentDemo, signIn)
         if let fixture { stores.dropScores(fixture.normalizedStudentId) }
         stores.signOutServices()
         Defaults.reset(stores.demoSignedIn)
@@ -102,20 +110,24 @@ struct DemoAccount: AccountScoped {
         _ = context.assignments.saveCalendarEvents(kept + school, for: signIn)
         stores.keepBulletins((fixture.bulletins ?? []).enumerated().map { $1.detail(index: $0) }, signIn)
         let changes = CourseChangesDTO(term: semester, changes: (fixture.courseChanges ?? []).map { $0.row(from: now()) })
-        stores.keepCourseChanges((try? JSONEncoder().encode(changes)) ?? Data())
+        stores.keepCourseChanges((try? JSONEncoder().encode(changes)) ?? Data(), signIn)
         let enrolled = (fixture.courses ?? []).compactMap(\.credits).reduce(0, +)
         if let scores = fixture.scores?.report(in: language, currentTerm: semester, enrolledCredits: enrolled) {
             stores.keepScores(scores, fixture.normalizedStudentId, signIn)
         }
-        showClubs(of: fixture)
+        showUnstored(of: fixture)
     }
 
-    /// The clubs live in memory only, so a launch behind the lock screen, which writes nothing else,
-    /// shows them again.
-    private func showClubs(of fixture: DemoFixture) {
+    /// The clubs and the pen pal's assignments live in memory only, so a launch behind the lock
+    /// screen, which writes nothing else, shows them again.
+    private func showUnstored(of fixture: DemoFixture) {
         let language = language()
         let clubs = fixture.clubs ?? []
         stores.showClubs(clubs.map { $0.card(in: language) }, clubs.flatMap { $0.activities(in: language, from: now()) })
+        guard let penPal = fixture.penPal else { return }
+        let listed = stores.classmates.people.first { $0.id == DemoFixture.PenPal.id }?.terms.first?.semester
+        let semester = listed ?? CourseSelectionService.currentSemesterCode()
+        stores.showPenPalAssignments(penPal.shared(in: language, semester: semester), DemoFixture.PenPal.id)
     }
 
     private func writeCourses(
@@ -171,7 +183,7 @@ struct DemoStores {
     var keepBulletins: (_ bulletins: [BulletinAPI.BulletinDetail], _ signIn: SignIn) -> Void = {
         BulletinFeed.keep($0, for: $1)
     }
-    var keepCourseChanges: (_ feed: Data) -> Void = { CourseChangeStore.shared.replaceFeed($0) }
+    var keepCourseChanges: (_ feed: Data, _ signIn: SignIn) -> Void = { CourseChangeStore.shared.replaceFeed($0, for: $1) }
     var keepScores: (_ report: ScoreReport, _ studentId: String, _ signIn: SignIn) -> Void = {
         NTUSTScoreService.keep($0, studentId: $1, for: $2)
     }
@@ -179,8 +191,11 @@ struct DemoStores {
         ClubDirectory.shared.show($0)
         ClubActivities.shared.show($1)
     }
-    var dropClubs: (_ ids: [Int], _ withUnsentMark: Bool, _ signIn: SignIn) -> Void = {
-        ClubSubscriptions.shared.forget($0, withUnsentMark: $1, for: $2)
+    var showPenPalAssignments: (_ assignments: [PenPalAPI.Assignment], _ id: UUID) -> Void = {
+        PenPalRefresh.shared.show($0, of: $1)
+    }
+    var dropClubs: (_ ids: [Int], _ activities: [Int], _ withUnsentMark: Bool, _ signIn: SignIn) -> Void = {
+        ClubSubscriptions.shared.forget($0, activities: $1, withUnsentMark: $2, for: $3)
         ClubDirectory.shared.showStored()
         ClubActivities.shared.showStored()
     }

@@ -8,19 +8,27 @@ enum ClassTableSwitcherEntry: Equatable, Identifiable {
 
     static func sections(in store: ImportedClassTableStore, userName: String) -> [[ClassTableSwitcherEntry]] {
         func people(_ placement: ImportedPerson.Placement) -> [ClassTableSwitcherEntry] {
-            store.people.filter { $0.placement == placement }.map {
+            store.drawn.filter { $0.placement == placement }.map {
                 .person(id: $0.id, nickname: $0.nickname, isShown: $0.id == store.shownPersonID)
             }
         }
         let others = people(.other)
         return [
             [.importClassTable],
-            [.user(name: userName, isShown: store.shownPersonID == nil)] + people(.rotation),
+            [.user(name: PenPalPreferences.shared.ownName(or: userName), isShown: store.shownPersonID == nil)] + people(.rotation),
             people(.longPressMenu),
             others.isEmpty ? [] : [.others(others)],
         ]
         .filter { !$0.isEmpty }
     }
+
+    #if os(iOS)
+    static let importTitleKey: LocalizedStringResource = "action_scan"
+    static let importSymbol = "qrcode.viewfinder"
+    #else
+    static let importTitleKey: LocalizedStringResource = "class_table_import"
+    static let importSymbol = "plus"
+    #endif
 
     static func userName(studentId: String?) -> String {
         guard let studentId, !studentId.isEmpty else { return String(localized: "common_not_signed_in") }
@@ -38,7 +46,7 @@ enum ClassTableSwitcherEntry: Equatable, Identifiable {
 
     var title: String {
         switch self {
-        case .importClassTable: String(localized: "class_table_import")
+        case .importClassTable: String(localized: Self.importTitleKey)
         case .person(_, let nickname, _): nickname
         case .user(let name, _): name
         case .others: String(localized: ImportedPerson.Placement.other.titleKey)
@@ -89,11 +97,15 @@ enum ClassTableOtherPersonAction: Hashable {
     case rename
     case deleteUser
 
-    static let sections: [[ClassTableOtherPersonAction]] = [
-        [.exportScreenshot, .exportCalendar],
-        [.importClassTable],
-        [.rename, .deleteUser],
-    ]
+    /// A pairing ends on the pen pal's page in the class table list, which asks the backend.
+    static func sections(isPenPal: Bool) -> [[ClassTableOtherPersonAction]] {
+        let people: [ClassTableOtherPersonAction] = isPenPal ? [.rename] : [.rename, .deleteUser]
+        #if os(iOS)
+        return [[.exportScreenshot, .exportCalendar], people]
+        #else
+        return [[.exportScreenshot, .exportCalendar], [.importClassTable], people]
+        #endif
+    }
 
     var title: String {
         switch self {
@@ -135,7 +147,7 @@ struct ClassTableSwitcherMenuItems: View {
                         Button {
                             entry.choose(in: store, requestImport: requestImport)
                         } label: {
-                            Label(entry.title, systemImage: "plus")
+                            Label(entry.title, systemImage: ClassTableSwitcherEntry.importSymbol)
                         }
                     case .others(let people):
                         Menu(entry.title) {

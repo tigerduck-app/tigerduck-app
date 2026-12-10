@@ -34,7 +34,7 @@ final class AppEnvironment {
     var conflicts: SyncConflicts { sync.conflicts }
     var pushSchedule: PushScheduleSync { sync.pushSchedule }
     var activation: SceneActivation { sync.activation }
-    var clubSubscriptions: ClubSubscriptionsSyncer { sync.clubSubscriptions }
+    var documents: StampedDocumentSyncs { sync.documents }
     #if os(iOS)
     var liveActivity: LiveActivityRefresher { sync.liveActivity }
     var notificationSettings: NotificationSettingsSyncer { sync.notificationSettings }
@@ -126,7 +126,7 @@ final class AppEnvironment {
             guard let self else { return }
             pushCoordinator.refreshRegistrationAfterAuth()
             pushSchedule.requestSync()
-            Task { await self.clubSubscriptions.sync() }
+            activation.backendSignedIn()
             #if os(iOS)
             NotificationSettingsSync.seedSyncedCopyOnSignIn(
                 from: .init(from: liveActivity.preferences), for: authService.session.currentSignIn
@@ -157,9 +157,7 @@ final class AppEnvironment {
         }
         poller.poll = { [weak self] in await self?.feed.pollRevision() ?? .unchanged }
         pushCoordinator.onCoursesUploaded = { [weak self] in self?.cloudSyncCoordinator.courseUploadLanded() }
-        ClubSubscriptions.shared.onChange = { [weak self] in
-            Task { await self?.clubSubscriptions.sync() }
-        }
+        documents.watchEdits()
         ClubSubscriptions.shared.onFirstSubscription = { _ = SchoolRefresh.clubActivities() }
         CourseColorStore.shared.onLateMoodleColors = { [weak self] in
             Task { await self?.fullSync.sync(followUpIfBusy: true) }
@@ -196,6 +194,7 @@ final class AppEnvironment {
         StoredPasswordLatchRetryMigration.runIfNeeded()
         LibraryPasswordLatchRetryMigration.runIfNeeded()
         DepartingSessionListMigration.runIfNeeded()
+        CourseChangesDeviceCopyPurgeMigration.runIfNeeded()
         if CustomAccentContrastMigration.runIfNeeded() {
             preferences.accentColorHex = Defaults[.accentColorHex]
         }
@@ -204,14 +203,9 @@ final class AppEnvironment {
         }
         #if os(iOS)
         BulletinPushOptOutMigration.runIfNeeded()
-        if DefaultTabsPinMigration.runIfNeeded() {
-            preferences.configuredTabs = AppPreferences.decodeConfiguredTabs(Defaults[.configuredTabsData])
-                ?? AppFeature.defaultTabs
-        }
-        if LibraryTabAddMigration.runIfNeeded() {
-            preferences.configuredTabs = AppPreferences.decodeConfiguredTabs(Defaults[.configuredTabsData])
-                ?? AppFeature.defaultTabs
-        }
+        DefaultTabsPinMigration.runIfNeeded()
+        LibraryTabAddMigration.runIfNeeded()
+        ClubIgnoresDocumentMoveMigration.runIfNeeded()
         LiveActivitySnapshotPurgeMigration.runIfNeeded()
         MailDiagnosticsPurgeMigration.runIfNeeded()
         NotificationSettingsSyncedSeedMigration.runIfNeeded(
@@ -222,6 +216,7 @@ final class AppEnvironment {
             preferences.flipToLibraryEnabled = Defaults[.flipToLibraryEnabled]
         }
         #endif
+        SyncedDisplayAccountMoveMigration.runIfNeeded(signedIn: authService.hasStoredCredentials)
         Task(priority: .utility) { @MainActor in
             #if os(iOS)
             await PendingReminderPurgeMigration.runIfNeeded()
@@ -237,11 +232,12 @@ final class AppEnvironment {
 
     private func cloudSyncEnabledDidChange(to enabled: Bool) {
         ServerStatusTracker.shared.clearBackendStatus()
-        cloudSyncCoordinator.followPreference()
+        let followed = cloudSyncCoordinator.followPreference()
         pushSchedule.requestSync()
         if enabled {
             pushCoordinator.forgetUploads()
             feed.startPolling()
+            SchoolRefresh.penPals(for: authService.session.currentSignIn, after: followed)
             #if os(iOS)
             liveActivity.scheduleRefresh()
             #endif

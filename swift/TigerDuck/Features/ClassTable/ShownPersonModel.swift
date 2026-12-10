@@ -34,20 +34,25 @@ final class ShownPersonModel {
         displayedPerson = store.shownPerson
     }
 
+    private var typedNickname: String { nicknameDraft.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var nicknamePlaceholder: String { personInAlert?.defaultNickname ?? "" }
+
     var canSaveNickname: Bool {
-        !nicknameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !typedNickname.isEmpty || !nicknamePlaceholder.isEmpty
     }
 
     func startRenamingPerson(_ person: ImportedPerson? = nil) {
         guard let person = person ?? shownPerson else { return }
         personInAlert = person
-        nicknameDraft = person.nickname
+        nicknameDraft = person.nickname == person.defaultNickname ? "" : person.nickname
         isRenamingPerson = true
     }
 
     func saveNickname() {
         guard let personInAlert else { return }
-        if store.rename(personInAlert.id, to: nicknameDraft, for: AccountSession.school.currentSignIn) == .failed { showsSaveFailed = true }
+        let name = typedNickname.isEmpty ? nicknamePlaceholder : typedNickname
+        if store.rename(personInAlert.id, to: name, for: AccountSession.school.currentSignIn) == .failed { showsSaveFailed = true }
     }
 
     func startDeletingPerson(_ person: ImportedPerson? = nil) {
@@ -71,7 +76,7 @@ final class ShownPersonModel {
     }
 
     private func refresh(semester: String, for signIn: SignIn) async -> TermRefresh {
-        guard !isRefreshing, let person = shownPerson,
+        guard !signIn.isDemo, !isRefreshing, let person = shownPerson,
               let term = person.terms.first(where: { $0.semester == semester }) else { return .nothingToShow }
         isRefreshing = true
         defer { isRefreshing = false }

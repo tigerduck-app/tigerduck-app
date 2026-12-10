@@ -25,7 +25,8 @@ final class CloudSyncLifecycle {
         }
     }
 
-    func followPreference() {
+    @discardableResult
+    func followPreference() -> Task<Void, Never> {
         enqueueTransition { [weak self] in
             await self?.matchPreference()
         }

@@ -27,12 +27,12 @@ final class BulletinTaxonomyStore {
         self.apiClient = apiClient ?? BulletinAPIClient()
     }
 
-    func loadIfNeeded() async {
+    func loadIfNeeded(for signIn: SignIn) async {
         if case .loaded = state { return }
         if case .loading = state { return }
         state = .loading
         do {
-            let payload = try await apiClient.getTaxonomy()
+            let payload = try await apiClient.getTaxonomy(for: signIn)
             state = .loaded(payload)
         } catch {
             logger.error("taxonomy load failed: \(error.localizedDescription, privacy: .private)")
@@ -40,10 +40,10 @@ final class BulletinTaxonomyStore {
         }
     }
 
-    func refresh() async {
+    func refresh(for signIn: SignIn) async {
         state = .loading
         do {
-            let payload = try await apiClient.getTaxonomy()
+            let payload = try await apiClient.getTaxonomy(for: signIn)
             state = .loaded(payload)
         } catch {
             state = .failed(error.localizedDescription)

@@ -23,6 +23,7 @@ enum SchoolAccountSignIn {
                 await auth.signOutStoredAccount?()
                 try Task.checkCancellation()
             }
+            let keepsNoAccount = auth.storedStudentId == nil
             let attempt = auth.session.signIns.currentSignIn
             schoolStep = attempt
 
@@ -34,6 +35,7 @@ enum SchoolAccountSignIn {
 
             if success {
                 let signIn = isDemo ? demo.startSignIn(in: auth.session) : attempt
+                if keepsNoAccount { DisplayChoicesOwner.forgetChoices(unlessOwnedBy: normalizedId) }
                 KeychainManager.saveString(key: AppConstants.KeychainKeys.studentId, value: normalizedId)
                 KeychainManager.saveString(key: AppConstants.KeychainKeys.password, value: password)
                 CourseSelectionService.invalidateEnrolledCoursesCache(for: normalizedId)

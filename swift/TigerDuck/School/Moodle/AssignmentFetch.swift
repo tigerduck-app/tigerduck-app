@@ -126,13 +126,15 @@ enum AssignmentFetch {
         }
 
         do {
-            #if DEBUG
-            try await ServerFailureSimulator.shared.check(.moodle)
-            #endif
             let currentSemester = CourseSelectionService.currentSemesterCode()
             let currentCourses = CourseStore.shared.loadCourses(semester: currentSemester)
 
-            let moodleEnrolled = try await MoodleEnrolledCoursesService.fetchEnrolled()
+            let moodleEnrolled = try await TransientRetry.run(for: .moodle) {
+                #if DEBUG
+                try await ServerFailureSimulator.shared.check(.moodle)
+                #endif
+                return try await MoodleEnrolledCoursesService.fetchEnrolled()
+            }
             if !Task.isCancelled {
                 CourseLookup.replaceMoodleCourseIds(of: moodleEnrolled, for: signIn)
             }
@@ -159,9 +161,9 @@ enum AssignmentFetch {
                 return AssignmentStore.shared.loadAssignments()
             }
 
-            let records = try await MoodleAssignmentService.fetchAssignments(
-                courseIds: relevantMoodleCourseIds
-            )
+            let records = try await TransientRetry.run(for: .moodle) {
+                try await MoodleAssignmentService.fetchAssignments(courseIds: relevantMoodleCourseIds)
+            }
             let moodleCoursesById = Dictionary(
                 uniqueKeysWithValues: relevantCourses.map { ($0.id, $0) }
             )

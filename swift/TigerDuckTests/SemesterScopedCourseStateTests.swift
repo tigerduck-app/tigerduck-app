@@ -25,8 +25,29 @@ struct CourseTombstoneTests {
 
 struct CourseCardFontScaleTests {
     @Test func renderScaleAppliesTheBaselineMultiplier() {
-        #expect(abs(CourseCardFontScale.renderScale(1.0) - 1.4) < 1e-9)
-        #expect(abs(CourseCardFontScale.renderScale(9) - CourseCardFontScale.maximum * 1.4) < 1e-9)
+        #expect(abs(CourseCardFontScale.renderScale(1.0) - 1.54) < 1e-9)
+        #expect(abs(CourseCardFontScale.renderScale(9) - CourseCardFontScale.maximum * 1.54) < 1e-9)
+    }
+
+    @Test("a legacy value counts as chosen, in the units of the key that replaced it")
+    func aLegacyValueIsChosen() {
+        let suite = "CourseCardFontScaleTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = CourseCardFontScaleStore(appGroupIdentifier: suite)
+        #expect(store.chosen() == nil)
+
+        defaults.set(1.54, forKey: CourseCardFontScaleStore.legacyStorageKey)
+
+        #expect(abs((store.chosen() ?? 0) - 1.1) < 1e-9)
+        #expect(defaults.object(forKey: CourseCardFontScaleStore.legacyStorageKey) == nil)
+    }
+
+    @Test("a widget draws a scale past what its rows hold at the limit")
+    func widgetsStayWithinTheirRows() {
+        #expect(abs(CourseCardFontScale.widgetRenderScale(1.0) - 1.4) < 1e-9)
+        #expect(abs(CourseCardFontScale.widgetRenderScale(2.0) - 1.68) < 1e-9)
+        #expect(abs(CourseCardFontScale.widgetRenderScale(0.5) - 0.84) < 1e-9)
     }
 
     @Test func legacyStoredValueIsRebasedOnce() {

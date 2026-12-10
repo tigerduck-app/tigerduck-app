@@ -17,11 +17,12 @@ struct ImportedPerson: Identifiable {
 
     let id: UUID
     let studentId: String?
-    let nickname: String
-    let importedAt: Date
+    var nickname: String
+    var importedAt: Date
     let sharedAt: Date?
-    let terms: [Term]
+    var terms: [Term]
     var placement = Placement.rotation
+    var penPal: PenPal?
 
     var semesters: [String] { terms.map(\.semester).sorted { AcademicTerm.precedes($1, $0) } }
 
@@ -30,7 +31,10 @@ struct ImportedPerson: Identifiable {
     }
 
     func courses(in semester: String) -> [SDCourse] {
-        terms.first { $0.semester == semester }?.courses ?? []
+        let courses = terms.first { $0.semester == semester }?.courses ?? []
+        let colors = ownerColors(in: semester)
+        for course in courses { course.ownerColorHex = penPal == nil ? nil : ColorState.hex(of: course.courseNo, in: colors) }
+        return courses
     }
 }
 
@@ -39,7 +43,8 @@ final class ImportedClassTableStore: AccountScoped {
     static let shared = ImportedClassTableStore(
         fileURL: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("TigerDuckData", isDirectory: true)
-            .appendingPathComponent(fileName)
+            .appendingPathComponent(fileName),
+        ownSync: CloudSyncPreference()
     )
     private static let fileName = "imported_class_tables.json"
 
@@ -49,27 +54,32 @@ final class ImportedClassTableStore: AccountScoped {
 
     private(set) var revision = 0
 
-    private(set) var shownPersonID: UUID? {
-        didSet {
-            if shownPersonID != oldValue { previousShownID = .some(oldValue) }
-        }
-    }
+    private var picked = ShownClassTablePick()
+    @ObservationIgnored private let ownSync: CloudSyncPreference?
 
-    @ObservationIgnored private var previousShownID: UUID?? = nil
+    /// A device reads pen pals only while its own TigerSync is on. With it off it draws none of
+    /// them, not even as last read, and the list alone still names them.
+    var drawn: [ImportedPerson] { listsPenPalsAsPaused ? people.filter { $0.penPal == nil } : people }
+    var listsPenPalsAsPaused: Bool { ownSync?.pausesPenPals == true }
+    var hasPenPals: Bool { people.contains { $0.penPal != nil } }
 
-    var shownPerson: ImportedPerson? { people.first { $0.id == shownPersonID } }
+    var shownPerson: ImportedPerson? { drawn.first { $0.id == picked.id } }
+    var shownPersonID: UUID? { shownPerson?.id }
 
     var shownTable: ShownTable {
-        ShownTable(personID: shownPersonID, importedAt: shownPerson?.importedAt, lookups: lookups)
+        ShownTable(personID: shownPersonID, importedAt: shownPerson?.importedAt, courseRevision: picked.courseRevision)
     }
 
     struct ShownTable: Equatable {
         let personID: UUID?
         let importedAt: Date?
-        let lookups: Int
+        let courseRevision: Int
     }
 
-    private var lookups = 0
+    /// Runs after the student renamed or moved someone.
+    @ObservationIgnored var onEdit: (@MainActor (SignIn) -> Void)?
+    /// The ETag of the pen pal list the pen pals were last read from, kept in the file with them.
+    private(set) var penPalsETag: String?
 
     var hasImportedClassTables: Bool { !people.isEmpty }
 
@@ -82,11 +92,18 @@ final class ImportedClassTableStore: AccountScoped {
         fileURL: URL,
         signedInStudentId: @escaping () -> String? = {
             KeychainManager.loadString(key: AppConstants.KeychainKeys.studentId)
-        }
+        },
+        ownSync: CloudSyncPreference? = nil
     ) {
+        self.ownSync = ownSync
         file = ImportedClassTableFile(url: fileURL)
         self.signedInStudentId = signedInStudentId
         load()
+        ownSync?.onChange { [weak self] on in
+            guard let self, hasPenPals else { return }
+            if !on, people.contains(where: { $0.id == self.picked.id && $0.penPal != nil }) { picked.show(nil) }
+            revision &+= 1
+        }
     }
 
     func person(withStudentId studentId: String) -> ImportedPerson? {
@@ -103,6 +120,7 @@ final class ImportedClassTableStore: AccountScoped {
     ) -> ImportedPerson? {
         let account = signedInStudentId()
         if let account { accountDidSignIn(studentId: account, for: signIn) }
+        if let id = code.studentId, let penPal = people.first(where: { $0.penPal != nil && $0.studentId == id }) { return penPal }
         let terms = code.terms.map {
             ImportedPerson.Term(semester: $0.semester, courseNos: $0.courseNos, courses: courses[$0.semester] ?? [])
         }
@@ -138,14 +156,11 @@ final class ImportedClassTableStore: AccountScoped {
     func rename(_ id: UUID, to nickname: String, for signIn: SignIn) -> Change {
         let name = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, let index = people.firstIndex(where: { $0.id == id }) else { return .skipped }
-        let old = people[index]
         var updated = people
-        updated[index] = ImportedPerson(
-            id: old.id, studentId: old.studentId, nickname: name,
-            importedAt: old.importedAt, sharedAt: old.sharedAt, terms: old.terms, placement: old.placement
-        )
+        updated[index].nickname = name
         guard save(people: updated, owner: owner, for: signIn) else { return .failed }
         people = updated
+        onEdit?(signIn)
         return .saved
     }
 
@@ -165,21 +180,17 @@ final class ImportedClassTableStore: AccountScoped {
         var updated = people
         updated[index] = ImportedPerson(
             id: old.id, studentId: old.studentId, nickname: old.nickname,
-            importedAt: old.importedAt, sharedAt: old.sharedAt, terms: terms, placement: old.placement
+            importedAt: old.importedAt, sharedAt: old.sharedAt, terms: terms, placement: old.placement,
+            penPal: old.penPal
         )
         guard save(people: updated, owner: owner, for: signIn) else { return .failed }
         people = updated
-        lookups += 1
+        picked.courseRevision += 1
         return .saved
     }
 
     func showPrevious() {
-        if case .some(let previous) = previousShownID,
-           previous == nil || people.contains(where: { $0.id == previous }) {
-            shownPersonID = previous
-        } else {
-            showNext()
-        }
+        if !picked.showPrevious(among: drawn.map(\.id)) { showNext() }
     }
 
     /// Moves someone into `placement`, right before `next`, or after everyone there without one.
@@ -192,36 +203,52 @@ final class ImportedClassTableStore: AccountScoped {
         updated.insert(moving, at: index ?? updated.endIndex)
         guard save(people: updated, owner: owner, for: signIn) else { return .failed }
         people = updated
+        onEdit?(signIn)
         return .saved
     }
 
     func showNext() {
-        let order: [UUID?] = [nil] + people.filter { $0.placement == .rotation }.map(\.id)
-        let index = order.firstIndex(of: shownPersonID) ?? 0
-        shownPersonID = order[(index + 1) % order.count]
+        picked.showNext(in: drawn.filter { $0.placement == .rotation }.map(\.id), after: shownPersonID)
     }
 
     @discardableResult
     func delete(_ id: UUID, for signIn: SignIn) -> Change {
-        guard people.contains(where: { $0.id == id }) else { return .skipped }
+        guard people.contains(where: { $0.id == id && $0.penPal == nil }) else { return .skipped }
         let updated = people.filter { $0.id != id }
         let newOwner = updated.isEmpty ? nil : owner
         guard save(people: updated, owner: newOwner, for: signIn) else { return .failed }
         people = updated
         owner = newOwner
-        if shownPersonID == id { shownPersonID = nil }
+        if picked.id == id { picked.show(nil) }
+        return .saved
+    }
+
+    /// Saves the list `edit` leaves, with the pen pal list's ETag when one is given. A shown person
+    /// the edit removed gives way to the user's own class table.
+    @discardableResult
+    func update(
+        for signIn: SignIn, penPalsETag etag: String?? = nil, _ edit: (inout [ImportedPerson]) -> Void
+    ) -> Change {
+        var updated = people
+        edit(&updated)
+        let newOwner = updated.isEmpty ? nil : owner ?? signedInStudentId()
+        guard save(people: updated, owner: newOwner, etag: etag, for: signIn) else { return .failed }
+        people = updated
+        owner = newOwner
+        if let etag { penPalsETag = etag }
+        if let id = picked.id, !updated.contains(where: { $0.id == id }) { picked.show(nil) }
         return .saved
     }
 
     func show(_ id: UUID?) {
-        guard id == nil || people.contains(where: { $0.id == id }) else { return }
-        shownPersonID = id
+        guard id == nil || drawn.contains(where: { $0.id == id }) else { return }
+        picked.show(id)
     }
 
     func requestSignOut(unsyncedData: Bool, confirm: ([String]) -> Void, signOut: () -> Void) {
         let lines = [
             unsyncedData ? String(localized: "settings_sign_out_unsynced_data") : nil,
-            hasImportedClassTables ? String(localized: "settings_sign_out_imported_tables") : nil,
+            people.contains { $0.penPal == nil } ? String(localized: "settings_sign_out_imported_tables") : nil,
         ].compactMap { $0 }
         if lines.isEmpty { signOut() } else { confirm(lines) }
     }
@@ -232,9 +259,9 @@ final class ImportedClassTableStore: AccountScoped {
 
     func removeAll() {
         people = []
-        shownPersonID = nil
-        previousShownID = nil
+        picked = ShownClassTablePick()
         owner = nil
+        penPalsETag = nil
         mayWrite = true
         ImportedClassTableFile.remove(at: file.url)
     }
@@ -257,14 +284,15 @@ final class ImportedClassTableStore: AccountScoped {
             mayWrite = false
         case .contents(let contents):
             owner = contents.owner
+            penPalsETag = contents.penPalsETag
             people = contents.people.map(ImportedPerson.init)
         }
     }
 
     @discardableResult
-    private func save(people: [ImportedPerson], owner: String?, for signIn: SignIn) -> Bool {
+    private func save(people: [ImportedPerson], owner: String?, etag: String?? = nil, for signIn: SignIn) -> Bool {
         guard mayWrite, signIn.isCurrent else { return false }
-        return file.save(.init(owner: owner, people: people.map(\.stored)))
+        return file.save(.init(owner: owner, people: people.map(\.stored), penPalsETag: etag ?? penPalsETag))
     }
 }
 
@@ -276,7 +304,8 @@ private extension ImportedPerson {
             terms: stored.terms.map { term in
                 Term(semester: term.semester, courseNos: term.courseNos, courses: term.courses.map { $0.toSDCourse() })
             },
-            placement: stored.placement.flatMap(Placement.init) ?? .rotation
+            placement: stored.placement.flatMap(Placement.init) ?? .rotation,
+            penPal: stored.penPal
         )
     }
 
@@ -288,7 +317,8 @@ private extension ImportedPerson {
                     semester: term.semester, courseNos: term.courseNos, courses: term.courses.map { CachedCourse(from: $0) }
                 )
             },
-            placement: placement.rawValue
+            placement: placement.rawValue,
+            penPal: penPal
         )
     }
 }

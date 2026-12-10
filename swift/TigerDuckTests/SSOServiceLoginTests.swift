@@ -775,7 +775,7 @@ struct SSOServiceLoginTests {
         )
         _ = await withRefusals(0) {
             let started = ContinuousClock.now
-            await #expect(throws: MoodleWebserviceError.transientNetwork(underlying: URLError(.timedOut).localizedDescription)) {
+            await #expect(throws: MoodleWebserviceError.network(URLError(.timedOut))) {
                 try await service.refreshTokenIfNeeded()
             }
             #expect(ContinuousClock.now - started < .seconds(3))
@@ -1018,5 +1018,16 @@ struct SSOServiceLoginTests {
         }
         #expect(posts.map(\.url) == [Self.postURL])
         #expect(refusals == 0)
+    }
+
+    @Test("a posted stored password is unanswered until its automatic sign-in ends")
+    func aPostIsUnansweredUntilItsSignInEnds() async {
+        let during = await SchoolPasswordPosts.postingStoredPassword {
+            SchoolPasswordPosts.noteStoredPasswordPosted()
+            return SchoolPasswordPosts.sentStoredPasswordPosts.isUnanswered
+        }
+
+        #expect(during)
+        #expect(!SchoolPasswordPosts.sentStoredPasswordPosts.isUnanswered)
     }
 }

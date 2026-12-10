@@ -136,7 +136,7 @@ struct DemoFeatureDataTests {
             directory.show(clubs)
             feed.show(activities)
         }
-        account.stores.dropClubs = { _, _, _ in
+        account.stores.dropClubs = { _, _, _, _ in
             directory.showStored()
             feed.showStored()
         }
@@ -234,10 +234,10 @@ struct DemoFeatureDataTests {
     @Test("the demo's course changes stay through a refresh, which sends nothing, and leaving the demo drops them")
     func courseChangesNeedNoRequest() async throws {
         try await withExclusiveRealDefaults {
-            let saved = (Defaults[.courseChangesCache], Defaults[.courseChangesETag])
+            let saved = (Defaults[.courseChanges], Defaults[.courseChangesVersion])
             defer {
-                Defaults[.courseChangesCache] = saved.0
-                Defaults[.courseChangesETag] = saved.1
+                Defaults[.courseChanges, for: testSignIn] = saved.0
+                Defaults[.courseChangesVersion, for: testSignIn] = saved.1
             }
             let base = SettingsAPIStub.uniqueBaseURL()
             let configuration = URLSessionConfiguration.ephemeral
@@ -248,21 +248,21 @@ struct DemoFeatureDataTests {
             )
             DemoSeriesRefusal.series.startDemo()
             defer { DemoSeriesRefusal.series.end() }
-            let account = DemoAccountTests.account(DemoAccountTests.Folder(), courseChanges: { store.replaceFeed($0) })
+            let account = DemoAccountTests.account(DemoAccountTests.Folder(), courseChanges: { store.replaceFeed($0, for: $1) })
             let revision = store.revision
 
             account.write(try #require(account.fixture), for: DemoSeriesRefusal.series.currentSignIn)
-            let written = Defaults[.courseChangesCache]
-            #expect(await store.refresh() == false)
+            let written = Defaults[.courseChanges]
+            #expect(await store.refresh(for: DemoSeriesRefusal.series.currentSignIn) == false)
 
             #expect(store.revision != revision)
-            #expect(Defaults[.courseChangesCache] == written)
+            #expect(Defaults[.courseChanges] == written)
             #expect(!CourseChanges.cached.days(courseNo: "CS3005301").isEmpty)
             #expect(SettingsAPIStub.requests(under: base).isEmpty)
 
             SecureStore.$sharedForTesting.withValue(MemoryKeychain.locked()) { account.leave(for: testSignIn, afterCurrentDemo: true) }
             #expect(CourseChanges.cached == .empty)
-            #expect(Defaults[.courseChangesETag].isEmpty)
+            #expect(Defaults[.courseChangesVersion].isEmpty)
         }
     }
 }

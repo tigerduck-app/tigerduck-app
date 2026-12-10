@@ -94,7 +94,7 @@ struct MacClassTableToolbar: ToolbarContent {
     }
 
     private var otherPersonActions: some View {
-        let sections = ClassTableOtherPersonAction.sections
+        let sections = ClassTableOtherPersonAction.sections(isPenPal: viewModel.shownPerson?.penPal != nil)
             .map { $0.filter { $0 != .exportScreenshot && $0 != .exportCalendar } }
             .filter { !$0.isEmpty }
         return Menu {

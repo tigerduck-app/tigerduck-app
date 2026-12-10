@@ -16,27 +16,43 @@ last commit.
 
 #### Scenario: Documentation only
 - **WHEN** a pull request changes only `AGENTS.md` and files under `openspec/`
-- **THEN** both unit-test legs pass without running xcodebuild, and the log says the leg skipped for a documentation-only change
+- **THEN** every unit-test leg passes without running xcodebuild, and the log says the leg skipped for a documentation-only change
 
 #### Scenario: Mixed change
 - **WHEN** a pull request changes a Markdown file and a Swift file
-- **THEN** both legs build and test as before
+- **THEN** the phone and watch legs build and test, and the screens legs pass without building, as on every pull request
 
 #### Scenario: Workflow change
 - **WHEN** a pull request changes anything under `.github/workflows/`
-- **THEN** both legs build and test
+- **THEN** the phone and watch legs build and test, and the screens legs pass without building, as on every pull request
 
 #### Scenario: Documentation commit after a code commit
 - **WHEN** one push to `dev` carries a Swift change and then a Markdown change
 - **THEN** the push builds
 
 ### Requirement: Pushes build without testing
-A push to `dev` or `main` SHALL build each Xcode leg and the macOS app, to save the caches pull
-requests start from, and SHALL NOT run the tests the pull request already ran.
+A push to `dev` or `main` SHALL build the phone and watch legs, the Xcode 26 build and the macOS
+app, to save the caches pull requests start from, and SHALL NOT run the tests the pull request already ran. The
+screens legs, which save no cache, SHALL skip their build and tests on a push.
 
 #### Scenario: A pull request merges into dev
 - **WHEN** a pull request that changed Swift code merges into `dev`
 - **THEN** the push run builds and saves the caches, and runs no tests
+
+### Requirement: On-screen tests run apart from the unit tests
+`unit-tests (phone)` SHALL skip the tests listed in the workflow's `on_screen_tests`. They SHALL
+run only when someone starts the Tests workflow by hand on a branch, one at a time, the list's
+odd entries in `unit-tests (screens-1)` and its even entries in `unit-tests (screens-2)`, and
+such a run SHALL run nothing else. On a pull request or a push both screens legs SHALL pass
+without building, and log why.
+
+#### Scenario: A suite joins the list
+- **WHEN** a pull request adds a suite to `on_screen_tests`
+- **THEN** the phone leg does not run it, and a run started by hand on the pull request's branch runs it in exactly one screens leg
+
+#### Scenario: A reviewer wants the on-screen tests
+- **WHEN** a reviewer starts the Tests workflow by hand on a pull request's branch
+- **THEN** only the two screens legs build and test, and the other jobs are skipped
 
 ### Requirement: Required checks never wait on skipped work
 Skipping SHALL happen inside the jobs, so every check name a branch rule may require reports a

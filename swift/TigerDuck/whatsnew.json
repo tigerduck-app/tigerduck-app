@@ -988,5 +988,27 @@
         { "symbol": "bell.slash", "title": "Class reminders", "body": "No more class reminder notifications." }
       ]
     }
+  },
+  "4.2.0": {
+    "zh-TW": {
+      "title": "4.2.0 更新內容",
+      "items": [
+        { "symbol": "person.2.fill", "title": "筆友", "body": "新版的共享課表方式，可自由調整共享內容。" },
+        { "symbol": "eye.slash", "title": "社團活動", "body": "忽略的活動跨裝置同步。" },
+        { "symbol": "checkmark.circle", "title": "狀態燈號", "body": "改善顯示樣式與重試規則。" },
+        { "symbol": "arrow.triangle.2.circlepath", "title": "偏好設定同步", "body": "課表顯示、首頁排列與分頁跨裝置同步。" },
+        { "symbol": "textformat.size", "title": "課程名稱", "body": "提高字體大小調整範圍。" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.0",
+      "items": [
+        { "symbol": "person.2.fill", "title": "Pen pals", "body": "A new way to share class tables, with control over what you share." },
+        { "symbol": "eye.slash", "title": "Club activities", "body": "Ignored activities sync across devices." },
+        { "symbol": "checkmark.circle", "title": "Status dot", "body": "Improved appearance and retry rules." },
+        { "symbol": "arrow.triangle.2.circlepath", "title": "Synced preferences", "body": "Class table display, home layout and tabs sync across devices." },
+        { "symbol": "textformat.size", "title": "Course names", "body": "A wider text size range." }
+      ]
+    }
   }
 }

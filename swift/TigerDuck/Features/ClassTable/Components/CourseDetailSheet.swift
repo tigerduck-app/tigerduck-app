@@ -18,6 +18,9 @@ struct CourseDetailSheet: View {
     var slot: CourseTimeSlot? = nil
     var moodlePath: Binding<[MoodleCourseRoute]>? = nil
     var showsMoodle = true
+    /// A pen pal's assignment cannot be opened on Moodle, where the viewer is not in the course.
+    var shared: (AssignmentStore.Assignment) -> SharedAssignment? = { _ in nil }
+    var sharedNow: (SharedAssignment) -> SharedAssignment? = { $0 }
     private let changes = SchoolCalendar.changes
 
     @State private var ownMoodlePath: [MoodleCourseRoute] = []
@@ -62,6 +65,10 @@ struct CourseDetailSheet: View {
                 if case .syllabus(let syllabus) = route {
                     CourseSyllabusView(syllabus: syllabus, policy: app.preferences.visualStylePolicy)
                         .moodleLinkOpening()
+                } else if case .sharedAssignment(let assignment) = route {
+                    #if os(iOS)
+                    SharedAssignmentView(opened: assignment, current: sharedNow)
+                    #endif
                 } else if let moodle {
                     CourseMoodleDestination(
                         route: route, store: moodle, courseName: course.displayName, path: routes,
@@ -163,6 +170,10 @@ struct CourseDetailSheet: View {
     }
 
     private func openListed(_ assignment: AssignmentStore.Assignment) {
+        if let shared = shared(assignment) {
+            routes.wrappedValue.append(.sharedAssignment(shared))
+            return
+        }
         #if os(iOS)
         if let entry = moodle?.assignments.entry(for: assignment) {
             routes.wrappedValue.append(.assignment(entry))
