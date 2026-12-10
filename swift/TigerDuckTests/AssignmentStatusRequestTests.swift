@@ -53,14 +53,50 @@ struct AssignmentStatusRequestTests {
         #expect(asked.map(\.assignId) == [1, 3, 4])
     }
 
-    @Test("confirmed and no-submission records are left out, and an undated one is asked about")
-    func unaskableRecordsAreLeftOut() {
-        let noSubmissions = MoodleAssignmentRecord(
-            assignId: 3, cmId: 3, courseId: 1, name: "Reading", dueDate: Self.askTime, cutoffDate: nil,
+    private static func noSubmissions(_ id: Int, cutoff: Date? = nil) -> MoodleAssignmentRecord {
+        MoodleAssignmentRecord(
+            assignId: id, cmId: id, courseId: 1, name: "Midterm scores", dueDate: nil, cutoffDate: cutoff,
             allowSubmissionsFromDate: nil, intro: "", noSubmissions: true
         )
-        let records = [Self.record(1, cutoff: nil), Self.record(2, cutoff: nil, due: nil), noSubmissions]
-        #expect(AssignmentRecords.recordsToAskAbout(records, confirmed: ["1": Self.askTime], closed: [:]).map(\.assignId) == [2])
+    }
+
+    @Test("a confirmed record is left out, and an undated or no-submission one is asked about")
+    func confirmedRecordsAreLeftOut() {
+        let records = [Self.record(1, cutoff: nil), Self.record(2, cutoff: nil, due: nil), Self.noSubmissions(3)]
+        #expect(AssignmentRecords.recordsToAskAbout(records, confirmed: ["1": Self.askTime], closed: [:]).map(\.assignId) == [2, 3])
+    }
+
+    @Test("an assignment that takes no submission is listed, and done once it has a grade")
+    func noSubmissionAssignmentIsDoneOnceGraded() {
+        var graded = Self.status(2, submitted: false)
+        graded.hasGrade = true
+        var gradedHomework = Self.status(3, submitted: false)
+        gradedHomework.hasGrade = true
+
+        let rows = AssignmentRecords.assignments(
+            from: [Self.noSubmissions(1), Self.noSubmissions(2), Self.record(3, cutoff: nil)],
+            moodleCoursesById: [:], courseNoByMoodleId: [:],
+            statuses: [1: Self.status(1, submitted: false), 2: graded, 3: gradedHomework],
+            confirmed: [:],
+            marks: AssignmentMarks(archivedIds: [], locallyCompletedIds: [], ignoredCourses: [], semester: "1151")
+        )
+
+        #expect(rows.map(\.assignmentId) == ["1", "2", "3"])
+        #expect(rows.map(\.isCompleted) == [false, true, false])
+    }
+
+    @Test("a cutoff does not close an assignment that takes no submission, also one closed while it took them")
+    func noSubmissionAssignmentStaysOpen() {
+        let askedAt = Self.askTime
+        let records = [Self.noSubmissions(1, cutoff: askedAt - 60), Self.noSubmissions(2, cutoff: askedAt - 60)]
+        let closedBefore = ["2": askedAt - 30]
+
+        let closed = AssignmentRecords.closedUnsubmitted(
+            records: records, statuses: [1: Self.status(1, submitted: false)], askedAt: askedAt, kept: closedBefore
+        )
+
+        #expect(closed.isEmpty)
+        #expect(AssignmentRecords.recordsToAskAbout(records, confirmed: [:], closed: closedBefore).map(\.assignId) == [1, 2])
     }
 
     @Test("only an unsubmitted answer asked for after the cutoff closes an assignment")

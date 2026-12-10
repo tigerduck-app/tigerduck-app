@@ -260,10 +260,10 @@ enum AssignmentFetch {
         let dueBefore = assignment.dueDate
         let extensionBefore = assignment.extensionDueDate
         assignment.extend(to: status.extensionDueDate)
-        guard assignment.isCompleted != status.isSubmitted || assignment.submittedAt != status.submittedAt
+        guard assignment.isCompleted != status.isDone || assignment.submittedAt != status.doneAt
             || assignment.dueDate != dueBefore || assignment.extensionDueDate != extensionBefore else { return false }
-        assignment.isCompleted = status.isSubmitted
-        assignment.submittedAt = status.submittedAt
+        assignment.isCompleted = status.isDone
+        assignment.submittedAt = status.doneAt
         guard cache.saveAssignments(assignments, for: signIn) else { return false }
         if assignment.dueDate != dueBefore {
             AssignmentAnswers.saveMoodleCalendarEvents(of: assignments, in: cache, for: signIn)

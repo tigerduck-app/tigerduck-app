@@ -270,6 +270,26 @@ struct SharedAssignmentRoundTests {
         #expect(store.revision == written)
     }
 
+    @Test("a graded assignment that takes no submission is written as done, and an ungraded one as not")
+    func pageStatusOfANoSubmissionAssignment() async {
+        let folder = Folder()
+        let id = Self.newId()
+        let now = ContinuousClock.now
+        round(of: id, askedAt: now - .seconds(60), in: folder.cache)
+        var status = MoodleSubmissionStatus(
+            assignId: id, submissionStatus: "new", gradingStatus: nil, submittedAt: nil, hasGrade: true, takesNoSubmission: true
+        )
+
+        await AssignmentFetch.takeSubmissionStatus(status, askedAt: now, assignments: folder.cache.assignments, rounds: shared, for: testSignIn)
+        #expect(Self.isCompleted(id, in: folder.cache) == true)
+
+        status.hasGrade = false
+        await AssignmentFetch.takeSubmissionStatus(
+            status, askedAt: now + .seconds(1), assignments: folder.cache.assignments, rounds: shared, for: testSignIn
+        )
+        #expect(Self.isCompleted(id, in: folder.cache) == false)
+    }
+
     @Test("an extension the page fetched sets the cached due date, longer, shorter or taken back, and one before it is kept without moving it")
     func pageExtensionIsWritten() async {
         let folder = Folder()

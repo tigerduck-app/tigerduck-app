@@ -39,6 +39,15 @@ struct MoodleSubmissionStatusDecodingTests {
         #expect(answer.submission.grade == nil)
     }
 
+    @Test("a grade entered in the gradebook counts, though the assignment's own grading status says not graded")
+    func gradeWithoutGradingStatus() throws {
+        let gradebook = #"{"lastattempt":{"submission":{"status":"new"},"graded":false,"gradingstatus":"notgraded"},"#
+            + #""feedback":{"gradefordisplay":"81.00&nbsp;/&nbsp;100.00","gradeddate":1790700000}}"#
+        #expect(try Self.status(gradebook).hasGrade)
+        #expect(try !Self.status(#"{"lastattempt":{"submission":{"status":"new"}},"feedback":{"gradefordisplay":"-"}}"#).hasGrade)
+        #expect(try !Self.status(#"{"lastattempt":{"submission":{"status":"new"}}}"#).hasGrade)
+    }
+
     @Test("an unsubmitted team stays unsubmitted, and a missing attempt has no status")
     func unsubmittedTeam() throws {
         let team = try Self.status(#"{"lastattempt":{"submission":{},"teamsubmission":{"status":"new"}}}"#)

@@ -70,7 +70,7 @@ struct MoodleAssignmentServiceTests {
         #expect(records[1].teamSubmission)
     }
 
-    @Test("an assignment Moodle gives no due date is listed after the dated ones, and one taking no submissions is not")
+    @Test("an assignment Moodle gives no due date is listed after the dated ones, one taking no submissions among them")
     @MainActor
     func undatedAssignmentIsListed() async throws {
         let token = UUID().uuidString
@@ -94,8 +94,8 @@ struct MoodleAssignmentServiceTests {
             marks: AssignmentMarks(archivedIds: [], locallyCompletedIds: [], ignoredCourses: [], semester: "1151")
         )
 
-        #expect(assignments.upcomingSorted().map(\.assignmentId) == ["701", "703"])
-        #expect(assignments.map(\.dueDate) == [nil, Date(timeIntervalSince1970: 1_790_600_000)])
+        #expect(assignments.upcomingSorted().map(\.assignmentId) == ["701", "704", "703"])
+        #expect(assignments.map(\.dueDate) == [nil, nil, Date(timeIntervalSince1970: 1_790_600_000)])
     }
 
     private static func submission(_ json: String) throws -> MoodleAssignmentSubmission {
