@@ -534,6 +534,29 @@ struct ClassTableSwitchingTests {
         #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
     }
 
+    @Test("a lookup that fails for a person removed while it ran shows no alert")
+    func lookupOfARemovedPersonFailsSilently() async throws {
+        let defaults = UserDefaults.standard
+        let savedTerms = defaults.stringArray(forKey: Self.catalogueKey)
+        let savedPick = Defaults[.classTableSelectedSemester]
+        defer {
+            defaults.set(savedTerms, forKey: Self.catalogueKey)
+            Defaults[.classTableSelectedSemester, for: testSignIn] = savedPick
+        }
+        defaults.set(["1151", "1142", "1141"], forKey: Self.catalogueKey)
+        Defaults[.classTableSelectedSemester, for: testSignIn] = nil
+        let people = try Self.people(Folder())
+        let viewModel = ClassTableViewModel(importedTables: people.store) { _, _, _ in
+            #expect(people.store.delete(people.ming.id, for: testSignIn) == .saved)
+            return nil
+        }
+        Self.show(people.ming.id, in: people, on: viewModel)
+
+        await viewModel.refreshShownPerson()
+
+        #expect(!viewModel.people.showsLookupFailed)
+    }
+
     @Test("failed rename, delete and refresh saves preserve the table and surface a save error", arguments: ["rename", "delete", "refresh"])
     func failedPersonMutation(operation: String) async throws {
         let folder = Folder()

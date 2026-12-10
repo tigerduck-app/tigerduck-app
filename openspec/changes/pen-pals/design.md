@@ -377,7 +377,9 @@ import where they are.
 Under the QR code stands the school's name and the student ID, so a screenshot says whose code it
 is. The QR code carries the app's current icon in a circle at its centre and is made at error
 correction level H for it; `LibraryQRRenderer` makes the library's at M. The two confirmations and
-the nickname step are alerts over the screen they interrupt, which a sheet would cover.
+the nickname step are alerts over the screen they interrupt, which a sheet would cover. A pairing
+code read in the scanner closes the scanner first, so its alerts stand over the class table, and
+the wait for the other student's answer says so in its title.
 
 Lost: a pen pal item of its own in the menu beside sharing and importing. Three items for one
 idea, in a menu the owner finds too long already.

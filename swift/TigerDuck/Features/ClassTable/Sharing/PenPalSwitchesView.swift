@@ -55,20 +55,22 @@ struct PenPalSwitchesView: View {
                     Button(String(localized: "pen_pal_end"), role: .destructive) { model.asksToEnd = true }
                         .frame(maxWidth: .infinity)
                         .disabled(model.isBusy)
+                        .confirmationDialog(
+                            String(format: String(localized: "pen_pal_end_confirm"), person.nickname),
+                            isPresented: $model.asksToEnd, titleVisibility: .visible
+                        ) {
+                            Button(String(localized: "action_remove"), role: .destructive) {
+                                model.end(id, for: AccountSession.school.currentSignIn)
+                            }
+                            Button(String(localized: "action_cancel"), role: .cancel) {}
+                        } message: {
+                            Text(String(localized: "pen_pal_end_message"))
+                        }
                 }
             }
         }
         .navigationTitle(person?.nickname ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(
-            String(format: String(localized: "pen_pal_end_confirm"), person?.nickname ?? ""),
-            isPresented: $model.asksToEnd, titleVisibility: .visible
-        ) {
-            Button(String(localized: "action_remove"), role: .destructive) { model.end(id, for: AccountSession.school.currentSignIn) }
-            Button(String(localized: "action_cancel"), role: .cancel) {}
-        } message: {
-            Text(String(localized: "pen_pal_end_message"))
-        }
         .alert(String(localized: "error_network_unavailable"), isPresented: $model.showsFailed) {
             Button(String(localized: "action_confirm"), role: .cancel) {}
         }

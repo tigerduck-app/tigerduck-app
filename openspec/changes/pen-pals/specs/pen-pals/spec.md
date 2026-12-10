@@ -487,6 +487,15 @@ both confirmed SHALL each see the step for a nickname.
 - **WHEN** B scans the code on A's screen and confirms, and A confirms on seeing B's name
 - **THEN** within a few seconds both phones show the nickname step, without a push
 
+#### Scenario: Scanned in the scanner
+- **WHEN** B reads A's pairing code in the scanner, by camera, photo or typed link
+- **THEN** the scanner closes, the class table is shown and the confirmation stands over it; once
+  B confirms, the alert's title says B waits for A to accept
+
+#### Scenario: Ended by the other student
+- **WHEN** A ends the pairing and B, looking at A's class table, pulls to refresh
+- **THEN** A's class table goes from B's list without an error
+
 #### Scenario: A link opened out of curiosity
 - **WHEN** B opens a pairing link and closes the confirmation without confirming
 - **THEN** nobody is asked, nobody is paired and A reads nothing of B

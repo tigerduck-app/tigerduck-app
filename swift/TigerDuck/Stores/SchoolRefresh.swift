@@ -95,12 +95,14 @@ enum SchoolRefresh {
     }
 
     static func penPals(for signIn: SignIn) {
+        Task { await penPalsRead(for: signIn) }
+    }
+
+    static func penPalsRead(for signIn: SignIn) async {
         // The clubs a pen pal comes to share can be the account's first reason to hold the feed.
         let heldTheFeed = holdsClubFeed()
-        Task {
-            await PenPalRefresh.shared.refresh(for: signIn)
-            if !heldTheFeed { clubActivities() }
-        }
+        await PenPalRefresh.shared.refresh(for: signIn)
+        if !heldTheFeed { clubActivities() }
     }
 
     /// Starts refreshing the student's course changes and the subscribed clubs' activities, on the

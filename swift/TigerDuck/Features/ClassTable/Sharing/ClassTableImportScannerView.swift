@@ -84,7 +84,6 @@ struct ClassTableImportScannerView: View {
                     .disabled(enteredLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .classTableImportPrompts(model, onConfirmScreen: false)
-            .penPalRequestPrompts(model)
             .sheet(item: Binding(get: { model.pending }, set: { if $0 == nil { model.cancel() } })) { pending in
                 ClassTableImportConfirmView(model: model, code: pending.code)
             }
