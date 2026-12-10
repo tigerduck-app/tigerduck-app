@@ -61,7 +61,7 @@ struct ClassTableSemesterBar: View {
 
     private var ownerLabel: ClassTableOwnerLabel {
         ClassTableOwnerLabel(
-            owner: viewModel.shownPerson?.nickname ?? app.authService.storedStudentId,
+            owner: PenPalPreferences.shared.tableName(of: viewModel.shownPerson, studentId: app.authService.storedStudentId),
             credits: String(format: String(localized: "class_table_total_credits_value"), viewModel.grid.totalCredits.creditsText),
             mark: viewModel.shownPerson?.listMark(ownSyncOff: false)
         )
