@@ -2,11 +2,14 @@ import SwiftUI
 
 enum ClassTableSwitcherEntry: Equatable, Identifiable {
     case importClassTable
+    case shareClassTable
     case person(id: UUID, nickname: String, isShown: Bool)
     case user(name: String, isShown: Bool)
     case others([ClassTableSwitcherEntry])
 
-    static func sections(in store: ImportedClassTableStore, userName: String) -> [[ClassTableSwitcherEntry]] {
+    static func sections(
+        in store: ImportedClassTableStore, userName: String, first: ClassTableSwitcherEntry? = .importClassTable
+    ) -> [[ClassTableSwitcherEntry]] {
         func people(_ placement: ImportedPerson.Placement) -> [ClassTableSwitcherEntry] {
             store.drawn.filter { $0.placement == placement }.map {
                 .person(id: $0.id, nickname: $0.nickname, isShown: $0.id == store.shownPersonID)
@@ -14,7 +17,7 @@ enum ClassTableSwitcherEntry: Equatable, Identifiable {
         }
         let others = people(.other)
         return [
-            [.importClassTable],
+            first.map { [$0] } ?? [],
             [.user(name: PenPalPreferences.shared.ownName(or: userName), isShown: store.shownPersonID == nil)] + people(.rotation),
             people(.longPressMenu),
             others.isEmpty ? [] : [.others(others)],
@@ -30,6 +33,14 @@ enum ClassTableSwitcherEntry: Equatable, Identifiable {
     static let importSymbol = "plus"
     #endif
 
+    var symbol: String? {
+        switch self {
+        case .importClassTable: Self.importSymbol
+        case .shareClassTable: "qrcode"
+        case .person, .user, .others: nil
+        }
+    }
+
     static func userName(studentId: String?) -> String {
         guard let studentId, !studentId.isEmpty else { return String(localized: "common_not_signed_in") }
         return studentId
@@ -38,6 +49,7 @@ enum ClassTableSwitcherEntry: Equatable, Identifiable {
     var id: String {
         switch self {
         case .importClassTable: "import"
+        case .shareClassTable: "share"
         case .person(let id, _, _): id.uuidString
         case .user: "user"
         case .others: "others"
@@ -47,6 +59,7 @@ enum ClassTableSwitcherEntry: Equatable, Identifiable {
     var title: String {
         switch self {
         case .importClassTable: String(localized: Self.importTitleKey)
+        case .shareClassTable: String(localized: "class_table_share")
         case .person(_, let nickname, _): nickname
         case .user(let name, _): name
         case .others: String(localized: ImportedPerson.Placement.other.titleKey)
@@ -55,15 +68,17 @@ enum ClassTableSwitcherEntry: Equatable, Identifiable {
 
     var isShown: Bool {
         switch self {
-        case .importClassTable, .others: false
+        case .importClassTable, .shareClassTable, .others: false
         case .person(_, _, let isShown), .user(_, let isShown): isShown
         }
     }
 
-    func choose(in store: ImportedClassTableStore, requestImport: () -> Void) {
+    func choose(in store: ImportedClassTableStore, requestImport: () -> Void, requestShare: () -> Void = {}) {
         switch self {
         case .importClassTable:
             requestImport()
+        case .shareClassTable:
+            requestShare()
         case .person(let id, _, _):
             store.show(id)
         case .user:
@@ -86,6 +101,8 @@ extension ImportedPerson.Placement {
 
 extension EnvironmentValues {
     @Entry var requestClassTableImport: () -> Void = {}
+    /// Nil while nobody is signed in, when there is no class table to share.
+    @Entry var requestClassTableShare: (() -> Void)?
     /// A link's update of someone imported runs with no screen of its own, so the switcher shows it.
     @Entry var isUpdatingImportedClassTable = false
 }
@@ -143,11 +160,11 @@ struct ClassTableSwitcherMenuItems: View {
             Section {
                 ForEach(section) { entry in
                     switch entry {
-                    case .importClassTable:
+                    case .importClassTable, .shareClassTable:
                         Button {
                             entry.choose(in: store, requestImport: requestImport)
                         } label: {
-                            Label(entry.title, systemImage: ClassTableSwitcherEntry.importSymbol)
+                            Label(entry.title, systemImage: entry.symbol ?? "")
                         }
                     case .others(let people):
                         Menu(entry.title) {

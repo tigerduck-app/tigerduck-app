@@ -51,7 +51,7 @@ final class ClassTableSwitcherUITests: XCTestCase {
 
     @MainActor
     func testSlidingFromTheTabOntoAnItemAndLiftingRunsIt() throws {
-        let add = "Add class table"
+        let add = "Share class table"
         let frames = menuFrames([add, "Hua"])
         XCTAssertEqual(shown.label, "B11300000 0")
 

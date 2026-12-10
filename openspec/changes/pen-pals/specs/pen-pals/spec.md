@@ -487,6 +487,15 @@ both confirmed SHALL each see the step for a nickname.
 - **WHEN** B scans the code on A's screen and confirms, and A confirms on seeing B's name
 - **THEN** within a few seconds both phones show the nickname step, without a push
 
+#### Scenario: Scanned in the scanner
+- **WHEN** B reads A's pairing code in the scanner, by camera, photo or typed link
+- **THEN** the scanner closes, the class table is shown and the confirmation stands over it; once
+  B confirms, the alert's title says B waits for A to accept
+
+#### Scenario: Ended by the other student
+- **WHEN** A ends the pairing and B, looking at A's class table, pulls to refresh
+- **THEN** A's class table goes from B's list without an error
+
 #### Scenario: A link opened out of curiosity
 - **WHEN** B opens a pairing link and closes the confirmation without confirming
 - **THEN** nobody is asked, nobody is paired and A reads nothing of B
@@ -752,9 +761,9 @@ the backend once TigerSync is on on that device.
 The app SHALL keep importing class tables by share code as before this change, with TigerSync on
 or off. It SHALL show a student's own share code from the class table's settings, as exporting the
 class table, and no longer from the class table's menu, which SHALL hold no import item either:
-the scanner is on the pairing code's screen and in the class table switcher. An imported class
-table SHALL not change by itself; importing a newer code of the same student replaces it, as
-before.
+the scanner is on the pairing code's screen, in the class table page's switcher and behind a long
+press of the Home tab. An imported class table SHALL not change by itself; importing a newer code
+of the same student replaces it, as before.
 
 #### Scenario: Exporting a share code
 - **WHEN** a student opens the class table's settings and picks exporting the class table

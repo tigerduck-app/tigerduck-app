@@ -217,7 +217,8 @@ nonisolated struct RawSubmissionStatusResponse: Decodable, Sendable {
             submissionStatus: attempt?.status,
             gradingStatus: lastattempt?.gradingstatus,
             submittedAt: submittedAt,
-            extensionDueDate: extensionDueDate
+            extensionDueDate: extensionDueDate,
+            hasGrade: grade?.grade != nil
         )
     }
 

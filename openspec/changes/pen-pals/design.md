@@ -369,13 +369,17 @@ share code's screen moves to the class table's settings as exporting the class t
 menu's import item goes (the owner's decision, 2026-12-09): sharing then means the class table
 that stays current, and the menu is one item shorter instead of one longer. The scanner reads both
 kinds, so a student handed an old share code imports it from the same place, and the switcher
-keeps its own way into the scanner. The Mac, which pairs nobody, keeps its share code and its
+on the class table page keeps its own way into the scanner. On the tab bar a long press of the
+Home tab opens the scanner, the class table tab's menu starts with sharing the class table, and
+the More tab's opens Settings. The Mac, which pairs nobody, keeps its share code and its
 import where they are.
 
 Under the QR code stands the school's name and the student ID, so a screenshot says whose code it
 is. The QR code carries the app's current icon in a circle at its centre and is made at error
 correction level H for it; `LibraryQRRenderer` makes the library's at M. The two confirmations and
-the nickname step are alerts over the screen they interrupt, which a sheet would cover.
+the nickname step are alerts over the screen they interrupt, which a sheet would cover. A pairing
+code read in the scanner closes the scanner first, so its alerts stand over the class table, and
+the wait for the other student's answer says so in its title.
 
 Lost: a pen pal item of its own in the menu beside sharing and importing. Three items for one
 idea, in a menu the owner finds too long already.

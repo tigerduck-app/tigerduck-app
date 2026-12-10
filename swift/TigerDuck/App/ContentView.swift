@@ -29,6 +29,7 @@ private struct ClassTableImportHost: ViewModifier {
     @State private var linkModel: ClassTableImportModel?
     @State private var codeModel: PenPalCodeModel?
     @State private var showsCodeAfterScanner = false
+    @State private var pairingAfterScanner: ClassTableImportModel?
     /// The sheets shown here sit outside MainTabView's window reader.
     @State private var hostWindow = HostWindow()
     @State private var keyWindowChanges = 0
@@ -41,7 +42,19 @@ private struct ClassTableImportHost: ViewModifier {
                     codeModel = PenPalCodeModel(signIn: auth.session.currentSignIn, studentId: studentId)
                 }
                 showsCodeAfterScanner = false
+                if let pairing = pairingAfterScanner {
+                    pairingAfterScanner = nil
+                    guard pairing.isOfCurrentSignIn else { return pairing.cancel() }
+                    linkModel?.cancel()
+                    linkModel = pairing
+                    app.router.openFromWidget(.classTable)
+                }
             }) { ClassTableImportScannerView(model: $0, onShare: { showsCodeAfterScanner = true }) }
+            .onChange(of: importModel?.pairing.isIdle) { _, isIdle in
+                guard isIdle == false, let importModel else { return }
+                pairingAfterScanner = importModel
+                self.importModel = nil
+            }
             .penPalCodeSheet(model: $codeModel, signIn: app.authService.session.currentSignIn)
             .classTableImportPrompts(linkModel, onConfirmScreen: false)
             .penPalRequestPrompts(linkModel)
@@ -70,6 +83,9 @@ private struct ClassTableImportHost: ViewModifier {
                 guard importModel == nil else { return }
                 importModel = .live(authService: app.authService)
             }
+            .environment(\.requestClassTableShare, app.authService.storedStudentId.map { studentId in
+                { codeModel = PenPalCodeModel(signIn: app.authService.session.currentSignIn, studentId: studentId) }
+            })
             .environment(\.isUpdatingImportedClassTable, linkModel?.isUpdating == true)
             .readsHostWindow(into: hostWindow)
             .environment(\.hostWindow, hostWindow)
@@ -78,6 +94,8 @@ private struct ClassTableImportHost: ViewModifier {
     private func openHeldLink() -> HeldLinkOpening {
         let openImportOfThisAccount: ClassTableImportModel? = if let importModel, !importModel.isFinished, importModel.isOfCurrentSignIn {
             importModel
+        } else if let pairingAfterScanner, pairingAfterScanner.isOfCurrentSignIn {
+            pairingAfterScanner
         } else if let linkModel, !linkModel.isIdle, !linkModel.isFinished, linkModel.isOfCurrentSignIn {
             linkModel
         } else {
@@ -149,8 +167,20 @@ struct MainTabView: View {
     @State private var selectedTab: AppFeature = .home
     @State private var showTimezoneAlert: Bool = false
     @State private var hostWindow = HostWindow()
+    @Environment(\.requestClassTableImport) private var requestClassTableImport
 
     private var visibleTabs: [AppFeature] { app.preferences.configuredTabs }
+
+    private var tabBarQuickActions: [TabBarQuickAction] {
+        let scan = TabBarQuickAction(
+            tabTitle: AppFeature.home.tabBarDisplayName, title: String(localized: "action_scan"),
+            symbol: "qrcode.viewfinder", run: requestClassTableImport
+        )
+        let settings = TabBarQuickAction(
+            tabTitle: AppFeature.more.tabBarDisplayName, title: String(localized: "feature_settings"), symbol: "gearshape"
+        ) { open(.settings) }
+        return visibleTabs.contains(.home) ? [scan, settings] : [settings]
+    }
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -170,7 +200,8 @@ struct MainTabView: View {
                 isShowingClassTable: selectedTab == .classTable,
                 store: .shared,
                 userName: ClassTableSwitcherEntry.userName(studentId: app.authService.storedStudentId),
-                showClassTable: { selectedTab = .classTable }
+                showClassTable: { selectedTab = .classTable },
+                quickActions: tabBarQuickActions
             )
         )
         .alert(

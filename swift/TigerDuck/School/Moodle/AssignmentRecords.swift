@@ -38,24 +38,23 @@ enum AssignmentRecords {
         extensions: [String: Date] = [:],
         marks: AssignmentMarks
     ) -> [SDAssignment] {
-        records.compactMap { record in
-            let status = statuses[record.assignId]
+        records.map { record in
+            var status = statuses[record.assignId]
+            status?.takesNoSubmission = record.noSubmissions
             let assignmentId = String(record.assignId)
             let extensionDate = status == nil ? extensions[assignmentId] : status?.extensionDueDate
-            guard !record.noSubmissions else { return nil }
-
             let moodleCourse = moodleCoursesById[record.courseId]
-            let confirmedAt = confirmed[assignmentId]
+            let confirmedAt = record.noSubmissions ? nil : confirmed[assignmentId]
             return marks.apply(to: SDAssignment(
                 assignmentId: assignmentId,
                 courseNo: moodleCourse.flatMap { courseNoByMoodleId[$0.id] } ?? "",
                 courseName: moodleCourse.map { courseName(from: $0.fullname) } ?? "",
                 title: record.name,
                 dueDate: record.dueDate,
-                isCompleted: status?.isSubmitted ?? (confirmedAt != nil),
+                isCompleted: status?.isDone ?? (confirmedAt != nil),
                 moodleUrl: "\(AppConstants.moodleBaseURL.absoluteString)/mod/assign/view.php?id=\(record.cmId)",
-                cutoffDate: record.cutoffDate,
-                submittedAt: status?.submittedAt ?? confirmedAt,
+                cutoffDate: record.noSubmissions ? nil : record.cutoffDate,
+                submittedAt: status?.doneAt ?? confirmedAt,
                 extensionDueDate: extensionDate,
                 semester: marks.semester
             ))
@@ -69,8 +68,7 @@ enum AssignmentRecords {
     ) -> [MoodleAssignmentRecord] {
         records.filter { record in
             let id = String(record.assignId)
-            return !record.noSubmissions && confirmed[id] == nil
-                && !isClosed(record, askedAt: closed[id])
+            return record.noSubmissions || (confirmed[id] == nil && !isClosed(record, askedAt: closed[id]))
         }
     }
 
@@ -81,7 +79,7 @@ enum AssignmentRecords {
         kept: ClosedUnsubmittedAnswerTimes
     ) -> ClosedUnsubmittedAnswerTimes {
         var closed: ClosedUnsubmittedAnswerTimes = [:]
-        for record in records {
+        for record in records where !record.noSubmissions {
             let id = String(record.assignId)
             if let status = statuses[record.assignId] {
                 // An extension takes this student's submission past the cutoff.

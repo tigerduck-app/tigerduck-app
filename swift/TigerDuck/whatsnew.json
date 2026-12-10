@@ -1010,5 +1010,23 @@
         { "symbol": "textformat.size", "title": "Course names", "body": "A wider text size range." }
       ]
     }
+  },
+  "4.2.1": {
+    "zh-TW": {
+      "title": "4.2.1 更新內容",
+      "items": [
+        { "symbol": "hand.tap", "title": "長按分頁", "body": "首頁可掃描，課表可分享，更多可開啟設定。" },
+        { "symbol": "person.2.fill", "title": "筆友", "body": "改善配對流程與提示。" },
+        { "symbol": "checklist", "title": "作業", "body": "修正作業顯示與評分。" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.1",
+      "items": [
+        { "symbol": "hand.tap", "title": "Tab long press", "body": "Scan from Home, share from Class Table, open Settings from More." },
+        { "symbol": "person.2.fill", "title": "Pen pals", "body": "Smoother pairing with clearer prompts." },
+        { "symbol": "checklist", "title": "Assignments", "body": "Fixes how assignments and their grades are shown." }
+      ]
+    }
   }
 }
