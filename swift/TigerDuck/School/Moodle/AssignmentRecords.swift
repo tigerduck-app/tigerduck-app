@@ -44,7 +44,7 @@ enum AssignmentRecords {
             let assignmentId = String(record.assignId)
             let extensionDate = status == nil ? extensions[assignmentId] : status?.extensionDueDate
             let moodleCourse = moodleCoursesById[record.courseId]
-            let confirmedAt = confirmed[assignmentId]
+            let confirmedAt = record.noSubmissions ? nil : confirmed[assignmentId]
             return marks.apply(to: SDAssignment(
                 assignmentId: assignmentId,
                 courseNo: moodleCourse.flatMap { courseNoByMoodleId[$0.id] } ?? "",
@@ -53,7 +53,7 @@ enum AssignmentRecords {
                 dueDate: record.dueDate,
                 isCompleted: status?.isDone ?? (confirmedAt != nil),
                 moodleUrl: "\(AppConstants.moodleBaseURL.absoluteString)/mod/assign/view.php?id=\(record.cmId)",
-                cutoffDate: record.cutoffDate,
+                cutoffDate: record.noSubmissions ? nil : record.cutoffDate,
                 submittedAt: status?.doneAt ?? confirmedAt,
                 extensionDueDate: extensionDate,
                 semester: marks.semester
@@ -68,7 +68,7 @@ enum AssignmentRecords {
     ) -> [MoodleAssignmentRecord] {
         records.filter { record in
             let id = String(record.assignId)
-            return confirmed[id] == nil && (record.noSubmissions || !isClosed(record, askedAt: closed[id]))
+            return record.noSubmissions || (confirmed[id] == nil && !isClosed(record, askedAt: closed[id]))
         }
     }
 

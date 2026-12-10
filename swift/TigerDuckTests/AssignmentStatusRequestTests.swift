@@ -85,6 +85,24 @@ struct AssignmentStatusRequestTests {
         #expect(rows.map(\.isCompleted) == [false, true, false])
     }
 
+    @Test("an assignment that stopped taking submissions drops its submission time and cutoff, and is asked about again")
+    func assignmentChangedToNoSubmissions() {
+        let askedAt = Self.askTime
+        let record = Self.noSubmissions(1, cutoff: askedAt - 60)
+        let confirmed = ["1": askedAt - 3600]
+
+        let rows = AssignmentRecords.assignments(
+            from: [record], moodleCoursesById: [:], courseNoByMoodleId: [:],
+            statuses: [1: Self.status(1, submitted: true)], confirmed: confirmed,
+            marks: AssignmentMarks(archivedIds: [], locallyCompletedIds: [], ignoredCourses: [], semester: "1151")
+        )
+
+        #expect(rows.map(\.isCompleted) == [false])
+        #expect(rows.map(\.submittedAt) == [nil])
+        #expect(rows.map(\.cutoffDate) == [nil])
+        #expect(AssignmentRecords.recordsToAskAbout([record], confirmed: confirmed, closed: [:]).map(\.assignId) == [1])
+    }
+
     @Test("a cutoff does not close an assignment that takes no submission, also one closed while it took them")
     func noSubmissionAssignmentStaysOpen() {
         let askedAt = Self.askTime
