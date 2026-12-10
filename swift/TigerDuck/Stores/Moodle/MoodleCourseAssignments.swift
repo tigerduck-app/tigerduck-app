@@ -57,7 +57,6 @@ final class MoodleCourseAssignments {
     }
 
     func refreshSubmission(of record: MoodleAssignmentRecord) async {
-        guard !record.noSubmissions else { return }
         let context = context
         let signIn = context.signIn
         let fetched: @MainActor @Sendable (MoodleSubmissionStatus, ContinuousClock.Instant) -> Void = { [api] in
@@ -79,7 +78,8 @@ final class MoodleCourseAssignments {
             }
             await fetched(MoodleSubmissionStatus(
                 assignId: record.assignId, submissionStatus: submission.status, gradingStatus: nil,
-                submittedAt: submission.modified, extensionDueDate: submission.extensionDueDate
+                submittedAt: submission.modified, extensionDueDate: submission.extensionDueDate,
+                hasGrade: submission.grade?.grade != nil, takesNoSubmission: record.noSubmissions
             ), askedAt)
             return submission
         }

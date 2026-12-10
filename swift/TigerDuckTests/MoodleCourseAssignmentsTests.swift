@@ -388,16 +388,27 @@ struct MoodleCourseAssignmentsTests {
         #expect(store.assignments.submission(of: Self.record(701)).value?.onlineText == "<p>Answer</p>")
     }
 
-    @Test("an assignment that takes no online submission asks Moodle for none")
-    func noOnlineSubmission() async {
+    @Test("an assignment that takes no submission reads its grade from Moodle and hands it on as done")
+    func noSubmissionAssignmentReadsItsGrade() async {
         let folder = Folder()
         let site = Site()
-        let store = Self.store(folder, site: site)
+        let grade = MoodleAssignmentGrade(grade: "81.00 / 100.00", gradedAt: Self.due, feedback: nil)
+        site.set(submission: MoodleAssignmentSubmission(
+            status: "new", modified: nil, files: [], onlineText: nil, id: nil, takesComments: false, groupId: nil, grade: grade
+        ))
+        let handed = OSAllocatedUnfairLock<[MoodleSubmissionStatus]>(initialState: [])
+        var api = site.api {}
+        api.submissionFetched = { status, _, _ in handed.withLock { $0.append(status) } }
+        let store = MoodleCourseStore(
+            courseId: Self.courseId, termCourseIds: [Self.courseId], context: Self.context(folder), api: api
+        )
 
         await store.assignments.refreshSubmission(of: Self.record(704, noSubmissions: true))
 
-        #expect(site.calls.isEmpty)
-        #expect(store.assignments.submission(of: Self.record(704)).value == nil)
+        #expect(site.calls == ["submission 704"])
+        #expect(store.assignments.submission(of: Self.record(704)).value?.grade == grade)
+        #expect(handed.withLock { $0 }.map(\.isDone) == [true])
+        #expect(handed.withLock { $0 }.map(\.doneAt) == [nil])
     }
 
     @Test("a sign-out while the submission is on its way writes nothing and asks for no comments or group")

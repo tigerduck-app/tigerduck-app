@@ -65,8 +65,15 @@ struct MoodleSubmissionStatus: Sendable {
     let gradingStatus: String?
     let submittedAt: Date?
     var extensionDueDate: Date? = nil
+    var hasGrade = false
+    var takesNoSubmission = false
 
     var isSubmitted: Bool {
         submissionStatus == "submitted"
     }
+
+    /// Moodle shows a grade entered in the gradebook while `gradingstatus` still says `notgraded`,
+    /// so the shown grade says an assignment that takes no submission is done.
+    var isDone: Bool { takesNoSubmission ? hasGrade : isSubmitted }
+    var doneAt: Date? { takesNoSubmission ? nil : submittedAt }
 }
