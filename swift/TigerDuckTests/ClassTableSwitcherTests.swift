@@ -154,6 +154,7 @@ struct ClassTableSwitcherTests {
 
     private struct Tabs: View {
         let store: ImportedClassTableStore
+        var quickActions: [TabBarQuickAction] = []
         @State private var selection = 1
 
         var body: some View {
@@ -168,7 +169,8 @@ struct ClassTableSwitcherTests {
                     isShowingClassTable: selection == 1,
                     store: store,
                     userName: "B11300000",
-                    showClassTable: { selection = 1 }
+                    showClassTable: { selection = 1 },
+                    quickActions: quickActions
                 )
             )
         }
@@ -183,7 +185,8 @@ struct ClassTableSwitcherTests {
 
     private func host(
         _ store: ImportedClassTableStore, width: CGFloat? = nil, look: ClubScreensTests.Look? = nil,
-        requestImport: @escaping () -> Void = {}
+        requestImport: @escaping () -> Void = {}, requestShare: (() -> Void)? = nil,
+        quickActions: [TabBarQuickAction] = []
     ) async throws -> Hosted {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
@@ -194,7 +197,9 @@ struct ClassTableSwitcherTests {
             window.traitOverrides.preferredContentSizeCategory = look.textSize
         }
         window.rootViewController = UIHostingController(
-            rootView: Tabs(store: store).environment(\.requestClassTableImport, requestImport)
+            rootView: Tabs(store: store, quickActions: quickActions)
+                .environment(\.requestClassTableImport, requestImport)
+                .environment(\.requestClassTableShare, requestShare)
         )
         window.makeKeyAndVisible()
         try await waitUntil { Self.finder(in: window)?.handler.classTableTabFrame() != nil }
@@ -243,7 +248,7 @@ struct ClassTableSwitcherTests {
         let other = try await host(people.store, requestImport: { elsewhere.value += 1 })
         defer { other.window.hideClosingMenus() }
 
-        ClassTableSwitcherEntry.importClassTable.choose(in: people.store, requestImport: hosted.handler.requestImport)
+        ClassTableSwitcherEntry.importClassTable.choose(in: people.store, requestImport: hosted.handler.actions.requestImport)
 
         #expect(here.value == 1)
         #expect(elsewhere.value == 0)
@@ -263,6 +268,48 @@ struct ClassTableSwitcherTests {
         #expect(hosted.handler.contextMenuInteraction(
             interaction, configurationForMenuAtLocation: Self.neighbour(of: hosted.tab)
         ) == nil)
+    }
+
+    @Test("a long press on another tab offers that tab's one action, anchored on that tab")
+    func longPressOnAnotherTabOffersItsAction() async throws {
+        let people = try Self.people(Folder())
+        let opened = Count()
+        let settings = TabBarQuickAction(tabTitle: "More", title: "Settings", symbol: "gearshape") { opened.value += 1 }
+        let hosted = try await host(people.store, quickActions: [settings])
+        defer { hosted.window.hideClosingMenus() }
+        let interaction = try #require(hosted.bar.interactions.compactMap { $0 as? UIContextMenuInteraction }.first)
+        let more = try #require(hosted.handler.frame(ofTabTitled: "More"))
+
+        let configuration = try #require(hosted.handler.contextMenuInteraction(
+            interaction, configurationForMenuAtLocation: CGPoint(x: more.midX, y: more.midY)
+        ))
+        let preview = try #require(hosted.handler.contextMenuInteraction(
+            interaction, configuration: configuration, highlightPreviewForItemWithIdentifier: configuration.identifier
+        ))
+
+        #expect(preview.target.center.x == more.midX)
+        let menu = ClassTableTabBarHandler.menu(settings)
+        #expect(menu.children.map(\.title) == ["Settings"])
+        (menu.children.first as? UIAction)?.performWithSender(nil, target: nil)
+        try await waitUntil { opened.value == 1 }
+        #expect(hosted.handler.contextMenuInteraction(
+            interaction, configurationForMenuAtLocation: Self.neighbour(of: hosted.tab)
+        ) == nil, "Home has no action here")
+    }
+
+    @Test("the class table tab's menu starts with Share class table while someone is signed in, and without it otherwise")
+    func tabMenuSharesTheClassTable() throws {
+        let people = try Self.people(Folder())
+        let shared = Count()
+
+        let signedIn = ClassTableSwitcherEntry.sections(in: people.store, userName: "B11300000", first: .shareClassTable)
+        #expect(signedIn.first == [.shareClassTable])
+        #expect(ClassTableSwitcherEntry.shareClassTable.title == String(localized: "class_table_share"))
+        ClassTableSwitcherEntry.shareClassTable.choose(in: people.store, requestImport: {}, requestShare: { shared.value += 1 })
+        #expect(shared.value == 1)
+
+        let signedOut = ClassTableSwitcherEntry.sections(in: people.store, userName: "B11300000", first: nil)
+        #expect(signedOut == Array(signedIn.dropFirst()))
     }
 
     @Test("the long press's preview is clear and has no height, on the tab's edge that faces the menu")
@@ -440,15 +487,15 @@ struct ClassTableSwitcherTests {
     }
 
     @Test("a finger that presses the tab, slides onto an item and lifts there runs it, inside Other too",
-          arguments: ["import", "Ming", "Hua", "Lin"])
+          arguments: ["share", "Ming", "Hua", "Lin"])
     func pressSlideAndLift(target: String) async throws {
         try await withAccessibilityAutomation {
             let store = try Self.everyPlacement(Folder())
-            let imports = Count()
-            let hosted = try await host(store, requestImport: { imports.value += 1 })
+            let shares = Count()
+            let hosted = try await host(store, requestShare: { shares.value += 1 })
             defer { hosted.window.hideClosingMenus() }
             let other = String(localized: "class_table_list_section_other")
-            let first = target == "import" ? String(localized: "action_scan") : target == "Lin" ? other : target
+            let first = target == "share" ? String(localized: "class_table_share") : target == "Lin" ? other : target
 
             let (finger, start) = try await pressTab(hosted, until: first)
             var at = Self.center(of: try #require(Self.menuItem(first, in: hosted.window)), in: hosted.window)
@@ -463,12 +510,12 @@ struct ClassTableSwitcherTests {
             try await Task.sleep(for: .milliseconds(300))
             try finger.up(at: at)
 
-            if target == "import" {
-                try await waitUntil(timeout: .seconds(5)) { imports.value == 1 }
+            if target == "share" {
+                try await waitUntil(timeout: .seconds(5)) { shares.value == 1 }
                 #expect(store.shownPersonID == nil)
             } else {
                 try await waitUntil(timeout: .seconds(5)) { store.shownPerson?.nickname == target }
-                #expect(imports.value == 0)
+                #expect(shares.value == 0)
             }
         }
     }
@@ -479,7 +526,7 @@ struct ClassTableSwitcherTests {
         try await withAccessibilityAutomation {
             let names = ["Wolfeschlegelsteinhausenbergerdorff from the Club", "王小明的室友兼社團學長兼家教學生", "Wei", "Lin"]
             let store = try Self.everyPlacement(Folder(), names: names)
-            let hosted = try await host(store, width: width, look: look)
+            let hosted = try await host(store, width: width, look: look, requestShare: {})
             defer { hosted.window.hideClosingMenus() }
 
             let (finger, start) = try await pressTab(hosted, until: names[1])
@@ -488,7 +535,7 @@ struct ClassTableSwitcherTests {
             hosted.window.saveSnapshot(
                 as: "class-table-menu-\(look.testDescription)-\(Int(width))-\(language)-\(UIDevice.current.systemVersion)"
             )
-            #expect(Self.menuItem(String(localized: "action_scan"), in: hosted.window) != nil)
+            #expect(Self.menuItem(String(localized: "class_table_share"), in: hosted.window) != nil)
             try finger.up(at: start)
         }
     }

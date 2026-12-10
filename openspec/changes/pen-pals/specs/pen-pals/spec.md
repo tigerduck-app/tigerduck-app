@@ -752,9 +752,9 @@ the backend once TigerSync is on on that device.
 The app SHALL keep importing class tables by share code as before this change, with TigerSync on
 or off. It SHALL show a student's own share code from the class table's settings, as exporting the
 class table, and no longer from the class table's menu, which SHALL hold no import item either:
-the scanner is on the pairing code's screen and in the class table switcher. An imported class
-table SHALL not change by itself; importing a newer code of the same student replaces it, as
-before.
+the scanner is on the pairing code's screen, in the class table page's switcher and behind a long
+press of the Home tab. An imported class table SHALL not change by itself; importing a newer code
+of the same student replaces it, as before.
 
 #### Scenario: Exporting a share code
 - **WHEN** a student opens the class table's settings and picks exporting the class table

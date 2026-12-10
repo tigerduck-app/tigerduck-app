@@ -4,14 +4,16 @@ import UIKit.UIGestureRecognizerSubclass
 
 /// The class table tab's long press, which opens the switcher next to the tab, and double tap,
 /// which goes back to the class table shown before, or within 1.5 s of the last double tap shows
-/// the next one. `TabView` has no gesture API for its items, so both go on the
-/// system tab bar, where the tab is found by its title. Put it behind the `TabView`.
+/// the next one, and the long press of the tabs in `quickActions`. `TabView` has no gesture API
+/// for its items, so they go on the system tab bar, where a tab is found by its title. Put it
+/// behind the `TabView`.
 struct ClassTableTabBarGestures: UIViewRepresentable {
     let tabTitle: String?
     let isShowingClassTable: Bool
     let store: ImportedClassTableStore
     let userName: String
     let showClassTable: () -> Void
+    var quickActions: [TabBarQuickAction] = []
 
     func makeCoordinator() -> ClassTableTabBarHandler {
         ClassTableTabBarHandler(store: store)
@@ -27,8 +29,10 @@ struct ClassTableTabBarGestures: UIViewRepresentable {
         handler.isShowingClassTable = isShowingClassTable
         handler.store = store
         handler.userName = userName
-        handler.showClassTable = showClassTable
-        handler.requestImport = context.environment.requestClassTableImport
+        handler.actions = TabBarActions(
+            showClassTable: showClassTable, requestImport: context.environment.requestClassTableImport,
+            requestShare: context.environment.requestClassTableShare, quick: quickActions
+        )
         view.attach()
         if isShowingClassTable {
             DispatchQueue.main.async { [weak handler] in handler?.logIfTabMissing() }
@@ -38,6 +42,21 @@ struct ClassTableTabBarGestures: UIViewRepresentable {
     static func dismantleUIView(_ view: TabBarFinder, coordinator: ClassTableTabBarHandler) {
         coordinator.detach()
     }
+}
+
+/// The one action a long press offers on another tab.
+struct TabBarQuickAction {
+    let tabTitle: String
+    let title: String
+    let symbol: String
+    let run: () -> Void
+}
+
+struct TabBarActions {
+    var showClassTable: () -> Void = {}
+    var requestImport: () -> Void = {}
+    var requestShare: (() -> Void)?
+    var quick: [TabBarQuickAction] = []
 }
 
 /// Hands the handler the window's tab bar controller, which the `TabView` may add after this view
@@ -82,10 +101,10 @@ final class ClassTableTabBarHandler: NSObject, UIContextMenuInteractionDelegate,
     var isShowingClassTable = false
     var store: ImportedClassTableStore
     var userName = ""
-    var showClassTable: () -> Void = {}
-    var requestImport: () -> Void = {}
+    var actions = TabBarActions()
 
     private(set) weak var bar: UIView?
+    private var pressedTab: CGRect?
     private var attachedInteractions: (menu: UIContextMenuInteraction, doubleTap: ClassTableTabDoubleTap)?
     private var hasLoggedMissingTab = false
     private var lastDoubleTap: ContinuousClock.Instant?
@@ -127,17 +146,18 @@ final class ClassTableTabBarHandler: NSObject, UIContextMenuInteractionDelegate,
     }
 
     func classTableTabFrame() -> CGRect? {
-        guard let bar, let item = classTableItem(in: bar) else { return nil }
-        return item.convert(item.bounds, to: bar)
+        tabTitle.flatMap(frame(ofTabTitled:))
     }
 
-    private func classTableItem(in view: UIView, skipping skipped: Set<ObjectIdentifier> = []) -> UIView? {
-        tabTitle.flatMap { Self.item(titled: $0, in: view, skipping: skipped) }
+    func frame(ofTabTitled title: String) -> CGRect? {
+        guard let bar, let item = Self.item(titled: title, in: bar, skipping: []) else { return nil }
+        return item.convert(item.bounds, to: bar)
     }
 
     private func floatingTabs(in controller: UITabBarController) -> UIView? {
         let pages = Set(controller.children.compactMap(\.viewIfLoaded).map(ObjectIdentifier.init))
-        let item = classTableItem(in: controller.view, skipping: pages)
+        let titles = [tabTitle].compactMap { $0 } + actions.quick.map(\.tabTitle)
+        let item = titles.lazy.compactMap { Self.item(titled: $0, in: controller.view, skipping: pages) }.first
         return item.flatMap { sequence(first: $0, next: \.superview).first { $0 is UICollectionView } }
     }
 
@@ -176,7 +196,7 @@ final class ClassTableTabBarHandler: NSObject, UIContextMenuInteractionDelegate,
         }
         return UIAction(
             title: entry.title,
-            image: entry == .importClassTable ? UIImage(systemName: ClassTableSwitcherEntry.importSymbol) : nil,
+            image: entry.symbol.flatMap(UIImage.init(systemName:)),
             state: entry.isShown ? .on : .off
         ) { _ in choose(entry) }
     }
@@ -205,7 +225,7 @@ final class ClassTableTabBarHandler: NSObject, UIContextMenuInteractionDelegate,
     /// A clear stand-in with no height, on the tab's edge that faces the menu, leaves the platter
     /// nothing to draw and still anchors the menu on the tab.
     private func preview() -> UITargetedPreview? {
-        guard let bar, bar.window != nil, let frame = classTableTabFrame() else { return nil }
+        guard let bar, bar.window != nil, let frame = pressedTab else { return nil }
         let parameters = UIPreviewParameters()
         parameters.backgroundColor = .clear
         parameters.shadowPath = UIBezierPath()
@@ -227,21 +247,44 @@ final class ClassTableTabBarHandler: NSObject, UIContextMenuInteractionDelegate,
         _ interaction: UIContextMenuInteraction,
         configurationForMenuAtLocation location: CGPoint
     ) -> UIContextMenuConfiguration? {
-        guard let bar, classTableTabFrame()?.contains(location) == true else { return nil }
+        guard let bar else { return nil }
+        guard let classTable = classTableTabFrame(), classTable.contains(location) else {
+            return quickActionMenu(at: location)
+        }
+        pressedTab = classTable
         let opensUpward = Self.isAtBottom(bar)
         let configuration = UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
             guard let self else { return nil }
             return Self.menu(
-                ClassTableSwitcherEntry.sections(in: self.store, userName: self.userName),
+                ClassTableSwitcherEntry.sections(
+                    in: self.store, userName: self.userName, first: self.actions.requestShare == nil ? nil : .shareClassTable
+                ),
                 opensUpward: opensUpward
             ) { [weak self] entry in
                 guard let self else { return }
-                self.showClassTable()
-                DispatchQueue.main.async { entry.choose(in: self.store, requestImport: self.requestImport) }
+                self.actions.showClassTable()
+                DispatchQueue.main.async {
+                    entry.choose(in: self.store, requestImport: self.actions.requestImport, requestShare: self.actions.requestShare ?? {})
+                }
             }
         }
         configuration.preferredMenuElementOrder = .fixed
         return configuration
+    }
+
+    private func quickActionMenu(at location: CGPoint) -> UIContextMenuConfiguration? {
+        for action in actions.quick {
+            guard let frame = frame(ofTabTitled: action.tabTitle), frame.contains(location) else { continue }
+            pressedTab = frame
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in Self.menu(action) }
+        }
+        return nil
+    }
+
+    static func menu(_ action: TabBarQuickAction) -> UIMenu {
+        UIMenu(children: [UIAction(title: action.title, image: UIImage(systemName: action.symbol)) { _ in
+            DispatchQueue.main.async(execute: action.run)
+        }])
     }
 
     func contextMenuInteraction(
