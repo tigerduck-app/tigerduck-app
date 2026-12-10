@@ -70,6 +70,9 @@ private struct ClassTableImportHost: ViewModifier {
                 guard importModel == nil else { return }
                 importModel = .live(authService: app.authService)
             }
+            .environment(\.requestClassTableShare, app.authService.storedStudentId.map { studentId in
+                { codeModel = PenPalCodeModel(signIn: app.authService.session.currentSignIn, studentId: studentId) }
+            })
             .environment(\.isUpdatingImportedClassTable, linkModel?.isUpdating == true)
             .readsHostWindow(into: hostWindow)
             .environment(\.hostWindow, hostWindow)
@@ -149,8 +152,20 @@ struct MainTabView: View {
     @State private var selectedTab: AppFeature = .home
     @State private var showTimezoneAlert: Bool = false
     @State private var hostWindow = HostWindow()
+    @Environment(\.requestClassTableImport) private var requestClassTableImport
 
     private var visibleTabs: [AppFeature] { app.preferences.configuredTabs }
+
+    private var tabBarQuickActions: [TabBarQuickAction] {
+        let scan = TabBarQuickAction(
+            tabTitle: AppFeature.home.tabBarDisplayName, title: String(localized: "action_scan"),
+            symbol: "qrcode.viewfinder", run: requestClassTableImport
+        )
+        let settings = TabBarQuickAction(
+            tabTitle: AppFeature.more.tabBarDisplayName, title: String(localized: "feature_settings"), symbol: "gearshape"
+        ) { open(.settings) }
+        return visibleTabs.contains(.home) ? [scan, settings] : [settings]
+    }
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -170,7 +185,8 @@ struct MainTabView: View {
                 isShowingClassTable: selectedTab == .classTable,
                 store: .shared,
                 userName: ClassTableSwitcherEntry.userName(studentId: app.authService.storedStudentId),
-                showClassTable: { selectedTab = .classTable }
+                showClassTable: { selectedTab = .classTable },
+                quickActions: tabBarQuickActions
             )
         )
         .alert(

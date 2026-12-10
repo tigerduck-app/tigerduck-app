@@ -369,7 +369,9 @@ share code's screen moves to the class table's settings as exporting the class t
 menu's import item goes (the owner's decision, 2026-12-09): sharing then means the class table
 that stays current, and the menu is one item shorter instead of one longer. The scanner reads both
 kinds, so a student handed an old share code imports it from the same place, and the switcher
-keeps its own way into the scanner. The Mac, which pairs nobody, keeps its share code and its
+on the class table page keeps its own way into the scanner. On the tab bar a long press of the
+Home tab opens the scanner, the class table tab's menu starts with sharing the class table, and
+the More tab's opens Settings. The Mac, which pairs nobody, keeps its share code and its
 import where they are.
 
 Under the QR code stands the school's name and the student ID, so a screenshot says whose code it

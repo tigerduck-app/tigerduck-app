@@ -8,7 +8,11 @@ struct MoreView: View {
         NavigationStack(path: $navigationPath) {
             MoreHome(navigationPath: $navigationPath) { SettingsView() }
                 .navigationDestination(for: AppFeature.self) { feature in
-                    MoreFeatureDestination { moreDestination(for: feature) }
+                    if feature == .settings {
+                        SettingsView()
+                    } else {
+                        MoreFeatureDestination { moreDestination(for: feature) }
+                    }
                 }
         }
         .onChange(of: app.router.pendingMoreDeepLink, initial: true) { _, new in

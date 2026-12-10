@@ -41,7 +41,7 @@ private struct ClassTableSwitcherFixture: View {
                 showClassTable: { selection = 1 }
             )
         )
-        .environment(\.requestClassTableImport) { imports += 1 }
+        .environment(\.requestClassTableShare) { imports += 1 }
     }
 
     /// Ming and Hua in the rotation, nobody in the long-press menu, and Lin in Other.
