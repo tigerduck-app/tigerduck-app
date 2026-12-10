@@ -26,7 +26,6 @@ final class StampedDocumentBox<Document: StampedDocument>: StampedDocumentStore 
 
     var hasUnsentChanges: Bool { Defaults[unsent] }
 
-    /// Reads the saved document again, after its keys were reset.
     func reload() {
         document = Defaults[saved].map(Document.init(json:)) ?? Document()
         onSave?()
