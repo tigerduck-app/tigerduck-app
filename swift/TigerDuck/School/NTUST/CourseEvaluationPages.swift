@@ -99,8 +99,6 @@ extension CourseEvaluationList {
         return CourseEvaluationList(term: term, courses: courses, token: token)
     }
 
-    /// The done column holds one disabled checkbox, checked once the course is done; nil for
-    /// anything else.
     private static func doneState(_ cell: String) -> Bool? {
         let events = Markup.events(cell).filter {
             if case .text(let text) = $0 { !text.allSatisfy(\.isWhitespace) } else { true }
@@ -151,7 +149,6 @@ extension CourseEvaluationForm {
     }
 }
 
-/// How the school answered a post, judged against the list read right after it.
 nonisolated enum CourseEvaluationOutcome: Sendable, Equatable {
     case accepted
     /// Nothing was saved. `captcha` when the only complaint was the code.

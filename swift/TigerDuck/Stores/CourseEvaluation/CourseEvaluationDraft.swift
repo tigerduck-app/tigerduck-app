@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// One course's form while the student answers it, and its one post.
 @Observable
 @MainActor
 final class CourseEvaluationDraft {
@@ -142,5 +141,23 @@ struct CourseEvaluationCaptchaSolver {
             }
         }
         return image.map(Solved.typed)
+    }
+
+    enum Answer {
+        case code(String)
+        case cancelled
+        case unavailable
+    }
+
+    /// For one tap: a code the student types goes through `request`, asked only while `owner` still
+    /// holds once the backend has answered.
+    func code(asking request: CourseEvaluationCodeRequest, while owner: () -> Bool) async -> Answer {
+        let solved = await solve()
+        guard owner() else { return .cancelled }
+        switch solved {
+        case .code(let code)?: return .code(code)
+        case .typed(let image)?: return await request.ask(showing: image).map(Answer.code) ?? .cancelled
+        case nil: return .unavailable
+        }
     }
 }

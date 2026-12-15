@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// One course's form, question by question, sent once after the student confirms.
 struct CourseEvaluationFormView: View {
     @State private var model: CourseEvaluationDraft
     @State private var confirming = false
@@ -163,7 +162,6 @@ struct CourseEvaluationFormView: View {
         .accessibilityLabel(question.title)
     }
 
-    /// Questions grouped under the heading each group starts with.
     private func groups(of form: CourseEvaluationForm) -> [(offset: Int, element: (title: String, questions: [CourseEvaluationForm.Question]))] {
         var groups: [(title: String, questions: [CourseEvaluationForm.Question])] = []
         for question in form.questions {
@@ -177,7 +175,6 @@ struct CourseEvaluationFormView: View {
     }
 }
 
-/// The captcha with a button for a new one and a box that takes four digits.
 struct CourseEvaluationCaptchaRow: View {
     let image: Data
     @Binding var code: String
@@ -206,7 +203,6 @@ struct CourseEvaluationCaptchaRow: View {
     }
 }
 
-/// The captcha typed by the student, for one tap's posts.
 struct CourseEvaluationCaptchaSheet: View {
     let image: Data
     let onNewImage: () async -> Void
@@ -235,8 +231,7 @@ struct CourseEvaluationCaptchaSheet: View {
     }
 }
 
-/// A text field that takes at most four digits: the number pad, and a delegate that refuses any
-/// other character typed, pasted or dictated.
+/// The number pad alone still takes pasted and dictated text.
 struct CaptchaDigitsField: UIViewRepresentable {
     @Binding var text: String
 

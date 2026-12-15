@@ -1340,5 +1340,19 @@
     { "category": "service-4", "name": { "zh": "獎助學金", "en": "Scholarships" }, "url": "https://www.ntust.edu.tw/" },
     { "category": "service-5", "name": { "zh": "學術研究倫理課程報名", "en": "Research Ethics Course Registration" }, "url": "https://ae.cge.ntust.edu.tw/" },
     { "category": "service-6", "name": { "zh": "圖書館", "en": "Library" }, "url": "https://www.lib.ntust.edu.tw/" }
-  ]
+  ],
+  "courseEvaluations": {
+    "courses": [
+      { "courseNo": "CS2008302", "name": { "zh": "計算機組織與結構", "en": "Computer Organization and Architecture" }, "teacher": { "zh": "林建宏", "en": "Lin Chien-Hung" } },
+      { "courseNo": "CS3014301", "name": { "zh": "Python 程式設計與資料分析", "en": "Python Programming and Data Analysis" }, "teacher": { "zh": "張雅婷", "en": "Chang Ya-Ting" } },
+      { "courseNo": "GE3601301", "name": { "zh": "科技與社會", "en": "Technology and Society" }, "teacher": { "zh": "陳思妤", "en": "Chen Szu-Yu" }, "done": true }
+    ],
+    "questions": [
+      { "section": "一、課程與教學", "title": "1. 教師授課準備充分。", "options": ["優", "良", "可", "不佳", "差"] },
+      { "section": "一、課程與教學", "title": "2. 教師授課內容充實。", "options": ["優", "良", "可", "不佳", "差"] },
+      { "section": "一、課程與教學", "title": "3. 教師能清楚說明課程內容。", "options": ["優", "良", "可", "不佳", "差"] },
+      { "section": "一、課程與教學", "title": "4. 整體而言，我對這門課感到滿意。", "options": ["優", "良", "可", "不佳", "差"] },
+      { "section": "二、建議", "title": "請寫下您對這門課的建議。" }
+    ]
+  }
 }

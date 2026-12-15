@@ -84,6 +84,7 @@ struct CourseEvaluationsTests {
     @Test("a newer code request answers the earlier one with nothing, and the reply reaches the newer")
     func codeRequest() async {
         let request = CourseEvaluationCodeRequest()
+        request.show()
         let first = Task { await request.ask(showing: Data([1])) }
         while request.prompt == nil { await Task.yield() }
         let second = Task { await request.ask(showing: Data([2])) }
@@ -91,6 +92,19 @@ struct CourseEvaluationsTests {
         #expect(await first.value == nil)
         request.reply("1234")
         #expect(await second.value == "1234")
+        #expect(request.prompt == nil)
+    }
+
+    @Test("with no page showing the prompt, a code request ends at once, and a page leaving ends the one it showed")
+    func hiddenCodeRequest() async {
+        let request = CourseEvaluationCodeRequest()
+        #expect(await request.ask(showing: Data([1])) == nil)
+        #expect(request.prompt == nil)
+        request.show()
+        let shown = Task { await request.ask(showing: Data([2])) }
+        while request.prompt == nil { await Task.yield() }
+        request.hide()
+        #expect(await shown.value == nil)
         #expect(request.prompt == nil)
     }
 

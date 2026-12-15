@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// The course evaluation list, its one-tap fill and the state each course's row shows.
 @Observable
 @MainActor
 final class CourseEvaluations {
@@ -77,7 +76,6 @@ final class CourseEvaluations {
         return .pending
     }
 
-    /// The courses one tap would send: pending, final term, none in doubt.
     func fillable(in section: CourseEvaluationSection) -> [CourseEvaluationCourse] {
         guard list?.term == .final else { return [] }
         return courses(in: section).filter { state(of: $0) == .pending && $0.opening != nil }
@@ -159,7 +157,8 @@ final class CourseEvaluations {
             return
         }
         apply(current)
-        let pending = targets.filter { isPending($0.courseNo, in: current) }
+        // `unsure` is read again by `apply`: another list may have posted since this one showed.
+        let pending = targets.filter { isPending($0.courseNo, in: current) && !unsure.contains($0.courseNo) }
         let forms = await site.forms(for: pending, in: current)
         guard owns(site) else { return }
         let ready = pending.filter { forms[$0.courseNo]?.hasBestAnswers == true }
@@ -176,6 +175,13 @@ final class CourseEvaluations {
             leftOver.formUnion(ready.map(\.courseNo))
             return
         }
+        // Typing a code can take long enough for a course to be done in a browser meanwhile.
+        guard let read = try? await site.list(.final), owns(site) else {
+            leftOver.formUnion(ready.map(\.courseNo))
+            return
+        }
+        current = read
+        apply(read)
         var captchaRetries = 0
         var queue = ready[...]
         while let course = queue.first, let form = forms[course.courseNo] {
@@ -184,7 +190,7 @@ final class CourseEvaluations {
                 return
             }
             // Done elsewhere since the batch began, such as in a browser.
-            guard isPending(course.courseNo, in: current) else {
+            guard isPending(course.courseNo, in: current), !unsure.contains(course.courseNo) else {
                 claims.release([course.courseNo])
                 queue = queue.dropFirst()
                 continue
@@ -202,11 +208,14 @@ final class CourseEvaluations {
                 queue = queue.dropFirst()
             case .rejected(captcha: true):
                 captchaRetries += 1
-                guard captchaRetries <= 2, case .code(let next) = await captcha(site: site) else {
+                guard captchaRetries <= 2, case .code(let next) = await captcha(site: site),
+                      let read = try? await site.list(.final), owns(site) else {
                     leftOver.formUnion(queue.map(\.courseNo))
                     return
                 }
                 code = next
+                current = read
+                apply(read)
             case .rejected:
                 leftOver.insert(course.courseNo)
                 claims.release([course.courseNo])
@@ -226,7 +235,7 @@ final class CourseEvaluations {
         phase = .open(CourseEvaluationDemo.list(done: demoDone))
     }
 
-    /// Holds a course while its one post from the form page is under way; false while any post is.
+    /// False while any post is under way, from this list or another.
     func hold(_ courseNo: String) -> Bool {
         guard !isBusy else { return false }
         return !claims.claim([courseNo]).isEmpty
@@ -236,7 +245,6 @@ final class CourseEvaluations {
         claims.release([courseNo])
     }
 
-    /// The site is the shown account's, and that sign-in is still current.
     func owns(_ site: CourseEvaluationSite) -> Bool {
         site.signIn.isCurrent && studentId == site.studentId
     }
@@ -245,21 +253,8 @@ final class CourseEvaluations {
         list.courses.contains { $0.courseNo == courseNo && !$0.isDone }
     }
 
-    private enum Code {
-        case code(String)
-        case cancelled
-        case unavailable
-    }
-
-    /// A code for the session's captcha: read by the backend when it is sure, or typed by the student.
-    private func captcha(site: CourseEvaluationSite) async -> Code {
-        let solved = await CourseEvaluationCaptchaSolver(site: site, reader: captchaReader).solve()
-        guard owns(site) else { return .cancelled }
-        switch solved {
-        case .code(let code)?: return .code(code)
-        case .typed(let image)?: return await codeRequest.ask(showing: image).map(Code.code) ?? .cancelled
-        case nil: return .unavailable
-        }
+    private func captcha(site: CourseEvaluationSite) async -> CourseEvaluationCaptchaSolver.Answer {
+        await CourseEvaluationCaptchaSolver(site: site, reader: captchaReader).code(asking: codeRequest) { owns(site) }
     }
 
     func newPromptImage() async {

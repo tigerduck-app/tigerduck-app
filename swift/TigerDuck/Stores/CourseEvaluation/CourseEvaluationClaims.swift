@@ -10,7 +10,6 @@ final class CourseEvaluationClaims {
 
     private(set) var courses: Set<String> = []
 
-    /// Claims the courses no post holds yet and returns them.
     func claim(_ courseNos: some Sequence<String>) -> Set<String> {
         let taken = Set(courseNos).subtracting(courses)
         courses.formUnion(taken)

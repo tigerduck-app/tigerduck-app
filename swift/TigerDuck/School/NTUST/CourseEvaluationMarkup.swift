@@ -26,7 +26,6 @@ nonisolated enum Markup {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    /// A fragment's text: tags as spaces, entities decoded, whitespace collapsed.
     static func text(_ fragment: String) -> String {
         collapsed(unescape(fragment.replacing(#/<[^>]+>/#, with: " ")))
     }

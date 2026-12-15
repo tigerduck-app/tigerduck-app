@@ -7,8 +7,6 @@ nonisolated enum CourseEvaluationError: Error, Equatable {
     case pageChanged
 }
 
-/// The course evaluation on stuinfosys `JudgeCourseServ` for one sign-in: its list, its forms, the
-/// captcha and the post of one course's answers.
 struct CourseEvaluationSite {
     static let entryURL = URL.knownGood("https://stuinfosys.ntust.edu.tw/JudgeCourseServ/")
     private static let host = "stuinfosys.ntust.edu.tw"
