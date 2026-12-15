@@ -51,3 +51,9 @@ _Avoid_: Shared class table (for a copy), friend's table
 **Nickname** (暱稱):
 The name a student gives a pen pal or themselves in the class table list. The apps and the portal show it to nobody else; without one the list shows the school's name and student ID.
 _Avoid_: Display name, alias, 備註名稱
+
+## Course evaluations
+
+**Course evaluation** (教學評量):
+The school's questionnaire about a course and its teaching, opened mid-term and at the end of term. A student answers it once per course, and an answer cannot be changed once sent.
+_Avoid_: Assessment, 評量 (alone), course survey, 問卷
