@@ -188,6 +188,7 @@ struct BrowserRoutingTests {
 
     private static let schoolLogouts = [
         "https://interuniversity.ntust.edu.tw/Account/LogOff",
+        "https://stuinfosys.ntust.edu.tw/JudgeCourseServ/Home/Logout",
         "https://sso.ntust.edu.tw/login/logout.php",
         "https://suggestionbox.ntust.edu.tw/logout",
         "https://ssoam2.ntust.edu.tw/connect/endsession?id_token_hint=made-up",

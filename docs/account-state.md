@@ -102,6 +102,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `courseChanges` | school | `swift/TigerDuck/School/Calendar/CourseChangeStore.swift` `forgetAccount` |
 | defaults | `courseChangesList` | school | `swift/TigerDuck/School/Calendar/CourseChangeStore.swift` `forgetAccount` |
 | defaults | `courseChangesVersion` | school | `swift/TigerDuck/School/Calendar/CourseChangeStore.swift` `forgetAccount` |
+| defaults | `courseEvaluationUnsureCourses` | school | `swift/TigerDuck/School/NTUST/CourseEvaluationService.swift` `forgetAccount` |
 | defaults | `courseRowIdsSeen` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
 | defaults | `defaultAppIcon` | device |  |
 | defaults | `demoSignedIn` | school | `swift/TigerDuck/Account/Demo/DemoAccount.swift` `forgetAccount` and `swift/TigerDuck/Account/Demo/DemoAccount.swift` `leave` |

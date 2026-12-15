@@ -276,4 +276,6 @@ nonisolated extension AccountKeys {
     static let semesterResetAt = AccountKey<[String: Date]>("semesterResetAt", default: [:])
     static let semesterResetClocks = AccountKey<[String: Int64]>("semesterResetClocks", default: [:])
     static let ssoLoginTimestamp = AccountKey<Double?>(AppConstants.UserDefaultsKeys.ssoLoginTimestamp)
+    /// Course evaluations posted with no known outcome (`CourseEvaluationUnsure`).
+    static let courseEvaluationUnsureCourses = AccountKey<Set<String>>("courseEvaluationUnsureCourses", default: [])
 }

@@ -97,7 +97,7 @@ enum SSOForms {
         return try await session.data(for: request, delegate: delegate)
     }
 
-    static func formBody(_ fields: [(name: String, value: String)]) -> String {
+    nonisolated static func formBody(_ fields: [(name: String, value: String)]) -> String {
         fields.map { "\(urlEncode($0.name))=\(urlEncode($0.value))" }.joined(separator: "&")
     }
 
@@ -106,12 +106,12 @@ enum SSOForms {
     /// percent-encode every byte outside RFC-3986 unreserved, then map
     /// space → `+`. This keeps passwords containing `+ & = / ; %` and
     /// CJK characters from being silently corrupted.
-    private static let formAllowed: CharacterSet = {
+    private nonisolated static let formAllowed: CharacterSet = {
         CharacterSet(charactersIn:
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~")
     }()
 
-    private static func urlEncode(_ string: String) -> String {
+    private nonisolated static func urlEncode(_ string: String) -> String {
         guard let percentEncoded = string
             .addingPercentEncoding(withAllowedCharacters: formAllowed) else {
             assertionFailure("urlEncode failed for value of length \(string.count)")
