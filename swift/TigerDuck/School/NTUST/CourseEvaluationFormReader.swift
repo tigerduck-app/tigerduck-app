@@ -247,6 +247,9 @@ nonisolated struct CourseEvaluationFormReader {
         let isKnown = term == .final && isChinese && Known.finalLayouts.contains(layout)
             && !notices.isEmpty && notices.isSubset(of: Known.finalNotices)
             && questions.allSatisfy { Known.finalQuestions[$0.title] == $0.options.map(\.value) }
+            && built.allSatisfy { control in
+                control.type == "hidden" || control.question.map { control.name == "qs[\($0)].Value" } ?? true
+            }
 
         return CourseEvaluationForm(
             term: term, courseNo: course.courseNo, controls: built, questions: questions,

@@ -145,6 +145,7 @@ struct CourseEvaluationPagesTests {
         ("1.教師課前準備與授課內容", "1.教師課前準備不足"),
         // Another scale the app knows, on questions that use this one.
         ("type=\"radio\" value=\"可\" />可", "type=\"radio\" value=\"尚可\" />尚可"),
+        ("id=\"qs_8__Value\" name=\"qs[8].Value\"", "id=\"qs_8__Value\" name=\"qs[8].Other\""),
     ])
     func aRewordedQuestionOrScaleIsAnsweredByHand(change: (String, String)) throws {
         let page = try Self.page("CourseEvaluationFormA")

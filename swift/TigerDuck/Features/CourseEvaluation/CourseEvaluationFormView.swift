@@ -4,6 +4,7 @@ import UIKit
 struct CourseEvaluationFormView: View {
     @State private var model: CourseEvaluationDraft
     @State private var confirming = false
+    @Environment(AppEnvironment.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     private let isDemo: Bool
@@ -33,6 +34,7 @@ struct CourseEvaluationFormView: View {
                 }
             }
             .task { await model.load() }
+            .onChange(of: app.authService.session.currentSignIn) { dismiss() }
             .alert(String(localized: "action_send"), isPresented: $confirming) {
                 Button(String(localized: "action_cancel"), role: .cancel) {}
                 Button(String(localized: "action_send")) {

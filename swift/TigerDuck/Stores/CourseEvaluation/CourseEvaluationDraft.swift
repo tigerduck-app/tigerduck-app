@@ -83,7 +83,9 @@ final class CourseEvaluationDraft {
             if captchaImage != nil {
                 code = captchaCode
             } else {
-                switch await CourseEvaluationCaptchaSolver(site: site, reader: owner.captchaReader).solve() {
+                let solved = await CourseEvaluationCaptchaSolver(site: site, reader: owner.captchaReader).solve()
+                guard owner.owns(site) else { return true }
+                switch solved {
                 case .code(let read)?: code = read
                 case .typed(let image)?:
                     captchaImage = image
