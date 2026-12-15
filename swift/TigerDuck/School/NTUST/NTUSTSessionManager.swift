@@ -150,7 +150,7 @@ final class NTUSTSessionManager {
 
 /// Answers the server-trust challenge itself, as `CredentialPostDelegate` does, so the probe keeps
 /// the pin check whichever way URLSession routes a task delegate's challenges.
-private final class NoRedirectSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+final class NoRedirectSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
