@@ -190,6 +190,10 @@ LibraryQRRenderer.swift
 LibraryView.swift
 LibraryViewModel.swift
 
+# Features/CourseEvaluation — iPhone and iPad only; macOS hides the feature
+CourseEvaluationFormView.swift
+CourseEvaluationView.swift
+
 # Features/More — iOS 'More' tab; macOS uses MacMoreView
 FeatureCardView.swift
 FeatureCategorySection.swift

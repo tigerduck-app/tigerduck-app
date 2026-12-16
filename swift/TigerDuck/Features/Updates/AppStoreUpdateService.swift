@@ -146,6 +146,8 @@ final class AppStoreLookup {
         )
     }
 
+    nonisolated static let appID = 6761084888
+
     nonisolated static func storeLink(trackId: Int) -> URL {
         var components = URLComponents()
         #if os(macOS)

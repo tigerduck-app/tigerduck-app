@@ -78,13 +78,7 @@ struct InformationSystemPage: View {
     private var toolbar: some ToolbarContent {
         if signedIn {
             #if os(iOS)
-            // The shared toolbar capsule would stay on screen while the dot fades on idle.
-            if #available(iOS 26, *) {
-                ToolbarItem(placement: .topBarTrailing) { statusDot }
-                    .sharedBackgroundVisibility(.hidden)
-            } else {
-                ToolbarItem(placement: .topBarTrailing) { statusDot }
-            }
+            SyncStatusDotToolbarItem { statusDot }
             #else
             ToolbarItem(placement: .primaryAction) { statusDot }
             ToolbarItem(placement: .primaryAction) {

@@ -1,2 +1,5 @@
 # Vendored as published, CRLF line endings included, so its checksum in VENDORED.md holds.
 swift/TigerDuck/Features/Browser/DarkReader/darkreader.js -text
+
+# Served by the school with CRLF and LF lines mixed, which its parsers must read as browsers do.
+swift/TigerDuckTests/CourseEvaluationFixtures/*.html -text

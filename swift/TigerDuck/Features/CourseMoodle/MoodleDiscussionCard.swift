@@ -87,9 +87,7 @@ struct MoodleDiscussionCard: View {
     @ViewBuilder
     private var unreadDot: some View {
         if isUnread {
-            Circle()
-                .fill(.tint)
-                .frame(width: 7, height: 7)
+            UnreadDot()
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + dotLift }
         }
     }

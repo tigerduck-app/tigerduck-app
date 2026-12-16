@@ -8,9 +8,8 @@ struct MacBulletinRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Circle()
-                .fill(.tint.opacity(isRead ? 0 : 1))
-                .frame(width: 8, height: 8)
+            UnreadDot(size: 8)
+                .opacity(isRead ? 0 : 1)
                 .padding(.top, 6)
             VStack(alignment: .leading, spacing: 4) {
                 Text(bulletin.displayTitle)

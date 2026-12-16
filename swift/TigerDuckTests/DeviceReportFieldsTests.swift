@@ -147,5 +147,6 @@ struct DeviceReportFieldsTests {
         let device = try #require(json["device_info"] as? [String: Any])
         #expect(device["app_build"] as? String == (try #require(AppVersion.bundleBuild)))
         #expect(device["app_version"] as? String == AppVersion.bundleShortVersion)
+        #expect(request.reportsVersion)
     }
 }

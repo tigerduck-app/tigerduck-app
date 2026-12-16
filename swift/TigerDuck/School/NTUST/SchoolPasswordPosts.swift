@@ -1,12 +1,20 @@
+import Defaults
 import Foundation
 import os
 
 nonisolated enum SchoolPasswordPosts {
     static var storedPasswordRefusals: (count: Int, last: Date?) { StoredPasswordLockoutBackoff.ntust.refusals }
 
-    static func setStoredPasswordRefusals(_ refusals: (count: Int, last: Date?), for signIn: SignIn) {
+    static func setStoredPasswordRefusals(
+        _ refusals: (count: Int, last: Date?), wrongPassword: Bool = false, for signIn: SignIn
+    ) {
         StoredPasswordLockoutBackoff.ntust.setRefusals(refusals, for: signIn)
+        Defaults[.ntustStoredPasswordWrong, for: signIn] = wrongPassword
     }
+
+    /// A wait after the school said the stored password is wrong still asks for it again; a wait
+    /// after any other refusal does not.
+    static var storedPasswordIsWrong: Bool { Defaults[.ntustStoredPasswordWrong] }
 
     static let storedPasswordPostWaits = Notification.Name("TigerDuck.storedPasswordPostWaits")
     static let storedPasswordRetryAtKey = "retryAt"
@@ -21,7 +29,10 @@ nonisolated enum SchoolPasswordPosts {
         return true
     }
 
-    static func noteStoredPasswordRefused(at now: Date = Date(), for signIn: SignIn) {
+    /// `wrongPassword` is nil for a site whose refusal does not say why, which leaves what the
+    /// school said last.
+    static func noteStoredPasswordRefused(at now: Date = Date(), wrongPassword: Bool? = nil, for signIn: SignIn) {
+        if let wrongPassword { Defaults[.ntustStoredPasswordWrong, for: signIn] = wrongPassword }
         announceStoredPasswordWait(until: StoredPasswordLockoutBackoff.ntust.recordRefusalAndNextPost(at: now, for: signIn))
     }
 
@@ -34,7 +45,7 @@ nonisolated enum SchoolPasswordPosts {
     }
 
     static func forgetStoredPasswordRefusals(for signIn: SignIn) {
-        StoredPasswordLockoutBackoff.ntust.setRefusals((0, nil), for: signIn)
+        setStoredPasswordRefusals((0, nil), for: signIn)
     }
 
     /// `count` posts of the stored password this launch; `isUnanswered` while the automatic

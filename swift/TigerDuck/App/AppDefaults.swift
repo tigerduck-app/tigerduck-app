@@ -155,6 +155,7 @@ nonisolated extension Defaults.Keys {
         default: false
     )
     static let pushDeviceSecretRefused = Key<Bool>("pushDeviceSecretRefused", default: false)
+    static let versionReportedBuild = Key<String?>("versionReportedBuild")
     static let notificationPermissionReported = Key<String?>("notificationPermissionReported")
     static let pendingCrashReports = Key<[CrashReport]>("pendingCrashReports", default: [])
     static let crashLaunchAccounts = Key<[LaunchAccounts.Launch]>("crashLaunchAccounts", default: [])
@@ -262,6 +263,7 @@ nonisolated extension AccountKeys {
     )
     static let ntustStoredPasswordRefusals = AccountKey<Int>("ntustStoredPasswordRefusals", default: 0)
     static let ntustStoredPasswordRefusedAt = AccountKey<Date?>("ntustStoredPasswordRefusedAt")
+    static let ntustStoredPasswordWrong = AccountKey<Bool>("ntustStoredPasswordWrong", default: false)
     /// The account's `home_layout` document as this device holds it (`HomeLayoutDocument`).
     static let homeLayoutDocument = AccountKey<Data?>("homeLayoutDocument")
     static let homeLayoutPushPending = AccountKey<Bool>("homeLayoutPushPending", default: false)
@@ -276,4 +278,8 @@ nonisolated extension AccountKeys {
     static let semesterResetAt = AccountKey<[String: Date]>("semesterResetAt", default: [:])
     static let semesterResetClocks = AccountKey<[String: Int64]>("semesterResetClocks", default: [:])
     static let ssoLoginTimestamp = AccountKey<Double?>(AppConstants.UserDefaultsKeys.ssoLoginTimestamp)
+    /// Course evaluations posted with no known outcome (`CourseEvaluationUnsure`).
+    static let courseEvaluationUnsureCourses = AccountKey<Set<String>>("courseEvaluationUnsureCourses", default: [])
+    static let courseEvaluationCheck = AccountKey<CourseEvaluationCheck?>("courseEvaluationCheck")
+    static let courseEvaluationCheckAttemptedAt = AccountKey<Date?>("courseEvaluationCheckAttemptedAt")
 }

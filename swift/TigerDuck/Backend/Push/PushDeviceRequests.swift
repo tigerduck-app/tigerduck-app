@@ -91,16 +91,14 @@ nonisolated struct PushDeviceRequests: Sendable {
         }
     }
 
-    #if os(macOS)
     func registerPassive() async throws {
         let signIn = signIns.currentSignIn
         let permission = await notificationPermission()
         let request = try registerRequest(pushToken: nil, cloudSync: Defaults[.cloudSyncEnabled], permission: permission)
         let response = try await apiClient.registerDevice(request, for: signIn)
         if signIn.isCurrent { Defaults[.notificationPermissionReported] = permission ?? NotificationPermissionReport.notAsked }
-        logger.info("registered passive macOS device device_id=\(response.device_id, privacy: .private)")
+        logger.info("registered device without a push token device_id=\(response.device_id, privacy: .private)")
     }
-    #endif
 
     private func registerRequest(
         pushToken: PushAPI.PushTokenIn?, cloudSync: Bool, permission: String?

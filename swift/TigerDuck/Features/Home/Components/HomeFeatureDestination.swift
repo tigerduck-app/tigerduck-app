@@ -10,6 +10,7 @@ struct HomeFeatureDestination: View {
         case .calendar: CalendarTabView(embedded: true)
         case .library: LibraryView(embedded: true)
         case .gpa: ScoreView(embedded: true)
+        case .courseEvaluation: CourseEvaluationView(embedded: true)
         case .emptyClassroom: EmptyClassroomView(embedded: true)
         default: PlaceholderFeatureView(feature: feature)
         }

@@ -69,8 +69,16 @@ nonisolated enum DeviceRegistration {
         }
     }
 
-    #if os(macOS)
-    static func registerPassive(on service: isolated PushRegistrationService) async {
+    static func reportVersion(on service: isolated PushRegistrationService) async {
+        #if os(iOS)
+        guard service.tokens.isEmpty else { return await service.registerAgain() }
+        await registerPassive(on: service, updatesPushStatus: false)
+        #else
+        await registerPassive(on: service)
+        #endif
+    }
+
+    static func registerPassive(on service: isolated PushRegistrationService, updatesPushStatus: Bool = true) async {
         guard !service.servesDemoAccount else { return }
         service.running.passive += 1
         defer {
@@ -79,14 +87,13 @@ nonisolated enum DeviceRegistration {
         }
         do {
             try await service.requests.registerPassive()
-            noteSuccess(on: service)
+            if updatesPushStatus { noteSuccess(on: service) }
             await service.resendSyncPreferencesIfPending()
         } catch {
             service.logger.error("passive device register failed: \(error.localizedDescription, privacy: .private)")
-            service.status.note(error)
+            if updatesPushStatus { service.status.note(error) }
         }
     }
-    #endif
 
     private static func noteSuccess(on service: isolated PushRegistrationService) {
         service.status.noteSuccess()

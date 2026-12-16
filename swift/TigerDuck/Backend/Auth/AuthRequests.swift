@@ -54,6 +54,7 @@ nonisolated struct AuthRequests: Sendable {
         var request = try BackendRequest("POST", "auth", "login").json(body, encoder: JSONEncoder())
         request.authenticated = false
         request.postsCredentials = true
+        request.reportsVersion = true
         request.acceptsEveryStatus = true
         request.baseURLOverride = baseURL
         return request

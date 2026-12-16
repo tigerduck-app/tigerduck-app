@@ -122,7 +122,7 @@ actor MoodleTokenService {
             tokens.drop()
         }
         guard !SchoolPasswordPosts.storedPasswordPostMustWait(now: now()) else {
-            throw MoodleWebserviceError.ssoLoginRejected(reason: nil)
+            throw MoodleWebserviceError.storedPasswordWait
         }
         if let failure = lastHarvestFailure,
            case let age = now().timeIntervalSince(failure.at), age >= 0, age < Self.harvestPause {
@@ -149,7 +149,7 @@ actor MoodleTokenService {
     private func harvestWithStoredCredentials(for signIn: SignIn) async throws -> TokenTriple {
         guard signIn.isCurrent else { throw CancellationError() }
         guard !SchoolPasswordPosts.storedPasswordPostMustWait(now: now()) else {
-            throw MoodleWebserviceError.ssoLoginRejected(reason: nil)
+            throw MoodleWebserviceError.storedPasswordWait
         }
         guard let creds = storedCredentials() else {
             throw MoodleWebserviceError.missingStoredCredentials
@@ -160,9 +160,10 @@ actor MoodleTokenService {
         do {
             return try await harvest(normalizedId, creds.password)
         } catch {
-            if case MoodleWebserviceError.ssoLoginRejected = error {
+            if MoodleWebserviceError.isRefusal(error) {
                 if signIn.isCurrent, storedCredentials()?.password == creds.password {
-                    SchoolPasswordPosts.noteStoredPasswordRefused(at: now(), for: signIn)
+                    let wrongPassword = if case MoodleWebserviceError.ssoLoginRejected = error { true } else { false }
+                    SchoolPasswordPosts.noteStoredPasswordRefused(at: now(), wrongPassword: wrongPassword, for: signIn)
                 }
             } else if signIn.isCurrent, !Self.isNetworkFailure(error) {
                 lastHarvestFailure = (now(), error)

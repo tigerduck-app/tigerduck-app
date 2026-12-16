@@ -57,7 +57,7 @@ final class AuthHandlerStateMachine {
             return (true, AuthResult(method: method, success: true))
         }
         if response.code >= 400 {
-            return (true, AuthResult(method: method, success: false, errorMessage: response.message))
+            return (true, AuthResult(method: method, success: false, errorMessage: response.message, code: response.code))
         }
         return (false, nil)
     }
@@ -87,7 +87,8 @@ final class AuthHandlerStateMachine {
                 let result = AuthResult(
                     method: method,
                     success: success,
-                    errorMessage: success ? nil : response.message
+                    errorMessage: success ? nil : response.message,
+                    code: success ? nil : response.code
                 )
                 return (true, result)
         }
@@ -107,7 +108,7 @@ final class AuthHandlerStateMachine {
             return (false, nil)
         }
         if response.code >= 400 {
-            return (true, AuthResult(method: method, success: false, errorMessage: response.message))
+            return (true, AuthResult(method: method, success: false, errorMessage: response.message, code: response.code))
         }
         return (false, nil)
     }

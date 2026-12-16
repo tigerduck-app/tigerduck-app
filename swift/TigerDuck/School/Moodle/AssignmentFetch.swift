@@ -87,11 +87,8 @@ enum AssignmentFetch {
     private static var lastForegroundAttempt: Date?
 
     static func isForegroundRefreshDue(syncedAt: Date?, lastAttempt: Date?, now: Date) -> Bool {
-        [syncedAt, lastAttempt].allSatisfy { date in
-            guard let date else { return true }
-            let age = now.timeIntervalSince(date)
-            return age >= foregroundRefreshInterval || age < 0
-        }
+        let policy = FreshnessPolicy(lifetime: foregroundRefreshInterval)
+        return [syncedAt, lastAttempt].allSatisfy { policy.isDue(after: $0, now: now) }
     }
 
     static func refreshAssignmentsIfDue(

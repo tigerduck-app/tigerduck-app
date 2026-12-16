@@ -65,10 +65,14 @@ See proposal.md for why. The facts below are from tigerduck-backend `origin/dev`
 
 The backend calls `TIGERDUCK_ANNOUNCEMENT_CLASSIFIER_URL` (unset disables the feature). It reads the
 threshold and the release from `/health`; the classifier repository's `install.sh` writes the release
-tag into the model folder and `serve.py` returns it. A batch that gets 413 is split in half and sent
-again. Losing options: loading the model in the backend container (torch and 1.1 GB in the image and
-every restart); a Docker sidecar (the same image size). The host service matches the LLM's setup, is
-redeployed from the public release, and tests use a recording fake.
+tag into the model folder and `serve.py` returns it. Posts go 16 to a request, far below the 60 s
+timeout, as the service scores one request at a time; a batch that gets 413 or a 5xx is split in half
+and sent again. Losing options: loading the model in the backend container (torch
+and 1.1 GB in the image and every restart); a container of its own with the model mounted from the
+host, which keeps the images small but runs torch inside OrbStack's VM at a speed never measured,
+while batches of 64 posts took up to 46 s of the client's 60 s during the first import. The classifier
+needs no GPU, unlike the LLM. The host service is redeployed from the public release by checksum,
+listens on loopback only, and tests use a recording fake.
 
 ### D2. Course list and poll state
 
@@ -237,8 +241,8 @@ first backend pull request.
 - [Bulletins slowed by extraction] → one extraction per tick, only while no bulletin is pending.
 - [Exam times and seating often live in attachments] → exams are informational; the portal shows the
   attachment flag.
-- [The classifier service has no authentication] → reachable only through `host.docker.internal` and
-  firewalled, like the LLM server.
+- [The classifier service has no authentication] → it listens on the host's loopback only, which the
+  backend container reaches through `host.docker.internal`.
 - [An edit to an old announcement beyond the first page is missed: Moodle's `forum_update_post`
   leaves the discussion's `timemodified` unchanged, so the edit does not bring it back to the first
   page] → accepted; operators can re-extract.

@@ -1,0 +1,165 @@
+import Foundation
+import Observation
+
+@Observable
+@MainActor
+final class CourseEvaluationDraft {
+    enum Phase: Equatable {
+        case loading
+        case ready(CourseEvaluationForm)
+        case failed
+    }
+
+    let course: CourseEvaluationCourse
+    private(set) var phase: Phase = .loading
+    var answers = CourseEvaluationAnswers()
+    private(set) var isSending = false
+    /// Shown once the backend could not read the captcha: the student types it.
+    private(set) var captchaImage: Data?
+    var captchaCode = ""
+
+    @ObservationIgnored private let owner: CourseEvaluations
+    /// The account the form was opened for; a post goes only to it.
+    @ObservationIgnored private var site: CourseEvaluationSite?
+
+    init(course: CourseEvaluationCourse, in owner: CourseEvaluations) {
+        self.course = course
+        self.owner = owner
+    }
+
+    var form: CourseEvaluationForm? {
+        if case .ready(let form) = phase { form } else { nil }
+    }
+
+    var canSend: Bool {
+        guard let form, !isSending, form.isComplete(answers) else { return false }
+        return captchaImage == nil || captchaCode.count == 4
+    }
+
+    func load() async {
+        guard form == nil else { return }
+        guard let site = owner.site else {
+            phase = owner.isDemo ? .ready(CourseEvaluationDemo.form(for: course)) : .failed
+            return
+        }
+        self.site = site
+        guard let current = owner.list, let form = try? await site.form(for: course, in: current), owner.owns(site) else {
+            phase = .failed
+            return
+        }
+        phase = .ready(form)
+    }
+
+    func fillBest() {
+        guard let form else { return }
+        answers = form.bestAnswers(comment: "無", keeping: answers)
+    }
+
+    /// Sends the answers once. True when the course is done or left for the student, and the page
+    /// can close; false while a typed code is still needed.
+    func send() async -> Bool {
+        guard let form, canSend, owner.hold(course.courseNo) else { return false }
+        isSending = true
+        defer {
+            isSending = false
+            owner.release(course.courseNo)
+        }
+        guard let site else {
+            if owner.isDemo { owner.markDoneInDemo(course.courseNo) }
+            return true
+        }
+        guard owner.owns(site) else { return true }
+        let read = try? await CourseEvaluationReminder.list(form.term, on: site)
+        guard owner.owns(site) else { return true }
+        guard let before = read else {
+            owner.markNeedsHand(course.courseNo)
+            return true
+        }
+        owner.apply(before)
+        let stillPending = before.courses.contains { $0.courseNo == course.courseNo && $0.isPending }
+        guard stillPending else { return true }
+        var code: String?
+        if form.hasCaptcha {
+            if captchaImage != nil {
+                code = captchaCode
+            } else {
+                let solved = await CourseEvaluationCaptchaSolver(site: site, reader: owner.captchaReader).solve()
+                guard owner.owns(site) else { return true }
+                switch solved {
+                case .code(let read)?: code = read
+                case .typed(let image)?:
+                    captchaImage = image
+                    return false
+                case nil:
+                    return false
+                }
+            }
+        }
+        guard owner.owns(site), let body = form.body(answers, captcha: code) else { return false }
+        let (outcome, after) = await CourseEvaluationReminder.submit(body, of: form, before: before, on: site)
+        guard owner.owns(site) else { return true }
+        if let after { owner.apply(after) }
+        switch outcome {
+        case .accepted:
+            return true
+        case .rejected(captcha: true):
+            captchaCode = ""
+            captchaImage = try? await site.captcha()
+            if captchaImage == nil, owner.owns(site) { owner.markNeedsHand(course.courseNo) }
+            return captchaImage == nil
+        case .rejected, .unknown:
+            owner.markNeedsHand(course.courseNo)
+            return true
+        }
+    }
+
+    func newCaptchaImage() async {
+        guard let site, owner.owns(site), let image = try? await site.captcha(), owner.owns(site) else { return }
+        captchaImage = image
+        captchaCode = ""
+    }
+}
+
+/// Reads the session's captcha through the backend, fetching a new one while the reader is not
+/// sure, at most three times; past that, or when the backend reads nothing, the student types it.
+struct CourseEvaluationCaptchaSolver {
+    enum Solved: Equatable {
+        case code(String)
+        case typed(Data)
+    }
+
+    let site: CourseEvaluationSite
+    let reader: CourseEvaluationCaptchaClient
+
+    func solve() async -> Solved? {
+        var image: Data?
+        for _ in 0..<3 {
+            guard let png = try? await site.captcha() else { return image.map(Solved.typed) }
+            image = png
+            do {
+                if let code = try await reader.read(png, for: site.signIn) { return .code(code) }
+            } catch {
+                return .typed(png)
+            }
+        }
+        return image.map(Solved.typed)
+    }
+
+    enum Answer {
+        case code(String)
+        case cancelled
+        case unavailable
+    }
+
+    /// For one tap: a code the student types goes through `request`, asked only while `owner` still
+    /// holds once the backend has answered.
+    func code(asking request: CourseEvaluationCodeRequest, while owner: () -> Bool) async -> Answer {
+        let solved = await solve()
+        guard owner() else { return .cancelled }
+        switch solved {
+        case .code(let code)?: return .code(code)
+        case .typed(let image)?: return await request.ask(showing: image).map(Answer.code) ?? .cancelled
+        case nil: return .unavailable
+        }
+    }
+}

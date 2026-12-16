@@ -32,14 +32,19 @@ struct SSOServiceLoginTests {
     struct Outcome {
         let result: Result<Bool, Error>
         let refusals: (count: Int, last: Date?)
+        let wrongPassword: Bool
     }
 
-    func withRefusals<T>(_ count: Int, last: Date? = nil, _ body: () async -> T) async -> T {
+    func withRefusals<T>(
+        _ count: Int, last: Date? = nil, wrongPassword: Bool = false, _ body: () async -> T
+    ) async -> T {
         await withExclusiveRealDefaults {
-            let saved = (SchoolPasswordPosts.storedPasswordRefusals, Defaults[.ssoLoginTimestamp])
-            SchoolPasswordPosts.setStoredPasswordRefusals((count, last), for: testSignIn)
+            let saved = (
+                SchoolPasswordPosts.storedPasswordRefusals, Defaults[.ssoLoginTimestamp], SchoolPasswordPosts.storedPasswordIsWrong
+            )
+            SchoolPasswordPosts.setStoredPasswordRefusals((count, last), wrongPassword: wrongPassword, for: testSignIn)
             defer {
-                SchoolPasswordPosts.setStoredPasswordRefusals(saved.0, for: testSignIn)
+                SchoolPasswordPosts.setStoredPasswordRefusals(saved.0, wrongPassword: saved.2, for: testSignIn)
                 Defaults[.ssoLoginTimestamp, for: testSignIn] = saved.1
             }
             return await body()
@@ -51,11 +56,12 @@ struct SSOServiceLoginTests {
         interactive: Bool = false,
         refusals: Int = 0,
         lastRefusal: Date = SSOServiceLoginTests.now,
+        wrongPassword: Bool = false,
         setUp: () -> Void
     ) async -> Outcome {
         SSOServerStub.reset()
         setUp()
-        return await withRefusals(refusals, last: refusals > 0 ? lastRefusal : nil) {
+        return await withRefusals(refusals, last: refusals > 0 ? lastRefusal : nil, wrongPassword: wrongPassword) {
             let result: Result<Bool, Error>
             do {
                 result = .success(try await SSOLoginService.ensureServiceLogin(
@@ -69,7 +75,10 @@ struct SSOServiceLoginTests {
             } catch {
                 result = .failure(error)
             }
-            return Outcome(result: result, refusals: SchoolPasswordPosts.storedPasswordRefusals)
+            return Outcome(
+                result: result, refusals: SchoolPasswordPosts.storedPasswordRefusals,
+                wrongPassword: SchoolPasswordPosts.storedPasswordIsWrong
+            )
         }
     }
 
@@ -201,8 +210,8 @@ struct SSOServiceLoginTests {
         let outcome = await signIn(service, refusals: 1) {
             Self.enqueueSignInForm(for: service)
         }
-        guard case .failure(SSOLoginError.loginFailed) = outcome.result else {
-            Issue.record("expected loginFailed, got \(outcome.result)")
+        guard case .failure(SSOLoginError.signInWaiting) = outcome.result else {
+            Issue.record("expected signInWaiting, got \(outcome.result)")
             return
         }
         #expect(SSOServerStub.requests.map(\.url) == [service, Self.loginURL])
@@ -217,8 +226,8 @@ struct SSOServiceLoginTests {
             Self.enqueueSignInForm(for: service)
             SSOServerStub.enqueue(.page(Pages.ssoam2Login), for: Self.postURL)
         }
-        guard case .failure(SSOLoginError.loginFailed) = outcome.result else {
-            Issue.record("expected loginFailed, got \(outcome.result)")
+        guard case .failure(SSOLoginError.signInNotAccepted) = outcome.result else {
+            Issue.record("expected signInNotAccepted, got \(outcome.result)")
             return
         }
         #expect(posts.count == 1)
@@ -254,8 +263,8 @@ struct SSOServiceLoginTests {
             Self.enqueueSignInForm(for: service)
             SSOServerStub.enqueue(.page(Pages.ssoam2Login), for: Self.postURL)
         }
-        guard case .failure(SSOLoginError.loginFailed) = outcome.result else {
-            Issue.record("expected loginFailed, got \(outcome.result)")
+        guard case .failure(SSOLoginError.signInNotAccepted) = outcome.result else {
+            Issue.record("expected signInNotAccepted, got \(outcome.result)")
             return
         }
         #expect(outcome.refusals.count == quickTries + 1)
@@ -438,8 +447,8 @@ struct SSOServiceLoginTests {
             return await retrying.value
         }
 
-        guard case .failure(SSOLoginError.loginFailed) = outcome else {
-            Issue.record("expected loginFailed, got \(outcome)")
+        guard case .failure(SSOLoginError.signInWaiting) = outcome else {
+            Issue.record("expected signInWaiting, got \(outcome)")
             return
         }
         #expect(SSOServerStub.requests.isEmpty)
@@ -479,6 +488,53 @@ struct SSOServiceLoginTests {
         #expect(outcome.refusals.count == 0)
     }
 
+    @Test("a sign-in the user did not start, refused with a message about the password, fails with the school's reason and is counted")
+    func automaticWrongPasswordIsARefusal() async {
+        let service = Self.serviceURL()
+        let outcome = await signIn(service) {
+            Self.enqueueSignInForm(for: service)
+            Self.enqueueSignInForm(for: service)
+            SSOServerStub.enqueue(.page(Pages.ssoam2LoginRejected), for: Self.postURL)
+        }
+        guard case .failure(SSOLoginError.loginFailed(let reason)) = outcome.result else {
+            Issue.record("expected loginFailed, got \(outcome.result)")
+            return
+        }
+        #expect(reason == Pages.ssoam2WrongPassword)
+        #expect(outcome.refusals.count == 1)
+        #expect(outcome.wrongPassword)
+    }
+
+    @Test("a sign-in the user did not start, refused with a message that is not about the password, is quiet and counted")
+    func automaticOtherRefusalIsQuiet() async {
+        let service = Self.serviceURL()
+        let captcha = Pages.ssoam2LoginRejected.replacingOccurrences(of: Pages.ssoam2WrongPassword, with: "請先完成驗證碼再輸入密碼")
+        let outcome = await signIn(service, wrongPassword: true) {
+            Self.enqueueSignInForm(for: service)
+            Self.enqueueSignInForm(for: service)
+            SSOServerStub.enqueue(.page(captcha), for: Self.postURL)
+        }
+        guard case .failure(SSOLoginError.signInNotAccepted) = outcome.result else {
+            Issue.record("expected signInNotAccepted, got \(outcome.result)")
+            return
+        }
+        #expect(outcome.refusals.count == 1)
+        #expect(!outcome.wrongPassword)
+    }
+
+    @Test("a sign-in the user did not start, held back after the school said the password is wrong, still says so")
+    func waitAfterAWrongPasswordAsksAgain() async {
+        let service = Self.serviceURL()
+        let outcome = await signIn(service, refusals: 1, wrongPassword: true) {
+            Self.enqueueSignInForm(for: service)
+        }
+        guard case .failure(SSOLoginError.loginFailed) = outcome.result else {
+            Issue.record("expected loginFailed, got \(outcome.result)")
+            return
+        }
+        #expect(outcome.refusals.count == 1)
+    }
+
     @Test("a rejected password fails with the school's reason, shown in the sign-in's message")
     func rejectionCarriesTheSchoolsReason() async {
         let service = Self.serviceURL()
@@ -491,9 +547,9 @@ struct SSOServiceLoginTests {
             Issue.record("expected loginFailed, got \(outcome.result)")
             return
         }
-        #expect(reason == "帳號或密碼錯誤")
+        #expect(reason == Pages.ssoam2WrongPassword)
         #expect(SSOLoginError.loginFailed(reason: reason).localizedDescription
-            == String(format: String(localized: "error_sso_sign_in_failed_with_reason"), "帳號或密碼錯誤"))
+            == String(format: String(localized: "error_sso_sign_in_failed_with_reason"), Pages.ssoam2WrongPassword))
     }
 
     @Test("a rejection without a message on the page keeps the generic message")
@@ -634,6 +690,25 @@ struct SSOServiceLoginTests {
         #expect(await log.calls == 2)
         #expect(refusals.count == 2)
         #expect(refusals.last == start.addingTimeInterval(StoredPasswordLockoutBackoff.retryDelay(afterRefusals: 1)))
+    }
+
+    @Test("a renewal answered with the sign-in page and no word about the password is counted, and its wait is quiet")
+    func renewalNotAcceptedWaitsQuietly() async {
+        let log = HarvestLog()
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let clock = OSAllocatedUnfairLock(initialState: start)
+        let service = tokenService(log: log, failure: .signInNotAccepted, now: { clock.withLock { $0 } })
+        let refusals = await withRefusals(0, wrongPassword: true) { () async -> (count: Int, last: Date?) in
+            await #expect(throws: MoodleWebserviceError.signInNotAccepted) {
+                try await service.refreshTokenIfNeeded()
+            }
+            await #expect(throws: MoodleWebserviceError.signInWaiting) {
+                try await service.refreshTokenIfNeeded()
+            }
+            return SchoolPasswordPosts.storedPasswordRefusals
+        }
+        #expect(await log.calls == 1)
+        #expect(refusals.count == 1)
     }
 
     @Test("after the three quick tries were refused, a renewal waits six hours")
@@ -865,8 +940,8 @@ struct SSOServiceLoginTests {
             }
             return (await renewing.value, await log.calls)
         }
-        guard case .failure(MoodleWebserviceError.ssoLoginRejected) = outcome else {
-            Issue.record("expected ssoLoginRejected, got \(outcome)")
+        guard case .failure(MoodleWebserviceError.signInWaiting) = outcome else {
+            Issue.record("expected signInWaiting, got \(outcome)")
             return
         }
         #expect(harvests == 0)
@@ -976,7 +1051,7 @@ struct SSOServiceLoginTests {
             Issue.record("expected ssoLoginRejected, got \(outcome)")
             return
         }
-        #expect(reason == "帳號或密碼錯誤")
+        #expect(reason == Pages.ssoam2WrongPassword)
         #expect(refusals == 1)
         #expect(posts.map(\.url) == [Self.postURL])
     }

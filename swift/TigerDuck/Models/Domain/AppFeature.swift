@@ -7,6 +7,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
     case announcements
 
     case gpa
+    case courseEvaluation
     case informationSystem
     case courseSelection
     case graduationRequirements
@@ -36,6 +37,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
         case .announcements: String(localized: "feature_announcements")
         case .library: String(localized: "feature_library")
         case .gpa: String(localized: "feature_score")
+        case .courseEvaluation: String(localized: "feature_course_evaluation")
         case .informationSystem: String(localized: "feature_information_system")
         case .courseSelection: String(localized: "feature_course_selection")
         case .graduationRequirements: String(localized: "feature_graduation_requirements")
@@ -60,6 +62,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
         case .announcements: String(localized: "feature_announcements_short")
         case .library: String(localized: "feature_library_short")
         case .gpa: String(localized: "feature_score_short")
+        case .courseEvaluation: String(localized: "feature_course_evaluation_short")
         case .informationSystem: String(localized: "feature_information_system_short")
         case .courseSelection: String(localized: "feature_course_selection_short")
         case .graduationRequirements: String(localized: "feature_graduation_requirements_short")
@@ -84,6 +87,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
         case .announcements: "megaphone.fill"
         case .library: "books.vertical.fill"
         case .gpa: "chart.bar.fill"
+        case .courseEvaluation: "checklist"
         case .informationSystem: "building.columns.fill"
         case .courseSelection: "pencil.and.list.clipboard"
         case .graduationRequirements: "graduationcap.fill"
@@ -102,7 +106,8 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
 
     var isImplemented: Bool {
         switch self {
-        case .home, .classTable, .calendar, .library, .announcements, .gpa, .informationSystem, .emptyClassroom:
+        case .home, .classTable, .calendar, .library, .announcements, .gpa, .courseEvaluation, .informationSystem,
+             .emptyClassroom:
             return true
         case .schoolMail:
             return SchoolMailAvailability.isEnabled
@@ -114,7 +119,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
     var category: FeatureCategory? {
         switch self {
         case .home, .classTable, .calendar, .schoolMail: .page
-        case .gpa, .informationSystem, .courseSelection, .graduationRequirements: .academic
+        case .gpa, .courseEvaluation, .informationSystem, .courseSelection, .graduationRequirements: .academic
         case .library, .discussionRoom, .libraryLecture: .library
         case .announcements, .freeLunch, .clubs, .emptyClassroom, .scholarship: .life
         case .englishVocab: .language
@@ -130,6 +135,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
         .announcements,
         .library,
         .gpa,
+        .courseEvaluation,
         .informationSystem,
         .courseSelection,
         .graduationRequirements,
@@ -170,6 +176,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
         .calendar,
         .announcements,
         .gpa,
+        .courseEvaluation,
         .informationSystem,
         .courseSelection,
         .graduationRequirements,
