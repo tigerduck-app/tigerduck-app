@@ -90,6 +90,8 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
   typed `let`s.
 - Tests follow the `writing-tests` skill. A test that starts a scroll or an animation waits for
   the outcome it asserts, not for the motion to end.
+- A new branch inside a service is tested through the service's own entry point, not only
+  through the callback that calls it or the client below it.
 - CI runs the on-screen tests (`on_screen_tests` in `.github/workflows/tests.yaml`) only when
   someone starts the Tests workflow by hand on the branch, so the author runs the touched ones
   before pushing: one at a time in the order of their names, after the suites that sort before
