@@ -108,6 +108,8 @@ struct SMTPServerScript {
     var onRcptTo: [SMTPScriptAction] = [.reply("250 OK")]
     var onData: [SMTPScriptAction] = [.reply("354 End data with <CRLF>.<CRLF>")]
     var onContent: [SMTPScriptAction] = [.reply("250 2.0.0 OK queued as TEST42")]
+    /// The answer to AUTH PLAIN, or to the password line of AUTH LOGIN.
+    var onAuth: [SMTPScriptAction] = [.reply("235 2.7.0 Authentication successful")]
     var contentReadGate: SMTPTestContentReadGate?
     var contentReadDelay: TimeInterval = 0
     var receiveBufferBytes: Int32?
@@ -141,6 +143,8 @@ final class SMTPTestServer {
     private var rcptToActionIndex = 0
     private var dataActionIndex = 0
     private var contentActionIndex = 0
+    private var authActionIndex = 0
+    private var authLoginLinesLeft = 0
 
     init(script: SMTPServerScript = SMTPServerScript(), ehloCapabilities: [String] = ["8BITMIME"], port: Int = 0) {
         self.script = script
@@ -210,6 +214,12 @@ final class SMTPTestServer {
         let action = actions[min(cursor, actions.count - 1)]
         cursor += 1
         return action
+    }
+
+    private func nextAuthAction() -> SMTPScriptAction {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return nextAction(script.onAuth, cursor: &authActionIndex)
     }
 
     private func nextMailFromAction() -> SMTPScriptAction {
@@ -486,6 +496,22 @@ final class SMTPTestServer {
         recordCommand(line)
         let upper = line.uppercased()
 
+        // AUTH LOGIN's username and password arrive as bare base64 lines.
+        if authLoginLinesLeft > 0 {
+            authLoginLinesLeft -= 1
+            if authLoginLinesLeft == 1 {
+                sendLine(fd: fileDescriptor, "334 UGFzc3dvcmQ6\r\n")
+                return .keepGoing
+            }
+            return apply(nextAuthAction(), fd: fileDescriptor)
+        }
+
+        if upper.hasPrefix("AUTH LOGIN") {
+            authLoginLinesLeft = 2
+            sendLine(fd: fileDescriptor, "334 VXNlcm5hbWU6\r\n")
+            return .keepGoing
+        }
+
         if upper.hasPrefix("EHLO") || upper.hasPrefix("HELO") {
             var reply = "250-smtp.test greets you\r\n"
             for capability in ehloCapabilities.dropLast() {
@@ -505,8 +531,7 @@ final class SMTPTestServer {
         }
 
         if upper.hasPrefix("AUTH PLAIN") {
-            sendLine(fd: fileDescriptor, "235 2.7.0 Authentication successful\r\n")
-            return .keepGoing
+            return apply(nextAuthAction(), fd: fileDescriptor)
         }
 
         if upper.hasPrefix("RCPT TO") {

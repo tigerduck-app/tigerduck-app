@@ -61,7 +61,8 @@ nonisolated enum MailIMAPErrors {
         let lowered = text.lowercased()
         let busyResponseCodes = ["[unavailable]", "[limit]", "[inuse]"]
         if busyResponseCodes.contains(where: lowered.contains) { return .serverBusy }
-        if lowered.contains("too many connections") { return .serverBusy }
+        let temporary = ["too many connections", "try again later", "temporar"]
+        if temporary.contains(where: lowered.contains) { return .serverBusy }
         return .authenticationFailed
     }
 

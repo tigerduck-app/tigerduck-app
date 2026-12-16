@@ -70,7 +70,7 @@ final class AuthHandler: BaseSMTPHandler<AuthResult>, @unchecked Sendable {
             return true
         }
         if response.code >= 400 {
-            promise.succeed(AuthResult(method: method, success: false, errorMessage: response.message))
+            promise.succeed(AuthResult(method: method, success: false, errorMessage: response.message, code: response.code))
             return true
         }
         return false
@@ -88,7 +88,8 @@ final class AuthHandler: BaseSMTPHandler<AuthResult>, @unchecked Sendable {
                 let result = AuthResult(
                     method: method,
                     success: success,
-                    errorMessage: success ? nil : response.message
+                    errorMessage: success ? nil : response.message,
+                    code: success ? nil : response.code
                 )
                 promise.succeed(result)
                 return true
@@ -108,7 +109,7 @@ final class AuthHandler: BaseSMTPHandler<AuthResult>, @unchecked Sendable {
             return false
         }
         if response.code >= 400 {
-            promise.succeed(AuthResult(method: method, success: false, errorMessage: response.message))
+            promise.succeed(AuthResult(method: method, success: false, errorMessage: response.message, code: response.code))
             return true
         }
         return false
@@ -151,14 +152,19 @@ struct AuthResult {
     /// Error message, if authentication failed
     let errorMessage: String?
 
+    /// The server's reply code, if authentication failed
+    let code: Int?
+
     /// Initialize a new authentication result
     /// - Parameters:
     ///   - method: Method used for authentication
     ///   - success: Whether authentication was successful
     ///   - errorMessage: Error message, if authentication failed
-    init(method: AuthMethod, success: Bool, errorMessage: String? = nil) {
+    ///   - code: The server's reply code, if authentication failed
+    init(method: AuthMethod, success: Bool, errorMessage: String? = nil, code: Int? = nil) {
         self.method = method
         self.success = success
         self.errorMessage = errorMessage
+        self.code = code
     }
 }

@@ -8,18 +8,16 @@ extension SMTPServer {
      Authenticate with the SMTP server
 
      This method authenticates with the SMTP server using the provided credentials.
-     It automatically selects the best available authentication mechanism supported
-     by the server, preferring more secure methods:
-     1. XOAUTH2 (if supported and token provided)
-     2. PLAIN (if TLS is active)
-     3. LOGIN (if TLS is active)
+     It uses one mechanism the server offers, LOGIN before PLAIN, so the password is
+     sent once per call.
 
      - Parameters:
        - username: The username for authentication
        - password: The password or access token for authentication
      - Throws:
-       - `SMTPError.authenticationFailed` if credentials are rejected
-       - `SMTPError.connectionFailed` if not connected
+       - `SMTPError.authenticationFailed` if the server rejects the credentials with a 5xx reply
+       - `SMTPError.connectionFailed` if not connected, or with "try again later" after a 4xx reply
+       - `SMTPError.commandFailed` if the server offers neither LOGIN nor PLAIN
        - `SMTPError.tlsRequired` if attempting to authenticate without TLS
      - Note: Logs authentication attempts at info level (without credentials)
      */
@@ -35,30 +33,33 @@ extension SMTPServer {
         holding permit: SMTPOperationGate.Permit
     ) async throws {
 
-        // Check if we have PLAIN auth support
-        if capabilities.contains("AUTH PLAIN") {
-            let plainCommand = PlainAuthCommand(username: username, password: password)
-            let result = try await executeCommand(plainCommand, holding: permit)
-
-            // If successful, return success
-            if result.success {
-                return
-            }
-        }
-
-        // If PLAIN auth failed or is not supported, try LOGIN auth
+        // A second mechanism after a refusal would post the same password again, and a server may
+        // count each post toward locking the account.
+        let result: AuthResult
         if capabilities.contains("AUTH LOGIN") {
-            let loginCommand = LoginAuthCommand(username: username, password: password)
-            let result = try await executeCommand(loginCommand, holding: permit)
-
-            // If successful, return success
-            if result.success {
-                return
-            }
+            result = try await executeCommand(LoginAuthCommand(username: username, password: password), holding: permit)
+        } else if capabilities.contains("AUTH PLAIN") {
+            result = try await executeCommand(PlainAuthCommand(username: username, password: password), holding: permit)
+        } else {
+            throw SMTPError.commandFailed("The server offers neither AUTH LOGIN nor AUTH PLAIN")
         }
+        if result.success {
+            return
+        }
+        throw Self.authenticationError(for: result)
+    }
 
-        // If we get here, authentication failed
-        throw SMTPError.authenticationFailed("Authentication failed with all available methods")
+    /// A 4xx reply is a temporary refusal (RFC 5321 section 4.2.1), such as 454, and says nothing
+    /// about the password; only a 5xx reply rejects the credentials.
+    static func authenticationError(for refusal: AuthResult) -> SMTPError {
+        guard let code = refusal.code else {
+            return .authenticationFailed(refusal.errorMessage ?? "Authentication failed")
+        }
+        let reply = "\(code) \(refusal.errorMessage ?? "")"
+        if (400..<500).contains(code) {
+            return .connectionFailed("authentication unavailable, try again later: \(reply)")
+        }
+        return .authenticationFailed(reply)
     }
 
     /**

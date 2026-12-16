@@ -15,7 +15,7 @@ class PlainAuthHandler: BaseSMTPHandler<AuthResult>, @unchecked Sendable {
             return true
         } else if response.code >= 400 {
             // Error response
-            promise.succeed(AuthResult(method: AuthMethod.plain, success: false, errorMessage: response.message))
+            promise.succeed(AuthResult(method: AuthMethod.plain, success: false, errorMessage: response.message, code: response.code))
             return true
         }
 
