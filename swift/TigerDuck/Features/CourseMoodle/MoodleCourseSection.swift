@@ -233,9 +233,7 @@ struct MoodleCountRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: TigerDuckTheme.Spacing.sm) {
                 if hasUnread {
-                    Circle()
-                        .fill(.tint)
-                        .frame(width: 7, height: 7)
+                    UnreadDot()
                 }
                 Text(count, format: .number)
                     .font(TigerDuckTheme.Typography.body)

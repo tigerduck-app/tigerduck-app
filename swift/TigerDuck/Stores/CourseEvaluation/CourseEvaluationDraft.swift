@@ -69,7 +69,7 @@ final class CourseEvaluationDraft {
             return true
         }
         guard owner.owns(site) else { return true }
-        let read = try? await site.list(form.term)
+        let read = try? await CourseEvaluationReminder.list(form.term, on: site)
         guard owner.owns(site) else { return true }
         guard let before = read else {
             owner.markNeedsHand(course.courseNo)

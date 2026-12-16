@@ -10,6 +10,7 @@ enum AccountSignOutCleanup {
         NTUSTSessionManager.shared.cancelTasksAndForgetSignIn()
         CourseSelectionService.invalidateEnrolledCoursesCache(for: studentId)
         CourseEvaluationUnsure.forgetAccount()
+        CourseEvaluationReminder.forgetAccount()
     }
 
     static func clearAllCachedPages(

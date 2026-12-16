@@ -23,8 +23,14 @@ struct CourseEvaluationView: View {
             .navigationTitle(String(localized: "feature_course_evaluation"))
             .refreshable { await load() }
             .task(id: signIn) { await load() }
-            .onAppear { model.codeRequest.show() }
-            .onDisappear { model.codeRequest.hide() }
+            .onAppear {
+                model.codeRequest.show()
+                CourseEvaluationReminder.screenAppeared()
+            }
+            .onDisappear {
+                model.codeRequest.hide()
+                CourseEvaluationReminder.screenDisappeared()
+            }
             .navigationDestination(for: CourseEvaluationCourse.self) { course in
                 CourseEvaluationFormView(course: course, list: model)
             }

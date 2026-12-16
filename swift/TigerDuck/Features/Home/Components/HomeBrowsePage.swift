@@ -52,6 +52,7 @@ struct HomeBrowsePage: View {
             let signIn = app.authService.session.currentSignIn
             Task { await SchoolRefresh.courseChanges(for: signIn) }
             SchoolRefresh.penPals(for: signIn)
+            CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: true)
             if Defaults[.cloudSyncEnabled] {
                 Task { await app.fullSync.sync() }
             }

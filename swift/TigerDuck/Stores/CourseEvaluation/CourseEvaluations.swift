@@ -100,7 +100,7 @@ final class CourseEvaluations {
         source = .school(site)
         if list == nil { phase = .loading }
         do {
-            let opened = try await site.openList()
+            let opened = try await CourseEvaluationReminder.openList(on: site)
             guard signIn.isCurrent, self.studentId == studentId else { return }
             if let opened {
                 apply(opened)
@@ -152,7 +152,7 @@ final class CourseEvaluations {
                 if !leftOver.isEmpty, !stopped { batchResult = BatchResult(sent: sent) }
             }
         }
-        guard var current = try? await site.list(.final), owns(site) else {
+        guard var current = try? await CourseEvaluationReminder.list(.final, on: site), owns(site) else {
             leftOver = claimed
             return
         }
@@ -176,7 +176,7 @@ final class CourseEvaluations {
             return
         }
         // Typing a code can take long enough for a course to be done in a browser meanwhile.
-        guard let read = try? await site.list(.final), owns(site) else {
+        guard let read = try? await CourseEvaluationReminder.list(.final, on: site), owns(site) else {
             leftOver.formUnion(ready.map(\.courseNo))
             return
         }
@@ -209,7 +209,7 @@ final class CourseEvaluations {
             case .rejected(captcha: true):
                 captchaRetries += 1
                 guard captchaRetries <= 2, case .code(let next) = await captcha(site: site),
-                      let read = try? await site.list(.final), owns(site) else {
+                      let read = try? await CourseEvaluationReminder.list(.final, on: site), owns(site) else {
                     leftOver.formUnion(queue.map(\.courseNo))
                     return
                 }

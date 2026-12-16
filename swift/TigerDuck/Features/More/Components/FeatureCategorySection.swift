@@ -5,6 +5,8 @@ struct FeatureCategorySection: View {
     let features: [AppFeature]
     var onFeatureTap: ((AppFeature) -> Void)? = nil
 
+    @AccountDefault(.courseEvaluationCheck) private var evaluationCheck
+
     private let columns = [
         GridItem(.flexible(), spacing: TigerDuckTheme.Spacing.md),
         GridItem(.flexible(), spacing: TigerDuckTheme.Spacing.md),
@@ -19,12 +21,17 @@ struct FeatureCategorySection: View {
                     Button {
                         onFeatureTap?(feature)
                     } label: {
-                        FeatureCardView(feature: feature)
+                        FeatureCardView(feature: feature, showsDot: showsDot(feature))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityValue(showsDot(feature) ? Text("a11y_course_evaluation_pending") : Text(verbatim: ""))
                 }
             }
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         }
+    }
+
+    private func showsDot(_ feature: AppFeature) -> Bool {
+        feature == .courseEvaluation && evaluationCheck?.showsDot == true
     }
 }

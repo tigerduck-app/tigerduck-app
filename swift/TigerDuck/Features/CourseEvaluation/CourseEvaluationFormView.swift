@@ -34,6 +34,8 @@ struct CourseEvaluationFormView: View {
                 }
             }
             .task { await model.load() }
+            .onAppear { CourseEvaluationReminder.screenAppeared() }
+            .onDisappear { CourseEvaluationReminder.screenDisappeared() }
             .onChange(of: app.authService.session.currentSignIn) { dismiss() }
             .alert(String(localized: "action_send"), isPresented: $confirming) {
                 Button(String(localized: "action_cancel"), role: .cancel) {}

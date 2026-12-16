@@ -3,10 +3,12 @@ import UIKit
 
 struct FeatureCardView: View {
     let feature: AppFeature
+    var showsDot = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
     @State private var nameWidth: CGFloat = 0
+    @ScaledMetric(relativeTo: .title2) private var dotSize: CGFloat = 12
 
     var body: some View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.sm) {
@@ -28,7 +30,17 @@ struct FeatureCardView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .cardPadding()
         .glassCard()
+        .overlay(alignment: .topTrailing) {
+            if showsDot {
+                UnreadDot(size: dotSize, style: AnyShapeStyle(Color.badgeRed))
+                    .offset(x: dotSize / 2 - Self.cornerArcInset, y: Self.cornerArcInset - dotSize / 2)
+            }
+        }
     }
+
+    /// How far the middle of the card's rounded corner sits in from each edge, where the dot is
+    /// centered so it straddles the edge like a notification badge.
+    private static let cornerArcInset = TigerDuckTheme.CornerRadius.lg * (1 - 1 / 2.squareRoot())
 
     private var nameFont: UIFont {
         UIFont.preferredFont(
