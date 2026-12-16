@@ -24,7 +24,10 @@ struct CourseEvaluationView: View {
         List { content }
             .listStyle(.insetGrouped)
             .navigationTitle(String(localized: "feature_course_evaluation"))
-            .refreshable { await load() }
+            .refreshable {
+                TransientRetry.hurry()
+                await load()
+            }
             .task(id: signIn) { await load() }
             .toolbar { toolbar }
             .onAppear {

@@ -102,7 +102,7 @@ final class CourseEvaluations {
         source = .school(site)
         if list == nil { phase = .loading }
         do {
-            let opened = try await CourseEvaluationReminder.openList(on: site)
+            let opened = try await TransientRetry.run { try await CourseEvaluationReminder.openList(on: site) }
             guard signIn.isCurrent, self.studentId == studentId else { return true }
             if let opened { apply(opened) } else { phase = .closed }
             return true
@@ -195,7 +195,7 @@ final class CourseEvaluations {
                 queue = queue.dropFirst()
                 continue
             }
-            let (outcome, after) = await site.submit(body, of: form, before: current)
+            let (outcome, after) = await CourseEvaluationReminder.submit(body, of: form, before: current, on: site)
             guard owns(site) else { return }
             if let after {
                 current = after

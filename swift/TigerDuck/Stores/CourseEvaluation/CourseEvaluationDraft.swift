@@ -96,7 +96,7 @@ final class CourseEvaluationDraft {
             }
         }
         guard owner.owns(site), let body = form.body(answers, captcha: code) else { return false }
-        let (outcome, after) = await site.submit(body, of: form, before: before)
+        let (outcome, after) = await CourseEvaluationReminder.submit(body, of: form, before: before, on: site)
         guard owner.owns(site) else { return true }
         if let after { owner.apply(after) }
         switch outcome {

@@ -40,8 +40,6 @@ nonisolated struct CourseEvaluationCheck: Codable, Equatable, Sendable, Defaults
     }
 }
 
-/// Reads the open evaluation's list on launch, on a return to the app and on Home's pull to
-/// refresh, and keeps the result per account. A failed read keeps the last result.
 @MainActor
 enum CourseEvaluationReminder {
     static let attemptPolicy = FreshnessPolicy(lifetime: 30 * 60)
@@ -99,17 +97,32 @@ enum CourseEvaluationReminder {
     /// other's cookies with the school.
     static func openList(on site: CourseEvaluationSite) async throws -> CourseEvaluationList? {
         await running?.task.value
-        let started = Date()
+        let started = noteAttempt(for: site.signIn)
         let list = try await site.openList()
         record(list, readStartedAt: started, for: site.signIn)
         return list
     }
 
     static func list(_ term: CourseEvaluationTerm, on site: CourseEvaluationSite) async throws -> CourseEvaluationList {
-        let started = Date()
+        let started = noteAttempt(for: site.signIn)
         let list = try await site.list(term)
         record(list, readStartedAt: started, for: site.signIn)
         return list
+    }
+
+    static func submit(
+        _ body: String, of form: CourseEvaluationForm, before: CourseEvaluationList, on site: CourseEvaluationSite
+    ) async -> (outcome: CourseEvaluationOutcome, list: CourseEvaluationList?) {
+        let started = noteAttempt(for: site.signIn)
+        let answer = await site.submit(body, of: form, before: before)
+        if let list = answer.list { record(list, readStartedAt: started, for: site.signIn) }
+        return answer
+    }
+
+    private static func noteAttempt(for signIn: SignIn) -> Date {
+        let now = Date()
+        Defaults[.courseEvaluationCheckAttemptedAt, for: signIn] = now
+        return now
     }
 
     static func forgetAccount() {
