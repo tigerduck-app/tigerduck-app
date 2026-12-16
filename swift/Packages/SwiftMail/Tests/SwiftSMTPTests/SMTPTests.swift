@@ -1342,6 +1342,14 @@ struct SMTPTests {
         server.recordedCommands.filter { $0.uppercased().hasPrefix("AUTH") }
     }
 
+    private func authExchange(_ server: SMTPTestServer) -> [String] {
+        Array(server.recordedCommands.drop { !$0.uppercased().hasPrefix("AUTH") })
+    }
+
+    private static func loginExchange(username: String, password: String) -> [String] {
+        ["AUTH LOGIN", Data(username.utf8).base64EncodedString(), Data(password.utf8).base64EncodedString()]
+    }
+
     @Test
     func testWrongPasswordIsRejectedAfterOnePost() async throws {
         var script = SMTPServerScript()
@@ -1355,7 +1363,7 @@ struct SMTPTests {
                 return
             }
             #expect(reply.hasPrefix("504"))
-            #expect(authCommands(server) == ["AUTH LOGIN"])
+            #expect(authExchange(server) == Self.loginExchange(username: "student", password: "wrong"))
         }
     }
 
@@ -1388,7 +1396,7 @@ struct SMTPTests {
                 Issue.record("expected authenticationFailed, got \(String(describing: error))")
                 return
             }
-            #expect(authCommands(server) == ["AUTH LOGIN"])
+            #expect(authExchange(server) == Self.loginExchange(username: "student", password: "wrong"))
         }
     }
 

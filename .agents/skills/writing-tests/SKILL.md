@@ -19,6 +19,8 @@ whatever the attributes say.
   `AssignmentRounds.shared`, and each test passes its own.
 - A test that needs the real `UserDefaults` runs inside `withExclusiveRealDefaults`.
 - Ids, keys and stub URLs are unique per test: random ids, `SettingsAPIStub.uniqueBaseURL()`.
+- A test that claims something is sent once, such as a password, asserts the whole exchange the
+  fake server recorded, not a count of the lines that start a command.
 
 ## Keep the main actor free
 
