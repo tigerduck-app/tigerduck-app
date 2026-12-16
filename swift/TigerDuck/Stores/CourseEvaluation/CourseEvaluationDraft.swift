@@ -69,14 +69,14 @@ final class CourseEvaluationDraft {
             return true
         }
         guard owner.owns(site) else { return true }
-        let read = try? await site.list(form.term)
+        let read = try? await CourseEvaluationReminder.list(form.term, on: site)
         guard owner.owns(site) else { return true }
         guard let before = read else {
             owner.markNeedsHand(course.courseNo)
             return true
         }
         owner.apply(before)
-        let stillPending = before.courses.contains { $0.courseNo == course.courseNo && !$0.isDone }
+        let stillPending = before.courses.contains { $0.courseNo == course.courseNo && $0.isPending }
         guard stillPending else { return true }
         var code: String?
         if form.hasCaptcha {
@@ -96,7 +96,7 @@ final class CourseEvaluationDraft {
             }
         }
         guard owner.owns(site), let body = form.body(answers, captcha: code) else { return false }
-        let (outcome, after) = await site.submit(body, of: form, before: before)
+        let (outcome, after) = await CourseEvaluationReminder.submit(body, of: form, before: before, on: site)
         guard owner.owns(site) else { return true }
         if let after { owner.apply(after) }
         switch outcome {

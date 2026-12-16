@@ -115,6 +115,9 @@ final class SceneActivation {
             )
             guard !Task.isCancelled else { return }
             NTUSTSessionManager.shared.loadingState = .loaded
+            #if os(iOS)
+            CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
+            #endif
         }
     }
 
@@ -137,6 +140,9 @@ final class SceneActivation {
                     await AssignmentFetch.refreshAssignmentsIfDue(authService: app.authService, afterBackendPull: $0, for: signIn)
                 }
             )
+            #if os(iOS)
+            CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
+            #endif
         }
     }
 

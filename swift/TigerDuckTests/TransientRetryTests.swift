@@ -92,6 +92,7 @@ struct TransientRetryTests {
         URLError(.cancelled),
         URLError(.badServerResponse),
         LibraryServiceError.networkError(URLError(.timedOut)),
+        CourseEvaluationError.pageChanged,
         CancellationError(),
     ])
     func refusalsAreNotRetried(refusal: any Error) async {
@@ -114,6 +115,7 @@ struct TransientRetryTests {
         PushAPIError.httpStatus(503, body: ""),
         SSOLoginError.networkError(URLError(.timedOut)),
         CourseServiceError.networkError(URLError(.dnsLookupFailed)),
+        CourseEvaluationError.serverError,
     ])
     func passingFailures(failure: any Error) {
         #expect(TransientRetry.isTransient(failure))

@@ -98,8 +98,7 @@ nonisolated enum MailBackgroundRefresh {
 
 nonisolated enum MailForegroundCheck {
     static func isDue(lastCheck: Date?, now: Date, throttle: TimeInterval = MailConstants.foregroundCheckThrottle) -> Bool {
-        guard let lastCheck else { return true }
-        return now.timeIntervalSince(lastCheck) >= throttle
+        FreshnessPolicy(lifetime: throttle).isDue(after: lastCheck, now: now)
     }
 
     static func runIfDue(prefs: any MailPreferences = MailSettingsStore.shared, now: Date = Date()) async {

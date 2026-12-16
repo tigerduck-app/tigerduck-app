@@ -6,6 +6,9 @@ struct CourseEvaluationView: View {
     @Environment(AppEnvironment.self) private var app
     @State private var model = CourseEvaluations()
     @State private var confirming: CourseEvaluationSection?
+    @State private var read = SignInBound<(id: UUID, task: Task<Bool, Never>)?>(empty: nil)
+    @State private var readFailed = false
+    @AccountDefault(.courseEvaluationCheck) private var evaluationCheck
 
     private var signIn: SignIn { app.authService.session.currentSignIn }
 
@@ -21,10 +24,20 @@ struct CourseEvaluationView: View {
         List { content }
             .listStyle(.insetGrouped)
             .navigationTitle(String(localized: "feature_course_evaluation"))
-            .refreshable { await load() }
+            .refreshable {
+                TransientRetry.hurry()
+                await load()
+            }
             .task(id: signIn) { await load() }
-            .onAppear { model.codeRequest.show() }
-            .onDisappear { model.codeRequest.hide() }
+            .toolbar { toolbar }
+            .onAppear {
+                model.codeRequest.show()
+                CourseEvaluationReminder.screenAppeared()
+            }
+            .onDisappear {
+                model.codeRequest.hide()
+                CourseEvaluationReminder.screenDisappeared()
+            }
             .navigationDestination(for: CourseEvaluationCourse.self) { course in
                 CourseEvaluationFormView(course: course, list: model)
             }
@@ -57,10 +70,23 @@ struct CourseEvaluationView: View {
             }
     }
 
+    /// SwiftUI cancels a page's `.task` and `.refreshable` work when the page goes away, which would
+    /// end a read of the school as a failure.
     private func load() async {
-        await model.load(
-            studentId: app.authService.storedStudentId, password: app.authService.storedPassword, signIn: signIn
-        )
+        let signIn = signIn
+        let auth = app.authService
+        let running = read.value
+        let mine = running ?? (UUID(), Task { [model] in
+            await model.load(studentId: auth.storedStudentId, password: auth.storedPassword, signIn: signIn)
+        })
+        if running == nil {
+            readFailed = false
+            read.set(mine, for: signIn)
+        }
+        let succeeded = await mine.task.value
+        guard read.value?.id == mine.id else { return }
+        read.set(nil, for: signIn)
+        readFailed = !succeeded
     }
 
     @ViewBuilder
@@ -76,7 +102,7 @@ struct CourseEvaluationView: View {
         } else {
             switch model.phase {
             case .idle, .loading:
-                ProgressView().padding(.vertical, 60).centeredListRow()
+                EmptyView()
             case .closed:
                 empty(String(localized: "course_evaluation_empty"))
             case .failed:
@@ -97,6 +123,28 @@ struct CourseEvaluationView: View {
                 }
             }
         }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if app.authService.hasStoredCredentials {
+            SyncStatusDotToolbarItem { statusDot }
+        }
+        if !signIn.isDemo {
+            ToolbarItem(placement: .topBarTrailing) { CourseEvaluationBrowserMenu() }
+        }
+    }
+
+    private var statusDot: some View {
+        let status: ServerStatus = readFailed ? .failed : evaluationCheck == nil ? .unknown : .ok
+        return SyncStatusDot(
+            status: status,
+            label: String(localized: "feature_course_evaluation"),
+            icon: AppFeature.courseEvaluation.iconName,
+            text: SyncStatusDot.statusText(status),
+            isLoading: read.value != nil,
+            lastSynced: evaluationCheck.map { .at($0.readStartedAt) } ?? .hidden
+        )
     }
 
     private func empty(_ title: String) -> some View {
@@ -125,6 +173,8 @@ struct CourseEvaluationView: View {
         switch state {
         case .done, .sending:
             label
+        case .withdrawn:
+            label.disabled(true)
         case .pending, .needsHand:
             NavigationLink(value: course) { label }
                 .disabled(model.isBusy)
@@ -141,10 +191,10 @@ private struct CourseEvaluationRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(course.name)
                     .font(TigerDuckTheme.Typography.body)
-                    .foregroundStyle(Color.textPrimary)
+                    .foregroundStyle(state == .withdrawn ? Color.textSecondary.opacity(0.5) : Color.textPrimary)
                 Text("\(course.courseNo)・\(course.teacher)")
                     .font(.subheadline)
-                    .foregroundStyle(Color.textSecondary)
+                    .foregroundStyle(Color.textSecondary.opacity(state == .withdrawn ? 0.5 : 1))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             mark
@@ -166,7 +216,7 @@ private struct CourseEvaluationRow: View {
             Image(systemName: "exclamationmark.circle.fill")
                 .foregroundStyle(.orange)
                 .accessibilityHidden(true)
-        case .pending:
+        case .pending, .withdrawn:
             EmptyView()
         }
     }
@@ -174,6 +224,7 @@ private struct CourseEvaluationRow: View {
     private var stateLabel: String {
         switch state {
         case .done: String(localized: "a11y_course_evaluation_done")
+        case .withdrawn: ""
         case .pending: String(localized: "a11y_course_evaluation_pending")
         case .needsHand: String(localized: "a11y_course_evaluation_fill_yourself")
         case .sending: String(localized: "a11y_course_evaluation_sending")
@@ -188,6 +239,22 @@ extension CourseEvaluationSection {
         case .lecture: "course_evaluation_section_lecture"
         case .project: "course_evaluation_section_project"
         case .internship: "course_evaluation_section_internship"
+        }
+    }
+}
+
+struct CourseEvaluationBrowserMenu: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Menu {
+            Button {
+                openURL(CourseEvaluations.entryURL)
+            } label: {
+                Label(String(localized: "action_open_in_browser"), systemImage: "safari")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
         }
     }
 }

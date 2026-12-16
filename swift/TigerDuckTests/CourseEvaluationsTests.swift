@@ -73,6 +73,22 @@ struct CourseEvaluationsTests {
         #expect(model.fillable(in: .general).count == 2)
     }
 
+    @Test("a withdrawn course is listed, dimmed and never filled, and leaves no red dot")
+    func withdrawnCourse() {
+        let withdrawn = CourseEvaluationCourse(
+            courseNo: "CC9901199", name: "", teacher: "", section: .general, isDone: false, opening: nil
+        )
+        let done = CourseEvaluationCourse(
+            courseNo: "CC9901198", name: "", teacher: "", section: .general, isDone: true, opening: nil
+        )
+        let list = CourseEvaluationList(term: .final, courses: [withdrawn, done], token: "t")
+        let model = CourseEvaluations(claims: CourseEvaluationClaims())
+        model.apply(list)
+        #expect(model.state(of: withdrawn) == .withdrawn)
+        #expect(model.fillable(in: .general).isEmpty)
+        #expect(CourseEvaluationCheck(list, readStartedAt: Date()).outcome == .allDone)
+    }
+
     @Test("signed out, nothing is listed")
     func signedOut() async {
         let (model, session) = await Self.demo()

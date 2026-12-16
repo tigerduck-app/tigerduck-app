@@ -235,9 +235,7 @@ private struct MoodlePostCard: View {
                     .lineLimit(1)
             }
             if isUnread {
-                Circle()
-                    .fill(.tint)
-                    .frame(width: 7, height: 7)
+                UnreadDot()
             }
             Spacer(minLength: TigerDuckTheme.Spacing.sm)
             if let created = post.created {

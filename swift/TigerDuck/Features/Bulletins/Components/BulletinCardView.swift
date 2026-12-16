@@ -25,9 +25,7 @@ struct BulletinCardView: View {
     private var topRow: some View {
         HStack(alignment: .center, spacing: TigerDuckTheme.Spacing.sm) {
             if !isRead {
-                Circle()
-                    .fill(.tint)
-                    .frame(width: 7, height: 7)
+                UnreadDot()
                     .accessibilityLabel(String(localized: "bulletin_unread_dot_label"))
             }
             if let org = bulletin.canonicalOrg {

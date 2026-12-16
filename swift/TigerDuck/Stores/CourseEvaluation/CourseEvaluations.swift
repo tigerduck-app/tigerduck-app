@@ -14,6 +14,7 @@ final class CourseEvaluations {
 
     enum RowState: Equatable {
         case done
+        case withdrawn
         case pending
         case needsHand
         case sending
@@ -71,6 +72,7 @@ final class CourseEvaluations {
 
     func state(of course: CourseEvaluationCourse) -> RowState {
         if course.isDone { return .done }
+        if course.isWithdrawn { return .withdrawn }
         if claims.courses.contains(course.courseNo) { return .sending }
         if needsHand.contains(course.courseNo) || unsure.contains(course.courseNo) { return .needsHand }
         return .pending
@@ -78,21 +80,23 @@ final class CourseEvaluations {
 
     func fillable(in section: CourseEvaluationSection) -> [CourseEvaluationCourse] {
         guard list?.term == .final else { return [] }
-        return courses(in: section).filter { state(of: $0) == .pending && $0.opening != nil }
+        return courses(in: section).filter { state(of: $0) == .pending }
     }
 
     /// Nil credentials mean no stored sign-in, or a Keychain the device has not unlocked yet.
-    func load(studentId: String?, password: String?, signIn: SignIn) async {
+    /// False when the read failed, so the page can show it while it keeps the list it has.
+    @discardableResult
+    func load(studentId: String?, password: String?, signIn: SignIn) async -> Bool {
         guard let studentId, let password else {
             reset(for: nil)
-            return
+            return true
         }
         reset(for: studentId)
         if let site, !site.signIn.isCurrent { codeRequest.reply(nil) }
         if signIn.isDemo {
             source = .demo
             phase = .open(CourseEvaluationDemo.list(done: demoDone))
-            return
+            return true
         }
         let site = CourseEvaluationSite(
             session: NTUSTSessionManager.shared.session, studentId: studentId, password: password, signIn: signIn
@@ -100,16 +104,14 @@ final class CourseEvaluations {
         source = .school(site)
         if list == nil { phase = .loading }
         do {
-            let opened = try await site.openList()
-            guard signIn.isCurrent, self.studentId == studentId else { return }
-            if let opened {
-                apply(opened)
-            } else {
-                phase = .closed
-            }
+            let opened = try await TransientRetry.run { try await CourseEvaluationReminder.openList(on: site) }
+            guard signIn.isCurrent, self.studentId == studentId else { return true }
+            if let opened { apply(opened) } else { phase = .closed }
+            return true
         } catch {
-            guard signIn.isCurrent, self.studentId == studentId, list == nil else { return }
-            phase = .failed
+            guard signIn.isCurrent, self.studentId == studentId else { return true }
+            if list == nil { phase = .failed }
+            return false
         }
     }
 
@@ -152,7 +154,7 @@ final class CourseEvaluations {
                 if !leftOver.isEmpty, !stopped { batchResult = BatchResult(sent: sent) }
             }
         }
-        guard var current = try? await site.list(.final), owns(site) else {
+        guard var current = try? await CourseEvaluationReminder.list(.final, on: site), owns(site) else {
             leftOver = claimed
             return
         }
@@ -176,7 +178,7 @@ final class CourseEvaluations {
             return
         }
         // Typing a code can take long enough for a course to be done in a browser meanwhile.
-        guard let read = try? await site.list(.final), owns(site) else {
+        guard let read = try? await CourseEvaluationReminder.list(.final, on: site), owns(site) else {
             leftOver.formUnion(ready.map(\.courseNo))
             return
         }
@@ -195,7 +197,7 @@ final class CourseEvaluations {
                 queue = queue.dropFirst()
                 continue
             }
-            let (outcome, after) = await site.submit(body, of: form, before: current)
+            let (outcome, after) = await CourseEvaluationReminder.submit(body, of: form, before: current, on: site)
             guard owns(site) else { return }
             if let after {
                 current = after
@@ -209,7 +211,7 @@ final class CourseEvaluations {
             case .rejected(captcha: true):
                 captchaRetries += 1
                 guard captchaRetries <= 2, case .code(let next) = await captcha(site: site),
-                      let read = try? await site.list(.final), owns(site) else {
+                      let read = try? await CourseEvaluationReminder.list(.final, on: site), owns(site) else {
                     leftOver.formUnion(queue.map(\.courseNo))
                     return
                 }
@@ -250,7 +252,7 @@ final class CourseEvaluations {
     }
 
     private func isPending(_ courseNo: String, in list: CourseEvaluationList) -> Bool {
-        list.courses.contains { $0.courseNo == courseNo && !$0.isDone }
+        list.courses.contains { $0.courseNo == courseNo && $0.isPending }
     }
 
     private func captcha(site: CourseEvaluationSite) async -> CourseEvaluationCaptchaSolver.Answer {

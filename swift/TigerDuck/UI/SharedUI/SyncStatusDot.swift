@@ -186,3 +186,19 @@ struct SyncStatusDot: View {
     static func glyph(_ status: ServerStatus) -> String? { SyncStatusText.glyph(status) }
     static func statusText(_ status: ServerStatus) -> String { SyncStatusText.statusText(status) }
 }
+
+#if os(iOS)
+/// The dot opts out of the shared toolbar background on iOS 26: that capsule spans neighbouring
+/// items and stays while the dot fades on idle, leaving an empty pill.
+struct SyncStatusDotToolbarItem<Dot: View>: ToolbarContent {
+    @ViewBuilder let dot: () -> Dot
+
+    var body: some ToolbarContent {
+        if #available(iOS 26, *) {
+            ToolbarItem(placement: .topBarTrailing, content: dot).sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .topBarTrailing, content: dot)
+        }
+    }
+}
+#endif

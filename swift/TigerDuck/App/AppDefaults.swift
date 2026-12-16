@@ -280,4 +280,6 @@ nonisolated extension AccountKeys {
     static let ssoLoginTimestamp = AccountKey<Double?>(AppConstants.UserDefaultsKeys.ssoLoginTimestamp)
     /// Course evaluations posted with no known outcome (`CourseEvaluationUnsure`).
     static let courseEvaluationUnsureCourses = AccountKey<Set<String>>("courseEvaluationUnsureCourses", default: [])
+    static let courseEvaluationCheck = AccountKey<CourseEvaluationCheck?>("courseEvaluationCheck")
+    static let courseEvaluationCheckAttemptedAt = AccountKey<Date?>("courseEvaluationCheckAttemptedAt")
 }
