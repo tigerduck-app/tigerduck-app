@@ -1044,5 +1044,23 @@
         { "symbol": "person.2.fill", "title": "Pen pals", "body": "Fixes an error when pulling to refresh a pen pal's class table." }
       ]
     }
+  },
+  "4.2.3": {
+    "zh-TW": {
+      "title": "4.2.3 更新內容",
+      "items": [
+        { "symbol": "checklist", "title": "教學評量", "body": "在 App 內填寫教學評量，支援一鍵最佳填寫。" },
+        { "symbol": "app.badge", "title": "評量提醒", "body": "尚有課程未填寫時，更多分頁顯示紅點。" },
+        { "symbol": "person.badge.key", "title": "重新登入", "body": "修正重新登入邏輯。" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.3",
+      "items": [
+        { "symbol": "checklist", "title": "Course evaluation", "body": "Fill in course evaluations in the app, with the best answers in one tap." },
+        { "symbol": "app.badge", "title": "Evaluation reminder", "body": "A red dot on More while a course is left to evaluate." },
+        { "symbol": "person.badge.key", "title": "Signing in again", "body": "Fixes when you are asked to sign in again." }
+      ]
+    }
   }
 }
