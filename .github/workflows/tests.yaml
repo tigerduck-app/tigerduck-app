@@ -105,7 +105,6 @@ env:
     TigerDuckTests/MoodleOwnProfileTests/theOwnRowSaysMe()
     TigerDuckTests/MoodleRefreshFailureNoteTests/noteShowsOnlyOverContent()
     TigerDuckTests/MoreHomeLayoutTests
-    TigerDuckTests/NavigationBarSearchTests
     TigerDuckTests/PageMenuScreenTests
     TigerDuckTests/PagerTests
     TigerDuckTests/PasswordFieldAutoFillTests

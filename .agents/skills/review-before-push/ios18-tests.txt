@@ -1,5 +1,4 @@
 SearchDrawerFirstOpenTests
-NavigationBarSearchTests
 SettingsSearchScreenTests
 ContextMenuScreenTests
 ClassTableClubMenuTests

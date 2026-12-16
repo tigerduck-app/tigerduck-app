@@ -125,14 +125,14 @@ struct PageMenuScreenTests {
         }
     }
 
-    static func bulletinsToolbar(_ fixtures: Fixtures) -> some View {
-        List {}
-            .toolbar {
-                BulletinsToolbar(
-                    unreadOnly: Bindable(fixtures.filter).unreadOnly, unreadShown: fixtures.unreadShown,
-                    readState: fixtures.readState, bulletinsSyncedAt: nil
-                )
-            }
+    static func bulletinsTitleBar(_ fixtures: Fixtures) -> some View {
+        VStack {
+            BulletinsTitleBar(
+                unreadOnly: Bindable(fixtures.filter).unreadOnly, unreadShown: fixtures.unreadShown,
+                readState: fixtures.readState, bulletinsSyncedAt: nil
+            )
+            Spacer()
+        }
     }
 
     private static func show(
@@ -269,14 +269,14 @@ struct PageMenuScreenTests {
         }
     }
 
-    @Test("the bulletins toolbar has no ⋯, signed in to school or not")
+    @Test("the bulletins title bar has no ⋯, signed in to school or not")
     func bulletinsHaveNoMenu() async throws {
         try await withAccessibilityAutomation {
             let preferences = AppPreferences()
             var signedIn = Screen.allOpenButSchool(preferences)
             signedIn.school.isSignedIn = true
             for state in [Screen.allOpenButSchool(preferences), signedIn] {
-                let (window, _) = try Self.show(Self.bulletinsToolbar(Fixtures()), state: state, preferences: preferences)
+                let (window, _) = try Self.show(Self.bulletinsTitleBar(Fixtures()), state: state, preferences: preferences)
                 defer { window.hideClosingMenus() }
                 try await waitUntil { accessibilityElement(labeled: String(localized: "bulletin_show_unread_only_action"), in: window) != nil }
                 #expect(accessibilityElement(labeled: String(localized: "action_more_actions"), in: window) == nil)
@@ -378,7 +378,7 @@ struct PageMenuScreenTests {
                 var fixtures = Fixtures()
                 fixtures.unreadShown = [-3, -2, -1]
                 let (window, _) = try Self.show(
-                    Self.bulletinsToolbar(fixtures), state: Screen.closed, preferences: AppPreferences()
+                    Self.bulletinsTitleBar(fixtures), state: Screen.closed, preferences: AppPreferences()
                 )
                 defer { window.hideClosingMenus() }
 
