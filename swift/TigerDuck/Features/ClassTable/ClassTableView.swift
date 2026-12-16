@@ -131,11 +131,7 @@ struct ClassTableView: View {
     }
 
     private var titleBar: some View {
-        HStack {
-            Text(String(localized: "feature_class_table"))
-                .font(TigerDuckTheme.Typography.title)
-                .foregroundStyle(Color.textPrimary)
-            Spacer()
+        PageTitleBar(String(localized: "feature_class_table")) {
             if pageAccessState != .loginRequired {
                 HStack(spacing: TigerDuckTheme.Spacing.lg) {
                     SyncStatusDot(servers: ServerKind.classTableSources, lastSynced: .schoolData)
@@ -146,8 +142,6 @@ struct ClassTableView: View {
                 }
             }
         }
-        .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-        .padding(.top, TigerDuckTheme.Spacing.md)
     }
 
     private var authenticatedContent: some View {

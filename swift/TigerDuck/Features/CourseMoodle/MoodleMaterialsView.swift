@@ -78,7 +78,7 @@ struct MoodleMaterialsView: View {
         let isShown = true
         #endif
         if isShown {
-            MoodleSearchField(query: $query, isFocused: $isSearchFocused)
+            SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                 .padding(.vertical, TigerDuckTheme.Spacing.xs)
         }

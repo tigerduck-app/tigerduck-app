@@ -7,14 +7,9 @@ struct MailTitleBar: View {
     private let account = MailAccountManager.shared
 
     static var headerActionHeight: CGFloat { HeaderMenuButton<EmptyView>.height }
-    private static let headerActionWidth: CGFloat = 44
 
     var body: some View {
-        HStack {
-            Text(String(localized: "feature_school_mail"))
-                .font(TigerDuckTheme.Typography.title)
-                .foregroundStyle(Color.textPrimary)
-            Spacer()
+        PageTitleBar(String(localized: "feature_school_mail"), minHeight: Self.headerActionHeight) {
             if isLoggedIn {
                 HStack(spacing: TigerDuckTheme.Spacing.lg) {
                     statusDot
@@ -22,9 +17,6 @@ struct MailTitleBar: View {
                 }
             }
         }
-        .frame(minHeight: Self.headerActionHeight)
-        .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-        .padding(.top, TigerDuckTheme.Spacing.md)
     }
 
     private var statusDot: some View {
@@ -38,12 +30,9 @@ struct MailTitleBar: View {
         )
     }
 
-    /// The filter is `.borderless` because the row is a `List` row: the default style there
-    /// gives the whole row one tap target and drops the tint. `MailFolderChipBar` and
-    /// `SyncStatusDot` take `.plain` in the same situation, for the same reason.
     @ViewBuilder
     private var headerActions: some View {
-        let filter = UnreadFilterButton(
+        TitleBarUnreadFilter(
             unreadOnly: Binding(get: { viewModel.unreadOnly }, set: { viewModel.unreadOnly = $0 }),
             accessibilityLabel: String(localized: "school_mail_unread_only"),
             markAllReadTitle: String(localized: "school_mail_mark_all_read"),
@@ -51,15 +40,7 @@ struct MailTitleBar: View {
                 let signIn = viewModel.account.currentSignIn
                 Task { await viewModel.markAllRead(for: signIn) }
             } : nil
-        ) {
-            headerIcon($0).symbolRenderingMode(.hierarchical)
-        }
-        .buttonStyle(.borderless)
-        if #available(iOS 26, *) {
-            filter.glassEffect(.regular.interactive(), in: .capsule)
-        } else {
-            filter.background(Capsule().fill(Color(uiColor: .secondarySystemFill)))
-        }
+        )
         PageMenuButton(page: .mail) {
             Section {
                 PageMenuToggle(row: .mailNotifications, isOn: MailNotificationSettingsView.notificationsBinding(for: account))
@@ -68,48 +49,6 @@ struct MailTitleBar: View {
             }
             Section { PageSettingsButton() }
         }
-    }
-
-    private func headerIcon(_ systemName: String) -> some View {
-        Image(systemName: systemName)
-            .font(.body)
-            .frame(width: Self.headerActionWidth, height: Self.headerActionHeight)
-            .contentShape(.rect)
-    }
-}
-
-/// Search, in the list's own content rather than `.searchable`, which would put the field alone
-/// in the navigation bar of a page without a navigation title and push the header a bar lower
-/// than Home's.
-struct MailSearchField: View {
-    @Binding var text: String
-    var isFocused: FocusState<Bool>.Binding
-    let onSubmit: () -> Void
-
-    var body: some View {
-        HStack(spacing: TigerDuckTheme.Spacing.sm) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Color.textSecondary)
-            TextField(String(localized: "school_mail_search_prompt"), text: $text)
-                .textFieldStyle(.plain)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .submitLabel(.search)
-                .focused(isFocused)
-                .onSubmit(onSubmit)
-            if !text.isEmpty {
-                Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Color.textSecondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "action_clear_text"))
-            }
-        }
-        .padding(.horizontal, TigerDuckTheme.Spacing.md)
-        .padding(.vertical, TigerDuckTheme.Spacing.sm)
-        .background(Capsule().fill(Color(uiColor: .tertiarySystemFill)))
-        .padding(.horizontal, TigerDuckTheme.Spacing.lg)
     }
 }
 

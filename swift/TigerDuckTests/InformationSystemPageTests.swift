@@ -79,7 +79,7 @@ struct InformationSystemPageTests {
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: width, height: 812)
         let page = Host(keychain: keychain, signedIn: signedIn, store: store)
-        // In a tab, as the app shows it, where the search field waits in the navigation bar.
+        // In a tab, as the app shows it.
         let feature = AppFeature.informationSystem
         let tabs = TabView {
             Tab(feature.tabBarDisplayName, systemImage: feature.iconName) { NavigationStack { page } }
@@ -126,7 +126,7 @@ struct InformationSystemPageTests {
         window.isHidden = true
     }
 
-    @Test("saved links show from the first frame under their categories, with the search attached and a long name inside the width, and a row opens its link")
+    @Test("saved links show from the first frame under the title and their categories, with the search folded and a long name inside the width, and a row opens its link")
     func list() async throws {
         try await withAccessibilityAutomation {
             let folder = Folder()
@@ -143,7 +143,8 @@ struct InformationSystemPageTests {
             #expect(Self.shows(String(localized: PortalCategory.curriculum.titleKey), in: window))
             #expect(Self.shows("Licensed Software", in: window))
             #expect(Self.shows(String(localized: "information_system_campus_network_only"), in: window))
-            try await waitUntil { !window.descendants(ofType: UISearchBar.self).isEmpty }
+            #expect(Self.shows(String(localized: "feature_information_system"), in: window))
+            #expect(window.descendants(ofType: UITextField.self).isEmpty)
             #expect(school.loads.isEmpty)
             try Self.expectNoOverflow(in: window)
             try await Self.save(window, as: "infosys-list")
@@ -187,7 +188,7 @@ struct InformationSystemPageTests {
 
             try await Self.search("admission ticket", in: window)
             try await waitUntil { !Self.shows("Student Record", in: window) }
-            let field = try #require(window.descendants(ofType: UISearchBar.self).first?.searchTextField)
+            let field = try #require(window.descendants(ofType: UITextField.self).first)
             #expect(field.isFirstResponder)
 
             let root = try #require(window.rootViewController?.view)
