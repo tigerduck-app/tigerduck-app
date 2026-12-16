@@ -155,6 +155,7 @@ nonisolated extension Defaults.Keys {
         default: false
     )
     static let pushDeviceSecretRefused = Key<Bool>("pushDeviceSecretRefused", default: false)
+    static let versionReportedBuild = Key<String?>("versionReportedBuild")
     static let notificationPermissionReported = Key<String?>("notificationPermissionReported")
     static let pendingCrashReports = Key<[CrashReport]>("pendingCrashReports", default: [])
     static let crashLaunchAccounts = Key<[LaunchAccounts.Launch]>("crashLaunchAccounts", default: [])
