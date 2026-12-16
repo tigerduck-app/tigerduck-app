@@ -109,7 +109,7 @@ struct MoodleDiscussionsView: View {
         let isShown = true
         #endif
         if isShown {
-            MoodleSearchField(query: $query, isFocused: $isSearchFocused)
+            SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(Self.rowInsets)

@@ -92,15 +92,11 @@ struct SchoolMailView: View {
             }
             #endif
             if isSearchRevealed || !viewModel.searchText.isEmpty {
-                MailSearchField(text: $viewModel.searchText, isFocused: $isSearchFocused) {
-                    Task { await viewModel.submitSearch() }
-                }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(
-                        top: TigerDuckTheme.Spacing.md, leading: 0,
-                        bottom: 0, trailing: 0
-                    ))
+                SearchField(
+                    text: $viewModel.searchText, prompt: String(localized: "school_mail_search_prompt"),
+                    isFocused: $isSearchFocused
+                ) { Task { await viewModel.submitSearch() } }
+                    .listRow()
             }
             if account.showsAuthFailedBanner {
                 NTUSTReauthErrorBanner(

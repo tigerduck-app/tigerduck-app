@@ -88,11 +88,7 @@ struct EmptyClassroomTitleBar: View {
     let showsStatus: Bool
 
     var body: some View {
-        HStack {
-            Text(String(localized: "feature_empty_classroom"))
-                .font(TigerDuckTheme.Typography.title)
-                .foregroundStyle(Color.textPrimary)
-            Spacer()
+        PageTitleBar(String(localized: "feature_empty_classroom")) {
             if showsStatus {
                 SyncStatusDot(
                     status: viewModel.siteStatus,
@@ -104,8 +100,6 @@ struct EmptyClassroomTitleBar: View {
                 )
             }
         }
-        .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-        .padding(.top, TigerDuckTheme.Spacing.md)
     }
 }
 
