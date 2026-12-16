@@ -8,7 +8,12 @@ struct InformationSystemView: View {
     var body: some View {
         if embedded {
             page
+                #if os(iOS)
+                .pageHeading(String(localized: "feature_information_system"))
+                #endif
         } else {
+            // A tab's root page keeps the bar's large title: iOS 27 folds the search drawer only
+            // under one.
             NavigationStack { page }
         }
     }
