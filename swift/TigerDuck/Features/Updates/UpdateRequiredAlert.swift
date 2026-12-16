@@ -16,7 +16,7 @@ private struct UpdateRequiredAlert: ViewModifier {
             )
         ) {
             Button(String(localized: "update_required_action")) {
-                openURL(AppURLs.website)
+                openURL(AppStoreLookup.storeLink(trackId: AppStoreLookup.appID))
             }
             Button(String(localized: "action_got_it"), role: .cancel) {}
         } message: {
