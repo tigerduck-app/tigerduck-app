@@ -5,6 +5,7 @@ nonisolated enum CourseEvaluationError: Error, Equatable {
     case notAuthenticated
     case invalidResponse
     case pageChanged
+    case serverError
 }
 
 struct CourseEvaluationSite {
@@ -25,7 +26,7 @@ struct CourseEvaluationSite {
         }
         let (html, http) = try await signedInPage(URLRequest(url: Self.entryURL))
         // A server error at the entry page says nothing about whether an evaluation is open.
-        guard http.statusCode < 500 else { throw CourseEvaluationError.invalidResponse }
+        guard http.statusCode < 500 else { throw CourseEvaluationError.serverError }
         guard let path = http.url?.path, let term = CourseEvaluationTerm(listPath: path) else { return nil }
         return try await parsed { try CourseEvaluationList.parse(html, term: term) }
     }

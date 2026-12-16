@@ -88,6 +88,8 @@ enum TransientRetry {
         case let error as CourseServiceError:
             if case .networkError(let underlying) = error { return isTransient(underlying) }
             return false
+        case let error as CourseEvaluationError:
+            return error == .serverError
         default:
             return false
         }
