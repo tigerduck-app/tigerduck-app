@@ -68,15 +68,17 @@ struct CourseEvaluationFormView: View {
 
     private var actions: some View {
         HStack(spacing: TigerDuckTheme.Spacing.md) {
-            Button {
-                model.fillBest()
-            } label: {
-                Image(systemName: "wand.and.rays")
-                    .font(.title3)
-                    .frame(width: 50, height: 50)
-                    .background(Circle().fill(Color.accentColor.opacity(0.15)))
+            if model.canFillBest {
+                Button {
+                    model.fillBest()
+                } label: {
+                    Image(systemName: "wand.and.rays")
+                        .font(.title3)
+                        .frame(width: 50, height: 50)
+                        .background(Circle().fill(Color.accentColor.opacity(0.15)))
+                }
+                .accessibilityLabel(String(localized: "a11y_course_evaluation_fill_best"))
             }
-            .accessibilityLabel(String(localized: "a11y_course_evaluation_fill_best"))
             Button {
                 confirming = true
             } label: {

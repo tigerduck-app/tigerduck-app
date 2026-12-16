@@ -159,6 +159,7 @@ struct CourseEvaluationPagesTests {
         let course = try #require(Self.list().courses.first { $0.courseNo == "CC9901101" })
         let form = try CourseEvaluationForm.parse(page, term: .final, course: course)
         #expect(!form.isKnown && !form.hasBestAnswers)
+        #expect(form.bestAnswers(comment: "無") == CourseEvaluationAnswers())
     }
 
     @Test(arguments: [
@@ -174,6 +175,7 @@ struct CourseEvaluationPagesTests {
         let course = try #require(Self.list().courses.first { $0.courseNo == "CC9901101" })
         let form = try CourseEvaluationForm.parse(changed, term: .final, course: course)
         #expect(!form.isKnown && !form.hasBestAnswers)
+        #expect(form.bestAnswers(comment: "無") == CourseEvaluationAnswers())
     }
 
     @Test func aNewlineCountsTwiceTowardTheTextLimit() {

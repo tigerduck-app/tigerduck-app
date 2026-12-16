@@ -50,6 +50,8 @@ final class CourseEvaluationDraft {
         phase = .ready(form)
     }
 
+    var canFillBest: Bool { form?.hasBestAnswers == true }
+
     func fillBest() {
         guard let form else { return }
         answers = form.bestAnswers(comment: "無", keeping: answers)

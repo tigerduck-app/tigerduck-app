@@ -123,9 +123,11 @@ nonisolated struct CourseEvaluationForm: Sendable, Equatable {
         return question.options.firstIndex { $0.value == best }
     }
 
-    /// The best option of each single choice whose option set is known, and `comment` in each
-    /// comment box; a multiple choice is left as it is.
+    /// The best option of each single choice and `comment` in each comment box, on a form whose
+    /// layout and scales are known; any other form, whose questions may read the other way round,
+    /// keeps `answers` as they are.
     func bestAnswers(comment: String, keeping answers: CourseEvaluationAnswers = .init()) -> CourseEvaluationAnswers {
+        guard hasBestAnswers else { return answers }
         var filled = answers
         for question in questions {
             switch question.kind {
