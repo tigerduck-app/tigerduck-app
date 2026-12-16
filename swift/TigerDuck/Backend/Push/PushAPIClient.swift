@@ -25,9 +25,9 @@ final class PushAPIClient: Sendable {
     func registerDevice(
         _ request: PushAPI.DeviceRegisterRequest, for signIn: SignIn
     ) async throws -> PushAPI.DeviceRegisterResponse {
-        try await backend.send(
-            BackendRequest("POST", "devices", "register").json(request).sent(for: signIn), as: PushAPI.DeviceRegisterResponse.self
-        )
+        var register = try BackendRequest("POST", "devices", "register").json(request).sent(for: signIn)
+        register.reportsVersion = true
+        return try await backend.send(register, as: PushAPI.DeviceRegisterResponse.self)
     }
 
     func registerAnonymousDevice(_ request: PushAPI.AnonymousDeviceRequest) async throws {

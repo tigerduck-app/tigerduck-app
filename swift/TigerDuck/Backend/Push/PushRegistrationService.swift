@@ -134,11 +134,9 @@ actor PushRegistrationService {
     }
     #endif
 
-    #if os(macOS)
     func registerPassiveDevice() async {
         await DeviceRegistration.registerPassive(on: self)
     }
-    #endif
 
     func registrationFailed(_ error: Error) {
         status.lastError = "APNs register failed: \(error.localizedDescription)"

@@ -167,6 +167,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `syncPreferencesPushPending` | device |  |
 | defaults | `useEnglishClassroomAbbreviation` | device |  |
 | defaults | `useEnglishCourseAbbreviation` | device |  |
+| defaults | `versionReportedBuild` | device |  |
 | defaults | `visualPreset` | device |  |
 | cache | `archived_assignments.json` | school | `swift/TigerDuck/Persistence/AssignmentFiles.swift` `forgetAccount` |
 | cache | `assignments.json` | school | `swift/TigerDuck/Persistence/AssignmentFiles.swift` `forgetAccount` |

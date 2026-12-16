@@ -46,17 +46,11 @@ extension PushRegistrationService {
 
     nonisolated struct RunningRegistrations {
         var inFlight = 0
-        #if os(macOS)
         var passive = 0
-        #endif
         var cloudSyncPatchesWaiting: [CheckedContinuation<Void, Never>] = []
 
         var isRegistering: Bool {
-            #if os(macOS)
             inFlight > 0 || passive > 0
-            #else
-            inFlight > 0
-            #endif
         }
 
         mutating func releaseIfIdle() {
