@@ -58,7 +58,6 @@ enum CourseEvaluationReminder {
         Defaults[.courseEvaluationCheck, for: signIn] = CourseEvaluationCheck(list, readStartedAt: readStartedAt)
     }
 
-    /// A manual check, Home's pull to refresh, reads regardless of the stored result and the last attempt.
     static func check(auth: AuthService, for signIn: SignIn, manual: Bool, now: Date = Date()) {
         guard signIn.isCurrent, mayCheck(auth: auth, signIn: signIn),
               let studentId = auth.storedStudentId, let password = auth.storedPassword else { return }
