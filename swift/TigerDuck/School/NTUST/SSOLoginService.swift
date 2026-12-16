@@ -15,7 +15,6 @@ enum SSOLoginError: LocalizedError {
     case networkError(Error)
     case invalidResponse
 
-    /// What an automatic sign-in held back by a refusal throws.
     static var storedPasswordWait: SSOLoginError {
         SchoolPasswordPosts.storedPasswordIsWrong ? .loginFailed(reason: nil) : .signInWaiting
     }

@@ -11,7 +11,6 @@ enum MoodleWebserviceError: Error, Equatable, LocalizedError {
     /// `SSOLoginError.signInWaiting`, met while getting a token.
     case signInWaiting
 
-    /// What a token held back by a refusal of the stored password throws.
     static var storedPasswordWait: MoodleWebserviceError {
         SchoolPasswordPosts.storedPasswordIsWrong ? .ssoLoginRejected(reason: nil) : .signInWaiting
     }
