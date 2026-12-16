@@ -54,6 +54,7 @@ env:
     TigerDuckTests/BrowserFindPageTests
     TigerDuckTests/BrowserPageScriptsTests
     TigerDuckTests/BrowserPageUITests
+    TigerDuckTests/BrowserSignInReturnTests
     TigerDuckTests/BrowserSiteSignInPageTests
     TigerDuckTests/BulletinScreensTests
     TigerDuckTests/CalendarDayListScreenTests
