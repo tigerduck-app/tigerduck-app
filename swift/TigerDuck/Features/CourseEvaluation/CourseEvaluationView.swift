@@ -23,7 +23,7 @@ struct CourseEvaluationView: View {
     private var page: some View {
         List { content }
             .listStyle(.insetGrouped)
-            .navigationTitle(String(localized: "feature_course_evaluation"))
+            .pageHeading(String(localized: "feature_course_evaluation"))
             .refreshable {
                 TransientRetry.hurry()
                 await load()
