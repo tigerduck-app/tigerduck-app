@@ -76,7 +76,7 @@ final class CourseEvaluationDraft {
             return true
         }
         owner.apply(before)
-        let stillPending = before.courses.contains { $0.courseNo == course.courseNo && !$0.isDone }
+        let stillPending = before.courses.contains { $0.courseNo == course.courseNo && $0.isPending }
         guard stillPending else { return true }
         var code: String?
         if form.hasCaptcha {

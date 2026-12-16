@@ -173,6 +173,8 @@ struct CourseEvaluationView: View {
         switch state {
         case .done, .sending:
             label
+        case .withdrawn:
+            label.disabled(true)
         case .pending, .needsHand:
             NavigationLink(value: course) { label }
                 .disabled(model.isBusy)
@@ -189,10 +191,10 @@ private struct CourseEvaluationRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(course.name)
                     .font(TigerDuckTheme.Typography.body)
-                    .foregroundStyle(Color.textPrimary)
+                    .foregroundStyle(state == .withdrawn ? Color.textSecondary.opacity(0.5) : Color.textPrimary)
                 Text("\(course.courseNo)・\(course.teacher)")
                     .font(.subheadline)
-                    .foregroundStyle(Color.textSecondary)
+                    .foregroundStyle(Color.textSecondary.opacity(state == .withdrawn ? 0.5 : 1))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             mark
@@ -214,7 +216,7 @@ private struct CourseEvaluationRow: View {
             Image(systemName: "exclamationmark.circle.fill")
                 .foregroundStyle(.orange)
                 .accessibilityHidden(true)
-        case .pending:
+        case .pending, .withdrawn:
             EmptyView()
         }
     }
@@ -222,6 +224,7 @@ private struct CourseEvaluationRow: View {
     private var stateLabel: String {
         switch state {
         case .done: String(localized: "a11y_course_evaluation_done")
+        case .withdrawn: ""
         case .pending: String(localized: "a11y_course_evaluation_pending")
         case .needsHand: String(localized: "a11y_course_evaluation_fill_yourself")
         case .sending: String(localized: "a11y_course_evaluation_sending")

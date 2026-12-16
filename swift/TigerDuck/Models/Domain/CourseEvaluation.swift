@@ -26,10 +26,13 @@ nonisolated struct CourseEvaluationCourse: Identifiable, Hashable, Sendable {
     let teacher: String
     let section: CourseEvaluationSection
     let isDone: Bool
-    /// Nil once the course is done: the list then offers no link.
+    /// Nil once the course is done, or once it is withdrawn: the list then offers no link.
     let opening: Opening?
 
     var id: String { courseNo }
+
+    var isPending: Bool { !isDone && opening != nil }
+    var isWithdrawn: Bool { !isDone && opening == nil }
 }
 
 nonisolated struct CourseEvaluationList: Sendable, Equatable {

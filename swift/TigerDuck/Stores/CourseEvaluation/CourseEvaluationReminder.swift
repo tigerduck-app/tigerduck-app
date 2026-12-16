@@ -18,7 +18,7 @@ nonisolated struct CourseEvaluationCheck: Codable, Equatable, Sendable, Defaults
     /// Every course done counts only on a list that has courses; an empty one, as between terms,
     /// says nothing about the next.
     init(_ list: CourseEvaluationList?, readStartedAt: Date) {
-        let left = list?.courses.filter { !$0.isDone }.count ?? 0
+        let left = list?.courses.filter(\.isPending).count ?? 0
         if let list, !list.courses.isEmpty {
             outcome = left > 0 ? .pending(left) : .allDone
         } else {

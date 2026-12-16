@@ -46,6 +46,22 @@ struct CourseEvaluationPagesTests {
         #expect(list.token == "REDACTED-1")
     }
 
+    /// The school lists a course withdrawn in the second drop period unchecked, without a link,
+    /// with a note saying so (seen 2026-12-16).
+    @Test func aWithdrawnCourseIsListedWithoutAFormAndARowMissingOnlyItsLinkStillFails() throws {
+        let page = try Self.page("CourseEvaluationList")
+        let row = try #require(page.firstMatch(of: #/<tr>\s*<td class="center">CC9901101</td>.*?</tr>/#.dotMatchesNewlines()))
+        let unlinked = String(row.output).replacing(#/<a .*?</a>/#.dotMatchesNewlines(), with: "")
+        let noted = unlinked.replacing(#"<td class="center"></td>"#, with: #"<td class="center">二次退選</td>"#, maxReplacements: 1)
+        let list = try CourseEvaluationList.parse(page.replacingCharacters(in: row.range, with: noted), term: .final)
+        let course = try #require(list.courses.first { $0.courseNo == "CC9901101" })
+        #expect(course.isWithdrawn && !course.isPending && !course.isDone)
+        #expect(list.courses.filter(\.isPending).count == 8)
+        #expect(throws: CourseEvaluationPageChanged.self) {
+            try CourseEvaluationList.parse(page.replacingCharacters(in: row.range, with: unlinked), term: .final)
+        }
+    }
+
     @Test func theEnglishListReadsTheSame() throws {
         var page = try Self.page("CourseEvaluationList")
         let swaps = zip(CourseEvaluationSection.headings[0], ["General Course", "Speech&#160;Course", "Research Projects Course", "Extramural Internship Courses"])

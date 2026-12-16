@@ -14,6 +14,7 @@ final class CourseEvaluations {
 
     enum RowState: Equatable {
         case done
+        case withdrawn
         case pending
         case needsHand
         case sending
@@ -71,6 +72,7 @@ final class CourseEvaluations {
 
     func state(of course: CourseEvaluationCourse) -> RowState {
         if course.isDone { return .done }
+        if course.isWithdrawn { return .withdrawn }
         if claims.courses.contains(course.courseNo) { return .sending }
         if needsHand.contains(course.courseNo) || unsure.contains(course.courseNo) { return .needsHand }
         return .pending
@@ -78,7 +80,7 @@ final class CourseEvaluations {
 
     func fillable(in section: CourseEvaluationSection) -> [CourseEvaluationCourse] {
         guard list?.term == .final else { return [] }
-        return courses(in: section).filter { state(of: $0) == .pending && $0.opening != nil }
+        return courses(in: section).filter { state(of: $0) == .pending }
     }
 
     /// Nil credentials mean no stored sign-in, or a Keychain the device has not unlocked yet.
@@ -250,7 +252,7 @@ final class CourseEvaluations {
     }
 
     private func isPending(_ courseNo: String, in list: CourseEvaluationList) -> Bool {
-        list.courses.contains { $0.courseNo == courseNo && !$0.isDone }
+        list.courses.contains { $0.courseNo == courseNo && $0.isPending }
     }
 
     private func captcha(site: CourseEvaluationSite) async -> CourseEvaluationCaptchaSolver.Answer {
