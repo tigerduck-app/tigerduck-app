@@ -24,11 +24,12 @@ struct TigerDuckBrowserView: View {
     var body: some View {
         BrowserWebView(
             page: page, auth: app?.authService, start: page.openedAtRisk ?? url, insets: contentInsets,
-            findBarTop: page.find.isActive ? findBarTop : nil, appearance: appearance
+            findBarTop: page.find.isActive ? findBarTop : nil
         )
             // A page opened at risk gets a web view of its own, on its own store.
             .id(ObjectIdentifier(page.store))
-            .ignoresSafeArea(edges: addressBar == .top ? .all : .bottom)
+            .ignoresSafeArea()
+            .preferredColorScheme(appearance.pageScheme)
             .moodleFilePresentation(page.files)
             .overlay { failureView }
             .overlay(alignment: .top) {
@@ -196,13 +197,24 @@ struct TigerDuckBrowserView: View {
     }
 }
 
+extension BrowserAppearance {
+    /// The status bar over the page takes the presentation's scheme, as does the page's
+    /// prefers-color-scheme.
+    var pageScheme: ColorScheme? {
+        switch self {
+        case .automatic: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
 private struct BrowserWebView: UIViewRepresentable {
     let page: BrowserPage
     let auth: AuthService?
     let start: URL
     let insets: UIEdgeInsets
     let findBarTop: CGFloat?
-    let appearance: BrowserAppearance
 
     func makeCoordinator() -> BrowserNavigator { BrowserNavigator(page: page, auth: auth) }
 
@@ -212,13 +224,6 @@ private struct BrowserWebView: UIViewRepresentable {
 
     func updateUIView(_ container: UIView, context: Context) {
         guard let webView = container.subviews.compactMap({ $0 as? WKWebView }).last else { return }
-        // The page's prefers-color-scheme follows the web view's own style.
-        let style: UIUserInterfaceStyle = switch appearance {
-        case .automatic: .unspecified
-        case .light: .light
-        case .dark: .dark
-        }
-        if webView.overrideUserInterfaceStyle != style { webView.overrideUserInterfaceStyle = style }
         var insets = insets
         if let findBarTop {
             // The find bar and the keyboard under it cover the page from the bar's top edge down.
