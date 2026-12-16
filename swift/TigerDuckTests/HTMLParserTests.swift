@@ -28,10 +28,11 @@ enum SSOPageFixtures {
     </html>
     """
 
+    static let ssoam2WrongPassword = "帳號或密碼輸入錯誤。(The username or password is incorrect.)"
     static let ssoam2LoginRejected = ssoam2Login.replacingOccurrences(
         of: #"<input id="Password" name="Password" type="password" />"#,
         with: #"<input id="Password" name="Password" type="password" />"#
-            + #"<span class="text-danger field-validation-error" data-valmsg-for="Password">帳號或密碼錯誤</span>"#
+            + #"<div class="text-danger">帳號或密碼輸入錯誤。(The username or password is incorrect.)</div>"#
     )
 
     static let oidcBridge = """
@@ -179,7 +180,7 @@ struct HTMLParserTests {
 
     @Test("a rejected sign-in gives the school's message as plain text")
     func loginErrorMessage() {
-        #expect(HTMLParser.loginErrorMessage(in: Pages.ssoam2LoginRejected) == "帳號或密碼錯誤")
+        #expect(HTMLParser.loginErrorMessage(in: Pages.ssoam2LoginRejected) == Pages.ssoam2WrongPassword)
         let summary = """
         <div class="validation-summary-errors"><ul>
           <li>帳號已鎖定，請 15 分鐘後再試</li>

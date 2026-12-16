@@ -72,8 +72,12 @@ struct TransientRetryTests {
 
     @Test("a refusal is not sent again", arguments: [
         SSOLoginError.loginFailed(reason: nil) as any Error,
+        SSOLoginError.signInNotAccepted,
+        SSOLoginError.signInWaiting,
         SSOLoginError.interactiveLoginRequired,
         MoodleWebserviceError.invalidToken,
+        MoodleWebserviceError.signInNotAccepted,
+        MoodleWebserviceError.signInWaiting,
         MoodleWebserviceError.invalidCredentials,
         MoodleWebserviceError.siteMaintenance,
         MoodleWebserviceError.httpStatus(code: 403),
