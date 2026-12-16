@@ -243,7 +243,6 @@ extension CourseEvaluationSection {
     }
 }
 
-/// Opens the school's own evaluation site in the TigerDuck browser, from the list and from a form.
 struct CourseEvaluationBrowserMenu: View {
     @Environment(\.openURL) private var openURL
 

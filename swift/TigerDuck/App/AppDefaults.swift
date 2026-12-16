@@ -280,8 +280,6 @@ nonisolated extension AccountKeys {
     static let ssoLoginTimestamp = AccountKey<Double?>(AppConstants.UserDefaultsKeys.ssoLoginTimestamp)
     /// Course evaluations posted with no known outcome (`CourseEvaluationUnsure`).
     static let courseEvaluationUnsureCourses = AccountKey<Set<String>>("courseEvaluationUnsureCourses", default: [])
-    /// The evaluation list's last result, for the red dot (`CourseEvaluationReminder`).
     static let courseEvaluationCheck = AccountKey<CourseEvaluationCheck?>("courseEvaluationCheck")
-    /// When the last automatic or manual check began, so a relaunch keeps its interval.
     static let courseEvaluationCheckAttemptedAt = AccountKey<Date?>("courseEvaluationCheckAttemptedAt")
 }

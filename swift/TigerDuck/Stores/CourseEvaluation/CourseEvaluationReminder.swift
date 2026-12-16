@@ -44,8 +44,7 @@ nonisolated struct CourseEvaluationCheck: Codable, Equatable, Sendable, Defaults
 enum CourseEvaluationReminder {
     static let attemptPolicy = FreshnessPolicy(lifetime: 30 * 60)
 
-    /// The evaluation's list and form pages on screen, which read and post themselves; the form
-    /// is pushed over the list, so the two appear and disappear in either order.
+    /// A count: SwiftUI can show the pushed form before or after the list beneath it disappears.
     private(set) static var screensOpen = 0
     private static var running: (id: UUID, task: Task<Void, Never>)?
 
