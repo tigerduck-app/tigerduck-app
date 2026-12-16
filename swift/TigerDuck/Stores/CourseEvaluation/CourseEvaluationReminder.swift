@@ -115,9 +115,8 @@ enum CourseEvaluationReminder {
     ) async -> (outcome: CourseEvaluationOutcome, list: CourseEvaluationList?) {
         _ = noteAttempt(for: site.signIn)
         let answer = await site.submit(body, of: form, before: before)
-        // The list is read after the post; a read that began during the post must not outrank it.
-        if let list = answer.list { record(list, readStartedAt: Date(), for: site.signIn) }
-        return answer
+        if let list = answer.list { record(list, readStartedAt: answer.listReadStartedAt, for: site.signIn) }
+        return (answer.outcome, answer.list)
     }
 
     private static func noteAttempt(for signIn: SignIn) -> Date {

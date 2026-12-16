@@ -87,8 +87,8 @@ struct CourseEvaluationSite {
     /// stays marked unsure until an outcome is known, and is never posted again automatically.
     func submit(
         _ body: String, of form: CourseEvaluationForm, before: CourseEvaluationList
-    ) async -> (outcome: CourseEvaluationOutcome, list: CourseEvaluationList?) {
-        guard signIn.isCurrent else { return (.unknown, nil) }
+    ) async -> (outcome: CourseEvaluationOutcome, list: CourseEvaluationList?, listReadStartedAt: Date) {
+        guard signIn.isCurrent else { return (.unknown, nil, Date()) }
         CourseEvaluationUnsure.mark(form.courseNo, for: signIn)
         var request = URLRequest(url: Self.url(form.term.submitPath))
         request.httpMethod = "POST"
@@ -97,8 +97,9 @@ struct CourseEvaluationSite {
         request.setValue(CourseEvaluationTerm.origin + form.term.formPath, forHTTPHeaderField: "Referer")
         request.httpBody = Data(body.utf8)
         guard let (data, response) = try? await session.data(for: request, delegate: NoRedirectSessionDelegate()),
-              let http = response as? HTTPURLResponse,
-              let after = try? await list(form.term) else { return (.unknown, nil) }
+              let http = response as? HTTPURLResponse else { return (.unknown, nil, Date()) }
+        let afterStartedAt = Date()
+        guard let after = try? await list(form.term) else { return (.unknown, nil, afterStartedAt) }
         let outcome = CourseEvaluationOutcome.judge(
             status: http.statusCode, location: http.value(forHTTPHeaderField: "Location"),
             response: String(data: data, encoding: .utf8) ?? "", before: before.doneByCourse,
@@ -107,16 +108,19 @@ struct CourseEvaluationSite {
         switch outcome {
         case .accepted:
             CourseEvaluationUnsure.clear(form.courseNo, for: signIn)
-            return (.accepted, after)
+            return (.accepted, after, afterStartedAt)
         case .rejected:
             // A rejection counts only once a later read still shows the course pending.
             try? await AppClock.sleep(until: .now + .seconds(3))
-            guard let again = try? await list(form.term) else { return (.unknown, after) }
-            guard again.courses.first(where: { $0.courseNo == form.courseNo })?.isDone == false else { return (.unknown, again) }
+            let againStartedAt = Date()
+            guard let again = try? await list(form.term) else { return (.unknown, after, afterStartedAt) }
+            guard again.courses.first(where: { $0.courseNo == form.courseNo })?.isDone == false else {
+                return (.unknown, again, againStartedAt)
+            }
             CourseEvaluationUnsure.clear(form.courseNo, for: signIn)
-            return (outcome, again)
+            return (outcome, again, againStartedAt)
         case .unknown:
-            return (.unknown, after)
+            return (.unknown, after, afterStartedAt)
         }
     }
 

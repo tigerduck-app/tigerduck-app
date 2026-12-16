@@ -70,8 +70,8 @@ struct CourseEvaluationView: View {
             }
     }
 
-    /// A pull to refresh during a read waits for it instead of reading the school again. The read is
-    /// not this view's task, so leaving the page does not cancel it into a failure.
+    /// SwiftUI cancels a page's `.task` and `.refreshable` work when the page goes away, which would
+    /// end a read of the school as a failure.
     private func load() async {
         let signIn = signIn
         let auth = app.authService
