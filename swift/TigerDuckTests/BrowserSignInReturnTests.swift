@@ -98,6 +98,23 @@ struct BrowserSignInReturnTests {
         #expect(browser.page.signIn.target == URL(string: tapped))
     }
 
+    @Test("the cancellation of a navigation a tap replaced keeps the tapped page")
+    func aReplacedNavigationKeepsTheNewPage() async {
+        let browser = Browser()
+        _ = await browser.decide([
+            Action("https://stuinfosys.ntust.edu.tw/StudentInformation/", .linkActivated),
+            Action(Self.list, .linkActivated),
+        ])
+        browser.navigator.webView(browser.webView, didFailProvisionalNavigation: nil, withError: URLError(.cancelled))
+        let policies = await browser.decide([
+            Action("https://stuinfosys.ntust.edu.tw/JudgeCourseServ/Home/Login?ReturnUrl=%2fJudgeCourseServ%2f"),
+            Action(Self.ssoForm),
+        ])
+
+        #expect(policies == [.allow, .cancel])
+        #expect(browser.page.signIn.target == URL(string: Self.list))
+    }
+
     @Test("a navigation that committed or failed leaves nothing for the next one, such as a page's script or a retry",
           arguments: [false, true])
     func anEndedNavigationIsForgotten(failed: Bool) async {

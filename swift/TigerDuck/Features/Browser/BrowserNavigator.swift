@@ -224,8 +224,9 @@ final class BrowserNavigator: NSObject, WKNavigationDelegate {
     }
 
     private func failed(with error: any Error) {
-        signInReturnPage = nil
+        // A navigation another one replaced reports its cancellation after the new one's policy.
         guard let failure = BrowserPage.Failure.load(error, refusedHosts: certificates.refusedHosts) else { return }
+        signInReturnPage = nil
         page.downloads.failed = nil
         page.failure = certificates.offering(failure, at: BrowserPage.Failure.failingURL(of: error))
         page.signIn.pageSettled()
