@@ -139,7 +139,6 @@ nonisolated struct CourseEvaluationForm: Sendable, Equatable {
         return filled
     }
 
-    /// Every single choice has a best answer and nothing else needs one.
     var hasBestAnswers: Bool {
         isKnown && questions.allSatisfy { $0.kind == .text || bestChoice($0) != nil }
     }
