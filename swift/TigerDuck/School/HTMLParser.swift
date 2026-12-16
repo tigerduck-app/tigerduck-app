@@ -78,6 +78,18 @@ nonisolated enum HTMLParser {
         return nil
     }
 
+    /// Whether the school's message on a sign-in page that came back says the password was
+    /// wrong. Any other message, such as a captcha, an expired form or a locked account, is not
+    /// a wrong password, and asking for the password again would not help.
+    static func namesWrongPassword(_ message: String?) -> Bool {
+        guard let message else { return false }
+        return wrongPasswordMessages.contains { message.localizedCaseInsensitiveContains($0) }
+    }
+
+    /// The NTUST SSO's message for a wrong account or password gives the Chinese and the English
+    /// wording in one line.
+    private static let wrongPasswordMessages = ["帳號或密碼輸入錯誤", "username or password is incorrect"]
+
     static func loginErrorMessage(in html: String) -> String? {
         guard let doc = try? SwiftSoup.parse(html) else { return nil }
         for className in loginErrorClassNames {

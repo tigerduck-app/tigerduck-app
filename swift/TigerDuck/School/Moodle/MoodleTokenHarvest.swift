@@ -211,9 +211,9 @@ nonisolated enum MoodleTokenHarvest {
             if nextURL.absoluteString.contains("/account/login"),
                MoodleSSOPage.extractMoodleMobileToken(from: nextHTML) == nil,
                MoodleSSOPage.parseOIDCBridge(from: nextHTML) == nil {
-                throw MoodleWebserviceError.ssoLoginRejected(
-                    reason: HTMLParser.loginErrorMessage(in: nextHTML),
-                )
+                let reason = HTMLParser.loginErrorMessage(in: nextHTML)
+                throw HTMLParser.namesWrongPassword(reason)
+                    ? MoodleWebserviceError.ssoLoginRejected(reason: reason) : MoodleWebserviceError.signInNotAccepted
             }
             var triple = try await resolveTokenTriple(
                 session: session,

@@ -7,8 +7,26 @@ enum SSOLoginError: LocalizedError {
     /// The service sent the sign-in to ssoam's NetIQ form, which only a browser can submit.
     case interactiveLoginRequired
     case loginFailed(reason: String?)
+    /// The school answered the stored password with its sign-in page again, without saying the
+    /// password was wrong.
+    case signInNotAccepted
+    /// An automatic sign-in waits after the school refused the stored password.
+    case signInWaiting
     case networkError(Error)
     case invalidResponse
+
+    /// What an automatic sign-in held back by a refusal throws.
+    static var storedPasswordWait: SSOLoginError {
+        SchoolPasswordPosts.storedPasswordIsWrong ? .loginFailed(reason: nil) : .signInWaiting
+    }
+
+    /// A refusal or a wait: the school's answer, not a fault to report.
+    var isSchoolAnswer: Bool {
+        switch self {
+        case .loginFailed, .signInNotAccepted, .signInWaiting: true
+        case .loginFormNotFound, .interactiveLoginRequired, .networkError, .invalidResponse: false
+        }
+    }
 
     var errorDescription: String? {
         switch self {
@@ -17,6 +35,7 @@ enum SSOLoginError: LocalizedError {
         case .loginFailed(let reason?) where !reason.isEmpty:
             return String(format: String(localized: "error_sso_sign_in_failed_with_reason"), reason)
         case .loginFailed: return String(localized: "error_sso_sign_in_failed")
+        case .signInNotAccepted, .signInWaiting: return String(localized: "common_auto_sign_in_failed")
         case .networkError(let e): return String(format: String(localized: "error_network_format"), e.localizedDescription)
         case .invalidResponse: return String(localized: "error_invalid_server_response")
         }
@@ -98,7 +117,7 @@ enum SSOLoginService {
     private static func outcomeWithoutPosting(mayPost: () -> Bool, now: Date) throws -> SignInAgainOutcome? {
         guard SchoolPasswordPosts.storedPasswordRefusals.count > 0 else { return .refusalSettledMeanwhile }
         guard mayPost() else { return .heldBack }
-        if SchoolPasswordPosts.storedPasswordPostMustWait(now: now) { throw SSOLoginError.loginFailed(reason: nil) }
+        if SchoolPasswordPosts.storedPasswordPostMustWait(now: now) { throw SSOLoginError.storedPasswordWait }
         return nil
     }
 
@@ -146,7 +165,7 @@ enum SSOLoginService {
             } else if try await visit.findsSignedIn() {
                 return
             }
-            if !interactive, SchoolPasswordPosts.storedPasswordPostMustWait(now: now()) { throw SSOLoginError.loginFailed(reason: nil) }
+            if !interactive, SchoolPasswordPosts.storedPasswordPostMustWait(now: now()) { throw SSOLoginError.storedPasswordWait }
 
             let (html, url) = try await visit.endSSOSessionAndVisit()
             guard HTMLParser.isSSOLoginPage(html: html, url: url) else {
@@ -163,8 +182,8 @@ enum SSOLoginService {
                 interactive: interactive, now: now
             )
             if !interactive, !retry { SchoolPasswordPosts.forgetStoredPasswordRefusals(for: signIn) }
-        } catch SSOLoginError.loginFailed(let reason) {
-            throw SSOLoginError.loginFailed(reason: reason)
+        } catch let error as SSOLoginError where error.isSchoolAnswer {
+            throw error
         } catch {
             if !AppLogger.isCancellation(error) { logFailure(error) }
             throw error
@@ -210,10 +229,17 @@ enum SSOLoginService {
         )
 
         if HTMLParser.isSSOLoginPage(html: currentHTML, url: currentURL) {
-            if !interactive, signIn.isCurrent {
-                SchoolPasswordPosts.noteStoredPasswordRefused(at: now(), for: signIn)
+            let reason = HTMLParser.loginErrorMessage(in: currentHTML)
+            guard !interactive else { throw SSOLoginError.loginFailed(reason: reason) }
+            let wrongPassword = HTMLParser.namesWrongPassword(reason)
+            if signIn.isCurrent {
+                SchoolPasswordPosts.noteStoredPasswordRefused(at: now(), wrongPassword: wrongPassword, for: signIn)
             }
-            throw SSOLoginError.loginFailed(reason: HTMLParser.loginErrorMessage(in: currentHTML))
+            guard wrongPassword else {
+                AppLogger.breadcrumb("sign-in page came back: \(reason ?? "no message")", category: "sso")
+                throw SSOLoginError.signInNotAccepted
+            }
+            throw SSOLoginError.loginFailed(reason: reason)
         }
 
         guard try await isSignedIn(html: currentHTML, url: currentURL, session: session, signIn: signIn) else {

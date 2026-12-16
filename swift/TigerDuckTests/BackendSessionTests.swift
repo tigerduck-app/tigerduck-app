@@ -2254,7 +2254,7 @@ struct BackendSignInTests {
     }
 
     enum SignInAgainCondition: String, CaseIterable, CustomTestStringConvertible {
-        case none, syncOff, credentialsUnreadable, backendSignedIn, signingIn, registrationSent
+        case none, syncOff, credentialsUnreadable, backendSignedIn, signingIn, registrationSent, passwordAccepted
 
         var testDescription: String { rawValue }
     }
@@ -2267,7 +2267,8 @@ struct BackendSignInTests {
             credentialsReadable: turned != .credentialsUnreadable,
             hasBackendSession: turned == .backendSignedIn,
             signingIn: turned == .signingIn,
-            registrationFoundNoSession: turned != .registrationSent
+            registrationFoundNoSession: turned != .registrationSent,
+            passwordIsWrong: turned != .passwordAccepted
         )
 
         #expect(asks == (turned == .none))
@@ -2276,6 +2277,9 @@ struct BackendSignInTests {
     @Test("a registration left unsent asks to sign in again once the credentials are readable, until a sign-in goes through")
     func signInAgainGoesAwayAfterASignIn() async throws {
         try await withNoSyncPreferencesPending {
+            let savedWrong = SchoolPasswordPosts.storedPasswordIsWrong
+            Defaults[.ntustStoredPasswordWrong, for: testSignIn] = true
+            defer { Defaults[.ntustStoredPasswordWrong, for: testSignIn] = savedWrong }
             let backend = BackendFixture(signedIn: false)
             let auth = AuthService(keychainHasCredentials: { false }, notificationCenter: NotificationCenter())
             auth.authTokenManager = backend.manager
@@ -2319,16 +2323,21 @@ struct BackendSignInTests {
         auth.authTokenManager = backend.manager
         SettingsAPIStub.enqueue(.init(statusCode: 503, body: Data(), gate: gate), for: backend.loginURL)
 
-        try await SecureStore.$sharedForTesting.withValue(MemoryKeychain.signedIn()) {
-            async let signIn: Void = auth.ensureBackendSignedIn()
-            try await waitUntil { SettingsAPIStub.requests(for: backend.loginURL).count == 1 }
-            #expect(auth.isSigningInToBackend)
-            #expect(await !auth.asksToSignInAgain(syncEnabled: true, after: Self.unsentRegistration))
+        try await withExclusiveRealDefaults {
+            let savedWrong = SchoolPasswordPosts.storedPasswordIsWrong
+            Defaults[.ntustStoredPasswordWrong, for: testSignIn] = true
+            defer { Defaults[.ntustStoredPasswordWrong, for: testSignIn] = savedWrong }
+            try await SecureStore.$sharedForTesting.withValue(MemoryKeychain.signedIn()) {
+                async let signIn: Void = auth.ensureBackendSignedIn()
+                try await waitUntil { SettingsAPIStub.requests(for: backend.loginURL).count == 1 }
+                #expect(auth.isSigningInToBackend)
+                #expect(await !auth.asksToSignInAgain(syncEnabled: true, after: Self.unsentRegistration))
 
-            gate.open()
-            await signIn
-            #expect(!auth.isSigningInToBackend)
-            #expect(await auth.asksToSignInAgain(syncEnabled: true, after: Self.unsentRegistration))
+                gate.open()
+                await signIn
+                #expect(!auth.isSigningInToBackend)
+                #expect(await auth.asksToSignInAgain(syncEnabled: true, after: Self.unsentRegistration))
+            }
         }
     }
 

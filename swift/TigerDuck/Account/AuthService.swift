@@ -135,9 +135,12 @@ final class AuthService {
         credentialsReadable: Bool,
         hasBackendSession: Bool,
         signingIn: Bool,
-        registrationFoundNoSession: Bool
+        registrationFoundNoSession: Bool,
+        passwordIsWrong: Bool
     ) -> Bool {
+        // The backend signs in again by itself; only a password the school calls wrong needs the user.
         syncEnabled && credentialsReadable && !hasBackendSession && !signingIn && registrationFoundNoSession
+            && passwordIsWrong
     }
 
     func asksToSignInAgain(syncEnabled: Bool, after registration: PushRegistrationSnapshot) async -> Bool {
@@ -148,7 +151,8 @@ final class AuthService {
             credentialsReadable: storedStudentId != nil && storedPassword != nil,
             hasBackendSession: hasBackendSession,
             signingIn: isSigningInToBackend,
-            registrationFoundNoSession: registration.lastAttemptFoundNoSession
+            registrationFoundNoSession: registration.lastAttemptFoundNoSession,
+            passwordIsWrong: SchoolPasswordPosts.storedPasswordIsWrong
         )
     }
 

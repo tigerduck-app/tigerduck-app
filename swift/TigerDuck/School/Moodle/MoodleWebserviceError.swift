@@ -6,11 +6,27 @@ enum MoodleWebserviceError: Error, Equatable, LocalizedError {
     case invalidCredentials
     case missingStoredCredentials
     case ssoLoginRejected(reason: String?)
+    /// `SSOLoginError.signInNotAccepted`, met while getting a token.
+    case signInNotAccepted
+    /// `SSOLoginError.signInWaiting`, met while getting a token.
+    case signInWaiting
+
+    /// What a token held back by a refusal of the stored password throws.
+    static var storedPasswordWait: MoodleWebserviceError {
+        SchoolPasswordPosts.storedPasswordIsWrong ? .ssoLoginRejected(reason: nil) : .signInWaiting
+    }
     case webserviceDisabled
     case siteMaintenance
     case transientNetwork(underlying: String, code: URLError.Code? = nil)
     case malformedResponse(detail: String)
     case httpStatus(code: Int)
+
+    static func isRefusal(_ error: any Error) -> Bool {
+        switch error as? MoodleWebserviceError {
+        case .ssoLoginRejected, .signInNotAccepted: true
+        default: false
+        }
+    }
 
     static func network(_ error: URLError) -> MoodleWebserviceError {
         .transientNetwork(underlying: error.localizedDescription, code: error.code)
@@ -29,6 +45,8 @@ enum MoodleWebserviceError: Error, Equatable, LocalizedError {
                 return String(format: String(localized: "error_moodle_sso_rejected_with_reason"), reason)
             }
             return String(localized: "error_moodle_sso_rejected")
+        case .signInNotAccepted, .signInWaiting:
+            return String(localized: "common_auto_sign_in_failed")
         case .accessDenied, .webserviceDisabled:
             return String(localized: "error_moodle_webservice_disabled")
         case .siteMaintenance:
@@ -48,7 +66,8 @@ enum MoodleWebserviceError: Error, Equatable, LocalizedError {
             String(localized: "error_moodle_recovery_re_sign_in_ntust")
         case .invalidCredentials:
             String(localized: "error_moodle_recovery_check_credentials")
-        case .accessDenied, .webserviceDisabled, .siteMaintenance, .transientNetwork, .malformedResponse, .httpStatus:
+        case .accessDenied, .webserviceDisabled, .siteMaintenance, .transientNetwork, .malformedResponse, .httpStatus,
+             .signInNotAccepted, .signInWaiting:
             nil
         }
     }
