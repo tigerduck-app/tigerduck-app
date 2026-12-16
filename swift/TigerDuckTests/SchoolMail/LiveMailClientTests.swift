@@ -85,9 +85,18 @@ struct LiveMailClientTests {
         ("NO TOO MANY CONNECTIONS", .serverBusy),
         ("NO Invalid credentials", .authenticationFailed),
         ("NO Authentication failed, please try again", .authenticationFailed),
+        ("NO LOGIN failure: permission denied", .authenticationFailed),
+        ("NO Temporary authentication failure", .serverBusy),
+        ("NO Authentication backend unavailable, try again later", .serverBusy),
     ])
     func classifiesLoginFailures(text: String, expected: MailClientError) {
         #expect(MailIMAPErrors.classifyLoginFailure(text) == expected)
+    }
+
+    @Test func classifiesSMTPAuthenticationReplies() {
+        #expect(MailIMAPErrors.map(SMTPError.authenticationFailed("504 Authentication failed.")) == .authenticationFailed)
+        let temporary = SMTPError.connectionFailed("authentication unavailable, try again later: 454 Temporary failure")
+        #expect(MailIMAPErrors.map(temporary) == .serverBusy)
     }
 
     @Test func swiftMailDecodesHeadersWithTheA5Rules() {

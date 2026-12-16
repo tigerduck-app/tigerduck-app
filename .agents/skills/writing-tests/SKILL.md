@@ -21,6 +21,8 @@ whatever the attributes say.
   So does a test whose code under test writes one, such as a registration that stores what it
   reported: it saves and restores each key the call writes.
 - Ids, keys and stub URLs are unique per test: random ids, `SettingsAPIStub.uniqueBaseURL()`.
+- A test that claims something is sent once, such as a password, asserts the whole exchange the
+  fake server recorded, not a count of the lines that start a command.
 
 ## Keep the main actor free
 
