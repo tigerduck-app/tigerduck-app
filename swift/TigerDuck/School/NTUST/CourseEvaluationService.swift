@@ -111,8 +111,8 @@ struct CourseEvaluationSite {
         case .rejected:
             // A rejection counts only once a later read still shows the course pending.
             try? await AppClock.sleep(until: .now + .seconds(3))
-            guard let again = try? await list(form.term),
-                  again.courses.first(where: { $0.courseNo == form.courseNo })?.isDone == false else { return (.unknown, after) }
+            guard let again = try? await list(form.term) else { return (.unknown, after) }
+            guard again.courses.first(where: { $0.courseNo == form.courseNo })?.isDone == false else { return (.unknown, again) }
             CourseEvaluationUnsure.clear(form.courseNo, for: signIn)
             return (outcome, again)
         case .unknown:

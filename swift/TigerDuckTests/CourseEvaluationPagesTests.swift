@@ -47,7 +47,7 @@ struct CourseEvaluationPagesTests {
     }
 
     /// The school lists a course withdrawn in the second drop period unchecked, without a link,
-    /// with a note saying so (seen 2026-12-16).
+    /// with a fixed note, in Chinese on the English page too (seen 2026-12-16).
     @Test func aWithdrawnCourseIsListedWithoutAFormAndARowMissingOnlyItsLinkStillFails() throws {
         let page = try Self.page("CourseEvaluationList")
         let row = try #require(page.firstMatch(of: #/<tr>\s*<td class="center">CC9901101</td>.*?</tr>/#.dotMatchesNewlines()))
@@ -59,6 +59,10 @@ struct CourseEvaluationPagesTests {
         #expect(list.courses.filter(\.isPending).count == 8)
         #expect(throws: CourseEvaluationPageChanged.self) {
             try CourseEvaluationList.parse(page.replacingCharacters(in: row.range, with: unlinked), term: .final)
+        }
+        let otherNote = unlinked.replacing(#"<td class="center"></td>"#, with: #"<td class="center">停開</td>"#, maxReplacements: 1)
+        #expect(throws: CourseEvaluationPageChanged.self) {
+            try CourseEvaluationList.parse(page.replacingCharacters(in: row.range, with: otherNote), term: .final)
         }
     }
 

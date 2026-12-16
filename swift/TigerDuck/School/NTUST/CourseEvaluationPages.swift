@@ -82,8 +82,8 @@ extension CourseEvaluationList {
             let isDone = state == true
             let posts = String(row.output.1).components(separatedBy: "post(").count - 1
             // The school keeps a course withdrawn in the second drop period on the list, unchecked,
-            // with no link and a note saying so.
-            let isWithdrawn = !isDone && links.isEmpty && !Markup.text(cells[7]).isEmpty
+            // with no link and this note, in Chinese on the English page too.
+            let isWithdrawn = !isDone && links.isEmpty && Markup.text(cells[7]) == "二次退選"
             if state == nil || links.count > 1 || posts != links.count || (isDone == (links.count == 1) && !isWithdrawn) {
                 problems.append("\(courseNo) has \(links.count) links, done \(String(describing: state))")
             }
