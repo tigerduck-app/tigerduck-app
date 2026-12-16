@@ -40,7 +40,7 @@ struct CourseEvaluationsTests {
         let draft = CourseEvaluationDraft(course: course, in: model)
         await draft.load()
         let form = try #require(draft.form)
-        #expect(!draft.canSend)
+        #expect(!draft.canSend && draft.canFillBest)
         draft.fillBest()
         #expect(draft.canSend)
         #expect(form.questions.filter { $0.kind == .text }.allSatisfy { draft.answers.texts[$0.index] == "無" })
