@@ -6,6 +6,9 @@ struct CourseEvaluationView: View {
     @Environment(AppEnvironment.self) private var app
     @State private var model = CourseEvaluations()
     @State private var confirming: CourseEvaluationSection?
+    @State private var read = SignInBound<(id: UUID, task: Task<Bool, Never>)?>(empty: nil)
+    @State private var readFailed = false
+    @AccountDefault(.courseEvaluationCheck) private var evaluationCheck
 
     private var signIn: SignIn { app.authService.session.currentSignIn }
 
@@ -23,6 +26,7 @@ struct CourseEvaluationView: View {
             .navigationTitle(String(localized: "feature_course_evaluation"))
             .refreshable { await load() }
             .task(id: signIn) { await load() }
+            .toolbar { toolbar }
             .onAppear {
                 model.codeRequest.show()
                 CourseEvaluationReminder.screenAppeared()
@@ -63,10 +67,23 @@ struct CourseEvaluationView: View {
             }
     }
 
+    /// A pull to refresh during a read waits for it instead of reading the school again. The read is
+    /// not this view's task, so leaving the page does not cancel it into a failure.
     private func load() async {
-        await model.load(
-            studentId: app.authService.storedStudentId, password: app.authService.storedPassword, signIn: signIn
-        )
+        let signIn = signIn
+        let auth = app.authService
+        let running = read.value
+        let mine = running ?? (UUID(), Task { [model] in
+            await model.load(studentId: auth.storedStudentId, password: auth.storedPassword, signIn: signIn)
+        })
+        if running == nil {
+            readFailed = false
+            read.set(mine, for: signIn)
+        }
+        let succeeded = await mine.task.value
+        guard read.value?.id == mine.id else { return }
+        read.set(nil, for: signIn)
+        readFailed = !succeeded
     }
 
     @ViewBuilder
@@ -82,7 +99,7 @@ struct CourseEvaluationView: View {
         } else {
             switch model.phase {
             case .idle, .loading:
-                ProgressView().padding(.vertical, 60).centeredListRow()
+                EmptyView()
             case .closed:
                 empty(String(localized: "course_evaluation_empty"))
             case .failed:
@@ -103,6 +120,28 @@ struct CourseEvaluationView: View {
                 }
             }
         }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if app.authService.hasStoredCredentials {
+            SyncStatusDotToolbarItem { statusDot }
+        }
+        if !signIn.isDemo {
+            ToolbarItem(placement: .topBarTrailing) { CourseEvaluationBrowserMenu() }
+        }
+    }
+
+    private var statusDot: some View {
+        let status: ServerStatus = readFailed ? .failed : evaluationCheck == nil ? .unknown : .ok
+        return SyncStatusDot(
+            status: status,
+            label: String(localized: "feature_course_evaluation"),
+            icon: AppFeature.courseEvaluation.iconName,
+            text: SyncStatusDot.statusText(status),
+            isLoading: read.value != nil,
+            lastSynced: evaluationCheck.map { .at($0.readStartedAt) } ?? .hidden
+        )
     }
 
     private func empty(_ title: String) -> some View {
@@ -194,6 +233,23 @@ extension CourseEvaluationSection {
         case .lecture: "course_evaluation_section_lecture"
         case .project: "course_evaluation_section_project"
         case .internship: "course_evaluation_section_internship"
+        }
+    }
+}
+
+/// Opens the school's own evaluation site in the TigerDuck browser, from the list and from a form.
+struct CourseEvaluationBrowserMenu: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Menu {
+            Button {
+                openURL(CourseEvaluations.entryURL)
+            } label: {
+                Label(String(localized: "action_open_in_browser"), systemImage: "safari")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
         }
     }
 }

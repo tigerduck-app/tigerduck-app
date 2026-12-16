@@ -6,7 +6,6 @@ struct CourseEvaluationFormView: View {
     @State private var confirming = false
     @Environment(AppEnvironment.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     private let isDemo: Bool
 
     init(course: CourseEvaluationCourse, list: CourseEvaluations) {
@@ -20,17 +19,7 @@ struct CourseEvaluationFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !isDemo {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
-                            Button {
-                                openURL(CourseEvaluations.entryURL)
-                            } label: {
-                                Label(String(localized: "action_open_in_browser"), systemImage: "safari")
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                        }
-                    }
+                    ToolbarItem(placement: .topBarTrailing) { CourseEvaluationBrowserMenu() }
                 }
             }
             .task { await model.load() }

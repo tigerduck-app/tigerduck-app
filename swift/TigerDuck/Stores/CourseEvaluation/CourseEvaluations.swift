@@ -82,17 +82,19 @@ final class CourseEvaluations {
     }
 
     /// Nil credentials mean no stored sign-in, or a Keychain the device has not unlocked yet.
-    func load(studentId: String?, password: String?, signIn: SignIn) async {
+    /// False when the read failed, so the page can show it while it keeps the list it has.
+    @discardableResult
+    func load(studentId: String?, password: String?, signIn: SignIn) async -> Bool {
         guard let studentId, let password else {
             reset(for: nil)
-            return
+            return true
         }
         reset(for: studentId)
         if let site, !site.signIn.isCurrent { codeRequest.reply(nil) }
         if signIn.isDemo {
             source = .demo
             phase = .open(CourseEvaluationDemo.list(done: demoDone))
-            return
+            return true
         }
         let site = CourseEvaluationSite(
             session: NTUSTSessionManager.shared.session, studentId: studentId, password: password, signIn: signIn
@@ -101,15 +103,13 @@ final class CourseEvaluations {
         if list == nil { phase = .loading }
         do {
             let opened = try await CourseEvaluationReminder.openList(on: site)
-            guard signIn.isCurrent, self.studentId == studentId else { return }
-            if let opened {
-                apply(opened)
-            } else {
-                phase = .closed
-            }
+            guard signIn.isCurrent, self.studentId == studentId else { return true }
+            if let opened { apply(opened) } else { phase = .closed }
+            return true
         } catch {
-            guard signIn.isCurrent, self.studentId == studentId, list == nil else { return }
-            phase = .failed
+            guard signIn.isCurrent, self.studentId == studentId else { return true }
+            if list == nil { phase = .failed }
+            return false
         }
     }
 
