@@ -1,9 +1,9 @@
 import SwiftUI
 
 extension View {
-    /// with a large navigation title (`BulletinsView`) gets this from `.searchable`'s drawer;
-    /// a page whose title is a content row, to line up with Home and Class table, cannot: with
-    /// no large title to fold under, the bar keeps the field on screen at rest.
+    /// The search of a page whose title is a `PageTitleBar`, shown on a pull past the top and
+    /// folded on a scroll. `.searchable` cannot do this there: with no large title to fold under,
+    /// the bar keeps the field on screen at rest.
     func pullToRevealSearch(isRevealed: Binding<Bool>, isActive: Bool) -> some View {
         modifier(PullToRevealSearch(isRevealed: isRevealed, isActive: isActive))
     }
@@ -15,6 +15,7 @@ private struct PullToRevealSearch: ViewModifier {
 
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
+    @State private var zone = Zone.top
 
     private var isPinned: Bool { voiceOverEnabled || switchControlEnabled }
 
@@ -23,15 +24,22 @@ private struct PullToRevealSearch: ViewModifier {
             .onScrollGeometryChange(for: Zone.self) { geometry in
                 Zone(offset: geometry.contentOffset.y + geometry.contentInsets.top)
             } action: { _, zone in
+                self.zone = zone
                 if zone == .pulled, !isRevealed {
                     withAnimation(.snappy) { isRevealed = true }
-                } else if zone == .scrolled, isRevealed, !isActive, !isPinned {
-                    withAnimation(.snappy) { isRevealed = false }
+                } else {
+                    foldIfScrolled()
                 }
             }
+            .onChange(of: isActive) { foldIfScrolled() }
             .onChange(of: isPinned, initial: true) { _, pinned in
                 if pinned { isRevealed = true }
             }
+    }
+
+    private func foldIfScrolled() {
+        guard zone == .scrolled, isRevealed, !isActive, !isPinned else { return }
+        withAnimation(.snappy) { isRevealed = false }
     }
 
     nonisolated enum Zone: Equatable {

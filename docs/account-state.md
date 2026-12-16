@@ -102,6 +102,9 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `courseChanges` | school | `swift/TigerDuck/School/Calendar/CourseChangeStore.swift` `forgetAccount` |
 | defaults | `courseChangesList` | school | `swift/TigerDuck/School/Calendar/CourseChangeStore.swift` `forgetAccount` |
 | defaults | `courseChangesVersion` | school | `swift/TigerDuck/School/Calendar/CourseChangeStore.swift` `forgetAccount` |
+| defaults | `courseEvaluationUnsureCourses` | school | `swift/TigerDuck/School/NTUST/CourseEvaluationService.swift` `forgetAccount` |
+| defaults | `courseEvaluationCheck` | school | `swift/TigerDuck/Stores/CourseEvaluation/CourseEvaluationReminder.swift` `forgetAccount` |
+| defaults | `courseEvaluationCheckAttemptedAt` | school | `swift/TigerDuck/Stores/CourseEvaluation/CourseEvaluationReminder.swift` `forgetAccount` |
 | defaults | `courseRowIdsSeen` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
 | defaults | `defaultAppIcon` | device |  |
 | defaults | `demoSignedIn` | school | `swift/TigerDuck/Account/Demo/DemoAccount.swift` `forgetAccount` and `swift/TigerDuck/Account/Demo/DemoAccount.swift` `leave` |
@@ -136,6 +139,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `ntustCredentialsPresent` | school | `swift/TigerDuck/Account/AuthService.swift` `markCredentialsChanged` |
 | defaults | `ntustStoredPasswordRefusals` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
 | defaults | `ntustStoredPasswordRefusedAt` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
+| defaults | `ntustStoredPasswordWrong` | school | `swift/TigerDuck/School/NTUST/SchoolPasswordPosts.swift` `setStoredPasswordRefusals` |
 | defaults | `penPalsDocument` | school | `swift/TigerDuck/Stores/PenPalPreferences.swift` `forget` |
 | defaults | `penPalsDocumentPushPending` | school | `swift/TigerDuck/Stores/PenPalPreferences.swift` `forget` |
 | defaults | `pendingConflictCategories` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
@@ -166,6 +170,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `syncPreferencesPushPending` | device |  |
 | defaults | `useEnglishClassroomAbbreviation` | device |  |
 | defaults | `useEnglishCourseAbbreviation` | device |  |
+| defaults | `versionReportedBuild` | device |  |
 | defaults | `visualPreset` | device |  |
 | cache | `archived_assignments.json` | school | `swift/TigerDuck/Persistence/AssignmentFiles.swift` `forgetAccount` |
 | cache | `assignments.json` | school | `swift/TigerDuck/Persistence/AssignmentFiles.swift` `forgetAccount` |

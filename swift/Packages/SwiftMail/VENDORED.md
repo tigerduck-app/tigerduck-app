@@ -183,6 +183,20 @@ repo rather than consumed as a remote Swift package dependency. License: BSD-2-C
     re-vendor has to port it again. Besides the two tests in the table below, the tests changed
     only where they build these values.
 
+14. SMTP authentication keeps the server's reply code (`AuthResult.code`, set by `AuthHandler`,
+    `PlainAuthHandler` and `AuthHandlerStateMachine`), and `SMTPServer.login(username:password:)` uses it
+    (`SMTP/SMTPServer+Authentication.swift`):
+    - One mechanism per call, LOGIN before PLAIN, so the password is posted once. Upstream tried
+      PLAIN, then LOGIN after any refusal, posting a wrong password twice. A server that offers
+      neither throws `commandFailed` instead of `authenticationFailed`.
+    - A 4xx reply throws `SMTPError.connectionFailed` with "try again later" in its text, which the
+      app maps to a busy server; only a 5xx reply throws `authenticationFailed`, now with the reply.
+      Upstream threw `authenticationFailed` for any refusal, so a temporary 454 locked the app's
+      mail as a wrong password. NTUST's Mail2000 offers AUTH LOGIN only and answers a wrong
+      password with `504 Authentication failed.`
+    The fake server in `Tests/SwiftSMTPTests/SMTPTestServer.swift` scripts the AUTH answer
+    (`SMTPServerScript.onAuth`) and speaks AUTH LOGIN for the tests in `SMTPTests.swift`.
+
 `Package.swift` also drops the upstream CLI demo executables and their demo-only
 dependencies (`swift-dotenv`, `swift-argument-parser`) — TigerDuck links only the
 `SwiftMail` library target.
@@ -200,6 +214,10 @@ them fails loudly rather than quietly.
   is the file whose loss at the next re-vendor would take three patches with it unnoticed.
 - `Tests/SwiftIMAPTests/InvalidBodyStructureTests.swift` — pins **patch 6**, driving the real
   `FetchMessageInfoHandler` behind `IMAPClientHandler`.
+- `testWrongPasswordIsRejectedAfterOnePost`, `testTemporaryAuthRefusalIsNotAWrongPassword`,
+  `testServerOfferingBothMechanismsGetsOnePasswordPost`, `testPlainOnlyServerTakesPlain` and
+  `testServerWithoutLoginOrPlainIsNotAWrongPassword` in `Tests/SwiftSMTPTests/SMTPTests.swift` pin
+  **patch 14**.
 - `testReplyToIsKeptWithTheAdditionalFields` in the upstream
   `Tests/SwiftIMAPTests/AdditionalHeaderFieldsTests.swift` pins **patch 11** with that file's
   fetch helpers.

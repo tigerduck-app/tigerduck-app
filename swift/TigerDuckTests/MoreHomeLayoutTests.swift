@@ -50,5 +50,50 @@ struct MoreHomeLayoutTests {
             #expect(gearButton.accessibilityLabel == String(localized: "feature_settings"))
         }
     }
+
+    /// The longest translation of a page that takes `pageHeading`, beside the evaluation page's
+    /// two trailing items.
+    private struct LongHeadingPage: View {
+        static let title = "Évaluation des enseignements"
+
+        var body: some View {
+            List { Text("Row") }
+                .pageHeading(Self.title)
+                .toolbar {
+                    SyncStatusDotToolbarItem { SyncStatusDot(servers: [.backend], lastSynced: .hidden) }
+                    ToolbarItem(placement: .topBarTrailing) { CourseEvaluationBrowserMenu() }
+                }
+        }
+    }
+
+    @Test("a long page heading stays clear of the bar's trailing items", arguments: Look.allCases)
+    func longHeadingFits(look: Look) async throws {
+        try await withAccessibilityAutomation {
+            let path = MoreScreen.Path()
+            path.value.append(AppFeature.courseEvaluation)
+            let window = try MoreScreen.window(
+                path: path, width: 375, height: 812, style: look == .dark ? .dark : .light,
+                textSize: look == .largestText ? .accessibilityExtraExtraExtraLarge : nil,
+                settings: EmptyView(), feature: LongHeadingPage()
+            )
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            let top = { MoreScreen.top(in: window) }
+            try? await waitUntil { top().contains { $0.accessibilityLabel == LongHeadingPage.title } }
+            try await Task.sleep(for: .milliseconds(500))
+            window.saveSnapshot(as: "long-heading-\(look.rawValue)")
+
+            let heading = try #require(
+                top().first { $0.accessibilityLabel == LongHeadingPage.title },
+                "\(top().map { ($0.accessibilityLabel ?? "-", $0.accessibilityFrame) })"
+            ).accessibilityFrame
+            let trailing = top().filter { $0.accessibilityFrame.minX > heading.minX && $0.accessibilityLabel != LongHeadingPage.title }
+            #expect(!trailing.isEmpty)
+            for item in trailing {
+                #expect(heading.maxX <= item.accessibilityFrame.minX, "\(heading) runs into \(item.accessibilityFrame)")
+            }
+            #expect(heading.minX >= 0 && heading.maxX <= 375, "\(heading)")
+        }
+    }
 }
 #endif

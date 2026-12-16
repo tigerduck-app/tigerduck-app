@@ -1335,6 +1335,94 @@ struct SMTPTests {
         }
     }
 
+    // The NTUST Mail2000 server offers AUTH LOGIN only and answers a wrong password with 504.
+    private static let loginOnlyCapabilities = ["8BITMIME", "AUTH=LOGIN", "AUTH LOGIN"]
+
+    private func authCommands(_ server: SMTPTestServer) -> [String] {
+        server.recordedCommands.filter { $0.uppercased().hasPrefix("AUTH") }
+    }
+
+    private func authExchange(_ server: SMTPTestServer) -> [String] {
+        Array(server.recordedCommands.drop { !$0.uppercased().hasPrefix("AUTH") })
+    }
+
+    private static func loginExchange(username: String, password: String) -> [String] {
+        ["AUTH LOGIN", Data(username.utf8).base64EncodedString(), Data(password.utf8).base64EncodedString()]
+    }
+
+    @Test
+    func testWrongPasswordIsRejectedAfterOnePost() async throws {
+        var script = SMTPServerScript()
+        script.onAuth = [.reply("504 Authentication failed.")]
+        try await withScriptedServer(script, ehloCapabilities: Self.loginOnlyCapabilities) { server, client in
+            let error = await #expect(throws: SMTPError.self) {
+                try await client.login(username: "student", password: "wrong")
+            }
+            guard case .authenticationFailed(let reply)? = error else {
+                Issue.record("expected authenticationFailed, got \(String(describing: error))")
+                return
+            }
+            #expect(reply.hasPrefix("504"))
+            #expect(authExchange(server) == Self.loginExchange(username: "student", password: "wrong"))
+        }
+    }
+
+    @Test
+    func testTemporaryAuthRefusalIsNotAWrongPassword() async throws {
+        var script = SMTPServerScript()
+        script.onAuth = [.reply("454 4.7.0 Temporary authentication failure")]
+        try await withScriptedServer(script, ehloCapabilities: Self.loginOnlyCapabilities) { _, client in
+            let error = await #expect(throws: SMTPError.self) {
+                try await client.login(username: "student", password: "right")
+            }
+            guard case .connectionFailed(let reason)? = error else {
+                Issue.record("expected connectionFailed, got \(String(describing: error))")
+                return
+            }
+            #expect(reason.contains("try again later"))
+            #expect(reason.contains("454"))
+        }
+    }
+
+    @Test
+    func testServerOfferingBothMechanismsGetsOnePasswordPost() async throws {
+        var script = SMTPServerScript()
+        script.onAuth = [.reply("535 5.7.8 Authentication credentials invalid")]
+        try await withScriptedServer(script, ehloCapabilities: ["AUTH PLAIN", "AUTH LOGIN"]) { server, client in
+            let error = await #expect(throws: SMTPError.self) {
+                try await client.login(username: "student", password: "wrong")
+            }
+            guard case .authenticationFailed? = error else {
+                Issue.record("expected authenticationFailed, got \(String(describing: error))")
+                return
+            }
+            #expect(authExchange(server) == Self.loginExchange(username: "student", password: "wrong"))
+        }
+    }
+
+    @Test
+    func testPlainOnlyServerTakesPlain() async throws {
+        try await withScriptedServer(ehloCapabilities: ["AUTH PLAIN"]) { server, client in
+            try await client.login(username: "student", password: "right")
+            #expect(authCommands(server).count == 1)
+            #expect(authCommands(server).first?.uppercased().hasPrefix("AUTH PLAIN") == true)
+        }
+    }
+
+    @Test
+    func testServerWithoutLoginOrPlainIsNotAWrongPassword() async throws {
+        try await withScriptedServer(ehloCapabilities: ["8BITMIME"]) { server, client in
+            let error = await #expect(throws: SMTPError.self) {
+                try await client.login(username: "student", password: "right")
+            }
+            guard case .commandFailed? = error else {
+                Issue.record("expected commandFailed, got \(String(describing: error))")
+                return
+            }
+            #expect(authCommands(server).isEmpty)
+        }
+    }
+
     @Test
     func testSendEmailAcceptedReturnsFinalReply() async throws {
         try await withScriptedServer { server, client in

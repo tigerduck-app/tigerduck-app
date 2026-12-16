@@ -73,7 +73,7 @@ BulletinDetailView.swift
 BulletinPushSection.swift
 BulletinRows.swift
 BulletinRulesSections.swift
-BulletinsToolbar.swift
+BulletinsTitleBar.swift
 BulletinTaxonomyPickerView.swift
 SubscriptionRuleEditorView.swift
 
@@ -189,6 +189,10 @@ LibraryQRImageCache.swift
 LibraryQRRenderer.swift
 LibraryView.swift
 LibraryViewModel.swift
+
+# Features/CourseEvaluation — iPhone and iPad only; macOS hides the feature
+CourseEvaluationFormView.swift
+CourseEvaluationView.swift
 
 # Features/More — iOS 'More' tab; macOS uses MacMoreView
 FeatureCardView.swift

@@ -36,6 +36,7 @@ struct MoreView: View {
         case .schoolMail: SchoolMailView(embedded: true)
         #endif
         case .gpa: ScoreView(embedded: true)
+        case .courseEvaluation: CourseEvaluationView(embedded: true)
         case .informationSystem: InformationSystemView(embedded: true)
         case .emptyClassroom: EmptyClassroomView(embedded: true)
         default: PlaceholderFeatureView(feature: feature)
@@ -97,9 +98,7 @@ struct MoreHome<Settings: View>: View {
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .notImplementedAlert(isPresented: $showNotImplementedAlert)
         // Under a root page without a title, a pushed page's search drawer slides in open.
-        .navigationTitle(String(localized: "feature_more"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageHeading(String(localized: "feature_more"))
         .toolbar { toolbar }
     }
 
@@ -108,8 +107,6 @@ struct MoreHome<Settings: View>: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if #available(iOS 26, *) {
-            ToolbarItem(placement: .topBarLeading) { heading }
-                .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(destination: settings) {
                     Image(systemName: "gearshape.fill")
@@ -125,9 +122,6 @@ struct MoreHome<Settings: View>: View {
             }
             .sharedBackgroundVisibility(.hidden)
         } else {
-            // iOS 18 keeps the removed bar title as a label with clear text that VoiceOver still reads.
-            ToolbarItem(placement: .principal) { Color.clear.frame(width: 0, height: 0).accessibilityHidden(true) }
-            ToolbarItem(placement: .topBarLeading) { heading }
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(destination: settings) {
                     Image(systemName: "gearshape.fill")
@@ -142,14 +136,5 @@ struct MoreHome<Settings: View>: View {
                 .accessibilityLabel(String(localized: "feature_settings"))
             }
         }
-    }
-
-    // The bar offers a leading item less width than this heading needs, cutting "More" short.
-    private var heading: some View {
-        Text(String(localized: "feature_more"))
-            .font(TigerDuckTheme.Typography.title)
-            .foregroundStyle(Color.textPrimary)
-            .fixedSize()
-            .accessibilityAddTraits(.isHeader)
     }
 }

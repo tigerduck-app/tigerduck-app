@@ -168,8 +168,34 @@ struct MainTabView: View {
     @State private var showTimezoneAlert: Bool = false
     @State private var hostWindow = HostWindow()
     @Environment(\.requestClassTableImport) private var requestClassTableImport
+    @AccountDefault(.courseEvaluationCheck) private var evaluationCheck
 
     private var visibleTabs: [AppFeature] { app.preferences.configuredTabs }
+
+    private func showsDot(on tab: AppFeature) -> Bool {
+        evaluationCheck?.showsDot == true && tab == CourseEvaluationReminder.dotTab(in: visibleTabs)
+    }
+
+    /// iOS 26 has a More symbol with the dot drawn in; iOS 18, and a tab with no such symbol,
+    /// take the system badge.
+    private func dottedSymbol(for tab: AppFeature) -> String? {
+        guard #available(iOS 26, *), tab == .more else { return nil }
+        return "ellipsis.circle.badge.fill"
+    }
+
+    /// The tab bar draws a symbol in one color, which would paint the dot blue or black, so the
+    /// image keeps the dot red and gives the rest the color the tab bar gives its other icons.
+    private func dottedImage(for tab: AppFeature) -> UIImage? {
+        guard showsDot(on: tab), let symbol = dottedSymbol(for: tab) else { return nil }
+        let rest = selectedTab == tab ? UIColor(app.preferences.accentColor) : .label
+        let colors = UIImage.SymbolConfiguration(paletteColors: [.systemRed, rest])
+        return UIImage(systemName: symbol, withConfiguration: colors)?.withRenderingMode(.alwaysOriginal)
+    }
+
+    private func badge(on tab: AppFeature) -> Text? {
+        guard showsDot(on: tab), dottedSymbol(for: tab) == nil else { return nil }
+        return Text(verbatim: "")
+    }
 
     private var tabBarQuickActions: [TabBarQuickAction] {
         let scan = TabBarQuickAction(
@@ -188,11 +214,20 @@ struct MainTabView: View {
                 Tab(feature.tabBarDisplayName, systemImage: feature.iconName, value: feature) {
                     viewForFeature(feature)
                 }
+                .badge(badge(on: feature))
             }
 
-            Tab(AppFeature.more.tabBarDisplayName, systemImage: AppFeature.more.iconName, value: .more) {
+            Tab(value: .more) {
                 MoreView()
+            } label: {
+                if let image = dottedImage(for: .more) {
+                    Label { Text(AppFeature.more.tabBarDisplayName) } icon: { Image(uiImage: image) }
+                        .accessibilityValue(Text("a11y_course_evaluation_pending"))
+                } else {
+                    Label(AppFeature.more.tabBarDisplayName, systemImage: AppFeature.more.iconName)
+                }
             }
+            .badge(badge(on: .more))
         }
         .background(
             ClassTableTabBarGestures(
@@ -297,6 +332,7 @@ struct MainTabView: View {
         case .calendar: CalendarTabView()
         case .announcements: BulletinsView()
         case .gpa: ScoreView()
+        case .courseEvaluation: CourseEvaluationView()
         case .informationSystem: InformationSystemView()
         case .courseSelection: PlaceholderFeatureView(feature: feature)
         case .graduationRequirements: PlaceholderFeatureView(feature: feature)

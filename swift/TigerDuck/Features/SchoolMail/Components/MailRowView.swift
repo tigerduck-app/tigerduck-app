@@ -33,7 +33,7 @@ struct MailRowView: View {
     @ViewBuilder
     private var senderLine: some View {
         if !summary.isSeen {
-            Circle().fill(.tint).frame(width: unreadDotSize, height: unreadDotSize).accessibilityHidden(true)
+            UnreadDot(size: unreadDotSize).accessibilityHidden(true)
         }
         Text(Self.sender(of: summary))
             .font(TigerDuckTheme.Typography.headline)

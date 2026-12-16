@@ -4,6 +4,9 @@ Rules for `swift/TigerDuck/Backend/`: the TigerDuck backend clients, its auth to
 push registration, the course catalog and `APIVersionGate`.
 
 - Cloud sync reaches the backend through `PushCoordinator`.
+- A request whose body carries the app version the backend stores for the device (the sign-in,
+  the device register) sets `BackendRequest.reportsVersion`, so `APIVersionGate` knows from
+  when an `app_version_retired` answer judges this build.
 - Every write the backend settles by time goes through `BackendClient.sendStamped`, which sends
   the edit's `age_ms` measured as the request goes out; no device time is sent or compared with a
   backend time. An automatic course colour is the one write sent with an `hlc`, a time the

@@ -85,6 +85,37 @@ struct PushRegistrationServiceTests {
         await service.awaitPendingRegistration()
         #expect(try Self.sentPushToStartTokens(baseURL).isEmpty)
     }
+
+    @Test("an iPhone without a push token reports its version with no token and leaves the push status")
+    func aTokenlessVersionReportLeavesThePushStatus() async throws {
+        try await withExclusiveRealDefaults {
+            let saved = (
+                Defaults[.notificationPermissionReported], Defaults[.versionReportedBuild], Defaults[.syncPreferencesPushPending]
+            )
+            defer {
+                Defaults[.notificationPermissionReported] = saved.0
+                Defaults[.versionReportedBuild] = saved.1
+                Defaults[.syncPreferencesPushPending] = saved.2
+            }
+            Defaults[.syncPreferencesPushPending] = false
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let service = Self.makeService(baseURL: baseURL)
+            SettingsAPIStub.enqueue(.init(statusCode: 503, body: Data("{}".utf8)), for: Self.registerURL(baseURL))
+            await DeviceRegistration.reportVersion(on: service)
+            SettingsAPIStub.enqueue(
+                .init(statusCode: 200, body: Data(#"{"device_id":"server-device","push_token_id":1}"#.utf8)),
+                for: Self.registerURL(baseURL)
+            )
+            await DeviceRegistration.reportVersion(on: service)
+
+            let sent = try Self.sentRegistrations(baseURL)
+            #expect(sent.count == 2)
+            #expect(sent.allSatisfy { $0["push_token"] == nil || $0["push_token"] is NSNull })
+            let snapshot = await service.snapshot()
+            #expect(snapshot.lastError == nil)
+            #expect(snapshot.lastRegisteredAt == nil)
+        }
+    }
     #endif
 
     private static func makeService(

@@ -44,6 +44,8 @@ struct InformationSystemPage: View {
 
     @State private var viewModel: InformationSystemViewModel
     @State private var demoLink: PortalLink?
+    @State private var isSearchRevealed = false
+    @FocusState private var isSearchFocused: Bool
     @Environment(\.openURL) private var openURL
 
     init(
@@ -62,30 +64,44 @@ struct InformationSystemPage: View {
     }
 
     var body: some View {
-        List { content }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .background(Color.backgroundPrimary)
-            .navigationTitle(String(localized: "feature_information_system"))
-            .navigationBarSearch(text: $viewModel.query, prompt: String(localized: "information_system_search_prompt"))
-            .refreshable { await viewModel.refresh() }
-            .toolbar { toolbar }
-            .sheet(item: $demoLink) { DemoPortalSheet(link: $0) }
-            .task(id: request) { await viewModel.open(request) }
+        List {
+            #if os(iOS)
+            PageTitleBar(String(localized: "feature_information_system")) {
+                if signedIn { statusDot }
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets())
+            if isSearchRevealed || !viewModel.query.isEmpty {
+                SearchField(
+                    text: $viewModel.query, prompt: String(localized: "information_system_search_prompt"),
+                    isFocused: $isSearchFocused
+                )
+                .listRow()
+            }
+            #endif
+            content
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.backgroundPrimary)
+        #if os(iOS)
+        .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+        .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !viewModel.query.isEmpty)
+        #else
+        .navigationTitle(String(localized: "feature_information_system"))
+        .searchable(text: $viewModel.query, prompt: String(localized: "information_system_search_prompt"))
+        .toolbar { toolbar }
+        #endif
+        .refreshable { await viewModel.refresh() }
+        .sheet(item: $demoLink) { DemoPortalSheet(link: $0) }
+        .task(id: request) { await viewModel.open(request) }
     }
 
+    #if os(macOS)
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if signedIn {
-            #if os(iOS)
-            // The shared toolbar capsule would stay on screen while the dot fades on idle.
-            if #available(iOS 26, *) {
-                ToolbarItem(placement: .topBarTrailing) { statusDot }
-                    .sharedBackgroundVisibility(.hidden)
-            } else {
-                ToolbarItem(placement: .topBarTrailing) { statusDot }
-            }
-            #else
             ToolbarItem(placement: .primaryAction) { statusDot }
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -96,9 +112,9 @@ struct InformationSystemPage: View {
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(viewModel.phase == .loading)
             }
-            #endif
         }
     }
+    #endif
 
     private var statusDot: some View {
         SyncStatusDot(

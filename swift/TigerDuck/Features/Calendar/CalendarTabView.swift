@@ -73,11 +73,7 @@ struct CalendarTabView: View {
     }
 
     private var titleBar: some View {
-        HStack {
-            Text(String(localized: "feature_calendar"))
-                .font(TigerDuckTheme.Typography.title)
-                .foregroundStyle(Color.textPrimary)
-            Spacer()
+        PageTitleBar(String(localized: "feature_calendar")) {
             SyncStatusDot(servers: [.moodle, .backend], lastSynced: .schoolData)
             Button {
                 withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .smoothSpring) {
@@ -89,7 +85,5 @@ struct CalendarTabView: View {
             }
             .modifier(GlassTextButtonModifier())
         }
-        .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-        .padding(.top, TigerDuckTheme.Spacing.md)
     }
 }

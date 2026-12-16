@@ -78,7 +78,7 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
   before pushing. CI's phone job runs iOS 27.0 only; where iOS 26 or iOS 18 behavior is not
   run, say why in the pull request.
 - CI runs nothing on iOS 18. `ios18-tests.txt` beside this file lists the suites and tests
-  whose code behaves differently there: the navigation bar search, the calendar's VoiceOver
+  whose code behaves differently there: the calendar's VoiceOver
   page scroll, Settings search, the context menu, the location card and More's bar title. A change to one of
   them or to that code runs the list on an iOS 18.6 simulator before pushing, and a suite joins
   the list once it has passed there. Xcode 27 downloads no runtime older than iOS 26, so that
@@ -90,6 +90,8 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
   typed `let`s.
 - Tests follow the `writing-tests` skill. A test that starts a scroll or an animation waits for
   the outcome it asserts, not for the motion to end.
+- A new branch inside a service is tested through the service's own entry point, not only
+  through the callback that calls it or the client below it.
 - CI runs the on-screen tests (`on_screen_tests` in `.github/workflows/tests.yaml`) only when
   someone starts the Tests workflow by hand on the branch, so the author runs the touched ones
   before pushing: one at a time in the order of their names, after the suites that sort before
@@ -134,6 +136,8 @@ a parser of outside input:
   tells the history, names an earlier build or cites a path a reader cannot open.
   List them all, tests included, with `git diff origin/dev...HEAD -U0 | grep -E '^\+\s*//'`;
   a test's doc comment that says what the test or its helper does goes too.
+  A doc comment that restates its declaration's name, such as "What X throws" over
+  `static var xWait` or "Whether ..." over a Bool key, goes too.
   A URL in a comment is Apple documentation, an RFC or a GitHub issue or pull request; the
   checker does not read hosts, so a forum or blog link passes it.
 - `rg` the changed behavior's words in `openspec/`, `docs/` and `MIGRATE.md`, and update stale

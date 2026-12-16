@@ -13,7 +13,8 @@ struct BulletinsView: View {
     @State private var detailingBulletin: BulletinAPI.BulletinSummary?
     @State private var inflightDeepLinkIds: Set<Int> = []
     @State private var unreadOnly: Bool = false
-    @State private var searchIsPresented: Bool = false
+    @State private var isSearchRevealed = false
+    @FocusState private var isSearchFocused: Bool
     @State private var lastBackgroundedAt: Date?
 
     var body: some View {
@@ -35,7 +36,7 @@ struct BulletinsView: View {
             if oldPhase == .background, newPhase == .active,
                let last = lastBackgroundedAt,
                Date().timeIntervalSince(last) > 300 {
-                searchIsPresented = false
+                isSearchFocused = false
                 viewModel.searchText = ""
             }
             if newPhase == .background {
@@ -90,6 +91,22 @@ struct BulletinsView: View {
 
     private var content: some View {
         List {
+            BulletinsTitleBar(
+                unreadOnly: $unreadOnly,
+                unreadShown: unreadShown,
+                readState: readState,
+                bulletinsSyncedAt: bulletinsSyncedAt
+            )
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets())
+            if isSearchRevealed || !viewModel.searchText.isEmpty {
+                SearchField(
+                    text: $viewModel.searchText, prompt: String(localized: "bulletin_search_prompt"),
+                    isFocused: $isSearchFocused
+                )
+                .listRow()
+            }
             if !filtersAvailable.isEmpty {
                 Section {
                     filtersBlock
@@ -109,20 +126,9 @@ struct BulletinsView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
-        .navigationTitle(String(localized: "feature_announcements"))
-        // Default placement on iOS 26 is the navigation bar drawer, revealed on
-        // pull-down and collapsed on scroll. The system applies Liquid Glass, so
-        // per the HIG this view does not call `.glassEffect()`.
-        .navigationBarSearch(text: $viewModel.searchText, isPresented: $searchIsPresented, prompt: String(localized: "bulletin_search_prompt"))
+        .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+        .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !viewModel.searchText.isEmpty)
         .refreshable { await viewModel.refresh() }
-        .toolbar {
-            BulletinsToolbar(
-                unreadOnly: $unreadOnly,
-                unreadShown: unreadShown,
-                readState: readState,
-                bulletinsSyncedAt: bulletinsSyncedAt
-            )
-        }
         .navigationDestination(item: $detailingBulletin) { row in
             BulletinDetailView(
                 bulletin: row,

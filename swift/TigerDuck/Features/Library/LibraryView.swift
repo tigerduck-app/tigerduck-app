@@ -77,11 +77,7 @@ struct LibraryView: View {
     }
 
     private var headerSection: some View {
-        HStack {
-            Text(String(localized: "feature_library"))
-                .font(TigerDuckTheme.Typography.title)
-                .foregroundStyle(Color.textPrimary)
-            Spacer()
+        PageTitleBar(String(localized: "feature_library")) {
             HStack(spacing: TigerDuckTheme.Spacing.lg) {
                 SyncStatusDot(
                     status: viewModel.errorMessage != nil ? .failed : (viewModel.isLoggedIn ? .ok : .unknown),
@@ -96,8 +92,6 @@ struct LibraryView: View {
                 PageMenuButton(page: .library) { LibraryMenuItems() }
             }
         }
-        .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-        .padding(.top, TigerDuckTheme.Spacing.md)
     }
 
     @ViewBuilder

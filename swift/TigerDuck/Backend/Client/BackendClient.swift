@@ -14,6 +14,7 @@ nonisolated struct BackendRequest: Sendable {
     var timeout: TimeInterval?
     var cachePolicy: URLRequest.CachePolicy?
     var postsCredentials = false
+    var reportsVersion = false
     var baseURLOverride: URL?
     var signIn: SignIn?
     var conditional: ConditionalGet?
@@ -236,8 +237,10 @@ nonisolated final class BackendClient: Sendable {
         if let authorization { urlRequest.setValue(authorization, forHTTPHeaderField: "Authorization") }
         if inBackground { urlRequest.setValue(AppStateHeader.background, forHTTPHeaderField: AppStateHeader.name) }
         let delegate = request.postsCredentials ? CredentialPostDelegate() : nil
+        let sentAt = ContinuousClock.now
         let (data, response) = try await session.data(for: urlRequest, delegate: delegate)
         guard let http = response as? HTTPURLResponse else { throw PushAPIError.invalidResponse }
+        if request.reportsVersion, (200..<300).contains(http.statusCode) { await gate.versionReportStored() }
         let answer = BackendResponse(data: data, http: http)
         if (200..<300).contains(http.statusCode) || request.acceptsEveryStatus { return answer }
         let code = Self.errorCode(in: data)
@@ -250,13 +253,11 @@ nonisolated final class BackendClient: Sendable {
         let snippet = String(data: data.prefix(512), encoding: .utf8) ?? ""
         let path = urlRequest.url?.path ?? ""
         logger.error("\(http.statusCode, privacy: .public) \(path, privacy: .private): \(snippet, privacy: .private)")
-        await noteVersion(http.statusCode, code: code)
+        await gate.note(statusCode: http.statusCode, code: code, sentAt: sentAt)
         throw PushAPIError.httpStatus(http.statusCode, body: snippet, accessToken: sent.map { .init(value: $0) })
     }
 
-    @MainActor private func noteVersion(_ statusCode: Int, code: String?) {
-        (versionGate ?? .shared).note(statusCode: statusCode, code: code)
-    }
+    @MainActor private var gate: APIVersionGate { versionGate ?? .shared }
 
     private func makeURLRequest(_ request: BackendRequest) throws -> URLRequest {
         guard let url = Self.url(base: request.baseURLOverride ?? baseURL(), path: request.segments, query: request.query) else {

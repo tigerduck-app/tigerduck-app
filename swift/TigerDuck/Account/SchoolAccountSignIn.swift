@@ -88,8 +88,8 @@ enum SchoolAccountSignIn {
         let success = await renewSchoolSession(auth: auth, studentId: studentId, password: password, for: signIn)
         auth.status.isReauthenticating = false
 
-        if !success {
-            auth.status.reauthErrorMessage = auth.loginError ?? String(localized: "common_auto_sign_in_failed")
+        if !success, signIn.isCurrent, let refusal = auth.loginError {
+            auth.status.reauthErrorMessage = refusal
         }
         return success
     }
@@ -117,13 +117,12 @@ enum SchoolAccountSignIn {
         defer { auth.status.isLoggingIn = false }
         do {
             guard try await auth.deps.renewSchoolSignIn(studentId, password, signIn) else { return false }
-        } catch is CancellationError {
-            return false
         } catch {
-            if case SSOLoginError.loginFailed = error {} else {
+            if case SSOLoginError.loginFailed = error, signIn.isCurrent {
+                auth.status.loginError = error.localizedDescription
+            } else if !AppLogger.isCancellation(error), (error as? SSOLoginError)?.isSchoolAnswer != true {
                 AppLogger.captureError(error, context: ["flow": "ntustReauth"])
             }
-            auth.status.loginError = error.localizedDescription
             return false
         }
         auth.noteSchoolSignInRenewed()

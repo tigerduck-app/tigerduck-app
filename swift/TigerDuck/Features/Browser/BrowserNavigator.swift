@@ -39,6 +39,10 @@ final class BrowserNavigator: NSObject, WKNavigationDelegate {
     }
     private var observations: [NSKeyValueObservation] = []
     private lazy var downloads = BrowserDownloadDelegate(page: page, certificates: certificates)
+    /// The first school or Moodle page the navigation under way reached on the host it reached
+    /// last, kept through the server redirects that come before it commits: a site's own sign-in
+    /// route on the way to SSO, such as JudgeCourseServ's `Home/Login`, answers an empty page with
+    /// no type once signed in, which the browser would take for a file.
     private var signInReturnPage: URL?
     private let demoPages = BrowserDemoPages()
     private static let sessionCookieLifetime: TimeInterval = 30 * 24 * 60 * 60
@@ -68,7 +72,10 @@ final class BrowserNavigator: NSObject, WKNavigationDelegate {
 
         let (store, auth) = (page.store, self.auth)
         let schoolSignIn = AccountSession.school.currentSignIn
-        page.signIn.load = { [weak webView] in webView?.load(URLRequest(url: $0)) }
+        page.signIn.load = { [weak self, weak webView] in
+            self?.signInReturnPage = nil
+            webView?.load(URLRequest(url: $0))
+        }
         page.signIn.signInWithSession = { [weak container, weak browserSignIn = page.signIn] in
             guard let target = browserSignIn?.target else { return false }
             return await BrowserSessionSignIn(store: store, host: container, auth: auth).signIn(for: schoolSignIn, to: target)
@@ -131,6 +138,8 @@ final class BrowserNavigator: NSObject, WKNavigationDelegate {
         if BrowserRouting.isLogout(url) { return decisionHandler(.cancel) }
         let isDemo = AccountSession.school.currentSignIn.isDemo
         if let frame = action.targetFrame, !frame.isMainFrame { return decisionHandler(isDemo ? .cancel : .allow) }
+        // A tap, a form, a reload or a step through history starts a navigation; a redirect is `.other`.
+        if action.navigationType != .other { signInReturnPage = nil }
         if !isDemo, let target = BrowserRouting.signInReturn(for: url, among: [signInReturnPage, webView.url]),
            page.signIn.reachedSignInPage(returningTo: target) {
             return decisionHandler(.cancel)
@@ -147,10 +156,14 @@ final class BrowserNavigator: NSObject, WKNavigationDelegate {
             // No target frame means a new window, and the browser has only this one.
             guard action.targetFrame != nil else {
                 decisionHandler(.cancel)
+                signInReturnPage = nil
                 webView.load(action.request)
                 return
             }
-            if BrowserRouting.isReturnPage(url) { signInReturnPage = url }
+            if BrowserRouting.isReturnPage(url),
+               signInReturnPage.map({ BrowserRouting.host(of: $0) != BrowserRouting.host(of: url) }) ?? true {
+                signInReturnPage = url
+            }
             page.failure = nil
             page.downloads.failed = nil
             decisionHandler(.allow)
@@ -174,17 +187,18 @@ final class BrowserNavigator: NSObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        signInReturnPage = nil
         download.delegate = downloads
         page.signIn.pageSettled()
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        signInReturnPage = nil
         pageUI.dialogs.pageChanged()
         page.applySiteSettings()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        signInReturnPage = nil
         page.signIn.pageSettled()
         Task { await keepSession() }
         if !page.isAtRisk {
@@ -210,7 +224,9 @@ final class BrowserNavigator: NSObject, WKNavigationDelegate {
     }
 
     private func failed(with error: any Error) {
+        // A navigation another one replaced reports its cancellation after the new one's policy.
         guard let failure = BrowserPage.Failure.load(error, refusedHosts: certificates.refusedHosts) else { return }
+        signInReturnPage = nil
         page.downloads.failed = nil
         page.failure = certificates.offering(failure, at: BrowserPage.Failure.failingURL(of: error))
         page.signIn.pageSettled()
@@ -226,7 +242,9 @@ final class BrowserNavigator: NSObject, WKNavigationDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         switch BrowserRouting.pageToRestore(url: webView.url, address: page.address) {
-        case .load(let address): webView.load(URLRequest(url: address))
+        case .load(let address):
+            signInReturnPage = nil
+            webView.load(URLRequest(url: address))
         case .reload: webView.reload()
         }
     }

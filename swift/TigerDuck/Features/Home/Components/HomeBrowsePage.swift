@@ -14,7 +14,7 @@ struct HomeBrowsePage: View {
     var body: some View {
         List {
             HomeTitleBar(reminders: app.liveActivity.preferences, onEdit: onEdit)
-                .homeListRow(top: TigerDuckTheme.Spacing.md)
+                .homeListRow(top: 0)
 
             if let reauthError = app.authService.reauthErrorMessage {
                 NTUSTReauthErrorBanner(
@@ -52,6 +52,7 @@ struct HomeBrowsePage: View {
             let signIn = app.authService.session.currentSignIn
             Task { await SchoolRefresh.courseChanges(for: signIn) }
             SchoolRefresh.penPals(for: signIn)
+            CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: true)
             if Defaults[.cloudSyncEnabled] {
                 Task { await app.fullSync.sync() }
             }

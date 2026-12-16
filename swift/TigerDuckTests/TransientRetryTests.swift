@@ -72,8 +72,12 @@ struct TransientRetryTests {
 
     @Test("a refusal is not sent again", arguments: [
         SSOLoginError.loginFailed(reason: nil) as any Error,
+        SSOLoginError.signInNotAccepted,
+        SSOLoginError.signInWaiting,
         SSOLoginError.interactiveLoginRequired,
         MoodleWebserviceError.invalidToken,
+        MoodleWebserviceError.signInNotAccepted,
+        MoodleWebserviceError.signInWaiting,
         MoodleWebserviceError.invalidCredentials,
         MoodleWebserviceError.siteMaintenance,
         MoodleWebserviceError.httpStatus(code: 403),
@@ -88,6 +92,7 @@ struct TransientRetryTests {
         URLError(.cancelled),
         URLError(.badServerResponse),
         LibraryServiceError.networkError(URLError(.timedOut)),
+        CourseEvaluationError.pageChanged,
         CancellationError(),
     ])
     func refusalsAreNotRetried(refusal: any Error) async {
@@ -110,6 +115,7 @@ struct TransientRetryTests {
         PushAPIError.httpStatus(503, body: ""),
         SSOLoginError.networkError(URLError(.timedOut)),
         CourseServiceError.networkError(URLError(.dnsLookupFailed)),
+        CourseEvaluationError.serverError,
     ])
     func passingFailures(failure: any Error) {
         #expect(TransientRetry.isTransient(failure))

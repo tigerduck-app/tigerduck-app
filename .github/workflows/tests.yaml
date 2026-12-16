@@ -51,9 +51,11 @@ env:
     TigerDuckTests/BrowserContentRulesTests
     TigerDuckTests/BrowserDemoPageLoadTests
     TigerDuckTests/BrowserDownloadsScreenTests
+    TigerDuckTests/BrowserEdgeScreenTests
     TigerDuckTests/BrowserFindPageTests
     TigerDuckTests/BrowserPageScriptsTests
     TigerDuckTests/BrowserPageUITests
+    TigerDuckTests/BrowserSignInReturnTests
     TigerDuckTests/BrowserSiteSignInPageTests
     TigerDuckTests/BulletinScreensTests
     TigerDuckTests/CalendarDayListScreenTests
@@ -105,7 +107,6 @@ env:
     TigerDuckTests/MoodleOwnProfileTests/theOwnRowSaysMe()
     TigerDuckTests/MoodleRefreshFailureNoteTests/noteShowsOnlyOverContent()
     TigerDuckTests/MoreHomeLayoutTests
-    TigerDuckTests/NavigationBarSearchTests
     TigerDuckTests/PageMenuScreenTests
     TigerDuckTests/PagerTests
     TigerDuckTests/PasswordFieldAutoFillTests

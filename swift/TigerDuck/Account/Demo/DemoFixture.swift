@@ -19,10 +19,11 @@ nonisolated struct DemoFixture: Decodable, Sendable {
     let moodle: DemoMoodle?
     let emptyClassroom: DemoClassrooms?
     let informationSystem: [PortalEntry]?
+    let courseEvaluations: CourseEvaluations?
 
     enum CodingKeys: String, CodingKey {
         case studentId, libraryQr, courses, classmates, penPal, assignments, bulletins, calendar, moodle, emptyClassroom
-        case informationSystem, courseChanges, scores, clubs
+        case informationSystem, courseChanges, scores, clubs, courseEvaluations
         case schoolPassword = "school-password"
         case libraryPassword = "library-password"
     }
@@ -165,6 +166,25 @@ nonisolated struct DemoFixture: Decodable, Sendable {
         let category: String
         let name: DemoText
         let url: String
+    }
+
+    /// A question without options is a comment box.
+    struct CourseEvaluations: Decodable, Sendable {
+        struct Course: Decodable, Sendable {
+            let courseNo: String
+            let name: DemoText
+            let teacher: DemoText
+            let done: Bool?
+        }
+
+        struct Question: Decodable, Sendable {
+            let section: String
+            let title: String
+            let options: [String]?
+        }
+
+        let courses: [Course]
+        let questions: [Question]
     }
 
     static let bundled: DemoFixture? = load(from: .main)

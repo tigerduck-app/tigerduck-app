@@ -11,11 +11,9 @@ struct HomeTitleBar: View {
     let onEdit: () -> Void
 
     var body: some View {
-        HStack {
+        PageTitleBar {
             HomeGreetingText()
-                .font(TigerDuckTheme.Typography.title)
-                .foregroundStyle(Color.textPrimary)
-            Spacer()
+        } trailing: {
             let controlsRow = HStack(spacing: TigerDuckTheme.Spacing.lg) {
                 SyncStatusDot(servers: [.moodle, .backend], lastSynced: .schoolData)
                 PageMenuButton(page: .home, accessibilityLabel: String(localized: "home_more_actions")) {
@@ -31,7 +29,6 @@ struct HomeTitleBar: View {
             case .spaceOnly: controlsRow.hidden()
             }
         }
-        .padding(.horizontal, TigerDuckTheme.Spacing.lg)
     }
 }
 

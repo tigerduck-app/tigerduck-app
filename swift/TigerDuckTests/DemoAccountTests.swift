@@ -107,10 +107,12 @@ struct DemoAccountTests {
         #expect(Set(raw.keys) == [
             "anchor", "studentId", "school-password", "library-password", "mail", "libraryQr", "courses", "classmates",
             "penPal", "assignments", "bulletins", "calendar", "courseChanges", "scores", "clubs", "moodle", "emptyClassroom",
-            "informationSystem",
+            "informationSystem", "courseEvaluations",
         ])
 
         let fixture = try #require(DemoFixture.load(from: .main))
+        #expect(fixture.courseEvaluations?.courses.count == 3)
+        #expect(fixture.courseEvaluations?.questions.count == 5)
         #expect(fixture.studentId == Self.studentId)
         #expect(fixture.schoolPassword == Self.schoolPassword)
         #expect(fixture.libraryPassword == Self.libraryPassword)

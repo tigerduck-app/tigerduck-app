@@ -2,7 +2,7 @@
 import Foundation
 
 extension AppFeature {
-    static let macHiddenFeatures: Set<AppFeature> = libraryRelatedFeatures.union([.schoolMail, .emptyClassroom])
+    static let macHiddenFeatures: Set<AppFeature> = libraryRelatedFeatures.union([.schoolMail, .emptyClassroom, .courseEvaluation])
 
     var isAvailableOnMac: Bool {
         !Self.macHiddenFeatures.contains(self)
