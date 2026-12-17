@@ -128,8 +128,14 @@ struct SyncStatusDot: View {
     var body: some View {
         if case .servers = mode, !isSignedIn {
             EmptyView()
-        } else if Self.isShown(summary: summary, isLoading: isLoading, showsDetails: showDetails) {
-            dot
+        } else {
+            let isShown = Self.isShown(summary: summary, isLoading: isLoading, showsDetails: showDetails)
+            Group {
+                if isShown {
+                    dot.transition(.asymmetric(insertion: .identity, removal: .opacity))
+                }
+            }
+            .animation(.easeOut(duration: 0.35), value: isShown)
         }
     }
 
