@@ -201,7 +201,7 @@ struct InformationSystemPage: View {
             HStack(spacing: TigerDuckTheme.Spacing.md) {
                 Text(link.name)
                     .font(TigerDuckTheme.Typography.body)
-                    .foregroundStyle(link.opens ? Color.textPrimary : Color.textSecondary)
+                    .foregroundStyle(link.opens ? Color.textPrimary : Color.textSecondary.opacity(0.5))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if link.isCampusOnly {
                     Image(systemName: "graduationcap")
@@ -209,10 +209,12 @@ struct InformationSystemPage: View {
                         .foregroundStyle(Color.textSecondary)
                         .accessibilityLabel(String(localized: "information_system_campus_network_only"))
                 }
-                Image(systemName: "arrow.up.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.textSecondary)
-                    .accessibilityHidden(true)
+                if link.opens {
+                    Image(systemName: "arrow.up.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.textSecondary)
+                        .accessibilityHidden(true)
+                }
             }
             .contentShape(Rectangle())
         }
