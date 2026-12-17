@@ -1078,5 +1078,25 @@
         { "symbol": "exclamationmark.triangle", "title": "Opening forms", "body": "Fixes some forms that could not be opened" }
       ]
     }
+  },
+  "4.2.5": {
+    "zh-TW": {
+      "title": "4.2.5 更新內容",
+      "items": [
+        { "symbol": "checklist", "title": "首頁作業", "body": "長按可開啟子選單，並改善狀態顯示方式" },
+        { "symbol": "arrow.down.circle", "title": "手動更新", "body": "改善下拉更新樣式" },
+        { "symbol": "menubar.rectangle", "title": "頁面標題", "body": "改善顯示樣式" },
+        { "symbol": "rectangle.stack", "title": "載入畫面", "body": "以動畫與佔位符預覽" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.5",
+      "items": [
+        { "symbol": "checklist", "title": "Home assignments", "body": "Long press opens a menu, with clearer status" },
+        { "symbol": "arrow.down.circle", "title": "Manual refresh", "body": "Improved pull-to-refresh style" },
+        { "symbol": "menubar.rectangle", "title": "Page titles", "body": "Improved layout" },
+        { "symbol": "rectangle.stack", "title": "Loading screens", "body": "Animated placeholders while loading" }
+      ]
+    }
   }
 }
