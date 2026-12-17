@@ -102,7 +102,7 @@ final class CourseEvaluations {
             session: NTUSTSessionManager.shared.session, studentId: studentId, password: password, signIn: signIn
         )
         source = .school(site)
-        if list == nil { phase = .loading }
+        if list == nil, phase != .closed { phase = .loading }
         do {
             let opened = try await TransientRetry.run { try await CourseEvaluationReminder.openList(on: site) }
             guard signIn.isCurrent, self.studentId == studentId else { return true }

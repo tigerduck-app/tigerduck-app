@@ -32,6 +32,7 @@ struct MoodleMaterialsView: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
                             sectionView(section, isFirst: index == 0, isCurrentWeek: section.id == currentWeek)
+                                .revealsAfterLoading()
                                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                                 .padding(.vertical, TigerDuckTheme.Spacing.xs)
                         }
@@ -39,6 +40,7 @@ struct MoodleMaterialsView: View {
                 } else {
                     MoodleFirstLoadView(
                         failure: store.materials.isRefreshing ? nil : store.materials.failure,
+                        layout: .rows(leading: true),
                         retry: { await store.refreshMaterials() }
                     )
                 }

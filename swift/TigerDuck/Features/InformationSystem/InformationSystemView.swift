@@ -20,6 +20,7 @@ struct InformationSystemView: View {
             policy: app.preferences.visualStylePolicy,
             onSignIn: { app.router.presentNTUSTLogin() }
         )
+        .loadingReveal()
     }
 
     /// Nil before the device's first unlock, when the Keychain reads nothing.
@@ -147,7 +148,7 @@ struct InformationSystemPage: View {
                 }
                 .centeredListRow()
             } else {
-                ProgressView().padding(.vertical, 60).centeredListRow()
+                LoadingSkeleton(layout: .rows(), policy: policy).centeredListRow()
             }
         case .content:
             chips.padding(.vertical, TigerDuckTheme.Spacing.sm).centeredListRow()
@@ -157,7 +158,7 @@ struct InformationSystemPage: View {
             }
             ForEach(sections, id: \.category) { section in
                 Section {
-                    ForEach(Array(section.links.enumerated()), id: \.offset) { _, link in row(link) }
+                    ForEach(Array(section.links.enumerated()), id: \.offset) { _, link in row(link).revealsAfterLoading() }
                 } header: {
                     Text(section.category.titleKey)
                 }

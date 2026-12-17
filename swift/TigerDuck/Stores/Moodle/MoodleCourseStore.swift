@@ -162,6 +162,7 @@ final class MoodleCourseStore {
     func discussions(of forum: MoodleForum) -> MoodleDiscussionPages { forumStore.discussions(of: forum) }
 
     var announcementPages: MoodleDiscussionPages? { forumStore.announcementPages }
+    var announcementsAwaitFirstLoad: Bool { announcementPages == nil && forumsFetchedAt == nil }
 
     func thread(of discussion: MoodleDiscussion) -> MoodleFeed<MoodleDiscussionThread> { forumStore.thread(of: discussion) }
 

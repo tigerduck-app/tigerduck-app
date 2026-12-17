@@ -6,6 +6,11 @@ struct MoodleAnnouncementsView: View {
     let open: (MoodleCourseRoute) -> Void
 
     var body: some View {
+        announcements.loadingReveal()
+    }
+
+    @ViewBuilder
+    private var announcements: some View {
         if let pages = store.announcementPages {
             MoodleDiscussionsView(
                 pages: pages,
@@ -15,9 +20,10 @@ struct MoodleAnnouncementsView: View {
             ) { open(.announcement($0)) }
         } else {
             ScrollView {
-                if store.forumsFetchedAt == nil {
+                if store.announcementsAwaitFirstLoad {
                     MoodleFirstLoadView(
                         failure: store.forums.isRefreshing ? nil : store.forums.failure,
+                        layout: .cards(),
                         retry: { await store.refreshForums() }
                     )
                 }

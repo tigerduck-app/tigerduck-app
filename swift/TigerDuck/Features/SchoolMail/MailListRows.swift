@@ -13,7 +13,7 @@ struct MailListRowsSection: View {
         if items.isEmpty {
             switch viewModel.loadState {
             case .idle, .loading:
-                ProgressView().padding(.vertical, 60).centeredListRow()
+                LoadingSkeleton(layout: .cards(), policy: policy).centeredListRow()
             case .failed(let message):
                 LoadFailureView(title: String(localized: "school_mail_load_failed_title"), message: message) {
                     Task { await viewModel.refresh() }
@@ -32,6 +32,7 @@ struct MailListRowsSection: View {
             ForEach(items) { item in
                 MailListRowButton(row: item, viewModel: viewModel, actions: actions, accentColor: accentColor, policy: policy,
                                   onOpen: onOpen)
+                .revealsAfterLoading()
             }
         }
         if !items.isEmpty || (viewModel.loadState != .idle && viewModel.loadState != .loading) {

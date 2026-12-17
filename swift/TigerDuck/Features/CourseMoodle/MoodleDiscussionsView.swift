@@ -47,6 +47,7 @@ struct MoodleDiscussionsView: View {
                             policy: policy,
                             showsFooter: showsFooter
                         )
+                        .revealsAfterLoading()
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(Color.clear)
@@ -71,6 +72,7 @@ struct MoodleDiscussionsView: View {
             } else {
                 MoodleFirstLoadView(
                     failure: pages.feed.isRefreshing ? nil : pages.feed.failure,
+                    layout: .cards(),
                     retry: { await pages.refresh() }
                 )
                 .listRowBackground(Color.clear)

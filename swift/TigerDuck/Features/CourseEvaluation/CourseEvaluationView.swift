@@ -24,6 +24,7 @@ struct CourseEvaluationView: View {
     private var page: some View {
         List { content }
             .listStyle(.insetGrouped)
+            .loadingReveal()
             .pageHeading(String(localized: "feature_course_evaluation"))
             .pullToRefresh(pull) {
                 TransientRetry.hurry()
@@ -103,7 +104,7 @@ struct CourseEvaluationView: View {
         } else {
             switch model.phase {
             case .idle, .loading:
-                EmptyView()
+                LoadingSkeleton(layout: .rows(count: 4), policy: app.preferences.visualStylePolicy).centeredListRow()
             case .closed:
                 empty(String(localized: "course_evaluation_empty"))
             case .failed:
@@ -116,7 +117,7 @@ struct CourseEvaluationView: View {
                     let courses = model.courses(in: section)
                     if !courses.isEmpty {
                         Section {
-                            ForEach(courses) { row($0) }
+                            ForEach(courses) { row($0).revealsAfterLoading() }
                         } header: {
                             header(section)
                         }

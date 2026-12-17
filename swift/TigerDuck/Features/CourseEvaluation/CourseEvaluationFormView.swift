@@ -15,6 +15,7 @@ struct CourseEvaluationFormView: View {
 
     var body: some View {
         content
+            .loadingReveal()
             .navigationTitle(model.course.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -40,7 +41,7 @@ struct CourseEvaluationFormView: View {
     private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            ScrollView { LoadingSkeleton(layout: .rows(count: 6), policy: app.preferences.visualStylePolicy) }
         case .failed:
             EmptyStateView(icon: AppFeature.courseEvaluation.iconName, title: String(localized: "course_evaluation_load_failed"))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -63,6 +64,7 @@ struct CourseEvaluationFormView: View {
             }
             .safeAreaInset(edge: .bottom) { actions }
             .disabled(model.isSending)
+            .revealsAfterLoading()
         }
     }
 
