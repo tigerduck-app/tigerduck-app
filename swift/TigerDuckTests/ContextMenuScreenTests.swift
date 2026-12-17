@@ -167,6 +167,94 @@ struct ContextMenuScreenTests {
         #expect(outline.size == CGSize(width: 120, height: 200))
     }
 
+    @Test("the pressed view steps aside while its still image is lifted, and comes back when the menu ends")
+    func liftedViewStepsAside() async throws {
+        let view = Color.black.frame(width: 120, height: 200)
+            .appContextMenu {
+                [ContextMenuSection(rows: [ContextMenuRow("Rename", systemImage: "pencil") {}])]
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
+        let window = try Self.show(view)
+        defer { window.hideClosingMenus() }
+        let page = try #require(window.rootViewController?.view)
+        try await waitUntil { page.interactions.contains { $0 is UIContextMenuInteraction } }
+        let menus = try #require(page.interactions.compactMap { $0 as? UIContextMenuInteraction }.first)
+        let delegate = try #require(menus.delegate)
+        let inside = CGPoint(x: 60, y: 100)
+        var configuration: UIContextMenuConfiguration?
+        try await waitUntil {
+            configuration = delegate.contextMenuInteraction(menus, configurationForMenuAtLocation: inside)
+            return configuration != nil
+        }
+        let opened = try #require(configuration)
+        let shown = { (window.picture().brightness(at: inside) ?? 1) < 0.2 }
+        #expect(shown())
+
+        _ = delegate.contextMenuInteraction?(menus, configuration: opened, highlightPreviewForItemWithIdentifier: "lift" as NSString)
+        try await waitUntil(timeout: .seconds(3)) { !shown() }
+        delegate.contextMenuInteraction?(menus, willEndFor: opened, animator: nil)
+        try await waitUntil(timeout: .seconds(3)) { shown() }
+    }
+
+    /// A block with a menu at the top of a page that scrolls, and the page's menu host.
+    private static func showLiftPage() async throws -> (UIWindow, ContextMenuHost) {
+        let view = ScrollView {
+            VStack(spacing: 0) {
+                Color.black.frame(height: 200)
+                    .appContextMenu {
+                        [ContextMenuSection(rows: [ContextMenuRow("Rename", systemImage: "pencil") {}])]
+                    }
+                Color.clear.frame(height: 1600)
+            }
+        }
+        .ignoresSafeArea()
+        let window = try Self.show(view)
+        let page = try #require(window.rootViewController?.view)
+        try await waitUntil { page.interactions.contains { $0 is UIContextMenuInteraction } }
+        let menus = try #require(page.interactions.compactMap { $0 as? UIContextMenuInteraction }.first)
+        let host = try #require(menus.delegate as? ContextMenuHost)
+        try await Task.sleep(for: .milliseconds(400))
+        return (window, host)
+    }
+
+    @Test("a press let go once the view lifts, before its menu opens, shows the view again")
+    func pressLetGoAfterTheLift() async throws {
+        let (window, host) = try await Self.showLiftPage()
+        defer { window.hideClosingMenus() }
+        let point = CGPoint(x: 100, y: 100)
+        let finger = try Finger(in: window)
+        try finger.down(at: point)
+        var lifted = false
+        for _ in 0..<60 where !lifted {
+            try await Task.sleep(for: .milliseconds(20))
+            lifted = host.lifted != nil
+        }
+        try finger.up(at: point)
+        #expect(lifted, "the press reached the lift")
+        try await Task.sleep(for: .milliseconds(300))
+        if exposedAccessibilityLabels(in: window).contains("Rename") {
+            try await fingerTap(at: CGPoint(x: 8, y: 700), in: window)
+        }
+        try await waitUntil(timeout: .seconds(3)) { host.lifted == nil }
+    }
+
+    @Test("a press that turns into a scroll shows the view again")
+    func pressThenScrollLeavesTheViewShown() async throws {
+        let (window, host) = try await Self.showLiftPage()
+        defer { window.hideClosingMenus() }
+        let start = CGPoint(x: 100, y: 150)
+        let end = CGPoint(x: 100, y: 20)
+        let finger = try Finger(in: window)
+        try finger.down(at: start)
+        try await Task.sleep(for: .milliseconds(250))
+        let late = try await finger.slide(from: start, to: end, steps: 12, pause: .milliseconds(25), even: true)
+        try finger.up(at: end, time: mach_absolute_time() - late)
+        try await Task.sleep(for: .seconds(1))
+        #expect(!exposedAccessibilityLabels(in: window).contains("Rename"))
+        try await waitUntil(timeout: .seconds(3)) { host.lifted == nil }
+    }
+
     @Test("VoiceOver offers the menu's rows as actions")
     func accessibilityActions() async throws {
         try await withAccessibilityAutomation {
