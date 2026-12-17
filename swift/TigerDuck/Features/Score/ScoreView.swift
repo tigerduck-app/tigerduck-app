@@ -62,7 +62,7 @@ struct ScoreView: View {
         .pageHeading(String(localized: "feature_score"))
         .toolbar { toolbar }
         .pullToRefresh(pull) {
-            viewModel.triggerRefresh(authService: app.authService)
+            await viewModel.triggerRefresh(authService: app.authService).value
             while viewModel.isRefreshing {
                 try? await AppClock.sleep(until: .now + .milliseconds(100))
             }
