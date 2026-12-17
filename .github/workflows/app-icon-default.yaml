@@ -1,0 +1,24 @@
+name: App icon default
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: app-icon-default-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 1
+
+      # Only on pull requests to main: the portal can change its order at any time, which
+      # should hold a release, not every pull request to dev.
+      - name: Check the primary icon is the portal's iOS Default
+        run: python3 tools/check_app_icon.py

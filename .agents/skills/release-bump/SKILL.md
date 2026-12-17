@@ -90,6 +90,10 @@ sed -i '' -e 's|MARKETING_VERSION = <PREV>;|MARKETING_VERSION = <NEW>;|g' \
 The `= 1.0;` placeholders are untouched because they don't match `<PREV>`.
 Re-run the `uniq -c` grep: **10** × `<NEW>` and **18** × `<NEW_BUILD>`.
 
+Then `python3 tools/check_app_icon.py --write`: it sets `ASSETCATALOG_COMPILER_APPICON_NAME` to
+the icon the portal's iOS order makes Default today, so the App Store shows what Default shows in
+the app. A change goes into the bump commit as one more pbxproj bullet.
+
 If `origin/main` (from the audit) is already on `<NEW_BUILD>` or higher — a
 hotfix shipped from `main` — go above it; App Store Connect rejects a reused
 build number.
@@ -284,6 +288,7 @@ git show origin/main:swift/TigerDuck.xcodeproj/project.pbxproj | grep -oE '(MARK
 - [ ] The local review of `origin/main...origin/dev` (step 1a) ended with nothing High or above
 - [ ] `grep -c "MARKETING_VERSION = <NEW>;" swift/TigerDuck.xcodeproj/project.pbxproj` → exactly **10**
 - [ ] `grep -c "CURRENT_PROJECT_VERSION = <NEW_BUILD>;" swift/TigerDuck.xcodeproj/project.pbxproj` → exactly **18**
+- [ ] `python3 tools/check_app_icon.py` passes: the primary icon is the portal's iOS Default
 - [ ] `whatsnew.json` has a `<NEW>` key with both `zh-TW` and `en`, and still parses
 - [ ] Both READMEs have the new badge URL and link target
 - [ ] Commit body is in English, no `Co-Authored-By`
