@@ -89,12 +89,13 @@ extension View {
             title: title, page: page, showsSettings: showsSettings, willOpenPage: willOpenPage, load: load,
             refresh: refresh, menuItems: menuItems()
         ))
+        .loadingReveal()
     }
 
     func moodleArticleChrome(
         page: MoodlePage? = nil, load: MoodleLoad = MoodleLoad(), refresh: (() async -> Void)? = nil
     ) -> some View {
-        modifier(MoodleArticleChrome(page: page, load: load, refresh: refresh))
+        modifier(MoodleArticleChrome(page: page, load: load, refresh: refresh)).loadingReveal()
     }
 
     func moodleRefreshShortcut(_ refresh: (() async -> Void)?) -> some View {
@@ -255,8 +256,11 @@ private struct MacMoodleTitleBar<Trailing: View>: View {
 
 struct MoodleFirstLoadView: View {
     let failure: (any Error)?
+    var layout: LoadingSkeleton.Layout = .rows()
+    var inset = TigerDuckTheme.Spacing.lg
     let retry: () async -> Void
 
+    @Environment(AppEnvironment.self) private var app: AppEnvironment?
     @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 36
 
     var body: some View {
@@ -277,12 +281,15 @@ struct MoodleFirstLoadView: View {
                     .buttonStyle(.bordered)
                 }
                 .padding(.horizontal, TigerDuckTheme.Spacing.xl)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 60)
             } else {
-                ProgressView()
+                LoadingSkeleton(
+                    layout: layout, policy: app?.preferences.visualStylePolicy ?? VisualStylePolicy(preset: .default), inset: inset
+                )
+                    .padding(.vertical, TigerDuckTheme.Spacing.xs)
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 60)
     }
 
     static func isNetworkError(_ error: any Error) -> Bool { MoodleFailure.isNetworkError(error) }

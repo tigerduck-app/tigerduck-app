@@ -126,6 +126,7 @@ struct SchoolMailView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
+        .loadingReveal()
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom, alignment: .trailing) {

@@ -141,7 +141,7 @@ struct MoodleMembersView: View {
             if content.hasList { searchRow }
             switch content {
             case .firstLoad(let failure):
-                MoodleFirstLoadView(failure: failure, retry: { await store.refreshMembers() })
+                MoodleFirstLoadView(failure: failure, layout: .rows(leading: true), retry: { await store.refreshMembers() })
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets())
@@ -159,6 +159,7 @@ struct MoodleMembersView: View {
                         ) {
                             open(.member(member))
                         }
+                        .revealsAfterLoading()
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listRowInsets(rowInsets(top: 0, bottom: 0))

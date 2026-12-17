@@ -53,6 +53,7 @@ struct ArchiveFolderView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.backgroundPrimary)
+            .loadingReveal()
             .navigationTitle(folder.name)
             .inlineNavigationTitle()
     }
@@ -61,7 +62,11 @@ struct ArchiveFolderView: View {
     private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView()
+            ScrollView {
+                LoadingSkeleton(
+                    layout: .rows(leading: true), policy: app?.preferences.visualStylePolicy ?? VisualStylePolicy(preset: .default)
+                )
+            }
         case .failed(let problem):
             ContentUnavailableView {
                 Label(String(localized: "file_viewer_cannot_show"), systemImage: "doc.zipper")
@@ -86,7 +91,7 @@ struct ArchiveFolderView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(nodes.enumerated()), id: \.element.id) { index, node in
                         if index > 0 { Divider().padding(.leading, MoodleFileRow.textInset) }
-                        ArchiveNodeRow(node: node, tree: tree, model: model)
+                        ArchiveNodeRow(node: node, tree: tree, model: model).revealsAfterLoading()
                     }
                 }
                 .presetCard(policy: app?.preferences.visualStylePolicy ?? VisualStylePolicy(preset: .default))

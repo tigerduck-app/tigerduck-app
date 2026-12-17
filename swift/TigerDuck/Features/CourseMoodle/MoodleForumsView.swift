@@ -11,12 +11,14 @@ struct MoodleForumsView: View {
             if store.forumsFetchedAt == nil {
                 MoodleFirstLoadView(
                     failure: store.forums.isRefreshing ? nil : store.forums.failure,
+                    layout: .rows(leading: true),
                     retry: { await store.refreshForums() }
                 )
             } else if !store.generalForums.isEmpty {
                 forumCard(store.generalForums)
                     .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                     .padding(.vertical, TigerDuckTheme.Spacing.xs)
+                    .revealsAfterLoading()
             }
         }
         .background(Color.backgroundPrimary)

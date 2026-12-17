@@ -25,11 +25,13 @@ struct MoodleAssignmentSubmissionSection: View {
                 }
             }
             if let submission = feed.value {
-                if MoodleAssignmentDetails.showsCard(submission) { submissionCard(submission) }
-                if let comments = submission.comments, !comments.isEmpty { commentList(comments) }
+                if MoodleAssignmentDetails.showsCard(submission) { submissionCard(submission).revealsAfterLoading() }
+                if let comments = submission.comments, !comments.isEmpty { commentList(comments).revealsAfterLoading() }
             } else {
                 MoodleFirstLoadView(
                     failure: feed.isRefreshing ? nil : feed.failure,
+                    layout: .rows(count: 2),
+                    inset: 0,
                     retry: { await store.assignments.refreshSubmission(of: record) }
                 )
             }

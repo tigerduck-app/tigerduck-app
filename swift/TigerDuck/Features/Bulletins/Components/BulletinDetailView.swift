@@ -37,6 +37,7 @@ struct BulletinDetailView: View {
             .padding(.top, TigerDuckTheme.Spacing.xxl)
             .padding(.bottom, 120)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .loadingReveal()
         }
         .background(Color.backgroundPrimary)
         .overlay(alignment: .bottomTrailing) {
@@ -108,9 +109,7 @@ struct BulletinDetailView: View {
     @ViewBuilder
     private var bodyContent: some View {
         if isLoading, detail == nil {
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .padding(.top, 40)
+            LoadingSkeleton.paragraphs
         } else if let error = loadError {
             VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.sm) {
                 Text(String(localized: "bulletin_body_load_failed"))
@@ -134,6 +133,7 @@ struct BulletinDetailView: View {
             ))
                 .markdownTheme(bulletinMarkdownTheme)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .revealsAfterLoading()
         } else if let summary = bulletin.summary, !summary.isEmpty {
             Markdown(BulletinBodyRenderer.normalize(summary))
                 .markdownTheme(bulletinMarkdownTheme)

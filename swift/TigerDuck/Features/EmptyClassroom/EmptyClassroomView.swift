@@ -51,6 +51,7 @@ struct EmptyClassroomView: View {
         }
         .scrollIndicators(.hidden)
         .background(Color.backgroundPrimary)
+        .loadingReveal()
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .pageHeading(String(localized: "feature_empty_classroom"))
         .toolbar {
@@ -170,7 +171,7 @@ struct EmptyClassroomContent: View {
         case .holiday(let name):
             dayOffCard(title: name)
         case .rooms:
-            rooms
+            rooms.revealsAfterLoading()
         }
     }
 

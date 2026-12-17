@@ -118,6 +118,7 @@ struct BulletinsView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
+        .loadingReveal()
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .pageHeading(String(localized: "feature_announcements"))
         .toolbar {

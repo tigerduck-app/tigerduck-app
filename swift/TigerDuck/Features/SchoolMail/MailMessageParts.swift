@@ -113,6 +113,11 @@ struct MailMessageContentView: View {
     private var textZoom: Int { PageZoom.mail.clamped(storedZoom) }
 
     var body: some View {
+        content.loadingReveal()
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if viewModel.detail == nil {
             switch viewModel.loadState {
             case .failed(let message):
@@ -120,7 +125,7 @@ struct MailMessageContentView: View {
                                   actionTitle: String(localized: "action_retry"),
                                   action: { Task { await viewModel.load() } })
             default:
-                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 60)
+                LoadingSkeleton.paragraphs
             }
         } else {
             switch viewModel.mode {
@@ -142,19 +147,22 @@ struct MailMessageContentView: View {
                     )
                     .frame(height: webHeight)
                     .padding(.horizontal, -MailMessageView.sideInset)
-                    if !webLoaded {
-                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 60)
+                    if !webLoaded, !hasRendered {
+                        LoadingSkeleton.paragraphs
                     }
                 } else {
-                    plainBody
+                    plainBody.revealsAfterLoading()
                 }
             case .plain:
-                plainBody
+                plainBody.revealsAfterLoading()
             case .source:
                 source
             }
         }
     }
+
+    /// The web view keeps its last height while it renders the body again.
+    private var hasRendered: Bool { webHeight > 1 }
 
     @ViewBuilder
     private var source: some View {
@@ -173,7 +181,7 @@ struct MailMessageContentView: View {
                 action: { Task { await viewModel.loadSource() } }
             )
         } else {
-            ProgressView().frame(maxWidth: .infinity)
+            LoadingSkeleton.paragraphs
         }
     }
 

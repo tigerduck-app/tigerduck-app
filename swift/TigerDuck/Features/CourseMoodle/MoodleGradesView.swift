@@ -22,6 +22,7 @@ struct MoodleGradesView: View {
                             itemsCard(items)
                         }
                     }
+                    .revealsAfterLoading()
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(
@@ -34,6 +35,7 @@ struct MoodleGradesView: View {
             } else {
                 MoodleFirstLoadView(
                     failure: store.grades.isRefreshing ? nil : store.grades.failure,
+                    layout: .rows(),
                     retry: { await store.refreshGrades() }
                 )
                 .listRowBackground(Color.clear)
