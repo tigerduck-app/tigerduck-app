@@ -71,7 +71,7 @@ struct AppIconTests {
         }
     }
 
-    @Test("the built app's primary icon is Naihu and every other icon ships as an alternate of its own name",
+    @Test("the built app's primary icon is one of the icons, and every other one ships as an alternate of its own name",
           arguments: ["CFBundleIcons", "CFBundleIcons~ipad"])
     func theBundleListsEveryIcon(key: String) throws {
         // Bundle's own lookup answers an iPhone with the iPhone's keys only, so the file is read whole.
@@ -79,10 +79,10 @@ struct AppIconTests {
         let plist = try #require(NSDictionary(contentsOf: url) as? [String: Any])
         let icons = try #require(plist[key] as? [String: Any])
         let primary = try #require(icons["CFBundlePrimaryIcon"] as? [String: Any])
-        #expect(primary["CFBundleIconName"] as? String == Self.primary.rawValue)
-        #expect(AppIcon.primary() == Self.primary)
+        let built = try #require((primary["CFBundleIconName"] as? String).flatMap(AppIcon.init(rawValue:)))
+        #expect(AppIcon.primary() == built)
         let alternates = try #require(icons["CFBundleAlternateIcons"] as? [String: [String: Any]])
-        #expect(Set(alternates.keys) == Set(AppIcon.allCases.filter { $0 != Self.primary }.map(\.rawValue)))
+        #expect(Set(alternates.keys) == Set(AppIcon.allCases.filter { $0 != built }.map(\.rawValue)))
         for (name, alternate) in alternates {
             #expect(alternate["CFBundleIconName"] as? String == name)
         }

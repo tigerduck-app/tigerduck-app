@@ -42,12 +42,13 @@ struct HomeSectionView: View {
     }
 
     private var assignmentList: some View {
-        UpcomingAssignmentsView(
+        // A menu opened before an account switch acts for the account it was shown for.
+        let signIn = app.authService.session.currentSignIn
+        return UpcomingAssignmentsView(
             assignments: viewModel.assignments.upcoming,
             policy: app.preferences.visualStylePolicy,
             courses: viewModel.allCourses,
             filter: viewModel.assignments.filter,
-            showAbsoluteTime: app.preferences.showAbsoluteAssignmentTime,
             asListRows: asListRows,
             scrollAnchor: scrollAnchor,
             scrollSectionID: section.id,
@@ -66,6 +67,15 @@ struct HomeSectionView: View {
             onUndoComplete: {
                 viewModel.undoLocallyCompleted($0)
                 app.edits.syncAssignmentOverride(moodleId: $0.assignmentId, status: "none", for: app.authService.session.currentSignIn)
+            },
+            onIgnoreCourse: { assignment, ignore in
+                guard signIn.isCurrent else { return }
+                viewModel.setIgnoresCourse(ignore, courseNo: assignment.courseNo, for: signIn)
+                app.edits.syncCourseIgnore(
+                    semester: SchoolTerms.current, courseNo: assignment.courseNo,
+                    moodleIdNumber: viewModel.allCourses.first { $0.courseNo == assignment.courseNo }?.moodleIdNumber,
+                    ignore: ignore, for: signIn
+                )
             },
             onOpen: onOpenAssignment
         )

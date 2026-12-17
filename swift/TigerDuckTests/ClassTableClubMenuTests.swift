@@ -10,7 +10,7 @@ import UIKit
 struct ClassTableClubMenuTests {
     private static let rename = String(localized: "class_table_rename_title")
     private static let delete = String(localized: "class_table_delete")
-    private static let stopIgnoring = String(localized: "class_table_ignore_assignments_undo")
+    private static let stopIgnoring = String(localized: "assignment_ignore_course_undo")
     private static let clubColor = String(localized: "class_table_club_color_picker_title")
     private static let ignoreActivity = String(localized: "class_table_club_ignore_activity")
 

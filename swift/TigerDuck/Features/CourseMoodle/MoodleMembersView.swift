@@ -141,7 +141,7 @@ struct MoodleMembersView: View {
             if content.hasList { searchRow }
             switch content {
             case .firstLoad(let failure):
-                MoodleFirstLoadView(failure: failure, retry: { await store.refreshMembers() })
+                MoodleFirstLoadView(failure: failure, layout: .rows(leading: true), retry: { await store.refreshMembers() })
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets())
@@ -159,6 +159,7 @@ struct MoodleMembersView: View {
                         ) {
                             open(.member(member))
                         }
+                        .revealsAfterLoading()
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listRowInsets(rowInsets(top: 0, bottom: 0))
@@ -185,11 +186,11 @@ struct MoodleMembersView: View {
         #if os(iOS)
         .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !query.isEmpty)
         #endif
-        .refreshable { await store.refreshMembers() }
         .moodleRefreshFailureNote(store.members, hasContent: store.members.value != nil)
         .moodleListChrome(
             title: String(localized: "course_detail_members_label"),
             page: .participants(courseId: store.courseId),
+            load: store.members.load,
             refresh: { await store.refreshMembers() }
         ) {
             #if os(iOS)

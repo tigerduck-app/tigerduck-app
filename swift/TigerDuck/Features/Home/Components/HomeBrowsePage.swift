@@ -10,12 +10,10 @@ struct HomeBrowsePage: View {
     let onOpenAssignment: (AssignmentStore.Assignment) -> Void
 
     @Environment(AppEnvironment.self) private var app
+    @State private var pull = PullRefresh()
 
     var body: some View {
         List {
-            HomeTitleBar(reminders: app.liveActivity.preferences, onEdit: onEdit)
-                .homeListRow(top: 0)
-
             if let reauthError = app.authService.reauthErrorMessage {
                 NTUSTReauthErrorBanner(
                     message: reauthError,
@@ -47,8 +45,9 @@ struct HomeBrowsePage: View {
             UpcomingAssignmentsView.listChangeAnimation,
             value: viewModel.assignments.upcoming.map(\.assignmentId)
         )
-        .refreshable {
-            viewModel.triggerRefresh(authService: app.authService)
+        .toolbar { HomeToolbar(reminders: app.liveActivity.preferences, pull: pull, onEdit: onEdit) }
+        .pullToRefresh(pull) {
+            let refresh = viewModel.triggerRefresh(authService: app.authService)
             let signIn = app.authService.session.currentSignIn
             Task { await SchoolRefresh.courseChanges(for: signIn) }
             SchoolRefresh.penPals(for: signIn)
@@ -56,6 +55,7 @@ struct HomeBrowsePage: View {
             if Defaults[.cloudSyncEnabled] {
                 Task { await app.fullSync.sync() }
             }
+            await refresh.value
         }
     }
 

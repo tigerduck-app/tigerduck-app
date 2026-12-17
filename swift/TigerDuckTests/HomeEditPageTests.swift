@@ -21,9 +21,7 @@ struct HomeEditPageTests {
                 Self.section(.upcomingAssignments),
                 Self.section(.quickWidgets, widgets: [WidgetItem(id: "w", feature: .library, size: .small)]),
             ]
-            let page = HomeEditPage(viewModel: viewModel, sections: viewModel.layout.sections, scrollAnchor: HomeScrollAnchor()) {
-                EmptyView()
-            }
+            let page = HomeEditPage(viewModel: viewModel, sections: viewModel.layout.sections, scrollAnchor: HomeScrollAnchor())
             let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
             let window = UIWindow(windowScene: scene)
             let host = UIHostingController(rootView: page)
@@ -216,9 +214,7 @@ struct HomeEditPageTests {
                 viewModel: viewModel,
                 sections: viewModel.layout.sections.filter { $0.type != hidden },
                 scrollAnchor: scrollAnchor
-            ) {
-                EmptyView()
-            }
+            )
         }
     }
 }

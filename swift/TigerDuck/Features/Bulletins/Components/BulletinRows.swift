@@ -15,8 +15,8 @@ struct BulletinRows: View {
         } else if viewModel.items.isEmpty {
             switch viewModel.loadState {
             case .idle, .loading:
-                ProgressView().padding(.vertical, 60)
-                .centeredListRow()
+                LoadingSkeleton(layout: .cards(), policy: app.preferences.visualStylePolicy)
+                    .centeredListRow()
             case .failed(let message):
                 LoadFailureView(title: String(localized: "bulletin_load_failed_title"), message: message) {
                     Task { await viewModel.refresh() }
@@ -55,6 +55,7 @@ struct BulletinRows: View {
                         taxonomy: taxonomy,
                         isRead: readState.isRead(bulletin.id)
                     )
+                    .revealsAfterLoading()
                 }
                 .buttonStyle(.plain)
                 .listRowBackground(Color.clear)

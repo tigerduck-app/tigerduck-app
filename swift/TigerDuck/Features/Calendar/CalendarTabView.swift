@@ -8,6 +8,7 @@ struct CalendarTabView: View {
     @Environment(\.openURL) private var openURL
     @State private var viewModel = CalendarViewModel()
     @State private var shownAssignment: MoodleAssignmentPage?
+    @State private var pull = PullRefresh()
 
     private var pageAccessState: NTUSTProtectedAccessState {
         NTUSTProtectedAccessState(signedIn: app.authService.hasStoredCredentials, isEmpty: false)
@@ -35,8 +36,6 @@ struct CalendarTabView: View {
     private var content: some View {
         ScrollView {
                 VStack(spacing: TigerDuckTheme.Spacing.lg) {
-                    titleBar
-
                     switch pageAccessState {
                     case .loginRequired:
                         LoginRequiredView(
@@ -63,18 +62,24 @@ struct CalendarTabView: View {
                         )
                     }
                 }
+                .padding(.top, TigerDuckTheme.Spacing.md)
                 .padding(.bottom, TigerDuckTheme.Spacing.xxl)
             }
-            .refreshable {
-                viewModel.triggerRefresh(authService: app.authService)
+            .pullToRefresh(pull) {
+                await viewModel.triggerRefresh(authService: app.authService).value
             }
             .background(Color.backgroundPrimary)
             .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+            .pageHeading(String(localized: "feature_calendar"))
+            .toolbar { toolbar }
     }
 
-    private var titleBar: some View {
-        PageTitleBar(String(localized: "feature_calendar")) {
-            SyncStatusDot(servers: [.moodle, .backend], lastSynced: .schoolData)
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        HeaderToolbarItem {
+            SyncStatusDot(servers: [.moodle, .backend], lastSynced: .schoolData, pull: pull)
+        }
+        HeaderToolbarItem {
             Button {
                 withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .smoothSpring) {
                     viewModel.goToToday()
@@ -84,6 +89,8 @@ struct CalendarTabView: View {
                     .font(.caption.weight(.semibold))
             }
             .modifier(GlassTextButtonModifier())
+            // The bar offers its items less width than the glass button's padding takes.
+            .fixedSize()
         }
     }
 }

@@ -79,8 +79,10 @@ struct ClassroomSkeleton: View {
                     .frame(height: 50)
                 }
             }
+            .skeletonShimmer()
             .presetCard(policy: policy)
         }
         .accessibilityRepresentation { ProgressView() }
+        .armsLoadingReveal()
     }
 }

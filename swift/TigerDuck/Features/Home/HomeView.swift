@@ -38,6 +38,7 @@ struct HomeView: View {
         let _ = AppClockState.shared.version
         return page
         .background(Color.backgroundPrimary)
+        .pageHeading(String(localized: "feature_home")) { HomeGreetingText() }
         .pageMenu(.home)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .toolbar {
@@ -125,9 +126,7 @@ struct HomeView: View {
     }
 
     private var editingPage: some View {
-        HomeEditPage(viewModel: viewModel, sections: visibleSections, scrollAnchor: scrollAnchor) {
-            HomeTitleBar(controls: .spaceOnly, reminders: app.liveActivity.preferences) { setEditing(true) }
-        }
+        HomeEditPage(viewModel: viewModel, sections: visibleSections, scrollAnchor: scrollAnchor)
     }
 
     private func setEditing(_ isEditing: Bool, keepingPlace: Bool = true) {

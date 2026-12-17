@@ -31,6 +31,11 @@ extension OpenURLAction {
         guard let url = links.open ?? links.fallback else { return }
         await self(url, fallback: links.open == nil ? nil : links.fallback)
     }
+
+    func callAsFunction(_ assignment: AssignmentStore.Assignment) async {
+        guard let url = assignment.moodleOpenURL else { return }
+        await self(url, fallback: assignment.moodleWebURL)
+    }
 }
 
 struct MoodleLinkAction {
@@ -76,23 +81,27 @@ extension View {
         page: MoodlePage?,
         showsSettings: Bool = true,
         willOpenPage: @escaping () -> Void = {},
-        refresh: @escaping () async -> Void,
+        load: MoodleLoad = MoodleLoad(),
+        refresh: (() async -> Void)? = nil,
         @ViewBuilder menuItems: () -> MenuItems = { EmptyView() }
     ) -> some View {
         modifier(MoodleListChrome(
-            title: title, page: page, showsSettings: showsSettings, willOpenPage: willOpenPage, refresh: refresh,
-            menuItems: menuItems()
+            title: title, page: page, showsSettings: showsSettings, willOpenPage: willOpenPage, load: load,
+            refresh: refresh, menuItems: menuItems()
         ))
+        .loadingReveal()
     }
 
-    func moodleArticleChrome(page: MoodlePage? = nil) -> some View {
-        modifier(MoodleArticleChrome(page: page))
+    func moodleArticleChrome(
+        page: MoodlePage? = nil, load: MoodleLoad = MoodleLoad(), refresh: (() async -> Void)? = nil
+    ) -> some View {
+        modifier(MoodleArticleChrome(page: page, load: load, refresh: refresh)).loadingReveal()
     }
 
-    func moodleRefreshShortcut(_ refresh: @escaping () async -> Void) -> some View {
+    func moodleRefreshShortcut(_ refresh: (() async -> Void)?) -> some View {
         #if os(macOS)
         return background {
-            Button("") { Task { await refresh() } }
+            Button("") { Task { await refresh?() } }
                 .keyboardShortcut("r", modifiers: .command)
                 .opacity(0)
                 .accessibilityHidden(true)
@@ -101,6 +110,11 @@ extension View {
         return self
         #endif
     }
+
+    @ViewBuilder
+    fileprivate func moodlePullToRefresh(_ pull: PullRefresh, refresh: (() async -> Void)?) -> some View {
+        if let refresh { pullToRefresh(pull, action: refresh) } else { self }
+    }
 }
 
 private struct MoodleListChrome<MenuItems: View>: ViewModifier {
@@ -108,16 +122,23 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
     let page: MoodlePage?
     let showsSettings: Bool
     let willOpenPage: () -> Void
-    let refresh: () async -> Void
+    let load: MoodleLoad
+    let refresh: (() async -> Void)?
     let menuItems: MenuItems
+
+    @State private var pull = PullRefresh()
 
     func body(content: Content) -> some View {
         #if os(iOS)
         content
+            .moodlePullToRefresh(pull, refresh: refresh)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.visible, for: .navigationBar)
             .toolbar {
+                if refresh != nil {
+                    HeaderToolbarItem { SyncStatusDot(moodle: load, pull: pull) }
+                }
                 if let page {
                     ToolbarItem(placement: .topBarTrailing) { MoodleOpenButton(page: page, willOpen: willOpenPage) }
                 }
@@ -133,6 +154,7 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
             .pageMenu(.moodle)
         #else
         content
+            .moodlePullToRefresh(pull, refresh: refresh)
             .navigationBarBackButtonHidden(true)
             .safeAreaInset(edge: .top, spacing: 0) {
                 MacMoodleTitleBar(title: title) {
@@ -146,20 +168,29 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
 
 private struct MoodleArticleChrome: ViewModifier {
     let page: MoodlePage?
+    let load: MoodleLoad
+    let refresh: (() async -> Void)?
+
+    @State private var pull = PullRefresh()
 
     func body(content: Content) -> some View {
         #if os(iOS)
         content
+            .moodlePullToRefresh(pull, refresh: refresh)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.visible, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
+                if refresh != nil {
+                    HeaderToolbarItem { SyncStatusDot(moodle: load, pull: pull) }
+                }
                 if let page {
                     ToolbarItem(placement: .topBarTrailing) { MoodleOpenButton(page: page) }
                 }
             }
         #else
         content
+            .moodlePullToRefresh(pull, refresh: refresh)
             .navigationBarBackButtonHidden(true)
             .safeAreaInset(edge: .top, spacing: 0) {
                 MacMoodleTitleBar(title: nil) {
@@ -225,8 +256,11 @@ private struct MacMoodleTitleBar<Trailing: View>: View {
 
 struct MoodleFirstLoadView: View {
     let failure: (any Error)?
+    var layout: LoadingSkeleton.Layout = .rows()
+    var inset = TigerDuckTheme.Spacing.lg
     let retry: () async -> Void
 
+    @Environment(AppEnvironment.self) private var app: AppEnvironment?
     @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 36
 
     var body: some View {
@@ -247,12 +281,15 @@ struct MoodleFirstLoadView: View {
                     .buttonStyle(.bordered)
                 }
                 .padding(.horizontal, TigerDuckTheme.Spacing.xl)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 60)
             } else {
-                ProgressView()
+                LoadingSkeleton(
+                    layout: layout, policy: app?.preferences.visualStylePolicy ?? VisualStylePolicy(preset: .default), inset: inset
+                )
+                    .padding(.vertical, TigerDuckTheme.Spacing.xs)
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 60)
     }
 
     static func isNetworkError(_ error: any Error) -> Bool { MoodleFailure.isNetworkError(error) }

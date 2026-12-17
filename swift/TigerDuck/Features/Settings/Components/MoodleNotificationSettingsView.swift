@@ -14,11 +14,12 @@ struct MoodleNotificationSettingsView: View {
     var body: some View {
         Group {
             if let matrix = settings.matrix {
-                list(matrix)
+                list(matrix).revealsAfterLoading()
             } else {
                 MoodleFirstLoadView(failure: settings.loadFailure) { await settings.load() }
             }
         }
+        .loadingReveal()
         .navigationTitle(String(localized: "moodle_notification_settings_title"))
         .inlineNavigationTitle()
         .task(id: account.currentSignIn) { await settings.load() }

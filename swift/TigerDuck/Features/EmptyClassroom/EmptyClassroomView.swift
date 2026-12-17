@@ -7,6 +7,7 @@ struct EmptyClassroomView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel = EmptyClassroomViewModel()
     @State private var wasInBackground = false
+    @State private var pull = PullRefresh()
 
     var body: some View {
         if embedded {
@@ -20,7 +21,6 @@ struct EmptyClassroomView: View {
         let access = NTUSTProtectedAccessState(signedIn: app.authService.hasStoredCredentials, isEmpty: false)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                EmptyClassroomTitleBar(viewModel: viewModel, showsStatus: access != .loginRequired)
                 if let reauthError = app.authService.reauthErrorMessage {
                     NTUSTReauthErrorBanner(
                         message: reauthError,
@@ -51,8 +51,17 @@ struct EmptyClassroomView: View {
         }
         .scrollIndicators(.hidden)
         .background(Color.backgroundPrimary)
+        .loadingReveal()
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
-        .refreshable { await viewModel.refresh() }
+        .pageHeading(String(localized: "feature_empty_classroom"))
+        .toolbar {
+            EmptyClassroomToolbar(
+                viewModel: viewModel, showsStatus: access != .loginRequired,
+                showsBrowser: !app.authService.session.currentSignIn.isDemo,
+                pull: pull
+            )
+        }
+        .pullToRefresh(pull) { await viewModel.refresh() }
         .sheet(item: openRoom) { room in
             EmptyClassroomContent.sheet(for: room, viewModel: viewModel, policy: app.preferences.visualStylePolicy)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -83,22 +92,28 @@ struct EmptyClassroomView: View {
     }
 }
 
-struct EmptyClassroomTitleBar: View {
+struct EmptyClassroomToolbar: ToolbarContent {
     let viewModel: EmptyClassroomViewModel
     let showsStatus: Bool
+    let showsBrowser: Bool
+    var pull: PullRefresh? = nil
 
-    var body: some View {
-        PageTitleBar(String(localized: "feature_empty_classroom")) {
-            if showsStatus {
+    var body: some ToolbarContent {
+        if showsStatus {
+            HeaderToolbarItem {
                 SyncStatusDot(
                     status: viewModel.siteStatus,
                     label: String(localized: "feature_empty_classroom"),
                     icon: AppFeature.emptyClassroom.iconName,
                     text: SyncStatusDot.statusText(viewModel.siteStatus),
                     isLoading: viewModel.isReading,
-                    lastSynced: viewModel.syncedAt.map { SyncStatusDot.LastSynced.at($0) } ?? .hidden
+                    lastSynced: viewModel.syncedAt.map { SyncStatusDot.LastSynced.at($0) } ?? .hidden,
+                    pull: pull
                 )
             }
+        }
+        if showsBrowser {
+            HeaderToolbarItem { OpenInBrowserMenu(url: SchoolWeb.classroomUsagePage) }
         }
     }
 }
@@ -156,7 +171,7 @@ struct EmptyClassroomContent: View {
         case .holiday(let name):
             dayOffCard(title: name)
         case .rooms:
-            rooms
+            rooms.revealsAfterLoading()
         }
     }
 

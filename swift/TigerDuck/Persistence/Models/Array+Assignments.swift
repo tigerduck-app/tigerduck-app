@@ -24,10 +24,6 @@ extension Array where Element == SDAssignment {
         contains { $0.isArchived }
     }
 
-    func allCandidates() -> [SDAssignment] {
-        filter { !$0.isArchived || $0.isCompleted }
-    }
-
     func ofTimetable(_ courses: [SDCourse]) -> [SDAssignment] {
         let courseNos = Set(courses.map(\.courseNo))
         return courseNos.isEmpty ? self : filter { courseNos.contains($0.courseNo) }
@@ -39,6 +35,15 @@ extension Array where Element == SDAssignment {
 
     func partitionedByDueDate(now: Date) -> [SDAssignment] {
         partitionedByDueDate(\.dueDate, title: \.displayTitle, now: now)
+    }
+
+    func homeOrdered(now: Date, partitioned: Bool) -> [SDAssignment] {
+        let isPinned = { (assignment: SDAssignment) in assignment.listedDate == nil && assignment.status(now: now) == .pending }
+        let pinned = filter(isPinned).sortedByDueDate(\.listedDate, title: \.displayTitle, by: <)
+        let rest = filter { !isPinned($0) }
+        return pinned + (partitioned
+            ? rest.partitionedByDueDate(\.listedDate, title: \.displayTitle, now: now)
+            : rest.sortedByDueDate(\.listedDate, title: \.displayTitle, by: <))
     }
 }
 

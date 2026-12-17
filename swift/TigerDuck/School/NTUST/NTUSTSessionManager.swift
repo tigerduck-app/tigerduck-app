@@ -92,12 +92,7 @@ final class NTUSTSessionManager {
     }
 
     private init() {
-        // A service keeps its server session behind a cookie that ends with the app, and a visit
-        // with only its persisted sign-in cookie signs the account out of SSO. Dropping those at
-        // launch lets the next visit sign the service in again through the SSO session.
-        for cookie in ntustCookieJar.cookies ?? [] where !Self.isSSOCookie(cookie) {
-            ntustCookieJar.deleteCookie(cookie)
-        }
+        Self.dropAtLaunch(from: ntustCookieJar)
         let config = URLSessionConfiguration.default
         config.httpCookieStorage = ntustCookieJar
         config.httpCookieAcceptPolicy = .always
@@ -112,7 +107,17 @@ final class NTUSTSessionManager {
         session = SchoolSessions.pinned(config)
     }
 
-    private static func isSSOCookie(_ cookie: HTTPCookie) -> Bool {
+    /// A service keeps its server session behind a cookie that ends with the app, and a visit with
+    /// only its persisted sign-in cookie signs the account out of SSO. Dropping those at launch lets
+    /// the next visit sign the service in again through the SSO session.
+    nonisolated static func dropAtLaunch(from jar: HTTPCookieStorage) {
+        for cookie in jar.cookies ?? [] where !isSSOCookie(cookie) {
+            jar.deleteCookie(cookie)
+        }
+        keepSitesChinese(in: jar)
+    }
+
+    private nonisolated static func isSSOCookie(_ cookie: HTTPCookie) -> Bool {
         let domain = cookie.domain.trimmingCharacters(in: CharacterSet(charactersIn: "."))
         return domain == "ssoam2.ntust.edu.tw" || domain == "ntust.edu.tw"
     }

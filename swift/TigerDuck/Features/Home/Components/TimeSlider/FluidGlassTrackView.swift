@@ -83,12 +83,13 @@ struct FluidGlassTrackView: View {
                     .onChanged { value in
                         let dx = value.translation.width - lastDragX
                         lastDragX = value.translation.width
-                        viewModel.onDragChanged(dx: dx, invertDirection: invertDirection)
+                        viewModel.onDragChanged(dx: dx, translation: value.translation.width, invertDirection: invertDirection)
                     }
                     .onEnded { _ in
                         lastDragX = 0
                     }
             )
+            .simultaneousGesture(TapGesture(count: 2).onEnded { viewModel.returnToNow() })
         }
         .frame(height: trackHeight)
     }

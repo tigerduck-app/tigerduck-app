@@ -26,6 +26,7 @@ struct MoodleDiscussionView: View {
                         discussion: discussion,
                         files: files
                     )
+                    .revealsAfterLoading()
                 }
                 if thread.value == nil {
                     repliesPlaceholder(thread)
@@ -42,9 +43,8 @@ struct MoodleDiscussionView: View {
                 .padding(.trailing, TigerDuckTheme.Spacing.lg)
                 .padding(.bottom, TigerDuckTheme.Spacing.xxl)
         }
-        .refreshable { await refresh() }
         .moodleRefreshFailureNote(thread, hasContent: thread.value != nil)
-        .moodleArticleChrome()
+        .moodleArticleChrome(refresh: { await refresh() })
         .moodleRefreshShortcut { await refresh() }
         .moodleAutoRefresh(every: thread.ttl, fetchedAt: { thread.fetchedAt }) {
             await refresh()
@@ -84,9 +84,10 @@ struct MoodleDiscussionView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, TigerDuckTheme.Spacing.md)
         } else if discussion.replyCount > 0 {
-            ProgressView()
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, TigerDuckTheme.Spacing.md)
+            LoadingSkeleton(
+                layout: .cards(count: min(discussion.replyCount, 3)), policy: app.preferences.visualStylePolicy, inset: 0
+            )
+            .padding(.vertical, TigerDuckTheme.Spacing.sm)
         }
     }
 }

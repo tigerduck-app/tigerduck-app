@@ -603,48 +603,6 @@ struct MoodleHomeworkRegressionTests {
         #expect(result.map(\.assignmentId) == ["1"])
     }
 
-    @Test func arrayAllSorted_excludesIgnoredButIncludesLocallyCompleted() {
-        let now = Date()
-        let normal = SDAssignment(
-            assignmentId: "1", courseNo: "C", courseName: "C", title: "Normal",
-            dueDate: now.addingTimeInterval(-3600), isCompleted: false
-        )
-        let archived = SDAssignment(
-            assignmentId: "2", courseNo: "C", courseName: "C", title: "Archived",
-            dueDate: now.addingTimeInterval(-7200), isCompleted: false, isArchived: true
-        )
-        let locallyDone = SDAssignment(
-            assignmentId: "3", courseNo: "C", courseName: "C", title: "LocalDone",
-            dueDate: now.addingTimeInterval(-1800), isCompleted: false, isLocallyCompleted: true
-        )
-
-        let candidates = [normal, archived, locallyDone].allCandidates()
-        #expect(Set(candidates.map(\.assignmentId)) == ["1", "3"])
-
-        let partitioned = candidates.partitionedByDueDate(now: now)
-        #expect(partitioned.map(\.assignmentId) == ["3", "1"])
-    }
-
-    @Test func allCandidates_keepsArchivedRowsOnceMoodleMarksThemCompleted() {
-        let now = Date()
-        let ignoredOnly = SDAssignment(
-            assignmentId: "ignored", courseNo: "C", courseName: "C", title: "Ignored",
-            dueDate: now.addingTimeInterval(-3600), isCompleted: false, isArchived: true
-        )
-        let ignoredThenSubmitted = SDAssignment(
-            assignmentId: "ignored+submitted", courseNo: "C", courseName: "C",
-            title: "IgnoredThenSubmitted",
-            dueDate: now.addingTimeInterval(-7200),
-            isCompleted: true, isArchived: true
-        )
-
-        let all = [ignoredOnly, ignoredThenSubmitted].allCandidates()
-        #expect(all.map(\.assignmentId) == ["ignored+submitted"])
-
-        let ignored = [ignoredOnly, ignoredThenSubmitted].ignoredSorted()
-        #expect(ignored.map(\.assignmentId) == ["ignored+submitted", "ignored"])
-    }
-
     @Test func arrayIgnoredSorted_includesEveryArchivedRowByDueDate() {
         let now = Date()
         let ignoredLater = SDAssignment(

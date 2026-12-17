@@ -6,11 +6,10 @@ private let sectionDragContainerID = "home-sections"
 /// order reads at a glance and nothing loads or updates; the edit controls are all that respond.
 /// It is a stack, not a List: in a List row SwiftUI hands every `.draggable` to the List, which
 /// then drags the row's first widget wherever the press lands.
-struct HomeEditPage<Header: View>: View {
+struct HomeEditPage: View {
     let viewModel: HomeViewModel
     let sections: [HomeSection]
     let scrollAnchor: HomeScrollAnchor
-    @ViewBuilder let header: () -> Header
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var activeSectionDrag: ReorderDragPayload?
@@ -19,13 +18,12 @@ struct HomeEditPage<Header: View>: View {
     var body: some View {
         ScrollView {
             VStack(spacing: TigerDuckTheme.Spacing.lg) {
-                header()
-
                 ForEach(sections) { section in
                     sectionCell(section)
                         .homeScrollAnchor(section.id, in: scrollAnchor)
                 }
             }
+            .padding(.top, TigerDuckTheme.Spacing.lg)
             .padding(.bottom, TigerDuckTheme.Spacing.xxl)
             .onDrop(
                 of: [.tigerDuckReorderPayload],

@@ -6,6 +6,7 @@ struct ScoreView: View {
     @Environment(AppEnvironment.self) private var app
     @State private var viewModel = ScoreViewModel()
     @State private var selectedCourse: CourseGrade?
+    @State private var pull = PullRefresh()
 
     var body: some View {
         if embedded {
@@ -22,8 +23,6 @@ struct ScoreView: View {
     private var content: some View {
         ScrollView {
             VStack(spacing: TigerDuckTheme.Spacing.lg) {
-                titleBar
-
                 if let reauthError = app.authService.reauthErrorMessage {
                     NTUSTReauthErrorBanner(
                         message: reauthError,
@@ -54,13 +53,17 @@ struct ScoreView: View {
                     ScoreTranscript(viewModel: viewModel, policy: app.preferences.visualStylePolicy) { selectedCourse = $0 }
                 }
             }
+            .padding(.top, TigerDuckTheme.Spacing.md)
             .padding(.bottom, TigerDuckTheme.Spacing.xxl)
         }
         .scrollIndicators(.hidden)
         .background(Color.backgroundPrimary)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
-        .refreshable {
-            viewModel.triggerRefresh(authService: app.authService)
+        .pageHeading(String(localized: "feature_score"))
+        .toolbar { toolbar }
+        .pullToRefresh(pull) {
+            await viewModel.triggerRefresh(authService: app.authService).value
+            await viewModel.refreshing.wait(until: { !$0 })
         }
         .sheet(item: $selectedCourse) { course in
             ScoreCourseDetailSheet(course: course, policy: app.preferences.visualStylePolicy)
@@ -71,9 +74,13 @@ struct ScoreView: View {
         NTUSTProtectedAccessState(signedIn: app.authService.hasStoredCredentials, isEmpty: !viewModel.hasContent)
     }
 
-    private var titleBar: some View {
-        PageTitleBar(String(localized: "feature_score")) {
-            SyncStatusDot(servers: ServerKind.transcriptSources, lastSynced: .at(viewModel.cachedAt))
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        HeaderToolbarItem {
+            SyncStatusDot(servers: ServerKind.transcriptSources, lastSynced: .at(viewModel.cachedAt), pull: pull)
+        }
+        if !app.authService.session.currentSignIn.isDemo {
+            HeaderToolbarItem { OpenInBrowserMenu(url: SchoolWeb.transcriptPage) }
         }
     }
 }

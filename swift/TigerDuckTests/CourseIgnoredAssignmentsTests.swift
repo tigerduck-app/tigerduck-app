@@ -250,4 +250,47 @@ struct HomeIgnoredCourseRowTests {
         let own = view.rowSwipeActions(for: onItsOwn, now: Self.now)
         #expect(own.trailing?.label == String(localized: "assignment_ignore_undo"))
     }
+
+    enum RowState: String, CaseIterable {
+        case pending, marked, ignored, submitted, courseIgnored, lastTerm
+    }
+
+    @Test("Each row's long-press menu", arguments: RowState.allCases)
+    func menus(state: RowState) {
+        let assignment = SDAssignment(
+            assignmentId: "m1", courseNo: "CS1", courseName: "CS1", title: "HW", dueDate: Self.now.addingTimeInterval(3600),
+            isCompleted: state == .submitted, isArchived: state == .ignored || state == .courseIgnored,
+            isLocallyCompleted: state == .marked, moodleUrl: "https://moodle2.ntust.edu.tw/mod/assign/view.php?id=9",
+            semester: state == .lastTerm ? "1001" : nil
+        )
+        assignment.isIgnoredByCourse = state == .courseIgnored
+        let view = UpcomingAssignmentsView(
+            assignments: [assignment], policy: VisualStylePolicy(preset: .default), filter: .all, onIgnoreCourse: { _, _ in }
+        )
+
+        let menu = view.menuSections(for: assignment, now: Self.now).map { $0.rows.map { ($0.title, $0.isDestructive) } }
+        let key = { (key: String) in String(localized: String.LocalizationValue(key)) }
+        let open = (key("action_open_in_moodle"), false)
+        let ignoreCourse = [(key("assignment_ignore_course"), true)]
+        let expected: [[(String, Bool)]] = switch state {
+        case .pending: [[(key("assignment_mark_complete"), false), (key("assignment_ignore"), false), open], ignoreCourse]
+        case .marked: [[(key("assignment_mark_complete_undo"), false), (key("assignment_ignore"), false), open], ignoreCourse]
+        case .ignored: [[(key("assignment_mark_complete"), false), (key("assignment_ignore_undo"), false), open], ignoreCourse]
+        case .submitted: [[open], ignoreCourse]
+        case .courseIgnored: [[open], [(key("assignment_ignore_course_undo"), false)]]
+        case .lastTerm: [[(key("assignment_mark_complete"), false), (key("assignment_ignore"), false), open]]
+        }
+        #expect(menu.map { $0.map(\.0) } == expected.map { $0.map(\.0) })
+        #expect(menu.map { $0.map(\.1) } == expected.map { $0.map(\.1) })
+    }
+
+    @Test("A submitted row takes no mark of its own")
+    func submittedRowsOfferNoSwipe() {
+        let submitted = SDAssignment(assignmentId: "c1", courseNo: "CS1", courseName: "CS1", title: "HW",
+                                     dueDate: Self.now.addingTimeInterval(3600), isCompleted: true)
+        let view = UpcomingAssignmentsView(assignments: [submitted], policy: VisualStylePolicy(preset: .default), filter: .all)
+
+        let actions = view.rowSwipeActions(for: submitted, now: Self.now)
+        #expect(actions.trailing == nil && actions.leading == nil)
+    }
 }

@@ -8,7 +8,6 @@ struct UpcomingAssignmentsView: View {
     let policy: VisualStylePolicy
     var courses: [CourseStore.Course] = []
     var filter: AssignmentFilter = .incomplete
-    var showAbsoluteTime: Bool = false
     var asListRows = false
     /// Where the rows report their tops, as rows of Home's section `scrollSectionID`.
     var scrollAnchor: HomeScrollAnchor? = nil
@@ -17,9 +16,11 @@ struct UpcomingAssignmentsView: View {
     var onMarkComplete: ((AssignmentStore.Assignment) -> Void)? = nil
     var onUnarchive: ((AssignmentStore.Assignment) -> Void)? = nil
     var onUndoComplete: ((AssignmentStore.Assignment) -> Void)? = nil
+    var onIgnoreCourse: ((AssignmentStore.Assignment, Bool) -> Void)? = nil
     var onOpen: (AssignmentStore.Assignment) -> Void = { _ in }
 
     @State private var ticker = MinuteTicker(interval: 60)
+    @Environment(\.openURL) private var openURL
 
     private var courseByNo: [String: CourseStore.Course] {
         Dictionary(courses.map { ($0.courseNo, $0) }, uniquingKeysWith: { first, _ in first })
@@ -28,9 +29,7 @@ struct UpcomingAssignmentsView: View {
     var body: some View {
         let _ = ticker.tick
         let now = AppClock.now()
-        let rows = filter == .all
-            ? assignments.partitionedByDueDate(now: now)
-            : assignments
+        let rows = filter == .ignored ? assignments : assignments.homeOrdered(now: now, partitioned: filter == .all)
         if asListRows {
             listRows(rows, policy: policy, now: now)
         } else {
@@ -60,6 +59,11 @@ struct UpcomingAssignmentsView: View {
                 }
             }
             .buttonStyle(.plain)
+            // The menu also names the icon-only swipe actions for VoiceOver, Voice Control and
+            // Switch Control, which the system leaves unnamed.
+            .appContextMenu(preview: RoundedRectangle(cornerRadius: isCard ? TigerDuckTheme.CornerRadius.lg : 0)) {
+                menuSections(for: assignment, now: now)
+            }
             .homeScrollRow(scrollSectionID, in: scrollAnchor)
             // A List applies a row's insets only when it configures the row's cell, which a row that
             // stays while others come, go or move can wait seconds for, so spacing that follows the
@@ -72,13 +76,6 @@ struct UpcomingAssignmentsView: View {
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 if let trailing = actions.trailing { swipeButton(trailing) }
-            }
-            // Icon-only swipe buttons leave the system's swipe actions unnamed, so the row names
-            // them for VoiceOver, Voice Control and Switch Control.
-            .accessibilityActions {
-                ForEach([actions.leading, actions.trailing].compactMap { $0 }, id: \.label) { action in
-                    Button(action.label, action: action.action)
-                }
             }
         }
     }
@@ -109,6 +106,28 @@ struct UpcomingAssignmentsView: View {
                         .padding(.leading, TigerDuckTheme.Spacing.lg)
                 }
             }
+    }
+
+    /// Only this term's courses take a course's ignore, as on the class table.
+    func menuSections(for assignment: AssignmentStore.Assignment, now: Date) -> [ContextMenuSection] {
+        let actions = rowSwipeActions(for: assignment, now: now)
+        var rows = [actions.leading, actions.trailing].compactMap { $0 }.map {
+            ContextMenuRow($0.label, systemImage: $0.systemImage, perform: $0.action)
+        }
+        if assignment.moodleOpenURL != nil {
+            rows.append(ContextMenuRow(String(localized: "action_open_in_moodle"), systemImage: "arrow.up.right.square") {
+                Task { await openURL(assignment) }
+            })
+        }
+        guard let onIgnoreCourse, (assignment.semester ?? SchoolTerms.current) == SchoolTerms.current else {
+            return [ContextMenuSection(rows: rows)]
+        }
+        let course = assignment.isIgnoredByCourse
+            ? ContextMenuRow(String(localized: "assignment_ignore_course_undo"), systemImage: "eye") { onIgnoreCourse(assignment, false) }
+            : ContextMenuRow(String(localized: "assignment_ignore_course"), systemImage: "eye.slash", isDestructive: true) {
+                onIgnoreCourse(assignment, true)
+            }
+        return [ContextMenuSection(rows: rows), ContextMenuSection(rows: [course])]
     }
 
     private func swipeButton(_ action: SwipeActionDescriptor) -> some View {
@@ -147,47 +166,26 @@ struct UpcomingAssignmentsView: View {
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
     }
 
+    /// A submitted assignment, or one its course's ignore covers, takes no mark of its own.
     func rowSwipeActions(
         for assignment: AssignmentStore.Assignment,
         now: Date
     ) -> (trailing: SwipeActionDescriptor?, leading: SwipeActionDescriptor?) {
-        guard !assignment.isIgnoredByCourse else { return (nil, nil) }
-        let status = assignment.status(now: now)
+        guard !assignment.isIgnoredByCourse, !assignment.isCompleted else { return (nil, nil) }
         let gray = Color(.systemGray)
-
-        let trailing: SwipeActionDescriptor?
-        switch status {
-        case .archived:
-            trailing = SwipeActionDescriptor(label: String(localized: "assignment_ignore_undo"), systemImage: "arrow.uturn.backward", tint: gray) { onUnarchive?(assignment) }
-        default:
-            if assignment.isArchived {
-                trailing = SwipeActionDescriptor(label: String(localized: "assignment_ignore_undo"), systemImage: "arrow.uturn.backward", tint: gray) { onUnarchive?(assignment) }
-            } else {
-                trailing = SwipeActionDescriptor(label: String(localized: "assignment_ignore"), systemImage: "archivebox.fill", tint: gray) { onArchive?(assignment) }
-            }
-        }
-
-        let leading: SwipeActionDescriptor?
-        switch status {
-        case .locallyCompleted:
-            leading = SwipeActionDescriptor(label: String(localized: "assignment_mark_complete_undo"), systemImage: "arrow.uturn.backward", tint: gray) { onUndoComplete?(assignment) }
-        default:
-            if assignment.isLocallyCompleted {
-                leading = SwipeActionDescriptor(label: String(localized: "assignment_mark_complete_undo"), systemImage: "arrow.uturn.backward", tint: gray) { onUndoComplete?(assignment) }
-            } else {
-                leading = SwipeActionDescriptor(label: String(localized: "assignment_mark_complete"), systemImage: "checkmark.circle.fill", tint: .green) { onMarkComplete?(assignment) }
-            }
-        }
-
+        let trailing = assignment.isArchived
+            ? SwipeActionDescriptor(label: String(localized: "assignment_ignore_undo"), systemImage: "eye", tint: gray) { onUnarchive?(assignment) }
+            : SwipeActionDescriptor(label: String(localized: "assignment_ignore"), systemImage: "eye.slash", tint: gray) { onArchive?(assignment) }
+        let leading = assignment.isLocallyCompleted
+            ? SwipeActionDescriptor(label: String(localized: "assignment_mark_complete_undo"), systemImage: "arrow.uturn.backward", tint: gray) { onUndoComplete?(assignment) }
+            : SwipeActionDescriptor(label: String(localized: "assignment_mark_complete"), systemImage: "checkmark.circle", tint: .green) { onMarkComplete?(assignment) }
         return (trailing, leading)
     }
+
     private func assignmentRow(
         assignment: AssignmentStore.Assignment, now: Date, policy: VisualStylePolicy
     ) -> UpcomingAssignmentRow {
-        UpcomingAssignmentRow(
-            assignment: assignment, course: courseByNo[assignment.courseNo], now: now, policy: policy,
-            showAbsoluteTime: showAbsoluteTime
-        )
+        UpcomingAssignmentRow(assignment: assignment, course: courseByNo[assignment.courseNo], now: now, policy: policy)
     }
 }
 

@@ -64,7 +64,7 @@ struct PageMenuScreenTests {
             return switch self {
             case .home:
                 [String(localized: "home_edit")]
-                    + [SettingsRow.showFullDueDate, .invertSlider, .assignmentReminders, .liveActivity].map(\.label) + [settings]
+                    + [SettingsRow.invertSlider, .assignmentReminders, .liveActivity].map(\.label) + [settings]
             case .moodle: [settings]
             case .mail: [SettingsRow.mailNotifications.label, settings]
             case .library: [SettingsRow.flipToLibrary.label, settings, String(localized: "settings_library_sign_out")]
@@ -109,10 +109,10 @@ struct PageMenuScreenTests {
     static func header(of page: Page, _ fixtures: Fixtures) -> some View {
         switch page {
         case .home:
-            VStack { HomeTitleBar(reminders: fixtures.reminders) {}; Spacer() }
+            NavigationStack { Color.clear.toolbar { HomeToolbar(reminders: fixtures.reminders) {} } }
                 .pageMenu(.home)
         case .mail:
-            VStack { MailTitleBar(viewModel: fixtures.mail, isLoggedIn: true); Spacer() }
+            NavigationStack { Color.clear.toolbar { MailToolbar(viewModel: fixtures.mail, isLoggedIn: true) } }
                 .pageMenu(.mail)
         case .library:
             VStack {
@@ -126,12 +126,13 @@ struct PageMenuScreenTests {
     }
 
     static func bulletinsTitleBar(_ fixtures: Fixtures) -> some View {
-        VStack {
-            BulletinsTitleBar(
-                unreadOnly: Bindable(fixtures.filter).unreadOnly, unreadShown: fixtures.unreadShown,
-                readState: fixtures.readState, bulletinsSyncedAt: nil
-            )
-            Spacer()
+        NavigationStack {
+            Color.clear.toolbar {
+                BulletinsToolbar(
+                    unreadOnly: Bindable(fixtures.filter).unreadOnly, unreadShown: fixtures.unreadShown,
+                    readState: fixtures.readState, bulletinsSyncedAt: nil
+                )
+            }
         }
     }
 
@@ -288,15 +289,14 @@ struct PageMenuScreenTests {
     func classTableSettingsSitAboveTheReset() async throws {
         try await withAccessibilityAutomation {
             let preferences = AppPreferences()
-            let menu = VStack {
-                HStack {
-                    Spacer()
-                    HeaderMenuButton(accessibilityLabel: String(localized: "class_table_more_actions")) {
-                        ClassTableResetSection {}
+            let menu = NavigationStack {
+                Color.clear.toolbar {
+                    HeaderToolbarItem {
+                        HeaderMenuButton(accessibilityLabel: String(localized: "class_table_more_actions")) {
+                            ClassTableResetSection {}
+                        }
                     }
                 }
-                .padding()
-                Spacer()
             }
             let (window, _) = try Self.show(menu, state: Screen.allOpenButSchool(preferences), preferences: preferences)
             defer { window.hideClosingMenus() }

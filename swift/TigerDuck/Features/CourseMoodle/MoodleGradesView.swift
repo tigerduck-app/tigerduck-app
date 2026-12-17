@@ -22,6 +22,7 @@ struct MoodleGradesView: View {
                             itemsCard(items)
                         }
                     }
+                    .revealsAfterLoading()
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(
@@ -34,6 +35,7 @@ struct MoodleGradesView: View {
             } else {
                 MoodleFirstLoadView(
                     failure: store.grades.isRefreshing ? nil : store.grades.failure,
+                    layout: .rows(),
                     retry: { await store.refreshGrades() }
                 )
                 .listRowBackground(Color.clear)
@@ -44,11 +46,11 @@ struct MoodleGradesView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
-        .refreshable { await store.refreshGrades() }
         .moodleRefreshFailureNote(store.grades, hasContent: store.grades.value != nil)
         .moodleListChrome(
             title: String(localized: "course_detail_moodle_grades_label"),
             page: .gradeReport(courseId: store.courseId),
+            load: store.grades.load,
             refresh: { await store.refreshGrades() }
         )
         .moodleAutoRefresh(every: store.grades.ttl, fetchedAt: { store.grades.fetchedAt }) {

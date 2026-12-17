@@ -14,6 +14,7 @@ struct SchoolMailView: View {
     @State private var compose: MailComposeContext?
     @State private var isSearchRevealed = false
     @State private var isOnScreen = false
+    @State private var pull = PullRefresh()
     @FocusState private var isSearchFocused: Bool
     private let account = MailAccountManager.shared
     private let sendHold = MailSendHold.shared
@@ -44,6 +45,8 @@ struct SchoolMailView: View {
             .linkRouting()
         })
         .sheet(isPresented: $showLoginSheet) { MailLoginSheet(isPresented: $showLoginSheet) }
+        .pageHeading(String(localized: "feature_school_mail"))
+        .toolbar { MailToolbar(viewModel: viewModel, isLoggedIn: account.isLoggedIn, pull: pull) }
         .pageMenu(.mail)
         #if DEBUG
         .onChange(of: DevMailServerSettings.shared.revision) { _, _ in
@@ -59,7 +62,6 @@ struct SchoolMailView: View {
     private var signedOut: some View {
         ScrollView {
             VStack(spacing: TigerDuckTheme.Spacing.lg) {
-                titleBar
                 #if DEBUG
                 if isDeveloperServerOverridden { MailDeveloperServerBanner() }
                 #endif
@@ -73,16 +75,8 @@ struct SchoolMailView: View {
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
     }
 
-    private var titleBar: some View {
-        MailTitleBar(viewModel: viewModel, isLoggedIn: account.isLoggedIn)
-    }
-
     private var mailList: some View {
         List {
-            titleBar
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets())
             #if DEBUG
             if isDeveloperServerOverridden {
                 MailDeveloperServerBanner()
@@ -132,6 +126,7 @@ struct SchoolMailView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
+        .loadingReveal()
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom, alignment: .trailing) {
@@ -143,7 +138,7 @@ struct SchoolMailView: View {
         .onChange(of: viewModel.searchText) { _, text in
             if text.isEmpty { viewModel.clearSearch() }
         }
-        .refreshable { await viewModel.refresh(forcingIndex: true) }
+        .pullToRefresh(pull) { await viewModel.refresh(forcingIndex: true) }
         .onAppear {
             isOnScreen = true
             drainDeepLink()

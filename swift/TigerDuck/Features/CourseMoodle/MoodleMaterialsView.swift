@@ -32,6 +32,7 @@ struct MoodleMaterialsView: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
                             sectionView(section, isFirst: index == 0, isCurrentWeek: section.id == currentWeek)
+                                .revealsAfterLoading()
                                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                                 .padding(.vertical, TigerDuckTheme.Spacing.xs)
                         }
@@ -39,6 +40,7 @@ struct MoodleMaterialsView: View {
                 } else {
                     MoodleFirstLoadView(
                         failure: store.materials.isRefreshing ? nil : store.materials.failure,
+                        layout: .rows(leading: true),
                         retry: { await store.refreshMaterials() }
                     )
                 }
@@ -56,12 +58,12 @@ struct MoodleMaterialsView: View {
             }
         }
         .background(Color.backgroundPrimary)
-        .refreshable { await store.refreshMaterials() }
         .moodleRefreshFailureNote(store.materials, hasContent: store.materials.value != nil)
         .moodleListChrome(
             title: String(localized: "course_detail_files_label"),
             page: .course(store.courseId),
             willOpenPage: { files.forgetPendingOpen() },
+            load: store.materials.load,
             refresh: { await store.refreshMaterials() }
         )
         .moodleAutoRefresh(every: store.materials.ttl, fetchedAt: { store.materialsFetchedAt }) {

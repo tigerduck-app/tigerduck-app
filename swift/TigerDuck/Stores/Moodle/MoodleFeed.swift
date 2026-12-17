@@ -18,6 +18,12 @@ struct MoodleCacheContext {
     }
 }
 
+/// What a Moodle page's status dot shows: its own feed's refresh and outcome.
+struct MoodleLoad: Equatable {
+    var isRefreshing = false
+    var status = ServerStatus.unknown
+}
+
 @Observable
 @MainActor
 final class MoodleFeed<Value: Codable & Sendable> {
@@ -28,6 +34,8 @@ final class MoodleFeed<Value: Codable & Sendable> {
     private(set) var status: ServerStatus = .unknown
     private(set) var failure: (any Error)?
     private(set) var failureCount = 0
+
+    var load: MoodleLoad { MoodleLoad(isRefreshing: isRefreshing, status: status) }
 
     private struct Copy {
         let name: String

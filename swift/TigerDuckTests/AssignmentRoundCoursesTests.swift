@@ -13,6 +13,15 @@ struct AssignmentRoundCoursesTests {
         )
     }
 
+    @Test("a Moodle course's name drops the term, the department and the course number", arguments: [
+        ("115.1【資工系】CS4001302 程式語言 Programming Languages", "程式語言 Programming Languages"),
+        ("1151 CS1001301 計算機概論", "計算機概論"),
+        ("Programming Languages", "Programming Languages"),
+    ])
+    func courseNameFromFullname(fullname: String, name: String) {
+        #expect(AssignmentRecords.courseName(from: fullname) == name)
+    }
+
     @Test("a retaken course keeps only this term's Moodle course")
     func retakenCourseKeepsThisTerm() {
         let failed = Self.course(10, "1132CS1001301", startedIn: 2025, 2)

@@ -22,7 +22,6 @@ struct MoodleAssignmentsView: View {
             }
         }
         .background(Color.backgroundPrimary)
-        .refreshable { await refresh() }
         .moodleListChrome(
             title: String(localized: "course_detail_assignments_label"),
             page: .assignments(courseId: store.courseId),
@@ -86,7 +85,7 @@ private struct MoodleAssignmentRow: View {
                             .font(TigerDuckTheme.Typography.caption.weight(.semibold))
                             .foregroundStyle(status.tint)
                     }
-                    Text(row.entry.dueDate?.absoluteMinuteString ?? "—")
+                    Text(row.entry.dueDate?.absoluteTimeString ?? "—")
                         .font(TigerDuckTheme.Typography.caption)
                         .monospacedDigit()
                         .foregroundStyle(Color.textSecondary)

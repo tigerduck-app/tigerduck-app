@@ -43,8 +43,44 @@ struct UndatedAssignmentTests {
         #expect(open.moodleStatus(now: .distantFuture) == .pending)
         #expect(!open.isOverdue)
         #expect(handedIn.moodleStatus(now: .distantFuture) == .submitted)
-        #expect(open.dueLabel(now: Self.now, absolute: false) == "\u{2014}")
-        #expect(open.dueLabel(now: Self.now, absolute: true) == "\u{2014}")
+        #expect(open.dueLabel(now: Self.now) == "\u{2014}")
+        #expect(open.listedTimeLines(now: Self.now).isEmpty)
+        #expect(handedIn.listedTimeLines(now: Self.now) == [Self.now.absoluteTimeString])
+    }
+
+    @Test("Home shows a date to come relative and absolute, a past one absolute only")
+    func listedTimeLines() {
+        let soon = Self.assignment("soon", due: 20 * Self.hour)
+        let past = Self.assignment("past", due: -Self.hour)
+
+        #expect(soon.listedTimeLines(now: Self.now) == [
+            soon.dueDate!.relativeTimeString(from: Self.now), soon.dueDate!.absoluteTimeString,
+        ])
+        #expect(past.listedTimeLines(now: Self.now) == [past.dueDate!.absoluteTimeString])
+    }
+
+    @Test("Home pins undated work still to do by title, dates a submission by its time, and puts other undated rows last",
+          arguments: [true, false])
+    func homeOrder(partitioned: Bool) {
+        let pinnedB = Self.assignment("B", due: nil)
+        let pinnedA = Self.assignment("A", due: nil)
+        let handedIn = Self.assignment("handedIn", due: nil)
+        handedIn.isCompleted = true
+        handedIn.submittedAt = Self.now - Self.hour
+        let ignored = Self.assignment("ignored", due: nil)
+        ignored.isArchived = true
+        let marked = Self.assignment("marked", due: nil)
+        marked.isLocallyCompleted = true
+        let ignoredPast = Self.assignment("ignoredPast", due: -3 * Self.hour)
+        ignoredPast.isArchived = true
+        let future = Self.assignment("future", due: 2 * Self.hour)
+
+        let order = [marked, future, ignored, pinnedB, ignoredPast, handedIn, pinnedA]
+            .homeOrdered(now: Self.now, partitioned: partitioned)
+            .map(\.assignmentId)
+        #expect(order == (partitioned
+            ? ["A", "B", "future", "handedIn", "ignoredPast", "ignored", "marked"]
+            : ["A", "B", "ignoredPast", "handedIn", "future", "ignored", "marked"]))
     }
 
     @Test("an extension gives an undated assignment its due date, and taking it back leaves none")

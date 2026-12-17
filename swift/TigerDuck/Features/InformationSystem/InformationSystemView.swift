@@ -20,6 +20,7 @@ struct InformationSystemView: View {
             policy: app.preferences.visualStylePolicy,
             onSignIn: { app.router.presentNTUSTLogin() }
         )
+        .loadingReveal()
     }
 
     /// Nil before the device's first unlock, when the Keychain reads nothing.
@@ -45,6 +46,7 @@ struct InformationSystemPage: View {
     @State private var viewModel: InformationSystemViewModel
     @State private var demoLink: PortalLink?
     @State private var isSearchRevealed = false
+    @State private var pull = PullRefresh()
     @FocusState private var isSearchFocused: Bool
     @Environment(\.openURL) private var openURL
 
@@ -66,12 +68,6 @@ struct InformationSystemPage: View {
     var body: some View {
         List {
             #if os(iOS)
-            PageTitleBar(String(localized: "feature_information_system")) {
-                if signedIn { statusDot }
-            }
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets())
             if isSearchRevealed || !viewModel.query.isEmpty {
                 SearchField(
                     text: $viewModel.query, prompt: String(localized: "information_system_search_prompt"),
@@ -87,18 +83,30 @@ struct InformationSystemPage: View {
         .background(Color.backgroundPrimary)
         #if os(iOS)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+        .pageHeading(String(localized: "feature_information_system"))
+        .toolbar { toolbar }
         .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !viewModel.query.isEmpty)
         #else
         .navigationTitle(String(localized: "feature_information_system"))
         .searchable(text: $viewModel.query, prompt: String(localized: "information_system_search_prompt"))
         .toolbar { toolbar }
         #endif
-        .refreshable { await viewModel.refresh() }
+        .pullToRefresh(pull) { await viewModel.refresh() }
         .sheet(item: $demoLink) { DemoPortalSheet(link: $0) }
         .task(id: request) { await viewModel.open(request) }
     }
 
-    #if os(macOS)
+    #if os(iOS)
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if signedIn {
+            HeaderToolbarItem { statusDot }
+        }
+        if let request, !request.signIn.isDemo {
+            HeaderToolbarItem { OpenInBrowserMenu(url: request.language.pageURL) }
+        }
+    }
+    #else
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if signedIn {
@@ -123,7 +131,8 @@ struct InformationSystemPage: View {
             icon: AppFeature.informationSystem.iconName,
             text: SyncStatusDot.statusText(viewModel.status),
             isLoading: viewModel.phase == .loading,
-            lastSynced: viewModel.fetchedAt.map { SyncStatusDot.LastSynced.at($0) } ?? .hidden
+            lastSynced: viewModel.fetchedAt.map { SyncStatusDot.LastSynced.at($0) } ?? .hidden,
+            pull: pull
         )
     }
 
@@ -139,7 +148,7 @@ struct InformationSystemPage: View {
                 }
                 .centeredListRow()
             } else {
-                ProgressView().padding(.vertical, 60).centeredListRow()
+                LoadingSkeleton(layout: .rows(), policy: policy).centeredListRow()
             }
         case .content:
             chips.padding(.vertical, TigerDuckTheme.Spacing.sm).centeredListRow()
@@ -149,7 +158,7 @@ struct InformationSystemPage: View {
             }
             ForEach(sections, id: \.category) { section in
                 Section {
-                    ForEach(Array(section.links.enumerated()), id: \.offset) { _, link in row(link) }
+                    ForEach(Array(section.links.enumerated()), id: \.offset) { _, link in row(link).revealsAfterLoading() }
                 } header: {
                     Text(section.category.titleKey)
                 }
@@ -195,7 +204,7 @@ struct InformationSystemPage: View {
             HStack(spacing: TigerDuckTheme.Spacing.md) {
                 Text(link.name)
                     .font(TigerDuckTheme.Typography.body)
-                    .foregroundStyle(link.opens ? Color.textPrimary : Color.textSecondary)
+                    .foregroundStyle(link.opens ? Color.textPrimary : Color.textSecondary.opacity(0.5))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if link.isCampusOnly {
                     Image(systemName: "graduationcap")
@@ -203,10 +212,12 @@ struct InformationSystemPage: View {
                         .foregroundStyle(Color.textSecondary)
                         .accessibilityLabel(String(localized: "information_system_campus_network_only"))
                 }
-                Image(systemName: "arrow.up.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.textSecondary)
-                    .accessibilityHidden(true)
+                if link.opens {
+                    Image(systemName: "arrow.up.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.textSecondary)
+                        .accessibilityHidden(true)
+                }
             }
             .contentShape(Rectangle())
         }

@@ -243,8 +243,24 @@ struct MoodleAssignmentPageTests {
 
     @Test("times show the app's date and time to the minute, never the seconds")
     func minuteTimes() {
-        #expect(Date(timeIntervalSince1970: 1_792_337_000).absoluteMinuteString == "10/18 23:23")
-        #expect(Date(timeIntervalSince1970: 1_792_337_040).absoluteMinuteString == "10/18 23:24")
+        #expect(Date(timeIntervalSince1970: 1_792_337_000).absoluteTimeString == "10/18 23:23")
+        #expect(Date(timeIntervalSince1970: 1_792_337_039).absoluteTimeString == "10/18 23:23")
+        #expect(Date(timeIntervalSince1970: 1_792_337_040).absoluteTimeString == "10/18 23:24")
+    }
+
+    @Test("the time left counts whole units, rounded down, so it never reads more time than there is")
+    func timeLeftRoundsDown() {
+        let now = Date(timeIntervalSince1970: 1_792_337_040)
+        let later = String(localized: "assignment_time_suffix_later")
+        func left(_ seconds: TimeInterval) -> String { now.addingTimeInterval(seconds).relativeTimeString(from: now) }
+        func expected(_ key: String.LocalizationValue, _ count: Int) -> String {
+            String(format: String(localized: key), count, later)
+        }
+        #expect(left(2 * 3600 + 59 * 60) == expected("assignment_time_hours_with_suffix", 2))
+        #expect(left(3599) == expected("assignment_time_minutes_with_suffix", 59))
+        #expect(left(72 * 3600) == expected("assignment_time_hours_with_suffix", 72))
+        #expect(left(3 * 86400 + 23 * 3600) == expected("assignment_time_days_with_suffix", 3))
+        #expect(left(59.9) == expected("assignment_time_seconds_with_suffix", 59))
     }
 
     @Observable

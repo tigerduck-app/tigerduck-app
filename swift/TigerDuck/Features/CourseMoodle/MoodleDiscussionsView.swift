@@ -47,6 +47,7 @@ struct MoodleDiscussionsView: View {
                             policy: policy,
                             showsFooter: showsFooter
                         )
+                        .revealsAfterLoading()
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(Color.clear)
@@ -71,6 +72,7 @@ struct MoodleDiscussionsView: View {
             } else {
                 MoodleFirstLoadView(
                     failure: pages.feed.isRefreshing ? nil : pages.feed.failure,
+                    layout: .cards(),
                     retry: { await pages.refresh() }
                 )
                 .listRowBackground(Color.clear)
@@ -84,11 +86,11 @@ struct MoodleDiscussionsView: View {
         #if os(iOS)
         .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !query.isEmpty)
         #endif
-        .refreshable { await pages.refresh() }
         .moodleRefreshFailureNote(pages.feed, hasContent: pages.list != nil)
         .moodleListChrome(
             title: title,
             page: page,
+            load: pages.feed.load,
             refresh: { await pages.refresh() }
         )
         .moodleAutoRefresh(every: pages.feed.ttl, fetchedAt: { pages.fetchedAt }) {

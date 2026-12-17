@@ -1,21 +1,17 @@
 #if os(iOS)
 import SwiftUI
 
-struct MailTitleBar: View {
+struct MailToolbar: ToolbarContent {
     let viewModel: MailListViewModel
     let isLoggedIn: Bool
+    var pull: PullRefresh? = nil
     private let account = MailAccountManager.shared
 
-    static var headerActionHeight: CGFloat { HeaderMenuButton<EmptyView>.height }
-
-    var body: some View {
-        PageTitleBar(String(localized: "feature_school_mail"), minHeight: Self.headerActionHeight) {
-            if isLoggedIn {
-                HStack(spacing: TigerDuckTheme.Spacing.lg) {
-                    statusDot
-                    headerActions
-                }
-            }
+    var body: some ToolbarContent {
+        if isLoggedIn {
+            HeaderToolbarItem { statusDot }
+            HeaderToolbarItem { unreadFilter }
+            HeaderToolbarItem { menu }
         }
     }
 
@@ -26,13 +22,13 @@ struct MailTitleBar: View {
             icon: "envelope.fill",
             text: viewModel.statusText,
             isLoading: viewModel.isSyncing,
-            lastSynced: .at(viewModel.syncedAt)
+            lastSynced: .at(viewModel.syncedAt),
+            pull: pull
         )
     }
 
-    @ViewBuilder
-    private var headerActions: some View {
-        TitleBarUnreadFilter(
+    private var unreadFilter: some View {
+        HeaderUnreadFilter(
             unreadOnly: Binding(get: { viewModel.unreadOnly }, set: { viewModel.unreadOnly = $0 }),
             accessibilityLabel: String(localized: "school_mail_unread_only"),
             markAllReadTitle: String(localized: "school_mail_mark_all_read"),
@@ -41,6 +37,9 @@ struct MailTitleBar: View {
                 Task { await viewModel.markAllRead(for: signIn) }
             } : nil
         )
+    }
+
+    private var menu: some View {
         PageMenuButton(page: .mail) {
             Section {
                 PageMenuToggle(row: .mailNotifications, isOn: MailNotificationSettingsView.notificationsBinding(for: account))

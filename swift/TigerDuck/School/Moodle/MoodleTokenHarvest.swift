@@ -118,6 +118,7 @@ nonisolated enum MoodleTokenHarvest {
         studentId: String,
         password: String,
         remainingSteps: Int,
+        hasPostedPassword: Bool = false,
     ) async throws -> MoodleTokenService.TokenTriple {
         guard remainingSteps > 0 else {
             throw MoodleWebserviceError.malformedResponse(
@@ -156,10 +157,14 @@ nonisolated enum MoodleTokenHarvest {
                 studentId: studentId,
                 password: password,
                 remainingSteps: remainingSteps - 1,
+                hasPostedPassword: hasPostedPassword,
             )
         }
 
         if responseURL.host == "ssoam2.ntust.edu.tw" {
+            guard !hasPostedPassword else {
+                throw MoodleWebserviceError.malformedResponse(detail: "SSO asked again for a password it had taken")
+            }
             let fields = MoodleSSOPage.parseSSOLoginFields(from: html)
             if fields.antiforgery.isEmpty {
                 throw MoodleWebserviceError.malformedResponse(
@@ -208,7 +213,9 @@ nonisolated enum MoodleTokenHarvest {
                 throw MoodleWebserviceError.malformedResponse(detail: "missing login response URL")
             }
             let nextHTML = String(data: nextData, encoding: .utf8) ?? ""
-            if nextURL.absoluteString.contains("/account/login"),
+            // The school refuses a password at /account/login, or with a redirect to / that shows the
+            // form again with its error.
+            if nextURL.absoluteString.contains("/account/login") || HTMLParser.isSSOLoginPage(html: nextHTML, url: nextURL),
                MoodleSSOPage.extractMoodleMobileToken(from: nextHTML) == nil,
                MoodleSSOPage.parseOIDCBridge(from: nextHTML) == nil {
                 let reason = HTMLParser.loginErrorMessage(in: nextHTML)
@@ -222,6 +229,7 @@ nonisolated enum MoodleTokenHarvest {
                 studentId: studentId,
                 password: password,
                 remainingSteps: remainingSteps - 1,
+                hasPostedPassword: true,
             )
             triple.postedPassword = true
             return triple

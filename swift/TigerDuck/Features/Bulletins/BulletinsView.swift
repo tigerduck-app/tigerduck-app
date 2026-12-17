@@ -14,6 +14,7 @@ struct BulletinsView: View {
     @State private var inflightDeepLinkIds: Set<Int> = []
     @State private var unreadOnly: Bool = false
     @State private var isSearchRevealed = false
+    @State private var pull = PullRefresh()
     @FocusState private var isSearchFocused: Bool
     @State private var lastBackgroundedAt: Date?
 
@@ -91,15 +92,6 @@ struct BulletinsView: View {
 
     private var content: some View {
         List {
-            BulletinsTitleBar(
-                unreadOnly: $unreadOnly,
-                unreadShown: unreadShown,
-                readState: readState,
-                bulletinsSyncedAt: bulletinsSyncedAt
-            )
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets())
             if isSearchRevealed || !viewModel.searchText.isEmpty {
                 SearchField(
                     text: $viewModel.searchText, prompt: String(localized: "bulletin_search_prompt"),
@@ -126,9 +118,20 @@ struct BulletinsView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
+        .loadingReveal()
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+        .pageHeading(String(localized: "feature_announcements"))
+        .toolbar {
+            BulletinsToolbar(
+                unreadOnly: $unreadOnly,
+                unreadShown: unreadShown,
+                readState: readState,
+                bulletinsSyncedAt: bulletinsSyncedAt,
+                pull: pull
+            )
+        }
         .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !viewModel.searchText.isEmpty)
-        .refreshable { await viewModel.refresh() }
+        .pullToRefresh(pull) { await viewModel.refresh() }
         .navigationDestination(item: $detailingBulletin) { row in
             BulletinDetailView(
                 bulletin: row,

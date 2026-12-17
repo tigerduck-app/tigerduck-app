@@ -56,10 +56,6 @@ nonisolated extension Defaults.Keys {
         AppConstants.UserDefaultsKeys.moodleOpenTarget,
         default: .platformDefault
     )
-    static let showAbsoluteAssignmentTime = Key<Bool>(
-        AppConstants.UserDefaultsKeys.showAbsoluteAssignmentTime,
-        default: false
-    )
     static let pinMyselfInCourseMembers = Key<Bool>(
         AppConstants.UserDefaultsKeys.pinMyselfInCourseMembers,
         default: true

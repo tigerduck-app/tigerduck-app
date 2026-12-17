@@ -52,48 +52,94 @@ struct MoreHomeLayoutTests {
     }
 
     /// The longest translation of a page that takes `pageHeading`, beside the evaluation page's
-    /// two trailing items.
+    /// two trailing items, or mail's three.
     private struct LongHeadingPage: View {
         static let title = "Évaluation des enseignements"
+        let showsUnreadFilter: Bool
 
         var body: some View {
             List { Text("Row") }
                 .pageHeading(Self.title)
                 .toolbar {
-                    SyncStatusDotToolbarItem { SyncStatusDot(servers: [.backend], lastSynced: .hidden) }
-                    ToolbarItem(placement: .topBarTrailing) { CourseEvaluationBrowserMenu() }
+                    HeaderToolbarItem { SyncStatusDot(servers: [.backend], lastSynced: .hidden) }
+                    if showsUnreadFilter {
+                        HeaderToolbarItem {
+                            HeaderUnreadFilter(
+                                unreadOnly: .constant(false), accessibilityLabel: "Unread only",
+                                markAllReadTitle: "Mark all read", markAllRead: nil
+                            )
+                        }
+                    }
+                    HeaderToolbarItem { OpenInBrowserMenu(url: CourseEvaluations.entryURL) }
                 }
         }
     }
 
-    @Test("a long page heading stays clear of the bar's trailing items", arguments: Look.allCases)
-    func longHeadingFits(look: Look) async throws {
+    @Test("a long page heading stays clear of the bar's trailing items", arguments: Look.allCases, [false, true])
+    func longHeadingFits(look: Look, showsUnreadFilter: Bool) async throws {
         try await withAccessibilityAutomation {
             let path = MoreScreen.Path()
             path.value.append(AppFeature.courseEvaluation)
             let window = try MoreScreen.window(
                 path: path, width: 375, height: 812, style: look == .dark ? .dark : .light,
                 textSize: look == .largestText ? .accessibilityExtraExtraExtraLarge : nil,
-                settings: EmptyView(), feature: LongHeadingPage()
+                settings: EmptyView(), feature: LongHeadingPage(showsUnreadFilter: showsUnreadFilter)
             )
             window.makeKeyAndVisible()
             defer { window.isHidden = true }
             let top = { MoreScreen.top(in: window) }
             try? await waitUntil { top().contains { $0.accessibilityLabel == LongHeadingPage.title } }
             try await Task.sleep(for: .milliseconds(500))
-            window.saveSnapshot(as: "long-heading-\(look.rawValue)")
+            window.saveSnapshot(as: "long-heading-\(look.rawValue)\(showsUnreadFilter ? "-mail" : "")")
 
             let heading = try #require(
                 top().first { $0.accessibilityLabel == LongHeadingPage.title },
                 "\(top().map { ($0.accessibilityLabel ?? "-", $0.accessibilityFrame) })"
             ).accessibilityFrame
             let trailing = top().filter { $0.accessibilityFrame.minX > heading.minX && $0.accessibilityLabel != LongHeadingPage.title }
-            #expect(!trailing.isEmpty)
+            #expect(trailing.count >= (showsUnreadFilter ? 2 : 1), "\(trailing.map(\.accessibilityLabel))")
             for item in trailing {
                 #expect(heading.maxX <= item.accessibilityFrame.minX, "\(heading) runs into \(item.accessibilityFrame)")
             }
             #expect(heading.minX >= 0 && heading.maxX <= 375, "\(heading)")
         }
+    }
+
+    @Test("feature pages pushed from More keep iOS 26's swipe from anywhere, stacked or reopened, and give it back once gone")
+    func contentSwipeOnFeaturePages() async throws {
+        guard #available(iOS 26, *) else { return }
+        let path = MoreScreen.Path()
+        let window = try MoreScreen.window(path: path, width: 375, height: 812, settings: EmptyView(), feature: Text("Page"))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        func stacks(in controller: UIViewController) -> [UINavigationController] {
+            [controller as? UINavigationController].compactMap { $0 } + controller.children.flatMap(stacks)
+        }
+        let root = try #require(window.rootViewController)
+        try await waitUntil { !stacks(in: root).isEmpty }
+        let stack = try #require(stacks(in: root).first)
+        let swipe = try #require(stack.interactiveContentPopGestureRecognizer)
+        let system = try #require(swipe.delegate)
+        // The system delegate refuses every touch through this callback while the back button is hidden.
+        let refusesTouches = NSSelectorFromString("_gestureRecognizer:shouldReceiveEvent:")
+        #expect(system.responds(to: refusesTouches))
+        func kept() -> Bool { swipe.delegate !== system && swipe.delegate?.responds(to: refusesTouches) == false }
+
+        path.value.append(AppFeature.courseEvaluation)
+        try await waitUntil { stack.viewControllers.count == 2 && kept() }
+        path.value.append(AppFeature.gpa)
+        try await waitUntil { stack.viewControllers.count == 3 }
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(kept())
+        path.value.removeLast()
+        try await waitUntil { stack.viewControllers.count == 2 }
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(kept())
+        path.value.removeLast()
+        try await waitUntil { stack.viewControllers.count == 1 && swipe.delegate === system }
+
+        path.value.append(AppFeature.courseEvaluation)
+        try await waitUntil { stack.viewControllers.count == 2 && kept() }
     }
 }
 #endif

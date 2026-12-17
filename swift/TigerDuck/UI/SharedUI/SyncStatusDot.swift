@@ -23,21 +23,32 @@ struct SyncStatusDot: View {
 
     private let mode: Mode
     private let lastSynced: LastSynced
+    private let pull: PullRefresh?
 
-    init(servers: [ServerKind], lastSynced: LastSynced) {
+    init(servers: [ServerKind], lastSynced: LastSynced, pull: PullRefresh? = nil) {
         mode = .servers(servers)
         self.lastSynced = lastSynced
+        self.pull = pull
     }
 
     init(
         status: ServerStatus, label: String, icon: String, text: String, isLoading: Bool = false,
-        lastSynced: LastSynced
+        lastSynced: LastSynced, pull: PullRefresh? = nil
     ) {
         mode = .single(
             Source(id: label, icon: icon, name: label, status: status, text: text),
             isLoading: isLoading
         )
         self.lastSynced = lastSynced
+        self.pull = pull
+    }
+
+    /// A Moodle page's dot, which tells of that page's own feed rather than of Moodle overall.
+    init(moodle load: MoodleLoad, pull: PullRefresh?) {
+        self.init(
+            status: load.status, label: SyncStatusText.serverName(.moodle), icon: ServerKind.moodle.icon,
+            text: Self.statusText(load.status), isLoading: load.isRefreshing, lastSynced: .hidden, pull: pull
+        )
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -64,14 +75,17 @@ struct SyncStatusDot: View {
     }
 
     private var isLoading: Bool {
+        if pull?.isRefreshing == true { return true }
         switch mode {
-        case .servers(let servers): session.loadingState == .loading || servers.contains(where: tracker.isRetrying)
-        case .single(_, let isLoading): isLoading
+        case .servers(let servers): return session.loadingState == .loading || servers.contains(where: tracker.isRetrying)
+        case .single(_, let isLoading): return isLoading
         }
     }
 
-    static func isShown(summary: ServerStatus, isLoading: Bool, showsDetails: Bool) -> Bool {
-        isLoading || summary == .failed || showsDetails
+    private var pullProgress: CGFloat { pull?.progress ?? 0 }
+
+    static func isShown(summary: ServerStatus, isLoading: Bool, showsDetails: Bool, isPulled: Bool = false) -> Bool {
+        isLoading || summary == .failed || showsDetails || isPulled
     }
 
     private var isSignedIn: Bool { app?.authService.hasStoredCredentials ?? false }
@@ -128,8 +142,14 @@ struct SyncStatusDot: View {
     var body: some View {
         if case .servers = mode, !isSignedIn {
             EmptyView()
-        } else if Self.isShown(summary: summary, isLoading: isLoading, showsDetails: showDetails) {
-            dot
+        } else {
+            let isShown = Self.isShown(summary: summary, isLoading: isLoading, showsDetails: showDetails, isPulled: pullProgress > 0)
+            Group {
+                if isShown {
+                    dot.transition(.asymmetric(insertion: .identity, removal: .opacity))
+                }
+            }
+            .animation(.easeOut(duration: 0.35), value: isShown)
         }
     }
 
@@ -137,7 +157,7 @@ struct SyncStatusDot: View {
         Button {
             if summary == .failed { showDetails = true }
         } label: {
-            SyncStatusMark(status: summary, isLoading: isLoading)
+            SyncStatusMark(status: summary, isLoading: isLoading, pullProgress: pullProgress)
         }
         .buttonStyle(.plain)
         .allowsHitTesting(summary == .failed)
@@ -155,13 +175,14 @@ struct SyncStatusDot: View {
         }
         .onChange(of: isLoading) { _, _ in restartIdleTimer() }
         .onChange(of: showDetails) { _, _ in restartIdleTimer() }
+        .onChange(of: pullProgress > 0) { _, _ in restartIdleTimer() }
         .onDisappear { idleTask?.cancel() }
     }
 
     private func restartIdleTimer() {
         idleTask?.cancel()
         dimmed = false
-        guard !showDetails, !isLoading else { return }
+        guard !showDetails, !isLoading, pullProgress == 0 else { return }
         idleTask = Task { @MainActor in
             try? await AppClock.sleep(until: ContinuousClock.now + Self.idleDelay)
             guard !Task.isCancelled else { return }
@@ -186,19 +207,3 @@ struct SyncStatusDot: View {
     static func glyph(_ status: ServerStatus) -> String? { SyncStatusText.glyph(status) }
     static func statusText(_ status: ServerStatus) -> String { SyncStatusText.statusText(status) }
 }
-
-#if os(iOS)
-/// The dot opts out of the shared toolbar background on iOS 26: that capsule spans neighbouring
-/// items and stays while the dot fades on idle, leaving an empty pill.
-struct SyncStatusDotToolbarItem<Dot: View>: ToolbarContent {
-    @ViewBuilder let dot: () -> Dot
-
-    var body: some ToolbarContent {
-        if #available(iOS 26, *) {
-            ToolbarItem(placement: .topBarTrailing, content: dot).sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItem(placement: .topBarTrailing, content: dot)
-        }
-    }
-}
-#endif

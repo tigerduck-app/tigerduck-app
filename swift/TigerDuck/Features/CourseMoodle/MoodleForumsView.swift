@@ -11,20 +11,22 @@ struct MoodleForumsView: View {
             if store.forumsFetchedAt == nil {
                 MoodleFirstLoadView(
                     failure: store.forums.isRefreshing ? nil : store.forums.failure,
+                    layout: .rows(leading: true),
                     retry: { await store.refreshForums() }
                 )
             } else if !store.generalForums.isEmpty {
                 forumCard(store.generalForums)
                     .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                     .padding(.vertical, TigerDuckTheme.Spacing.xs)
+                    .revealsAfterLoading()
             }
         }
         .background(Color.backgroundPrimary)
-        .refreshable { await store.refreshForums() }
         .moodleRefreshFailureNote(store.forums, hasContent: store.forumsFetchedAt != nil)
         .moodleListChrome(
             title: String(localized: "course_detail_forums_label"),
             page: .forums(courseId: store.courseId),
+            load: store.forums.load,
             refresh: { await store.refreshForums() }
         )
         .moodleAutoRefresh(every: store.forums.ttl, fetchedAt: { store.forumsFetchedAt }) {

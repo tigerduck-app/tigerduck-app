@@ -8,6 +8,7 @@ struct CourseEvaluationView: View {
     @State private var confirming: CourseEvaluationSection?
     @State private var read = SignInBound<(id: UUID, task: Task<Bool, Never>)?>(empty: nil)
     @State private var readFailed = false
+    @State private var pull = PullRefresh()
     @AccountDefault(.courseEvaluationCheck) private var evaluationCheck
 
     private var signIn: SignIn { app.authService.session.currentSignIn }
@@ -23,8 +24,9 @@ struct CourseEvaluationView: View {
     private var page: some View {
         List { content }
             .listStyle(.insetGrouped)
+            .loadingReveal()
             .pageHeading(String(localized: "feature_course_evaluation"))
-            .refreshable {
+            .pullToRefresh(pull) {
                 TransientRetry.hurry()
                 await load()
             }
@@ -102,7 +104,7 @@ struct CourseEvaluationView: View {
         } else {
             switch model.phase {
             case .idle, .loading:
-                EmptyView()
+                LoadingSkeleton(layout: .rows(count: 4), policy: app.preferences.visualStylePolicy).centeredListRow()
             case .closed:
                 empty(String(localized: "course_evaluation_empty"))
             case .failed:
@@ -115,7 +117,7 @@ struct CourseEvaluationView: View {
                     let courses = model.courses(in: section)
                     if !courses.isEmpty {
                         Section {
-                            ForEach(courses) { row($0) }
+                            ForEach(courses) { row($0).revealsAfterLoading() }
                         } header: {
                             header(section)
                         }
@@ -128,10 +130,10 @@ struct CourseEvaluationView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if app.authService.hasStoredCredentials {
-            SyncStatusDotToolbarItem { statusDot }
+            HeaderToolbarItem { statusDot }
         }
         if !signIn.isDemo {
-            ToolbarItem(placement: .topBarTrailing) { CourseEvaluationBrowserMenu() }
+            HeaderToolbarItem { OpenInBrowserMenu(url: CourseEvaluations.entryURL) }
         }
     }
 
@@ -143,7 +145,8 @@ struct CourseEvaluationView: View {
             icon: AppFeature.courseEvaluation.iconName,
             text: SyncStatusDot.statusText(status),
             isLoading: read.value != nil,
-            lastSynced: evaluationCheck.map { .at($0.readStartedAt) } ?? .hidden
+            lastSynced: evaluationCheck.map { .at($0.readStartedAt) } ?? .hidden,
+            pull: pull
         )
     }
 
@@ -239,22 +242,6 @@ extension CourseEvaluationSection {
         case .lecture: "course_evaluation_section_lecture"
         case .project: "course_evaluation_section_project"
         case .internship: "course_evaluation_section_internship"
-        }
-    }
-}
-
-struct CourseEvaluationBrowserMenu: View {
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        Menu {
-            Button {
-                openURL(CourseEvaluations.entryURL)
-            } label: {
-                Label(String(localized: "action_open_in_browser"), systemImage: "safari")
-            }
-        } label: {
-            Image(systemName: "ellipsis")
         }
     }
 }

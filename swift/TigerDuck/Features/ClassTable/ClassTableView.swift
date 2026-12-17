@@ -14,6 +14,7 @@ struct ClassTableView: View {
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @State private var scroll = ScrollState()
     @State private var tableSwitches = 0
+    @State private var pull = PullRefresh()
     private var pinsTodayCourses: Bool { ScheduleDisplay.shared.isOn(.pinToday) }
 
     var body: some View {
@@ -42,8 +43,6 @@ struct ClassTableView: View {
     private var content: some View {
         ScrollView {
                 VStack(spacing: TigerDuckTheme.Spacing.lg) {
-                    titleBar
-
                     if let reauthError = app.authService.reauthErrorMessage {
                         NTUSTReauthErrorBanner(
                             message: reauthError,
@@ -82,6 +81,7 @@ struct ClassTableView: View {
                         authenticatedContent
                     }
                 }
+                .padding(.top, TigerDuckTheme.Spacing.md)
                 .padding(.bottom, TigerDuckTheme.Spacing.xxl)
             }
             .scrollIndicators(.hidden)
@@ -89,21 +89,21 @@ struct ClassTableView: View {
             .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, geometry in
                 scroll.geometry = geometry
             }
-            .refreshable {
+            .pullToRefresh(pull) {
                 let signIn = app.authService.session.currentSignIn
                 guard viewModel.shownPerson == nil else {
                     await viewModel.refreshShownPerson { await SchoolRefresh.penPalsRead(for: signIn) }
                     return
                 }
                 SchoolRefresh.penPals(for: signIn)
-                viewModel.loader.triggerRefresh(authService: app.authService)
+                let refresh = viewModel.loader.triggerRefresh(authService: app.authService)
                 Task { await SchoolRefresh.courseChanges(for: signIn) }
                 if Defaults[.cloudSyncEnabled] {
                     Task { await app.fullSync.sync() }
                 }
+                await refresh?.value
             }
             .background(Color.backgroundPrimary)
-            .pageMenu(.classTable)
             .background {
                 TimelineView(.everyMinute) { _ in
                     let _ = AppClockState.shared.version
@@ -112,6 +112,9 @@ struct ClassTableView: View {
                 }
             }
             .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+            .pageHeading(String(localized: "feature_class_table"))
+            .toolbar { toolbar }
+            .pageMenu(.classTable)
             .onChange(of: viewModel.shownTable) { _, _ in
                 tableSwitches += 1
                 viewModel.showShownTable()
@@ -130,16 +133,17 @@ struct ClassTableView: View {
         return NTUSTProtectedAccessState(signedIn: app.authService.hasStoredCredentials, isEmpty: !viewModel.hasGrid)
     }
 
-    private var titleBar: some View {
-        PageTitleBar(String(localized: "feature_class_table")) {
-            if pageAccessState != .loginRequired {
-                HStack(spacing: TigerDuckTheme.Spacing.lg) {
-                    SyncStatusDot(servers: ServerKind.classTableSources, lastSynced: .schoolData)
-                    ClassTableHeaderMenu(
-                        viewModel: viewModel, canExportPicture: !viewModel.courses.isEmpty,
-                        export: $export, codeModel: $codeModel
-                    )
-                }
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if pageAccessState != .loginRequired {
+            HeaderToolbarItem {
+                SyncStatusDot(servers: ServerKind.classTableSources, lastSynced: .schoolData, pull: pull)
+            }
+            HeaderToolbarItem {
+                ClassTableHeaderMenu(
+                    viewModel: viewModel, canExportPicture: !viewModel.courses.isEmpty,
+                    export: $export, codeModel: $codeModel
+                )
             }
         }
     }

@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension View {
-    /// The search of a page whose title is a `PageTitleBar`, shown on a pull past the top and
-    /// folded on a scroll. `.searchable` cannot do this there: with no large title to fold under,
+    /// The search of a page without a large title, shown on a pull past the top and folded on a
+    /// scroll. `.searchable` cannot do this there: with no large title to fold under,
     /// the bar keeps the field on screen at rest.
     func pullToRevealSearch(isRevealed: Binding<Bool>, isActive: Bool) -> some View {
         modifier(PullToRevealSearch(isRevealed: isRevealed, isActive: isActive))

@@ -93,6 +93,29 @@ struct PasswordFieldAutoFillTests {
         }
     }
 
+    @Test("a password field leaving the screen is empty, so iOS offers to save nothing, and shows it again on return")
+    func offScreenFieldHoldsNoPassword() async throws {
+        try await withCaptureProtectionOn {
+            let credentials = Credentials()
+            let form = try await host(credentials)
+            form.account.insertText("B11000000")
+            form.decoy.insertText("secret")
+            let page = try #require(form.window.rootViewController?.view)
+
+            page.removeFromSuperview()
+            credentials.account = "B11000001"
+            page.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(form.password.text?.isEmpty ?? true, "a form update meanwhile does not put the password back")
+            #expect(credentials.password == "secret", "the form keeps the password it signs in with")
+
+            form.window.addSubview(page)
+            #expect(form.password.text == "secret")
+            #expect(credentials.canSignIn)
+            form.window.isHidden = true
+        }
+    }
+
     private func withCaptureProtectionOn(_ body: () async throws -> Void) async rethrows {
         let defaults = UserDefaults.standard
         let key = ScreenCaptureProtectionDebugFlag.userDefaultsKey
