@@ -191,7 +191,8 @@ private struct _PasswordTextField: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
     func makeUIView(context: Context) -> UITextField {
-        let field = UITextField()
+        let field = OffScreenEmptyTextField()
+        field.shownText = { [weak coordinator = context.coordinator] in coordinator?.parent.text ?? "" }
         field.placeholder = placeholder
         field.isSecureTextEntry = isSecure
         field.keyboardType = .asciiCapable
@@ -220,7 +221,7 @@ private struct _PasswordTextField: UIViewRepresentable {
 
         if field.placeholder != placeholder { field.placeholder = placeholder }
         if field.returnKeyType != returnKeyType { field.returnKeyType = returnKeyType }
-        if field.text != text { field.text = text }
+        if field.window != nil, field.text != text { field.text = text }
 
         if field.isSecureTextEntry != isSecure {
             applySecureTextEntry(isSecure, on: field)
@@ -274,6 +275,22 @@ private struct _PasswordTextField: UIViewRepresentable {
               let restored = field.textRange(from: start, to: end)
         else { return }
         field.selectedTextRange = restored
+    }
+
+    /// Empty while it is off the screen: iOS offers to save the password a field still holds when it
+    /// leaves the screen.
+    final class OffScreenEmptyTextField: UITextField {
+        var shownText: () -> String = { "" }
+
+        override func willMove(toWindow newWindow: UIWindow?) {
+            if newWindow == nil { text = nil }
+            super.willMove(toWindow: newWindow)
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil, text?.isEmpty ?? true { text = shownText() }
+        }
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
