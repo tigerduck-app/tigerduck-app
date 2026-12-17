@@ -189,6 +189,7 @@ struct MoodleMembersView: View {
         .moodleListChrome(
             title: String(localized: "course_detail_members_label"),
             page: .participants(courseId: store.courseId),
+            load: store.members.load,
             refresh: { await store.refreshMembers() }
         ) {
             #if os(iOS)

@@ -88,6 +88,7 @@ struct MoodleDiscussionsView: View {
         .moodleListChrome(
             title: title,
             page: page,
+            load: pages.feed.load,
             refresh: { await pages.refresh() }
         )
         .moodleAutoRefresh(every: pages.feed.ttl, fetchedAt: { pages.fetchedAt }) {

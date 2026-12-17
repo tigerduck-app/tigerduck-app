@@ -43,6 +43,14 @@ struct SyncStatusDot: View {
         self.pull = pull
     }
 
+    /// A Moodle page's dot, which tells of that page's own feed rather than of Moodle overall.
+    init(moodle load: MoodleLoad, pull: PullRefresh?) {
+        self.init(
+            status: load.status, label: SyncStatusText.serverName(.moodle), icon: ServerKind.moodle.icon,
+            text: Self.statusText(load.status), isLoading: load.isRefreshing, lastSynced: .hidden, pull: pull
+        )
+    }
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppEnvironment.self) private var app: AppEnvironment?
     /// Observed rather than read through `Defaults[...]`. `isMinimal` feeds

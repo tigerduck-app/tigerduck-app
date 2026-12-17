@@ -81,17 +81,20 @@ extension View {
         page: MoodlePage?,
         showsSettings: Bool = true,
         willOpenPage: @escaping () -> Void = {},
+        load: MoodleLoad = MoodleLoad(),
         refresh: (() async -> Void)? = nil,
         @ViewBuilder menuItems: () -> MenuItems = { EmptyView() }
     ) -> some View {
         modifier(MoodleListChrome(
-            title: title, page: page, showsSettings: showsSettings, willOpenPage: willOpenPage, refresh: refresh,
-            menuItems: menuItems()
+            title: title, page: page, showsSettings: showsSettings, willOpenPage: willOpenPage, load: load,
+            refresh: refresh, menuItems: menuItems()
         ))
     }
 
-    func moodleArticleChrome(page: MoodlePage? = nil, refresh: (() async -> Void)? = nil) -> some View {
-        modifier(MoodleArticleChrome(page: page, refresh: refresh))
+    func moodleArticleChrome(
+        page: MoodlePage? = nil, load: MoodleLoad = MoodleLoad(), refresh: (() async -> Void)? = nil
+    ) -> some View {
+        modifier(MoodleArticleChrome(page: page, load: load, refresh: refresh))
     }
 
     func moodleRefreshShortcut(_ refresh: (() async -> Void)?) -> some View {
@@ -118,6 +121,7 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
     let page: MoodlePage?
     let showsSettings: Bool
     let willOpenPage: () -> Void
+    let load: MoodleLoad
     let refresh: (() async -> Void)?
     let menuItems: MenuItems
 
@@ -132,7 +136,7 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
             .toolbar(.visible, for: .navigationBar)
             .toolbar {
                 if refresh != nil {
-                    HeaderToolbarItem { SyncStatusDot(servers: [.moodle], lastSynced: .hidden, pull: pull) }
+                    HeaderToolbarItem { SyncStatusDot(moodle: load, pull: pull) }
                 }
                 if let page {
                     ToolbarItem(placement: .topBarTrailing) { MoodleOpenButton(page: page, willOpen: willOpenPage) }
@@ -163,6 +167,7 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
 
 private struct MoodleArticleChrome: ViewModifier {
     let page: MoodlePage?
+    let load: MoodleLoad
     let refresh: (() async -> Void)?
 
     @State private var pull = PullRefresh()
@@ -176,7 +181,7 @@ private struct MoodleArticleChrome: ViewModifier {
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 if refresh != nil {
-                    HeaderToolbarItem { SyncStatusDot(servers: [.moodle], lastSynced: .hidden, pull: pull) }
+                    HeaderToolbarItem { SyncStatusDot(moodle: load, pull: pull) }
                 }
                 if let page {
                     ToolbarItem(placement: .topBarTrailing) { MoodleOpenButton(page: page) }
