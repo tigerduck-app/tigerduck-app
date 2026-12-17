@@ -63,9 +63,7 @@ struct ScoreView: View {
         .toolbar { toolbar }
         .pullToRefresh(pull) {
             await viewModel.triggerRefresh(authService: app.authService).value
-            while viewModel.isRefreshing {
-                try? await AppClock.sleep(until: .now + .milliseconds(100))
-            }
+            await viewModel.refreshing.wait(until: { !$0 })
         }
         .sheet(item: $selectedCourse) { course in
             ScoreCourseDetailSheet(course: course, policy: app.preferences.visualStylePolicy)
