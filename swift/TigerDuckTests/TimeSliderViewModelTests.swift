@@ -290,13 +290,32 @@ struct TimeSliderViewModelTests {
 
         var previous = vm.selectedTime
         for _ in 0..<60 {
-            vm.onDragChanged(dx: -20, invertDirection: false)
+            vm.onDragChanged(dx: -20, translation: -20, invertDirection: false)
             #expect(vm.selectedTime > previous)
             previous = vm.selectedTime
         }
         let blockEnd = calendar.date(byAdding: DateComponents(hour: 13, minute: 10), to: today)!
         #expect(vm.selectedTime > blockEnd)
         vm.isUserDragging = false
+    }
+
+    @Test("a double tap's touches leave the slider at now, and a drag past a few points leaves it")
+    func tapsStartNoDrag() {
+        let vm = TimeSliderViewModel()
+        let today = TaipeiTime.calendar.startOfDay(for: AppClock.now())
+        let periods = Dictionary(uniqueKeysWithValues: (1...7).map { ($0, ["3", "4"]) })
+        vm.configure(courses: [SDCourse(courseNo: "TAP1", courseName: "A", schedule: periods)])
+        vm.returnToNow()
+        vm.selectedTime = TaipeiTime.calendar.date(byAdding: DateComponents(hour: 11), to: today)!
+        vm.onDragChanged(dx: 0, translation: 0, invertDirection: false)
+        vm.onDragChanged(dx: 1.5, translation: 1.5, invertDirection: false)
+        #expect(!vm.isUserDragging)
+        let before = vm.selectedTime
+        vm.onDragChanged(dx: 10, translation: 12, invertDirection: false)
+        #expect(vm.isUserDragging)
+        #expect(abs(vm.xOffset(for: before) - 12) < 2, "the drag starts with the travel the tap allowance held back")
+        vm.returnToNow()
+        #expect(!vm.isUserDragging)
     }
 
     @Test func clashingSlotsStackInLanes() {

@@ -31,25 +31,19 @@ struct HeaderUnreadFilter: View {
     let accessibilityLabel: String
     let markAllReadTitle: String
     let markAllRead: (() -> Void)?
-    private static let width: CGFloat = 44
 
     var body: some View {
-        let filter = UnreadFilterButton(
+        UnreadFilterButton(
             unreadOnly: $unreadOnly, accessibilityLabel: accessibilityLabel,
             markAllReadTitle: markAllReadTitle, markAllRead: markAllRead
         ) {
             Image(systemName: $0)
                 .font(.body)
                 .symbolRenderingMode(.hierarchical)
-                .frame(width: Self.width, height: HeaderMenuButton<EmptyView>.height)
-                .contentShape(.rect)
+                .headerControlLabel()
         }
         .buttonStyle(.borderless)
-        if #available(iOS 26, *) {
-            filter.glassEffect(.regular.interactive(), in: .capsule)
-        } else {
-            filter.background(Capsule().fill(Color(uiColor: .secondarySystemFill)))
-        }
+        .headerCircle()
     }
 }
 #endif

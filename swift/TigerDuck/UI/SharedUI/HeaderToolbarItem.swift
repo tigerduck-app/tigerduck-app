@@ -16,18 +16,6 @@ struct HeaderToolbarItem<Content: View>: ToolbarContent {
     }
 }
 
-struct HapticMenu<Items: View, Label: View>: View {
-    @ViewBuilder let items: () -> Items
-    @ViewBuilder let label: () -> Label
-    @State private var opens = 0
-
-    var body: some View {
-        // A bar button's menu opens as the finger lands, so a held press opens it as a tap does.
-        Menu { items().onAppear { opens += 1 } } label: { label() }
-            .sensoryFeedback(.impact, trigger: opens)
-    }
-}
-
 struct OpenInBrowserMenu: View {
     let url: URL
     @Environment(\.openURL) private var openURL

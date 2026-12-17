@@ -89,6 +89,8 @@ struct CalendarTabView: View {
                     .font(.caption.weight(.semibold))
             }
             .modifier(GlassTextButtonModifier())
+            // The bar offers its items less width than the glass button's padding takes.
+            .fixedSize()
         }
     }
 }

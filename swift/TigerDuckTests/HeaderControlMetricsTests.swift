@@ -17,13 +17,17 @@ import UIKit
 @Suite("Header control metrics")
 struct HeaderControlMetricsTests {
 
-    private final class Box: @unchecked Sendable { var height: CGFloat = -1 }
+    private final class Box: @unchecked Sendable { var size = CGSize(width: -1, height: -1) }
 
     private func renderedHeight(_ view: some View) -> CGFloat {
+        renderedSize(view).height
+    }
+
+    private func renderedSize(_ view: some View) -> CGSize {
         let box = Box()
         let probe = view.background(
             GeometryReader { geometry -> Color in
-                box.height = geometry.size.height
+                box.size = geometry.size
                 return Color.clear
             }
         )
@@ -37,7 +41,7 @@ struct HeaderControlMetricsTests {
         host.view.setNeedsLayout()
         host.view.layoutIfNeeded()
         RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-        return box.height
+        return box.size
     }
 
     private var todayButton: some View {
@@ -75,6 +79,16 @@ struct HeaderControlMetricsTests {
         }
 
         #expect(capsule >= today - 1, "capsule \(capsule)pt is shorter than Today \(today)pt")
+    }
+
+    @Test("the mail filter is a circle the size of the menu button")
+    func unreadFilterMatchesMenuButton() {
+        let menu = renderedSize(headerCapsule)
+        let filter = renderedSize(
+            HeaderUnreadFilter(unreadOnly: .constant(false), accessibilityLabel: "", markAllReadTitle: "", markAllRead: nil)
+        )
+        #expect(filter == menu, "filter \(filter) vs menu \(menu)")
+        #expect(filter.width == filter.height, "filter \(filter)")
     }
 
     @Test("the header glyph carries the same optical weight as Today's label")
