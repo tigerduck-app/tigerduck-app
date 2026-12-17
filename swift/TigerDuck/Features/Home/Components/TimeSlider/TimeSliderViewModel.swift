@@ -106,8 +106,17 @@ final class TimeSliderViewModel {
         haptics.start(at: selectedTime)
     }
 
-    func onDragChanged(dx: CGFloat, invertDirection: Bool) {
-        if !isUserDragging { onDragStarted() }
+    /// How far a touch moves before it drags: a tap's touch, such as a double tap's second one,
+    /// still reports a change after the tap returned the slider to now.
+    static let dragStartDistance: CGFloat = 4
+
+    func onDragChanged(dx: CGFloat, translation: CGFloat, invertDirection: Bool) {
+        var dx = dx
+        if !isUserDragging {
+            guard abs(translation) > Self.dragStartDistance else { return }
+            onDragStarted()
+            dx = translation
+        }
         let direction: CGFloat = invertDirection ? 1 : -1
 
         let layout = layout
