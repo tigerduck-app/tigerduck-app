@@ -79,6 +79,7 @@ nonisolated enum DebugEndpointStore {
             await CourseChangeStore.shared.endpointDidChange(for: AccountSession.school.startingSignIn)
             await BulletinsViewModel.endpointDidChange()
             await AppHomeFetch.endpointDidChange()
+            await CourseEvaluationRulesStore.endpointDidChange()
         }
         return written
     }
@@ -91,6 +92,7 @@ nonisolated enum DebugEndpointStore {
         CourseChangeStore.shared.endpointDidChange(for: AccountSession.school.currentSignIn)
         BulletinsViewModel.endpointDidChange()
         AppHomeFetch.endpointDidChange()
+        CourseEvaluationRulesStore.endpointDidChange()
     }
 }
 

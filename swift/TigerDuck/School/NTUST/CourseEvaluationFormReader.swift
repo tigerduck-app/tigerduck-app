@@ -3,8 +3,6 @@ import Foundation
 /// Reads the answer form as the school's page lays it out: a question is its six hidden fields, then
 /// its controls, with the heading above them as its title.
 nonisolated struct CourseEvaluationFormReader {
-    private typealias Known = CourseEvaluationKnownPage
-
     private enum Collecting {
         case title
         case option
@@ -20,6 +18,7 @@ nonisolated struct CourseEvaluationFormReader {
     }
 
     let term: CourseEvaluationTerm
+    let rules: CourseEvaluationRules.Form
     private(set) var inFormSeen = false
     private var inForm = false
     private var inScript = false
@@ -34,8 +33,9 @@ nonisolated struct CourseEvaluationFormReader {
     private var labelStart = 0
 
 
-    init(term: CourseEvaluationTerm) {
+    init(term: CourseEvaluationTerm, rules: CourseEvaluationRules.Form) {
         self.term = term
+        self.rules = rules
     }
 
     mutating func read(_ event: Markup.Event) {
@@ -90,7 +90,7 @@ nonisolated struct CourseEvaluationFormReader {
     }
 
     private mutating func noteChecks(_ tag: String, _ a: [String: String]) {
-        var found = Set(a.keys.filter { Known.checkAttributes.contains($0) || $0.hasPrefix("data-val") || $0.hasPrefix("on") })
+        var found = Set(a.keys.filter { rules.checkAttributes.contains($0) || $0.hasPrefix("data-val") || $0.hasPrefix("on") })
         if tag == "input" && a["type"] == "checkbox" { found.subtract(["data-val", "data-val-required"]) }
         if tag == "button" && a["type"] == "button" && a["onclick"] == "refreshCaptcha()" { found.remove("onclick") }
         if tag == "input", a["id"] == "captchaInput", a["maxlength"] == "4",
@@ -126,10 +126,10 @@ nonisolated struct CourseEvaluationFormReader {
         }
     }
 
-    func form(course: CourseEvaluationCourse, html: String) throws -> CourseEvaluationForm {
+    func form(course: CourseEvaluationCourse, html: String, english: Bool) throws -> CourseEvaluationForm {
         var problems = checks
-        problems += scripts.filter { !Known.scripts.contains($0) }.map { "script \($0)" }
-        problems += inline.filter { $0 != Known.inlineScript }.map { "inline script \($0.prefix(60))" }
+        problems += scripts.filter { !rules.scripts.contains($0) }.map { "script \($0)" }
+        problems += inline.filter { !rules.inlineScripts.contains($0) }.map { "inline script of \($0.count) characters" }
 
         struct Draft {
             var title = ""
@@ -174,7 +174,7 @@ nonisolated struct CourseEvaluationFormReader {
             built.append(.init(type: control.type, name: control.name, value: control.value, question: index, position: position))
         }
 
-        let allowed = Known.formKeys.union(term == .final ? ["captcha"] : [])
+        let allowed = Set(rules.formKeys).union(term == .final ? ["captcha"] : [])
         let plain = controls.map(\.name).filter { $0.wholeMatch(of: #/qs\[.*/#) == nil }
         if plain.contains(where: { !allowed.contains($0) }) || Set(plain).count != plain.count {
             problems.append("fields \(plain)")
@@ -188,7 +188,7 @@ nonisolated struct CourseEvaluationFormReader {
         let captchas = controls.filter { $0.name == "captcha" }
         if term == .final && (captchas.count != 1 || captchas.first?.type != "text") { problems.append("no captcha box") }
 
-        let params = Dictionary(controls.filter { Known.formKeys.contains($0.name) }.map { ($0.name, $0.value) }) { first, _ in first }
+        let params = Dictionary(controls.filter { rules.formKeys.contains($0.name) }.map { ($0.name, $0.value) }) { first, _ in first }
         if params["courseNo"] != course.courseNo || params["subKind"] != course.opening?.subKind
             || params["givelessonteach"] != course.opening?.givelessonteach {
             problems.append("hidden fields differ from the list's")
@@ -200,7 +200,7 @@ nonisolated struct CourseEvaluationFormReader {
         var questions: [CourseEvaluationForm.Question] = []
         for index in indexes {
             guard let draft = drafts[index] else { continue }
-            if Set(draft.fields.keys) != Known.hiddenKeys { problems.append("qs[\(index)] hidden fields") }
+            if Set(draft.fields.keys) != Set(rules.hiddenKeys) { problems.append("qs[\(index)] hidden fields") }
             if !draft.section.isEmpty { section = draft.section }
             let kind: CourseEvaluationForm.Kind = switch draft.type {
             case "single": .single
@@ -221,109 +221,35 @@ nonisolated struct CourseEvaluationFormReader {
             problems.append("questions differ in Kind/SubKind/Semester")
         }
         let prefix = term == .final ? String(course.courseNo.prefix(2)) : ""
-        if questions.contains(where: { $0.fields["CourseNo"] != (($0.fields["TitleNo"] ?? "").hasPrefix("X") ? "XX" : prefix) }) {
+        // An added block's questions, numbered by a letter (X, Z), carry that letter twice as CourseNo.
+        if questions.contains(where: { question in
+            let block = (question.fields["TitleNo"] ?? "").first.flatMap { $0.isLetter ? $0 : nil }
+            return question.fields["CourseNo"] != block.map { String(repeating: $0, count: 2) } ?? prefix
+        }) {
             problems.append("CourseNo values")
         }
-        if term == .final && questions.contains(where: { $0.options.contains { $0.label != $0.value } }) {
+        // A radio posts the text it shows, in the page's language; a checkbox posts "true".
+        if questions.contains(where: { question in
+            question.options.contains { question.kind == .multiple ? $0.value != "true" : $0.label != $0.value }
+        }) {
             problems.append("an option shows text other than the value it posts")
+        }
+        // The menu's one language link goes to the language the page is not in.
+        let languageLinks = Markup.withoutComments(html).matches(of: #/href="/JudgeCourseServ/\?ntustLan=([A-Za-z-]+)/#).map { String($0.output.1) }
+        if languageLinks != [english ? "zh-TW" : "en-US"] {
+            problems.append(english ? "not served in English" : "not served in Chinese")
         }
         if questions.isEmpty { problems.append("no questions") }
         guard problems.isEmpty else { throw CourseEvaluationPageChanged(problems: problems) }
 
-        let layout = questions.map { question in
-            let type = switch question.kind {
-            case .single: "s"
-            case .multiple: "m"
-            case .text: "t"
-            }
-            let title = (question.fields["TitleNo"] ?? "").trimmingCharacters(in: .whitespaces)
-            let number = (question.fields["QuestionNo"] ?? "").trimmingCharacters(in: .whitespaces)
-            return "\(type)\(title).\(number)"
-        }.joined(separator: " ")
         let notices = Set(html.matches(of: #/<h4 class="alert-heading">(.*?)</h4>\s*<p class="mb-1">(.*?)</p>/#.dotMatchesNewlines())
             .map { Markup.text(String($0.output.1) + " " + String($0.output.2)) })
-        // The menu links to the other language, so a Chinese page offers English.
-        let isChinese = html.contains("ntustLan=en-US")
-        let isKnown = term == .final && isChinese && Known.finalLayouts.contains(layout)
-            && !notices.isEmpty && notices.isSubset(of: Known.finalNotices)
-            && questions.allSatisfy { Known.finalQuestions[$0.title] == $0.options.map(\.value) }
-            && built.allSatisfy { control in
-                control.type == "hidden" || control.question.map { control.name == "qs[\($0)].Value" } ?? true
-            }
 
         return CourseEvaluationForm(
             term: term, courseNo: course.courseNo, controls: built, questions: questions,
-            hasCaptcha: !captchas.isEmpty, isKnown: isKnown
+            hasCaptcha: !captchas.isEmpty, isEnglish: english,
+            unknown: rules.unknown(in: questions, controls: built, term: term),
+            unseen: rules.unseen(in: questions, notices: notices, term: term), rules: rules
         )
     }
-}
-
-/// What the school's evaluation pages held when this app's answers were checked against them. A
-/// form with anything else is not posted, and one tap fills only the layouts and notices listed.
-nonisolated enum CourseEvaluationKnownPage {
-    static let scripts: Set<String> = Set(
-        ["jquery-3.3.1.js", "bootstrap.min.js", "modernizr-2.8.3.js", "jquery.blockUI.js", "bootstrap-notify.min.js"]
-            .map { "/JudgeCourseServ/Scripts/" + $0 }
-    )
-    static let inlineScript = "function refreshCaptcha() { var captchaImage = document.getElementById(\"captchaImage\"); "
-        + "captchaImage.src = '/JudgeCourseServ/Captcha/GenerateCaptcha' + '?t=' + new Date().getTime(); }"
-    /// Attributes that check, prefill or reroute what a browser posts; any `on` handler counts too.
-    static let checkAttributes: Set<String> = [
-        "required", "maxlength", "minlength", "pattern", "min", "max", "disabled", "readonly",
-        "checked", "selected", "form", "formaction", "formmethod", "formenctype", "formnovalidate",
-    ]
-    static let formKeys: Set<String> = ["__RequestVerificationToken", "courseNo", "givelessonteach", "subKind"]
-    static let hiddenKeys: Set<String> = ["Kind", "SubKind", "Semester", "CourseNo", "TitleNo", "QuestionNo"]
-    /// Each final layout, as question type and `TitleNo.QuestionNo`.
-    static let finalLayouts: Set<String> = [
-        "s1.1 s1.2 s1.3 s1.4 s1.5 s1.6 s1.7 s1.8 t2.",
-        "s1.1 s1.2 s1.3 s2.4 s2.5 s2.6 s2.7 s3.8 t3.9",
-        "s1.1 s1.2 s1.3 s2.4 s2.5 s2.6 s2.7 s3.8 t3.9 sX.1 sX.2 tX.3",
-        "s1.1 s1.2 s1.3 s1.4 s1.5 s1.6 s1.7 s1.8 s1.9 s1.10 t2.",
-    ]
-    /// Each final question by its title, with the option values it offers: one tap fills a form only
-    /// when every question reads as checked, so a reworded question or a moved scale is answered by hand.
-    static let finalQuestions: [String: [String]] = {
-        let fiveGood = ["優", "良", "可", "不佳", "差"]
-        let fiveFair = ["優", "良", "尚可", "不佳", "差"]
-        let fiveBetter = ["優", "佳", "可", "不佳", "差"]
-        let fiveWorst = ["優", "佳", "可", "差", "劣"]
-        var questions: [String: [String]] = [
-            "1. 這門課我的出缺席狀況是：": ["從不缺課", "缺課1-2次", "缺課3-4次", "缺課5-9次", "缺課10次 (含) 以上"],
-            "2. 我每週平均花多少時間進行本課程的課外學習 (預習或複習或其他相關學習活動)？":
-                ["0小時", "1小時以內 (包含1小時)", "超過1- 2小時以下", "超過2 – 3小時以下", "超過3 - 4小時以下", "超過4小時"],
-            "3. 本課程的學習活動對我很有幫助。": ["非常同意", "同意", "普通", "不同意", "非常不同意"],
-            "1. 根據這門課程的學習經驗，您會不會推薦這位老師給其他同學?": ["會", "不會", "沒意見"],
-            "我有話對老師說-感言或建議:": [],
-            "2. 請寫下您對於修習這門課程的整體想法或具建設性的建議。(例如在課程中學習到最多/最深刻的部份、本課程需要改善之處、或者其他正向的意見。)": [],
-            "針對業界師資協同教學授課部分，請填寫您的意見及建議": [],
-            "二、其他具體評語或建議：": [],
-        ]
-        for title in [
-            "1.教師課前準備與授課內容", "2.教學進度及份量與上課所用教材的適切", "3.課堂上與學生的互動",
-            "4.教師之教學引起學生的學習興趣", "5.教師教學的認真程度", "6.教師的專業知識及擔任本課程之適切性",
-            "7.修讀這門課程的收穫", "8.考試秩序(無作弊情形)",
-        ] { questions[title] = fiveGood }
-        for title in [
-            "1. 教師態度認真，在教學過程中顯示其熱忱。", "2. 本課程內容充實，組織完善。",
-            "3. 教師的教學方式與表達良好，有助於學生理解。", "4. 考試的秩序 (無作弊情形)。",
-        ] { questions[title] = fiveFair }
-        for title in ["1.業界師資安排之適切性", "2.業界師資協同教學有助於學生實務知識及技能之提升"] {
-            questions[title] = fiveBetter
-        }
-        for title in [
-            "1. 任課教師教學準備工作", "2. 任課教學所編教學大鋼", "3. 任課教師教學內容", "4. 任課教師上課內容進度控制",
-            "5. 任課教師動作示範說明", "6. 任課教師教學方法及評量方式", "7. 任課教師回答學生之問題與解決說明",
-            "8. 任課教師對本課程之專業知識", "9. 任課教師的教學敬業精神", "10. 任課教師對待學生之態度",
-        ] { questions[title] = fiveWorst }
-        return questions
-    }()
-    private static let finalNotice = "★特別注意： 1.題目中若有問及『助教』或『實習設備』，但所修習課程並無『助教』或『實習設備』，"
-        + "則該題可省略不勾選；若不小心勾選且存檔，則該題不予列計。 "
-        + "2.為維持教學品質,請同學提供正向教學建言,請勿填寫謾罵言語及人身攻擊字眼。 "
-        + "3.問答題，每題輸入以300字(中英文)為限。 4.輸入完教學評量問卷後，請點選問卷左下角之『儲存問卷結果』。"
-    static let finalNotices: Set<String> = [
-        finalNotice,
-        finalNotice + " 本評估結果將提供為改進本教學之參考，請各位同學依據本學期個人之感受，據實填寫無需具名，謝謝您的合作。",
-    ]
 }

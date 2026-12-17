@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated enum CourseEvaluationTerm: Sendable, Equatable {
+nonisolated enum CourseEvaluationTerm: String, CaseIterable, Sendable, Equatable {
     case midterm
     case final
 }
@@ -92,26 +92,16 @@ nonisolated struct CourseEvaluationForm: Sendable, Equatable {
     let controls: [Control]
     let questions: [Question]
     let hasCaptcha: Bool
-    /// A final-term layout, language and notices whose best answers were checked on the live site,
-    /// the only forms one tap fills.
-    let isKnown: Bool
-
-    /// The school's limit for a text answer, counted as posted: a newline goes out as two characters.
-    static let textLimit = 300
-    static let otherLabels: Set<String> = ["其他", "Other reason"]
-
-    /// The best option of every option set seen on a final form.
-    static let bestOptions: [[String]: String] = [
-        ["優", "良", "可", "不佳", "差"]: "優",
-        ["優", "良", "尚可", "不佳", "差"]: "優",
-        ["優", "佳", "可", "不佳", "差"]: "優",
-        ["優", "佳", "可", "差", "劣"]: "優",
-        ["非常同意", "同意", "普通", "不同意", "非常不同意"]: "非常同意",
-        ["會", "不會", "沒意見"]: "會",
-        ["從不缺課", "缺課1-2次", "缺課3-4次", "缺課5-9次", "缺課10次 (含) 以上"]: "從不缺課",
-        // The fourth option has an en dash where the others have a hyphen.
-        ["0小時", "1小時以內 (包含1小時)", "超過1- 2小時以下", "超過2 – 3小時以下", "超過3 - 4小時以下", "超過4小時"]: "超過4小時",
-    ]
+    /// Read in English, whose options post English values: it is posted in English too.
+    let isEnglish: Bool
+    /// What keeps one tap from filling the form; empty on a form of a term with layouts whose
+    /// questions and scales the rules all list.
+    let unknown: [String]
+    /// The layout or notices the rules do not list, reported without keeping one tap from the form.
+    let unseen: [String]
+    /// What the backend is told about the form, for the rules to list it.
+    var unlisted: [String] { unknown + unseen }
+    let rules: CourseEvaluationRules.Form
 
     static func wireLength(_ text: String) -> Int {
         text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
@@ -119,13 +109,18 @@ nonisolated struct CourseEvaluationForm: Sendable, Equatable {
     }
 
     func bestChoice(_ question: Question) -> Int? {
-        guard question.kind == .single, let best = Self.bestOptions[question.options.map(\.value)] else { return nil }
-        return question.options.firstIndex { $0.value == best }
+        guard question.kind == .single, let best = rules.best(of: question.options.map(\.label)) else { return nil }
+        return question.options.firstIndex { $0.label == best }
     }
 
-    /// The best option of each single choice and `comment` in each comment box, on a form whose
-    /// layout and scales are known; any other form, whose questions may read the other way round,
-    /// keeps `answers` as they are.
+    func bestChecked(_ question: Question) -> Set<Int>? {
+        guard question.kind == .multiple, let checked = rules.checked(of: question.options.map(\.label)) else { return nil }
+        return Set(question.options.indices.filter { checked.contains(question.options[$0].label) })
+    }
+
+    /// The best option of each choice and `comment` in each comment box, on a form whose questions
+    /// and scales are known; any other form, whose questions may read the other way round, keeps
+    /// `answers` as they are.
     func bestAnswers(comment: String, keeping answers: CourseEvaluationAnswers = .init()) -> CourseEvaluationAnswers {
         guard hasBestAnswers else { return answers }
         var filled = answers
@@ -133,20 +128,20 @@ nonisolated struct CourseEvaluationForm: Sendable, Equatable {
             switch question.kind {
             case .single: if let best = bestChoice(question) { filled.choices[question.index] = best }
             case .text: filled.texts[question.index] = comment
-            case .multiple: break
+            case .multiple: if let checked = bestChecked(question) { filled.checked[question.index] = checked }
             }
         }
         return filled
     }
 
     var hasBestAnswers: Bool {
-        isKnown && questions.allSatisfy { $0.kind == .text || bestChoice($0) != nil }
+        unknown.isEmpty && questions.allSatisfy { $0.kind == .text || bestChoice($0) != nil || bestChecked($0) != nil }
     }
 
     func isComplete(_ answers: CourseEvaluationAnswers) -> Bool {
         questions.allSatisfy { question in
             let text = answers.texts[question.index] ?? ""
-            guard Self.wireLength(text) <= Self.textLimit else { return false }
+            guard Self.wireLength(text) <= rules.textLimit else { return false }
             switch question.kind {
             case .single:
                 return answers.choices[question.index] != nil
@@ -154,7 +149,7 @@ nonisolated struct CourseEvaluationForm: Sendable, Equatable {
                 return true
             case .multiple:
                 let checked = answers.checked[question.index] ?? []
-                let namesOther = checked.contains { Self.otherLabels.contains(question.options[$0].label) }
+                let namesOther = checked.contains { rules.otherLabels.contains(question.options[$0].label) }
                 return !checked.isEmpty && (!namesOther || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
