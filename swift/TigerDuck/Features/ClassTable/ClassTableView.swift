@@ -104,7 +104,6 @@ struct ClassTableView: View {
                 await refresh?.value
             }
             .background(Color.backgroundPrimary)
-            .pageMenu(.classTable)
             .background {
                 TimelineView(.everyMinute) { _ in
                     let _ = AppClockState.shared.version
@@ -115,6 +114,7 @@ struct ClassTableView: View {
             .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
             .pageHeading(String(localized: "feature_class_table"))
             .toolbar { toolbar }
+            .pageMenu(.classTable)
             .onChange(of: viewModel.shownTable) { _, _ in
                 tableSwitches += 1
                 viewModel.showShownTable()
