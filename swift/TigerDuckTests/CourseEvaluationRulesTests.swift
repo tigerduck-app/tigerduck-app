@@ -178,6 +178,8 @@ struct CourseEvaluationReportsTests {
         <input data-type="radio" type="hidden" name="Other" value="\(token)">
         <script src="/JudgeCourseServ/Scripts/jquery-3.3.1.js"></script><script>\(Self.knownScript)</script>
         <script type="text/javascript">var key = "\(token)";</script>
+        <textarea data-note="a > b" placeholder='\(token)' name="qs[3].Value">\(token)</textarea>
+        <script src="/x.js?sessionKey=\(token)" data-session="\(token)"></script><script>var k = "\(token)";
         """
     }
 
@@ -185,7 +187,7 @@ struct CourseEvaluationReportsTests {
 
     @Test func aTextBoxLeftOpenIsEmptiedToTheEndOfThePage() {
         let page = #"<p>a</p><textarea name="qs[3].Value">abc-1 < b"#
-        #expect(CourseEvaluationReports.redacted(page, studentId: "", name: "") == #"<p>a</p><textarea name="qs[3].Value">"#)
+        #expect(CourseEvaluationReports.redacted(page, studentId: "", name: "") == #"<p>a</p><textarea name="qs[3].Value"></textarea>"#)
     }
 
     @Test func aReportedPageLeavesOutTheSessionAndTheStudentAndReadsTheSameOnEveryVisit() throws {
@@ -205,7 +207,9 @@ struct CourseEvaluationReportsTests {
             <input type="text" name="email" value=""><input type="hidden" name="Key" data-note value="">
             <input type="hidden" name="Other" data-type value="">
             <script src="/JudgeCourseServ/Scripts/jquery-3.3.1.js"></script><script>\(Self.knownScript)</script>
-            <script type="text/javascript"></script>
+            <script type></script>
+            <textarea data-note placeholder name="qs[3].Value"></textarea>
+            <script src="/x.js" data-session></script><script></script>
             """)
     }
 

@@ -89,12 +89,13 @@ enum CourseEvaluationReports {
             let others = attributes.map(\.name).filter { !["type", "name", "value"].contains($0) }
             return (["<input", #"type="\#(type)""#, #"name="\#(name)""#] + others + [#"value="">"#]).joined(separator: " ")
         }
-        page = page.replacing(#/(<textarea\b[^>]*>).*?(</textarea\s*>|$)/#.ignoresCase().dotMatchesNewlines()) {
-            String($0.output.1) + String($0.output.2)
+        page = page.replacing(#/(<textarea\b(?:[^>"']|"[^"]*"|'[^']*')*>).*?(?:</textarea\s*>|$)/#.ignoresCase().dotMatchesNewlines()) {
+            opening(String($0.output.1), keeping: "name") + "</textarea>"
         }
-        page = page.replacing(#/(<script\b[^>]*>)(.*?)(</script\s*>)/#.ignoresCase().dotMatchesNewlines()) { script in
-            CourseEvaluationRules.builtIn.form.inlineScripts.contains(Markup.collapsed(String(script.output.2)))
-                ? String(script.output.0) : String(script.output.1) + String(script.output.3)
+        page = page.replacing(#/(<script\b(?:[^>"']|"[^"]*"|'[^']*')*>)(.*?)(?:</script\s*>|$)/#.ignoresCase().dotMatchesNewlines()) { script in
+            let body = String(script.output.2)
+            let known = CourseEvaluationRules.builtIn.form.inlineScripts.contains(Markup.collapsed(body))
+            return opening(String(script.output.1), keeping: "src") + (known ? body : "") + "</script>"
         }
         page = page.replacing(#/([?&](?:amp;)?rn=)[^&"'\s<>]*/#) { String($0.output.1) }
         if !studentId.isEmpty { page = page.replacingOccurrences(of: studentId, with: "STUDENT_ID", options: .caseInsensitive) }
@@ -102,9 +103,21 @@ enum CourseEvaluationReports {
         return page.replacingOccurrences(of: "\u{0}", with: "")
     }
 
+    /// An opening tag with its attributes' names only, but for the value of `kept`; a kept `src` loses
+    /// its query.
+    private nonisolated static func opening(_ tag: String, keeping kept: String) -> String {
+        let element = tag.dropFirst().prefix { $0.isLetter }.lowercased()
+        let parts = attributes(of: tag).map { attribute in
+            guard attribute.name == kept else { return attribute.name }
+            let value = kept == "src" ? String(attribute.value.prefix { $0 != "?" && $0 != "#" }) : attribute.value
+            return #"\#(attribute.name)="\#(value)""#
+        }
+        return "<" + ([element] + parts).joined(separator: " ") + ">"
+    }
+
     /// A tag's attributes in order, names lowercased, as a browser reads them.
     private nonisolated static func attributes(of tag: String) -> [(name: String, value: String)] {
-        tag.dropFirst("<input".count).matches(of: #/([^\s=>/"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']*)))?/#).map { match in
+        tag.dropFirst().drop { !$0.isWhitespace && $0 != ">" && $0 != "/" }.matches(of: #/([^\s=>/"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']*)))?/#).map { match in
             (String(match.output.1).lowercased(), String(match.output.2 ?? match.output.3 ?? match.output.4 ?? ""))
         }
     }

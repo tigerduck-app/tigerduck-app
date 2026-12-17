@@ -11,6 +11,7 @@ enum CourseEvaluationRulesStore {
     }
 
     private static var running: Task<Void, Never>?
+    private static var endpoint = 0
     private static var loaded: (rules: CourseEvaluationRules, etag: String?)?
 
     /// Decoded once per stored copy: pages read it on every render.
@@ -28,8 +29,10 @@ enum CourseEvaluationRulesStore {
         loaded = nil
     }
 
-    /// Another backend's copy and its ETag are not this one's.
+    /// Another backend's copy and its ETag are not this one's, nor a fetch still waiting on it.
     static func endpointDidChange() {
+        endpoint += 1
+        running = nil
         save(nil)
     }
 
@@ -47,10 +50,11 @@ enum CourseEvaluationRulesStore {
         var request = BackendRequest("GET", "course-evaluations", "rules")
         request.authenticated = false
         request.timeout = 5
+        let asked = endpoint
         do {
             guard let answer = try await client.revalidate(request, etag: current.etag) else { return }
             let rules = try JSONDecoder().decode(CourseEvaluationRules.self, from: answer.copy.body)
-            guard rules.isUsable else { return }
+            guard rules.isUsable, endpoint == asked else { return }
             save(Copy(rules: rules, etag: answer.copy.etag))
         } catch {
             AppLogger.network.info("course evaluation rules fetch failed: \(error, privacy: .private)")

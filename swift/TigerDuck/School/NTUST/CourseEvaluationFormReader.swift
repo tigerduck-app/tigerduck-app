@@ -128,7 +128,7 @@ nonisolated struct CourseEvaluationFormReader {
 
     func form(course: CourseEvaluationCourse, html: String, english: Bool) throws -> CourseEvaluationForm {
         var problems = checks
-        problems += scripts.filter { !rules.scripts.contains($0) }.map { "script \($0)" }
+        problems += scripts.filter { !rules.scripts.contains($0) }.map { "script \($0.prefix { $0 != "?" && $0 != "#" })" }
         problems += inline.filter { !rules.inlineScripts.contains($0) }.map { "inline script of \($0.count) characters" }
 
         struct Draft {
