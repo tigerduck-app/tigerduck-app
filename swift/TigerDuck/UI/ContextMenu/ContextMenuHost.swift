@@ -6,12 +6,14 @@ import UIKit
 struct ContextMenuAnchor: UIViewRepresentable {
     let sections: [ContextMenuSection]
     let shape: AnyShape
+    let onLift: (Bool) -> Void
 
     func makeUIView(context: Context) -> ContextMenuAnchorView { ContextMenuAnchorView() }
 
     func updateUIView(_ view: ContextMenuAnchorView, context: Context) {
         view.sections = sections
         view.shape = shape
+        view.onLift = onLift
         view.installHost()
     }
 }
@@ -19,6 +21,7 @@ struct ContextMenuAnchor: UIViewRepresentable {
 final class ContextMenuAnchorView: UIView {
     var sections: [ContextMenuSection] = []
     var shape = AnyShape(Rectangle())
+    var onLift: (Bool) -> Void = { _ in }
 
     init() {
         super.init(frame: .zero)
@@ -75,6 +78,8 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
     }
 
     private weak var pressed: ContextMenuAnchorView?
+    private weak var pressedMenu: UIContextMenuConfiguration?
+    private(set) weak var lifted: ContextMenuAnchorView?
     private var preview: UITargetedPreview?
 
     static func install(on view: UIView) {
@@ -134,11 +139,14 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
         configurationForMenuAtLocation location: CGPoint
     ) -> UIContextMenuConfiguration? {
         preview = nil
+        land()
         guard let view = interaction.view, let anchor = Self.anchor(at: location, in: view), anchor.sections.hasRows
         else { return nil }
         pressed = anchor
         let menu = Self.menu(anchor.sections)
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu }
+        let configuration = UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu }
+        pressedMenu = configuration
+        return configuration
     }
 
     func contextMenuInteraction(
@@ -146,7 +154,14 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
         configuration: UIContextMenuConfiguration,
         highlightPreviewForItemWithIdentifier identifier: any NSCopying
     ) -> UITargetedPreview? {
+        guard configuration === pressedMenu else { return nil }
+        // Asked again, the view is already hidden, and a new image would show what lies behind it.
+        if let preview, lifted === pressed { return preview }
         preview = pressed.flatMap { anchor in interaction.view.flatMap { Self.preview(of: anchor, in: $0) } }
+        if preview != nil, let pressed {
+            pressed.onLift(true)
+            lifted = pressed
+        }
         return preview
     }
 
@@ -158,18 +173,34 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
         preview?.target.container.window == nil ? nil : preview
     }
 
-    /// The preview holds the page view, which holds this host through its interaction.
     func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction,
         willEndFor configuration: UIContextMenuConfiguration,
         animator: (any UIContextMenuInteractionAnimating)?
     ) {
-        guard let animator else { preview = nil; return }
-        animator.addCompletion { [weak self] in self?.preview = nil }
+        guard let animator else {
+            preview = nil
+            land()
+            return
+        }
+        let (ending, endingPreview) = (lifted, preview)
+        animator.addCompletion { [weak self, weak ending] in
+            guard let self else { return }
+            if preview === endingPreview { preview = nil }
+            land(ending)
+        }
+    }
+
+    private func land(_ anchor: ContextMenuAnchorView? = nil) {
+        let landing = anchor ?? lifted
+        landing?.onLift(false)
+        if lifted === landing { lifted = nil }
     }
 
     /// A still image of the pressed view in its own shape. A preview of the host view would hide
-    /// the whole page while the menu is open, and the anchor itself draws nothing.
+    /// the whole page while the menu is open, and the anchor itself draws nothing. The anchor holds
+    /// the preview: it moves with the view when the page scrolls, and UIKit adds views to a
+    /// preview's container, which a hosting controller's view does not take.
     private static func preview(of anchor: ContextMenuAnchorView, in view: UIView) -> UITargetedPreview? {
         guard let window = view.window, let shown = anchor.visibleFrame(in: window) else { return nil }
         let visible = view.convert(shown, from: window)
@@ -181,7 +212,8 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
         let crop = CGAffineTransform(translationX: frame.minX - visible.minX, y: frame.minY - visible.minY)
         let outline = anchor.shape.path(in: CGRect(origin: .zero, size: frame.size)).applying(crop)
         parameters.visiblePath = UIBezierPath(cgPath: outline.cgPath)
-        let target = UIPreviewTarget(container: view, center: CGPoint(x: visible.midX, y: visible.midY))
+        let center = anchor.convert(CGPoint(x: visible.midX, y: visible.midY), from: view)
+        let target = UIPreviewTarget(container: anchor, center: center)
         return UITargetedPreview(view: snapshot, parameters: parameters, target: target)
     }
 }

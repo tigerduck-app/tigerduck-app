@@ -59,6 +59,11 @@ struct UpcomingAssignmentsView: View {
                 }
             }
             .buttonStyle(.plain)
+            // The menu also names the icon-only swipe actions for VoiceOver, Voice Control and
+            // Switch Control, which the system leaves unnamed.
+            .appContextMenu(preview: RoundedRectangle(cornerRadius: isCard ? TigerDuckTheme.CornerRadius.lg : 0)) {
+                menuSections(for: assignment, now: now)
+            }
             .homeScrollRow(scrollSectionID, in: scrollAnchor)
             // A List applies a row's insets only when it configures the row's cell, which a row that
             // stays while others come, go or move can wait seconds for, so spacing that follows the
@@ -71,11 +76,6 @@ struct UpcomingAssignmentsView: View {
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 if let trailing = actions.trailing { swipeButton(trailing) }
-            }
-            // The menu also names the icon-only swipe actions for VoiceOver, Voice Control and
-            // Switch Control, which the system leaves unnamed.
-            .appContextMenu(preview: RoundedRectangle(cornerRadius: isCard ? TigerDuckTheme.CornerRadius.lg : 0)) {
-                menuSections(for: assignment, now: now)
             }
         }
     }

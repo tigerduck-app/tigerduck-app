@@ -18,10 +18,14 @@ private struct AppContextMenu: ViewModifier {
     let shape: AnyShape
 
     #if os(iOS)
+    @State private var isLifted = false
+
+    /// The menu lifts a still image of the view, so the view itself steps aside meanwhile.
     func body(content: Content) -> some View {
         content
+            .opacity(isLifted ? 0 : 1)
             .background {
-                ContextMenuAnchor(sections: sections, shape: shape).accessibilityHidden(true)
+                ContextMenuAnchor(sections: sections, shape: shape) { isLifted = $0 }.accessibilityHidden(true)
             }
             .accessibilityActions {
                 ForEach(Array(sections.accessibilityRows.enumerated()), id: \.offset) { _, item in

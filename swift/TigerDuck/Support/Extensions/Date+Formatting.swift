@@ -123,15 +123,6 @@ extension Date {
 
     private static let absoluteFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.dateFormat = "M/d HH:mm:ss"
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.calendar = Calendar(identifier: .gregorian)
-        f.timeZone = TaipeiTime.timeZone
-        return f
-    }()
-
-    private static let absoluteFormatterNoSeconds: DateFormatter = {
-        let f = DateFormatter()
         f.dateFormat = "M/d HH:mm"
         f.locale = Locale(identifier: "en_US_POSIX")
         f.calendar = Calendar(identifier: .gregorian)
@@ -140,15 +131,7 @@ extension Date {
     }()
 
     var absoluteTimeString: String {
-        let seconds = Self.scheduleCalendar.component(.second, from: self)
-        if seconds == 0 {
-            return Self.absoluteFormatterNoSeconds.string(from: self)
-        }
-        return Self.absoluteFormatter.string(from: self)
-    }
-
-    var absoluteMinuteString: String {
-        Self.absoluteFormatterNoSeconds.string(from: self)
+        Self.absoluteFormatter.string(from: self)
     }
 
     func relativeTimeString(from now: Date) -> String {
@@ -157,18 +140,15 @@ extension Date {
             return String(localized: "assignment_status_overdue")
         }
         let suffix = String(localized: "assignment_time_suffix_later")
-        let days = Int(ceil(interval / 86400))
-        if days > 3 {
-            return String(format: String(localized: "assignment_time_days_with_suffix"), days, suffix)
+        if interval > 3 * 86400 {
+            return String(format: String(localized: "assignment_time_days_with_suffix"), Int(interval / 86400), suffix)
         }
-        let hours = Int(ceil(interval / 3600))
-        if hours > 0 {
-            return String(format: String(localized: "assignment_time_hours_with_suffix"), hours, suffix)
+        if interval >= 3600 {
+            return String(format: String(localized: "assignment_time_hours_with_suffix"), Int(interval / 3600), suffix)
         }
-        let minutes = Int(ceil(interval / 60))
-        if minutes > 0 {
-            return String(format: String(localized: "assignment_time_minutes_with_suffix"), minutes, suffix)
+        if interval >= 60 {
+            return String(format: String(localized: "assignment_time_minutes_with_suffix"), Int(interval / 60), suffix)
         }
-        return String(format: String(localized: "assignment_time_seconds_with_suffix"), max(1, Int(ceil(interval))), suffix)
+        return String(format: String(localized: "assignment_time_seconds_with_suffix"), max(1, Int(interval)), suffix)
     }
 }
