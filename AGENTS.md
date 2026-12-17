@@ -47,6 +47,7 @@ python3 tools/check_privacy_manifests.py
 python3 tools/localization/check_keys.py
 python3 tools/generate_licenses.py --check
 python3 tools/generate_app_icon_previews.py --check
+python3 tools/check_app_icon.py
 python3 -m unittest discover -s tools -p 'test_*.py'
 ```
 
@@ -86,6 +87,10 @@ the same build folder.
   store, so a released one is never renamed; its layer images are snake_case with a two-digit
   back-to-front index (`00_background.png`). A new one also takes an `AppIcon` case, an
   `app_icon_name_*` key and `python3 tools/generate_app_icon_previews.py`.
+- The primary icon, the one the App Store shows, is the icon the portal's iOS icon order makes
+  Default: its first one the build ships. A release bump runs `python3 tools/check_app_icon.py --write`,
+  which sets `ASSETCATALOG_COMPILER_APPICON_NAME` to it, and the check fails a pull request to
+  `main` that differs.
 - After adding, moving or deleting an app-target Swift file, run
   `python3 tools/check_macos_sources.py --write`, listing the file in
   `tools/macos-excluded-sources.txt` first if macOS must not compile it. The script owns the
