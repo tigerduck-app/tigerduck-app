@@ -27,8 +27,11 @@ final class ScoreViewModel {
     private(set) var gpaTrend: [GPATrendPoint] = []
     private(set) var errorMessage: String?
 
-    private var inFlightRefresh: RefreshOwner?
+    private var inFlightRefresh: RefreshOwner? {
+        didSet { refreshing.value = inFlightRefresh != nil }
+    }
     var isRefreshing: Bool { inFlightRefresh != nil }
+    let refreshing = StateSignal(false)
 
     private struct RefreshOwner: Equatable {
         let studentId: String

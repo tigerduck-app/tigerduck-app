@@ -104,6 +104,27 @@ struct ScoreViewModelAccountTests {
         )
     }
 
+    @Test("a pull waiting on the refreshing signal resumes only once the refresh ends")
+    func refreshingSignalFollowsTheRefresh() async throws {
+        let model = ScoreViewModel()
+        let account = Account()
+        let school = School()
+        school.holdsFetch = true
+        let studentId = Self.testStudentId()
+        defer { ScoreReportFiles.shared.invalidateScoreReport(studentId: studentId) }
+
+        let refresh = Task { await Self.refresh(model, for: studentId, signIn: account, school: school) }
+        try await waitUntil { school.isHolding }
+        #expect(model.refreshing.value)
+        let pull = Task { await model.refreshing.wait(until: { !$0 }) }
+        try await waitUntil { model.refreshing.waiterCount == 1 }
+
+        school.release()
+        await refresh.value
+        #expect(await pull.value == .ready)
+        #expect(!model.refreshing.value)
+    }
+
     @Test func aReportTheCacheAnsweredKeepsTheTimeItWasRead() async {
         let model = ScoreViewModel()
         let studentId = Self.testStudentId()
