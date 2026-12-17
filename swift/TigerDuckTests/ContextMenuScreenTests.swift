@@ -197,7 +197,6 @@ struct ContextMenuScreenTests {
         try await waitUntil(timeout: .seconds(3)) { shown() }
     }
 
-    /// A block with a menu at the top of a page that scrolls, and the page's menu host.
     private static func showLiftPage() async throws -> (UIWindow, ContextMenuHost) {
         let view = ScrollView {
             VStack(spacing: 0) {

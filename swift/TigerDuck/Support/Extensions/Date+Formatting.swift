@@ -130,13 +130,10 @@ extension Date {
         return f
     }()
 
-    /// `M/d HH:mm`, the seconds dropped rather than rounded.
     var absoluteTimeString: String {
         Self.absoluteFormatter.string(from: self)
     }
 
-    /// Whole units left, rounded down: a deadline 2 h 59 min away reads 2 hours, never more time
-    /// than there is.
     func relativeTimeString(from now: Date) -> String {
         let interval = timeIntervalSince(now)
         if interval <= 0 {

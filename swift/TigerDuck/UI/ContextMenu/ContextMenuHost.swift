@@ -191,7 +191,6 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
         }
     }
 
-    /// Shows the given lifted view again, by default the one lifted now.
     private func land(_ anchor: ContextMenuAnchorView? = nil) {
         let landing = anchor ?? lifted
         landing?.onLift(false)

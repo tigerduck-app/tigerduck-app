@@ -56,7 +56,6 @@ struct UpcomingAssignmentRow: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// The time left beside the title, and the date beside the course in the course's style.
     private func pairedTimes(_ times: [String], status: AssignmentStatus) -> some View {
         let mark = userMark(status)
         return VStack(alignment: .leading, spacing: 2) {
