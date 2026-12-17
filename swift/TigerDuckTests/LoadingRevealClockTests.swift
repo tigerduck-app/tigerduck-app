@@ -4,36 +4,45 @@ import Testing
 
 @MainActor
 struct LoadingRevealClockTests {
-    @Test func rowsGetNoOrderWithoutASkeleton() {
-        #expect(LoadingRevealClock(wait: {}).claim() == nil)
+    @Test func rowsDoNotFadeWithoutASkeleton() {
+        let clock = LoadingRevealClock(wait: {})
+        clock.endSoon()
+        #expect(!clock.isArmed)
     }
 
-    @Test func rowsAfterASkeletonGetTheirOrderUntilTheWindowEnds() async throws {
+    @Test func rowsAfterASkeletonFadeUntilTheWindowEnds() async throws {
         let clock = LoadingRevealClock(wait: {})
         clock.arm()
-        #expect(clock.claim() == 0)
-        #expect(clock.claim() == 1)
+        clock.endSoon()
+        #expect(clock.isArmed)
         try await waitUntil(timeout: .seconds(5)) { !clock.isArmed }
-        #expect(clock.claim() == nil)
+    }
+
+    @Test("a row further below the skeleton's top fades in later, up to a limit")
+    func lowerRowsStartLater() {
+        let clock = LoadingRevealClock(wait: {})
+        clock.origin = 100
+        let delays = [80, 100, 220, 400, 1000].map { clock.delay(forTop: $0) }
+        #expect(delays[0] == 0 && delays[1] == 0)
+        #expect(delays[1] < delays[2] && delays[2] < delays[3])
+        #expect(abs(delays[4] - 0.3) < 0.001)
     }
 
     @Test("a skeleton that goes with no row after it, as on a failure, ends the reveal")
     func aSkeletonLeavingWithoutRowsEndsIt() async throws {
         let clock = LoadingRevealClock(wait: {})
         clock.arm()
-        clock.skeletonLeft()
+        clock.endSoon()
         try await waitUntil(timeout: .seconds(5)) { !clock.isArmed }
-        #expect(clock.claim() == nil)
     }
 
     @Test("a skeleton shown again, as on a retry, is not ended by the earlier window")
     func aSkeletonShownAgainKeepsItsOwnWindow() async throws {
         let clock = LoadingRevealClock(wait: { try? await Task.sleep(for: .milliseconds(50)) })
         clock.arm()
-        #expect(clock.claim() == 0)
+        clock.endSoon()
         clock.arm()
         try await Task.sleep(for: .milliseconds(300))
         #expect(clock.isArmed)
-        #expect(clock.claim() == 0)
     }
 }

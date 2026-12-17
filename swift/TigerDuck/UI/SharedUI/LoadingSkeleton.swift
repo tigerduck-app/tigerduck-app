@@ -182,12 +182,13 @@ private struct SkeletonShimmer: ViewModifier {
     }
 }
 
-/// Hands out the order in which rows fade in after a skeleton, for a short while once the skeleton
-/// has gone or the first row has appeared, whichever comes first.
+/// Lets rows fade in after a skeleton, for a short while once the skeleton has gone or the first
+/// row has appeared, whichever comes first.
 @MainActor
 final class LoadingRevealClock {
     private(set) var isArmed = false
-    private var count = 0
+    /// The skeleton's top, so the row that takes its place fades in at once.
+    var origin: CGFloat = 0
     private var window: Task<Void, Never>?
     private let wait: @Sendable () async -> Void
 
@@ -199,18 +200,15 @@ final class LoadingRevealClock {
         window?.cancel()
         window = nil
         isArmed = true
-        count = 0
     }
 
-    func skeletonLeft() {
+    func endSoon() {
         if isArmed, window == nil { openWindow() }
     }
 
-    func claim() -> Int? {
-        guard isArmed else { return nil }
-        if window == nil { openWindow() }
-        defer { count += 1 }
-        return count
+    /// A List calls `onAppear` for its bottom rows first, so a row waits by its position instead.
+    func delay(forTop top: CGFloat) -> Double {
+        Double(min(max(top - origin, 0) / 50, 12)) * 0.025
     }
 
     private func openWindow() {
@@ -240,8 +238,9 @@ private struct ArmsLoadingReveal: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { clock?.origin = $0 }
             .onAppear { clock?.arm() }
-            .onDisappear { clock?.skeletonLeft() }
+            .onDisappear { clock?.endSoon() }
     }
 }
 
@@ -249,21 +248,22 @@ private struct RevealsAfterLoading: ViewModifier {
     @Environment(\.loadingRevealClock) private var clock
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown: Bool?
+    @State private var top: CGFloat?
 
     func body(content: Content) -> some View {
         let isShown = shown ?? !(clock?.isArmed ?? false)
+        let delay = clock.map { $0.delay(forTop: top ?? $0.origin) } ?? 0
         content
-            .opacity(isShown ? 1 : 0)
-            .blur(radius: isShown || reduceMotion ? 0 : 4)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.26).delay(delay)) {
+                $0.opacity(isShown ? 1 : 0).blur(radius: isShown || reduceMotion ? 0 : 4)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: {
+                if shown == nil { top = $0 }
+            }
             .onAppear {
                 guard shown == nil else { return }
-                guard let order = clock?.claim() else {
-                    shown = true
-                    return
-                }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.26).delay(Double(min(order, 10)) * 0.025)) {
-                    shown = true
-                }
+                clock?.endSoon()
+                shown = true
             }
     }
 }
