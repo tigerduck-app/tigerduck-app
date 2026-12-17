@@ -14,6 +14,7 @@ struct SchoolMailView: View {
     @State private var compose: MailComposeContext?
     @State private var isSearchRevealed = false
     @State private var isOnScreen = false
+    @State private var pull = PullRefresh()
     @FocusState private var isSearchFocused: Bool
     private let account = MailAccountManager.shared
     private let sendHold = MailSendHold.shared
@@ -45,7 +46,7 @@ struct SchoolMailView: View {
         })
         .sheet(isPresented: $showLoginSheet) { MailLoginSheet(isPresented: $showLoginSheet) }
         .pageHeading(String(localized: "feature_school_mail"))
-        .toolbar { MailToolbar(viewModel: viewModel, isLoggedIn: account.isLoggedIn) }
+        .toolbar { MailToolbar(viewModel: viewModel, isLoggedIn: account.isLoggedIn, pull: pull) }
         .pageMenu(.mail)
         #if DEBUG
         .onChange(of: DevMailServerSettings.shared.revision) { _, _ in
@@ -136,7 +137,7 @@ struct SchoolMailView: View {
         .onChange(of: viewModel.searchText) { _, text in
             if text.isEmpty { viewModel.clearSearch() }
         }
-        .refreshable { await viewModel.refresh(forcingIndex: true) }
+        .pullToRefresh(pull) { await viewModel.refresh(forcingIndex: true) }
         .onAppear {
             isOnScreen = true
             drainDeepLink()

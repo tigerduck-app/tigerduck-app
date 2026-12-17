@@ -3,6 +3,7 @@ import SwiftUI
 struct SyncStatusMark: View {
     let status: ServerStatus
     let isLoading: Bool
+    var pullProgress: CGFloat = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
@@ -12,6 +13,12 @@ struct SyncStatusMark: View {
         ZStack {
             if isLoading {
                 ring.transition(.scale.combined(with: .opacity))
+            } else if pullProgress > 0 {
+                Circle()
+                    .trim(from: 0, to: pullProgress)
+                    .stroke(Color(.systemGray), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: 18, height: 18)
             } else {
                 mark.transition(.scale.combined(with: .opacity))
             }

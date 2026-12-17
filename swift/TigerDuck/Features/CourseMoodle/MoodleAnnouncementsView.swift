@@ -23,7 +23,6 @@ struct MoodleAnnouncementsView: View {
                 }
             }
             .background(Color.backgroundPrimary)
-            .refreshable { await store.refreshForums() }
             .moodleListChrome(
                 title: String(localized: "feature_announcements"),
                 page: nil,

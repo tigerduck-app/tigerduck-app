@@ -185,7 +185,6 @@ struct MoodleMembersView: View {
         #if os(iOS)
         .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !query.isEmpty)
         #endif
-        .refreshable { await store.refreshMembers() }
         .moodleRefreshFailureNote(store.members, hasContent: store.members.value != nil)
         .moodleListChrome(
             title: String(localized: "course_detail_members_label"),

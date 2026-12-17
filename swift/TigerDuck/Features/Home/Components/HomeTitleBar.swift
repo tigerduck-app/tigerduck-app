@@ -8,6 +8,7 @@ struct HomeTitleBar: View {
 
     var controls: Controls = .shown
     let reminders: LiveActivityPreferencesStore
+    var pull: PullRefresh? = nil
     let onEdit: () -> Void
 
     var body: some View {
@@ -15,7 +16,7 @@ struct HomeTitleBar: View {
             HomeGreetingText()
         } trailing: {
             let controlsRow = HStack(spacing: TigerDuckTheme.Spacing.lg) {
-                SyncStatusDot(servers: [.moodle, .backend], lastSynced: .schoolData)
+                SyncStatusDot(servers: [.moodle, .backend], lastSynced: .schoolData, pull: pull)
                 PageMenuButton(page: .home, accessibilityLabel: String(localized: "home_more_actions")) {
                     Button { onEdit() } label: {
                         Label(String(localized: "home_edit"), systemImage: "pencil")

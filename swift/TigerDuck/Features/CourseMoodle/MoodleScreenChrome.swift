@@ -81,7 +81,7 @@ extension View {
         page: MoodlePage?,
         showsSettings: Bool = true,
         willOpenPage: @escaping () -> Void = {},
-        refresh: @escaping () async -> Void,
+        refresh: (() async -> Void)? = nil,
         @ViewBuilder menuItems: () -> MenuItems = { EmptyView() }
     ) -> some View {
         modifier(MoodleListChrome(
@@ -90,14 +90,14 @@ extension View {
         ))
     }
 
-    func moodleArticleChrome(page: MoodlePage? = nil) -> some View {
-        modifier(MoodleArticleChrome(page: page))
+    func moodleArticleChrome(page: MoodlePage? = nil, refresh: (() async -> Void)? = nil) -> some View {
+        modifier(MoodleArticleChrome(page: page, refresh: refresh))
     }
 
-    func moodleRefreshShortcut(_ refresh: @escaping () async -> Void) -> some View {
+    func moodleRefreshShortcut(_ refresh: (() async -> Void)?) -> some View {
         #if os(macOS)
         return background {
-            Button("") { Task { await refresh() } }
+            Button("") { Task { await refresh?() } }
                 .keyboardShortcut("r", modifiers: .command)
                 .opacity(0)
                 .accessibilityHidden(true)
@@ -106,6 +106,11 @@ extension View {
         return self
         #endif
     }
+
+    @ViewBuilder
+    fileprivate func moodlePullToRefresh(_ pull: PullRefresh, refresh: (() async -> Void)?) -> some View {
+        if let refresh { pullToRefresh(pull, action: refresh) } else { self }
+    }
 }
 
 private struct MoodleListChrome<MenuItems: View>: ViewModifier {
@@ -113,16 +118,22 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
     let page: MoodlePage?
     let showsSettings: Bool
     let willOpenPage: () -> Void
-    let refresh: () async -> Void
+    let refresh: (() async -> Void)?
     let menuItems: MenuItems
+
+    @State private var pull = PullRefresh()
 
     func body(content: Content) -> some View {
         #if os(iOS)
         content
+            .moodlePullToRefresh(pull, refresh: refresh)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.visible, for: .navigationBar)
             .toolbar {
+                if refresh != nil {
+                    HeaderToolbarItem { SyncStatusDot(servers: [.moodle], lastSynced: .hidden, pull: pull) }
+                }
                 if let page {
                     ToolbarItem(placement: .topBarTrailing) { MoodleOpenButton(page: page, willOpen: willOpenPage) }
                 }
@@ -138,6 +149,7 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
             .pageMenu(.moodle)
         #else
         content
+            .moodlePullToRefresh(pull, refresh: refresh)
             .navigationBarBackButtonHidden(true)
             .safeAreaInset(edge: .top, spacing: 0) {
                 MacMoodleTitleBar(title: title) {
@@ -151,20 +163,28 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
 
 private struct MoodleArticleChrome: ViewModifier {
     let page: MoodlePage?
+    let refresh: (() async -> Void)?
+
+    @State private var pull = PullRefresh()
 
     func body(content: Content) -> some View {
         #if os(iOS)
         content
+            .moodlePullToRefresh(pull, refresh: refresh)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.visible, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
+                if refresh != nil {
+                    HeaderToolbarItem { SyncStatusDot(servers: [.moodle], lastSynced: .hidden, pull: pull) }
+                }
                 if let page {
                     ToolbarItem(placement: .topBarTrailing) { MoodleOpenButton(page: page) }
                 }
             }
         #else
         content
+            .moodlePullToRefresh(pull, refresh: refresh)
             .navigationBarBackButtonHidden(true)
             .safeAreaInset(edge: .top, spacing: 0) {
                 MacMoodleTitleBar(title: nil) {

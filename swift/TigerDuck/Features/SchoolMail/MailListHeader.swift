@@ -4,6 +4,7 @@ import SwiftUI
 struct MailToolbar: ToolbarContent {
     let viewModel: MailListViewModel
     let isLoggedIn: Bool
+    var pull: PullRefresh? = nil
     private let account = MailAccountManager.shared
 
     var body: some ToolbarContent {
@@ -21,7 +22,8 @@ struct MailToolbar: ToolbarContent {
             icon: "envelope.fill",
             text: viewModel.statusText,
             isLoading: viewModel.isSyncing,
-            lastSynced: .at(viewModel.syncedAt)
+            lastSynced: .at(viewModel.syncedAt),
+            pull: pull
         )
     }
 

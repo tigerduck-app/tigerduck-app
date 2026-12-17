@@ -14,6 +14,7 @@ struct ClassTableView: View {
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @State private var scroll = ScrollState()
     @State private var tableSwitches = 0
+    @State private var pull = PullRefresh()
     private var pinsTodayCourses: Bool { ScheduleDisplay.shared.isOn(.pinToday) }
 
     var body: some View {
@@ -88,7 +89,7 @@ struct ClassTableView: View {
             .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, geometry in
                 scroll.geometry = geometry
             }
-            .refreshable {
+            .pullToRefresh(pull) {
                 let signIn = app.authService.session.currentSignIn
                 guard viewModel.shownPerson == nil else {
                     await viewModel.refreshShownPerson { await SchoolRefresh.penPalsRead(for: signIn) }
@@ -135,7 +136,7 @@ struct ClassTableView: View {
     private var toolbar: some ToolbarContent {
         if pageAccessState != .loginRequired {
             HeaderToolbarItem {
-                SyncStatusDot(servers: ServerKind.classTableSources, lastSynced: .schoolData)
+                SyncStatusDot(servers: ServerKind.classTableSources, lastSynced: .schoolData, pull: pull)
             }
             HeaderToolbarItem {
                 ClassTableHeaderMenu(

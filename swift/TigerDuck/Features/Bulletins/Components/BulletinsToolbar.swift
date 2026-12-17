@@ -5,10 +5,11 @@ struct BulletinsToolbar: ToolbarContent {
     let unreadShown: [Int]
     let readState: BulletinReadStateStore
     let bulletinsSyncedAt: Date?
+    var pull: PullRefresh? = nil
 
     var body: some ToolbarContent {
         HeaderToolbarItem {
-            SyncStatusDot(servers: [.backend], lastSynced: .at(bulletinsSyncedAt))
+            SyncStatusDot(servers: [.backend], lastSynced: .at(bulletinsSyncedAt), pull: pull)
         }
         HeaderToolbarItem {
             HeaderUnreadFilter(

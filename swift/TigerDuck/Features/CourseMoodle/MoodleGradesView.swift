@@ -44,7 +44,6 @@ struct MoodleGradesView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
-        .refreshable { await store.refreshGrades() }
         .moodleRefreshFailureNote(store.grades, hasContent: store.grades.value != nil)
         .moodleListChrome(
             title: String(localized: "course_detail_moodle_grades_label"),

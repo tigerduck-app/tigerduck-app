@@ -45,6 +45,7 @@ struct InformationSystemPage: View {
     @State private var viewModel: InformationSystemViewModel
     @State private var demoLink: PortalLink?
     @State private var isSearchRevealed = false
+    @State private var pull = PullRefresh()
     @FocusState private var isSearchFocused: Bool
     @Environment(\.openURL) private var openURL
 
@@ -89,7 +90,7 @@ struct InformationSystemPage: View {
         .searchable(text: $viewModel.query, prompt: String(localized: "information_system_search_prompt"))
         .toolbar { toolbar }
         #endif
-        .refreshable { await viewModel.refresh() }
+        .pullToRefresh(pull) { await viewModel.refresh() }
         .sheet(item: $demoLink) { DemoPortalSheet(link: $0) }
         .task(id: request) { await viewModel.open(request) }
     }
@@ -129,7 +130,8 @@ struct InformationSystemPage: View {
             icon: AppFeature.informationSystem.iconName,
             text: SyncStatusDot.statusText(viewModel.status),
             isLoading: viewModel.phase == .loading,
-            lastSynced: viewModel.fetchedAt.map { SyncStatusDot.LastSynced.at($0) } ?? .hidden
+            lastSynced: viewModel.fetchedAt.map { SyncStatusDot.LastSynced.at($0) } ?? .hidden,
+            pull: pull
         )
     }
 

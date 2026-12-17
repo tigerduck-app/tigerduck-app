@@ -8,6 +8,7 @@ struct CalendarTabView: View {
     @Environment(\.openURL) private var openURL
     @State private var viewModel = CalendarViewModel()
     @State private var shownAssignment: MoodleAssignmentPage?
+    @State private var pull = PullRefresh()
 
     private var pageAccessState: NTUSTProtectedAccessState {
         NTUSTProtectedAccessState(signedIn: app.authService.hasStoredCredentials, isEmpty: false)
@@ -64,7 +65,7 @@ struct CalendarTabView: View {
                 .padding(.top, TigerDuckTheme.Spacing.md)
                 .padding(.bottom, TigerDuckTheme.Spacing.xxl)
             }
-            .refreshable {
+            .pullToRefresh(pull) {
                 viewModel.triggerRefresh(authService: app.authService)
             }
             .background(Color.backgroundPrimary)
@@ -76,7 +77,7 @@ struct CalendarTabView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         HeaderToolbarItem {
-            SyncStatusDot(servers: [.moodle, .backend], lastSynced: .schoolData)
+            SyncStatusDot(servers: [.moodle, .backend], lastSynced: .schoolData, pull: pull)
         }
         HeaderToolbarItem {
             Button {

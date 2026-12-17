@@ -10,10 +10,11 @@ struct HomeBrowsePage: View {
     let onOpenAssignment: (AssignmentStore.Assignment) -> Void
 
     @Environment(AppEnvironment.self) private var app
+    @State private var pull = PullRefresh()
 
     var body: some View {
         List {
-            HomeTitleBar(reminders: app.liveActivity.preferences, onEdit: onEdit)
+            HomeTitleBar(reminders: app.liveActivity.preferences, pull: pull, onEdit: onEdit)
                 .homeListRow(top: 0)
 
             if let reauthError = app.authService.reauthErrorMessage {
@@ -47,7 +48,7 @@ struct HomeBrowsePage: View {
             UpcomingAssignmentsView.listChangeAnimation,
             value: viewModel.assignments.upcoming.map(\.assignmentId)
         )
-        .refreshable {
+        .pullToRefresh(pull) {
             viewModel.triggerRefresh(authService: app.authService)
             let signIn = app.authService.session.currentSignIn
             Task { await SchoolRefresh.courseChanges(for: signIn) }

@@ -262,4 +262,10 @@ struct TransientRetryTests {
     func dotIsShown(summary: ServerStatus, isLoading: Bool, shown: Bool) {
         #expect(SyncStatusDot.isShown(summary: summary, isLoading: isLoading, showsDetails: false) == shown)
     }
+
+    @Test("a pull shows the dot whatever the status, so its ring has somewhere to fill",
+          arguments: [ServerStatus.ok, .unknown, .failed])
+    func dotIsShownWhilePulled(summary: ServerStatus) {
+        #expect(SyncStatusDot.isShown(summary: summary, isLoading: false, showsDetails: false, isPulled: true))
+    }
 }
