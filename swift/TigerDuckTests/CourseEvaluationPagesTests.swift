@@ -68,11 +68,50 @@ struct CourseEvaluationPagesTests {
 
     @Test func theEnglishListReadsTheSame() throws {
         var page = try Self.page("CourseEvaluationList")
-        let swaps = zip(CourseEvaluationSection.headings[0], ["General Course", "Speech&#160;Course", "Research Projects Course", "Extramural Internship Courses"])
+        let swaps = zip(CourseEvaluationRules.builtIn.list.headings[0], ["General Course", "Speech&#160;Course", "Research Projects Course", "Extramural Internship Courses"])
             .map { ("[\($0)]", "[\($1)]") }
-            + zip(CourseEvaluationList.headers[0], CourseEvaluationList.headers[1]).filter { !$0.0.isEmpty }.map { (">\($0)</th>", ">\($1)</th>") }
+            + zip(CourseEvaluationRules.builtIn.list.headers[0], CourseEvaluationRules.builtIn.list.headers[1]).filter { !$0.0.isEmpty }.map { (">\($0)</th>", ">\($1)</th>") }
         for (chinese, english) in swaps { page = page.replacingOccurrences(of: chinese, with: english) }
         #expect(try CourseEvaluationList.parse(page, term: .final).courses == Self.list().courses)
+    }
+
+    @Test func theEnglishListMarksAWithdrawnCourseByItsChineseNote() throws {
+        let list = try CourseEvaluationList.parse(Self.page("CourseEvaluationListWithdrawnEnglish"), term: .final)
+        let withdrawn = try #require(list.courses.first { $0.courseNo == "CC9903101" })
+        #expect(withdrawn.isWithdrawn && !withdrawn.isPending && withdrawn.opening == nil)
+        #expect(list.courses.count == 10 && list.courses.filter(\.isPending).count == 9)
+    }
+
+    @Test(arguments: [
+        ("CourseEvaluationFormAEnglish", true), ("CourseEvaluationFormBEnglish", true), ("CourseEvaluationFormDEnglish", true),
+        ("CourseEvaluationFormEEnglish", true), ("CourseEvaluationFormE", false),
+        ("CourseEvaluationFormFEnglish", true), ("CourseEvaluationFormF", false),
+        ("CourseEvaluationFormBZEnglish", true), ("CourseEvaluationFormAZ", false), ("CourseEvaluationFormCEnglish", true),
+        ("CourseEvaluationFormGEnglish", true), ("CourseEvaluationFormG", false),
+        ("CourseEvaluationFormSpeechEnglish", true), ("CourseEvaluationFormSpeech", false),
+        ("CourseEvaluationFormProjectEnglish", true), ("CourseEvaluationFormProject", false),
+    ])
+    func oneTapFillsEveryLayoutReadLiveInEitherLanguage(_ name: String, english: Bool) throws {
+        let course = try #require(Self.list().courses.first { $0.courseNo == "CC9901101" })
+        let form = try CourseEvaluationForm.parse(Self.page(name), term: .final, course: course, english: english)
+        #expect(form.unlisted.isEmpty && form.hasBestAnswers && form.isEnglish == english)
+        let answers = form.bestAnswers(comment: english ? "None" : "無")
+        #expect(form.isComplete(answers))
+        let chosen = form.questions.compactMap { question in answers.choices[question.index].map { question.options[$0].label } }
+        #expect(chosen.first.map { ["5(Agree)", "Never", "5(Excellent)", "5(Good)", "Strongly agree", "5(同意)", "優", "非常同意"].contains($0) } == true)
+        if name.hasPrefix("CourseEvaluationFormE") {
+            #expect(chosen.suffix(2) == (english ? ["No(stop here)", "No(stop here)"] : ["無", "無"]))
+        }
+    }
+
+    @Test(arguments: [
+        ("CourseEvaluationListSections", [3, 0, 1, 1]), ("CourseEvaluationListSectionsEnglish", [3, 0, 1, 1]),
+        ("CourseEvaluationListSpeech", [9, 2, 0, 0]), ("CourseEvaluationListSpeechEnglish", [9, 2, 0, 0]),
+    ])
+    func everySectionIsReadInEitherLanguage(_ name: String, counts: [Int]) throws {
+        let list = try CourseEvaluationList.parse(Self.page(name), term: .final)
+        #expect(CourseEvaluationSection.allCases.map { section in list.courses.filter { $0.section == section }.count } == counts)
+        #expect(list.courses.allSatisfy { $0.isDone })
     }
 
     @Test(arguments: [
@@ -105,7 +144,7 @@ struct CourseEvaluationPagesTests {
     func eachLayoutPostsWhatTheProofOfConceptPosted(name: String) throws {
         let expected = try #require(Self.bodies()["\(name).html"])
         let form = try Self.form(name)
-        #expect(form.isKnown && form.hasCaptcha && form.hasBestAnswers)
+        #expect(form.unknown.isEmpty && form.hasCaptcha && form.hasBestAnswers)
         #expect(form.body(form.bestAnswers(comment: ""), captcha: "1234") == expected.best)
         #expect(form.body(form.bestAnswers(comment: "無"), captcha: "1234") == expected.best_with_comment)
     }
@@ -154,12 +193,12 @@ struct CourseEvaluationPagesTests {
         }
     }
 
-    @Test func anEnglishFormIsAnsweredByHandOnly() throws {
-        let page = try Self.page("CourseEvaluationFormA").replacingOccurrences(of: "ntustLan=en-US", with: "ntustLan=zh-TW")
+    @Test func aNoticeTheRulesDoNotListIsReportedAndStillFilled() throws {
+        let page = try Self.page("CourseEvaluationFormA").replacingOccurrences(of: "★特別注意：", with: "★ Notes:")
         let course = try #require(Self.list().courses.first { $0.courseNo == "CC9901101" })
         let form = try CourseEvaluationForm.parse(page, term: .final, course: course)
-        #expect(!form.isKnown && !form.hasBestAnswers)
-        #expect(form.bestAnswers(comment: "無") == CourseEvaluationAnswers())
+        #expect(form.unknown.isEmpty && form.hasBestAnswers)
+        #expect(form.unlisted.count == 1 && form.unlisted[0].hasPrefix("notice ★ Notes:"))
     }
 
     @Test(arguments: [
@@ -174,7 +213,7 @@ struct CourseEvaluationPagesTests {
         #expect(changed != page)
         let course = try #require(Self.list().courses.first { $0.courseNo == "CC9901101" })
         let form = try CourseEvaluationForm.parse(changed, term: .final, course: course)
-        #expect(!form.isKnown && !form.hasBestAnswers)
+        #expect(!form.unknown.isEmpty && !form.hasBestAnswers)
         #expect(form.bestAnswers(comment: "無") == CourseEvaluationAnswers())
     }
 

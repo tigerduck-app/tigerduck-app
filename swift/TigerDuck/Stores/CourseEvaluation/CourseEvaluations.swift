@@ -79,7 +79,7 @@ final class CourseEvaluations {
     }
 
     func fillable(in section: CourseEvaluationSection) -> [CourseEvaluationCourse] {
-        guard list?.term == .final else { return [] }
+        guard let term = list?.term, CourseEvaluationRulesStore.current.rules.form.layouts[term.rawValue]?.isEmpty == false else { return [] }
         return courses(in: section).filter { state(of: $0) == .pending }
     }
 
@@ -137,7 +137,7 @@ final class CourseEvaluations {
     /// post is not confirmed, is left for the student.
     func fillAll(_ section: CourseEvaluationSection) async {
         let targets = fillable(in: section)
-        guard !targets.isEmpty, !isBusy else { return }
+        guard !targets.isEmpty, !isBusy, let term = list?.term else { return }
         let claimed = claims.claim(targets.map(\.courseNo))
         defer { claims.release(claimed) }
         guard let site else {
@@ -154,7 +154,7 @@ final class CourseEvaluations {
                 if !leftOver.isEmpty, !stopped { batchResult = BatchResult(sent: sent) }
             }
         }
-        guard var current = try? await CourseEvaluationReminder.list(.final, on: site), owns(site) else {
+        guard var current = try? await CourseEvaluationReminder.list(term, on: site), owns(site) else {
             leftOver = claimed
             return
         }
@@ -167,18 +167,20 @@ final class CourseEvaluations {
         leftOver = Set(pending.map(\.courseNo)).subtracting(ready.map(\.courseNo))
         claims.release(claimed.subtracting(ready.map(\.courseNo)))
         guard !ready.isEmpty else { return }
-        var code: String
-        switch await captcha(site: site) {
-        case .code(let read): code = read
-        case .cancelled:
-            stopped = true
-            return
-        case .unavailable:
-            leftOver.formUnion(ready.map(\.courseNo))
-            return
+        var code: String?
+        if ready.contains(where: { forms[$0.courseNo]?.hasCaptcha == true }) {
+            switch await captcha(site: site) {
+            case .code(let read): code = read
+            case .cancelled:
+                stopped = true
+                return
+            case .unavailable:
+                leftOver.formUnion(ready.map(\.courseNo))
+                return
+            }
         }
         // Typing a code can take long enough for a course to be done in a browser meanwhile.
-        guard let read = try? await CourseEvaluationReminder.list(.final, on: site), owns(site) else {
+        guard let read = try? await CourseEvaluationReminder.list(term, on: site), owns(site) else {
             leftOver.formUnion(ready.map(\.courseNo))
             return
         }
@@ -211,7 +213,7 @@ final class CourseEvaluations {
             case .rejected(captcha: true):
                 captchaRetries += 1
                 guard captchaRetries <= 2, case .code(let next) = await captcha(site: site),
-                      let read = try? await CourseEvaluationReminder.list(.final, on: site), owns(site) else {
+                      let read = try? await CourseEvaluationReminder.list(term, on: site), owns(site) else {
                     leftOver.formUnion(queue.map(\.courseNo))
                     return
                 }
@@ -243,9 +245,7 @@ final class CourseEvaluations {
         return !claims.claim([courseNo]).isEmpty
     }
 
-    func release(_ courseNo: String) {
-        claims.release([courseNo])
-    }
+    func release(_ courseNo: String) { claims.release([courseNo]) }
 
     func owns(_ site: CourseEvaluationSite) -> Bool {
         site.signIn.isCurrent && studentId == site.studentId

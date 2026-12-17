@@ -54,7 +54,7 @@ final class CourseEvaluationDraft {
 
     func fillBest() {
         guard let form else { return }
-        answers = form.bestAnswers(comment: "無", keeping: answers)
+        answers = form.bestAnswers(comment: form.isEnglish ? "None" : "無", keeping: answers)
     }
 
     /// Sends the answers once. True when the course is done or left for the student, and the page

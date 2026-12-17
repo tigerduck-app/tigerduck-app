@@ -13,6 +13,7 @@ extension AccentGradient: Defaults.Serializable {}
 extension EditTime: Defaults.Serializable {}
 extension AppHomeCopy: Defaults.Serializable {}
 extension CrashReport: Defaults.Serializable {}
+extension CourseEvaluationRulesStore.Copy: Defaults.Serializable {}
 
 nonisolated extension Defaults.Keys {
     static let hasCompletedOnboarding = Key<Bool>(
@@ -87,6 +88,9 @@ nonisolated extension Defaults.Keys {
     /// The icon the Default choice shows, the first of the portal's order this build ships.
     static let defaultAppIcon = Key<AppIcon?>("defaultAppIcon")
     static let appHome = Key<AppHomeCopy?>("appHome")
+    static let courseEvaluationRules = Key<CourseEvaluationRulesStore.Copy?>("courseEvaluationRules")
+    /// SHA-256 of each evaluation page `CourseEvaluationReports` sent, the latest 200.
+    static let courseEvaluationReportedPages = Key<[String]>("courseEvaluationReportedPages", default: [])
     static let assignmentReminderOffsetsData = Key<Data?>(
         AppConstants.UserDefaultsKeys.assignmentReminderOffsets
     )

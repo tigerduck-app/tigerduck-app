@@ -1,0 +1,328 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>課程評量系統</title>
+
+    <script src="/JudgeCourseServ/Scripts/jquery-3.3.1.js"></script>
+
+    <script src="/JudgeCourseServ/Scripts/bootstrap.min.js"></script>
+
+    <script src="/JudgeCourseServ/Scripts/modernizr-2.8.3.js"></script>
+
+    <script src="/JudgeCourseServ/Scripts/jquery.blockUI.js"></script>
+
+    <script src="/JudgeCourseServ/Scripts/bootstrap-notify.min.js"></script>
+
+    <link href="/JudgeCourseServ/Content/jquery-ui-1.8.21.custom.css" rel="stylesheet"/>
+<link href="/JudgeCourseServ/Content/bootstrap.min.css" rel="stylesheet"/>
+<link href="/JudgeCourseServ/Content/site.css" rel="stylesheet"/>
+<link href="/JudgeCourseServ/Content/bootstrap-responsive.min.css" rel="stylesheet"/>
+<link href="/JudgeCourseServ/Content/style-responsive.css" rel="stylesheet"/>
+<link href="/JudgeCourseServ/Content/font-awesome.min.css" rel="stylesheet"/>
+<link href="/JudgeCourseServ/Content/style.css" rel="stylesheet"/>
+
+</head>
+<body>
+
+    <!-- Menu Start -->
+    <div class="navbar navbar-inverse">
+
+        <div class="container">
+
+            <div class="navbar-header">
+                <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+                    <span class="sr-only">Toggle navigation</span>
+                    <span class="icon-bar"></span>
+                    <span class="icon-bar"></span>
+                    <span class="icon-bar"></span>
+                </button>
+            </div>
+
+            <div class="collapse navbar-collapse navbar-ex1-collapse">
+                <ul class="nav navbar-nav">
+                    <li>
+                        <a class="navbar-brand" href="/JudgeCourseServ/">課程評量系統</a>
+                    </li>
+                </ul>
+
+                <ul class="nav navbar-nav navbar-right">
+                    <!--登入資訊-->
+<li>
+    <a href="#" class="nav-link">學生</a>
+</li>
+<li>
+<a Length="0" href="/JudgeCourseServ/?ntustLan=en-US&amp;rn=6HWRZAIPN0OTHKN6RVRP">English</a>
+</li>
+
+<li>
+    
+
+
+    <a href="https://stuinfosys.ntust.edu.tw/JudgeCourseServ/Home/Logout" class="nav-link">登出</a>
+</li>
+
+
+                </ul>
+            </div><!-- /.navbar-collapse -->
+        </div>
+    </div>
+    <!-- Menu End -->
+
+    <div class="container body-content">
+        <br />
+        <!--訊息 start -->
+        <!--訊息 end -->
+
+        
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+<div class="row-fluid">
+    <div class="box span12">
+        <div class="box-header">
+            <h1>
+                <i class="halflings-icon tasks"></i>
+                <span class="break"></span>範例課程1 (CC9901101<i class="icon-user"></i>教師)
+            </h1>
+            <div class="box-icon">
+                <a Length="0" href="/JudgeCourseServ/JudgeCourse/ListJudge?Length=0">回科目列表</a>
+            </div>
+        </div>
+        <div class="box-content">
+            <table class="table table-striped">
+                <tbody>
+                    <tr>
+                        <td>
+                                <table class="table table-striped table-bordered bootstrap-datatable datatable dataTable" id="DataTables_Table_0" aria-describedby="DataTables_Table_0_info">
+                                    <thead>
+                                        <tr role="row">
+                                            
+                                            <th rowspan="1" colspan="5">授課教師所屬系所</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody role="alert" aria-live="polite" aria-relevant="all">
+                                        <tr class="odd">
+                                            <td>學年期</td>
+                                            
+                                            <td>1131</td>
+                                            <td>1132</td>
+                                            <td>1141</td>
+                                            <td>1142</td>
+                                        </tr>
+                                        <tr class="odd">
+                                            <td class="">大學部必修課平均</td>
+                                            
+                                            <td>4.50</td>
+                                            <td>4.50</td>
+                                            <td>4.50</td>
+                                            <td>4.50</td>
+                                        </tr>
+                                        <tr class="odd">
+                                            <td class="">大學部選修課平均</td>
+                                            
+                                            <td>4.50</td>
+                                            <td>4.50</td>
+                                            <td>4.50</td>
+                                            <td>4.50</td>
+                                        </tr>
+                                        <tr class="even">
+                                            <td class="">研究所必修課平均</td>
+                                            
+                                            <td>----  </td>
+                                            <td>----  </td>
+                                            <td>----  </td>
+                                            <td>----  </td>
+                                        </tr>
+                                        <tr class="odd">
+                                            <td class="">研究所選修課平均</td>
+                                            
+                                            <td>4.50</td>
+                                            <td>4.50</td>
+                                            <td>4.50</td>
+                                            <td>4.50</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+
+                            <div class="alert alert-info" role="alert">
+                                <h4 class="alert-heading">★特別注意：</h4>
+                                <p class="mb-1">
+                                    1.題目中若有問及『助教』或『實習設備』，但所修習課程並無『助教』或『實習設備』，則該題可省略不勾選；若不小心勾選且存檔，則該題不予列計。<br />
+                                    2.為維持教學品質,請同學提供正向教學建言,請勿填寫謾罵言語及人身攻擊字眼。<br />
+                                    3.問答題，每題輸入以300字(中英文)為限。<br />
+                                    4.輸入完教學評量問卷後，請點選問卷左下角之『儲存問卷結果』。<br />
+                                    <br />
+                                    
+                                </p>
+                            </div>
+
+                            <div class="form-horizontal">
+<form action="/JudgeCourseServ/JudgeQuestion/EditJudge" class="form-horizontal" method="post"><input name="__RequestVerificationToken" type="hidden" value="FIXTURE-TOKEN" />                                    <input type="hidden" name="courseNo" value="CC9901101" />
+                                    <input type="hidden" name="givelessonteach" value="T002" />
+                                    <input type="hidden" name="subKind" value="0" />
+                                    <fieldset>
+<input id="qs_0__Kind" name="qs[0].Kind" type="hidden" value="1" /><input id="qs_0__SubKind" name="qs[0].SubKind" type="hidden" value="0" /><input id="qs_0__Semester" name="qs[0].Semester" type="hidden" value="1151" /><input id="qs_0__CourseNo" name="qs[0].CourseNo" type="hidden" value="CC" /><input id="qs_0__TitleNo" name="qs[0].TitleNo" type="hidden" value="1 " /><input id="qs_0__QuestionNo" name="qs[0].QuestionNo" type="hidden" value="1 " />                                                    <div class="alert alert-info" role="alert">
+                                                        <label class="control">壹、教學相關事項                                                                                    </label>
+                                                    </div>
+                                                        <div class="control-group">
+                                                            <h5> 1.老師的教學內容深淺適中、方法和進度合理                                                                                                                                                                                                                  </h5>
+                                                            <div class="controls">
+                                                                <label class="radio">
+<input id="qs_0__Value" name="qs[0].Value" type="radio" value="5(同意)" />5(同意)                                                                </label>
+                                                                <label class="radio">
+<input id="qs_0__Value" name="qs[0].Value" type="radio" value="4" />4                                                                </label>
+                                                                <label class="radio">
+<input id="qs_0__Value" name="qs[0].Value" type="radio" value="3" />3                                                                </label>
+                                                                <label class="radio">
+<input id="qs_0__Value" name="qs[0].Value" type="radio" value="2" />2                                                                </label>
+                                                                <label class="radio">
+<input id="qs_0__Value" name="qs[0].Value" type="radio" value="1(不同意)" />1(不同意)                                                                </label>
+                                                            </div>
+                                                        </div>
+<input id="qs_1__Kind" name="qs[1].Kind" type="hidden" value="1" /><input id="qs_1__SubKind" name="qs[1].SubKind" type="hidden" value="0" /><input id="qs_1__Semester" name="qs[1].Semester" type="hidden" value="1151" /><input id="qs_1__CourseNo" name="qs[1].CourseNo" type="hidden" value="CC" /><input id="qs_1__TitleNo" name="qs[1].TitleNo" type="hidden" value="1 " /><input id="qs_1__QuestionNo" name="qs[1].QuestionNo" type="hidden" value="2 " />                                                        <div class="control-group">
+                                                            <h5> 2.老師不無故缺課、遲到、早退                                                                                                                                                                                                                              </h5>
+                                                            <div class="controls">
+                                                                <label class="radio">
+<input id="qs_1__Value" name="qs[1].Value" type="radio" value="5(同意)" />5(同意)                                                                </label>
+                                                                <label class="radio">
+<input id="qs_1__Value" name="qs[1].Value" type="radio" value="4" />4                                                                </label>
+                                                                <label class="radio">
+<input id="qs_1__Value" name="qs[1].Value" type="radio" value="3" />3                                                                </label>
+                                                                <label class="radio">
+<input id="qs_1__Value" name="qs[1].Value" type="radio" value="2" />2                                                                </label>
+                                                                <label class="radio">
+<input id="qs_1__Value" name="qs[1].Value" type="radio" value="1(不同意)" />1(不同意)                                                                </label>
+                                                            </div>
+                                                        </div>
+<input id="qs_2__Kind" name="qs[2].Kind" type="hidden" value="1" /><input id="qs_2__SubKind" name="qs[2].SubKind" type="hidden" value="0" /><input id="qs_2__Semester" name="qs[2].Semester" type="hidden" value="1151" /><input id="qs_2__CourseNo" name="qs[2].CourseNo" type="hidden" value="CC" /><input id="qs_2__TitleNo" name="qs[2].TitleNo" type="hidden" value="1 " /><input id="qs_2__QuestionNo" name="qs[2].QuestionNo" type="hidden" value="3 " />                                                        <div class="control-group">
+                                                            <h5> 3.老師的教學具有啟發性，能激發我的學習興趣                                                                                                                                                                                                                </h5>
+                                                            <div class="controls">
+                                                                <label class="radio">
+<input id="qs_2__Value" name="qs[2].Value" type="radio" value="5(同意)" />5(同意)                                                                </label>
+                                                                <label class="radio">
+<input id="qs_2__Value" name="qs[2].Value" type="radio" value="4" />4                                                                </label>
+                                                                <label class="radio">
+<input id="qs_2__Value" name="qs[2].Value" type="radio" value="3" />3                                                                </label>
+                                                                <label class="radio">
+<input id="qs_2__Value" name="qs[2].Value" type="radio" value="2" />2                                                                </label>
+                                                                <label class="radio">
+<input id="qs_2__Value" name="qs[2].Value" type="radio" value="1(不同意)" />1(不同意)                                                                </label>
+                                                            </div>
+                                                        </div>
+<input id="qs_3__Kind" name="qs[3].Kind" type="hidden" value="1" /><input id="qs_3__SubKind" name="qs[3].SubKind" type="hidden" value="0" /><input id="qs_3__Semester" name="qs[3].Semester" type="hidden" value="1151" /><input id="qs_3__CourseNo" name="qs[3].CourseNo" type="hidden" value="CC" /><input id="qs_3__TitleNo" name="qs[3].TitleNo" type="hidden" value="1 " /><input id="qs_3__QuestionNo" name="qs[3].QuestionNo" type="hidden" value="4 " />                                                        <div class="control-group">
+                                                            <h5> 4.老師上課態度認真、鼓勵學生發問並樂意回答問題                                                                                                                                                                                                            </h5>
+                                                            <div class="controls">
+                                                                <label class="radio">
+<input id="qs_3__Value" name="qs[3].Value" type="radio" value="5(同意)" />5(同意)                                                                </label>
+                                                                <label class="radio">
+<input id="qs_3__Value" name="qs[3].Value" type="radio" value="4" />4                                                                </label>
+                                                                <label class="radio">
+<input id="qs_3__Value" name="qs[3].Value" type="radio" value="3" />3                                                                </label>
+                                                                <label class="radio">
+<input id="qs_3__Value" name="qs[3].Value" type="radio" value="2" />2                                                                </label>
+                                                                <label class="radio">
+<input id="qs_3__Value" name="qs[3].Value" type="radio" value="1(不同意)" />1(不同意)                                                                </label>
+                                                            </div>
+                                                        </div>
+<input id="qs_4__Kind" name="qs[4].Kind" type="hidden" value="1" /><input id="qs_4__SubKind" name="qs[4].SubKind" type="hidden" value="0" /><input id="qs_4__Semester" name="qs[4].Semester" type="hidden" value="1151" /><input id="qs_4__CourseNo" name="qs[4].CourseNo" type="hidden" value="CC" /><input id="qs_4__TitleNo" name="qs[4].TitleNo" type="hidden" value="1 " /><input id="qs_4__QuestionNo" name="qs[4].QuestionNo" type="hidden" value="5 " />                                                        <div class="control-group">
+                                                            <h5> 5.整體而言，他(她)是一位好老師                                                                                                                                                                                                                            </h5>
+                                                            <div class="controls">
+                                                                <label class="radio">
+<input id="qs_4__Value" name="qs[4].Value" type="radio" value="5(同意)" />5(同意)                                                                </label>
+                                                                <label class="radio">
+<input id="qs_4__Value" name="qs[4].Value" type="radio" value="4" />4                                                                </label>
+                                                                <label class="radio">
+<input id="qs_4__Value" name="qs[4].Value" type="radio" value="3" />3                                                                </label>
+                                                                <label class="radio">
+<input id="qs_4__Value" name="qs[4].Value" type="radio" value="2" />2                                                                </label>
+                                                                <label class="radio">
+<input id="qs_4__Value" name="qs[4].Value" type="radio" value="1(不同意)" />1(不同意)                                                                </label>
+                                                            </div>
+                                                        </div>
+<input id="qs_5__Kind" name="qs[5].Kind" type="hidden" value="1" /><input id="qs_5__SubKind" name="qs[5].SubKind" type="hidden" value="0" /><input id="qs_5__Semester" name="qs[5].Semester" type="hidden" value="1151" /><input id="qs_5__CourseNo" name="qs[5].CourseNo" type="hidden" value="CC" /><input id="qs_5__TitleNo" name="qs[5].TitleNo" type="hidden" value="2 " /><input id="qs_5__QuestionNo" name="qs[5].QuestionNo" type="hidden" value="  " />                                                    <div class="alert alert-info" role="alert">
+                                                        <label class="control">貳、我有話對老師說－感言與建議，希望是誠懇的、建設性的                                              </label>
+                                                    </div>
+                                                    <div class="control-group">
+                                                        <div class="controls">
+                                                            <textarea cols="20" id="qs_5__Value" name="qs[5].Value" rows="2" style="width: 600px; height: 100px;">
+</textarea>
+                                                        </div>
+                                                    </div>
+<input id="qs_6__Kind" name="qs[6].Kind" type="hidden" value="1" /><input id="qs_6__SubKind" name="qs[6].SubKind" type="hidden" value="0" /><input id="qs_6__Semester" name="qs[6].Semester" type="hidden" value="1151" /><input id="qs_6__CourseNo" name="qs[6].CourseNo" type="hidden" value="CC" /><input id="qs_6__TitleNo" name="qs[6].TitleNo" type="hidden" value="3 " /><input id="qs_6__QuestionNo" name="qs[6].QuestionNo" type="hidden" value="6 " />                                                    <div class="alert alert-info" role="alert">
+                                                        <label class="control">參、考試秩序                                                                                        </label>
+                                                    </div>
+                                                        <div class="control-group">
+                                                            <h5> 6.這門課是否有筆試？                                                                                                                                                                                                                                      </h5>
+                                                            <div class="controls">
+                                                                <label class="radio">
+<input id="qs_6__Value" name="qs[6].Value" type="radio" value="無" />無                                                                </label>
+                                                                <label class="radio">
+<input id="qs_6__Value" name="qs[6].Value" type="radio" value="有" />有                                                                </label>
+                                                            </div>
+                                                        </div>
+<input id="qs_7__Kind" name="qs[7].Kind" type="hidden" value="1" /><input id="qs_7__SubKind" name="qs[7].SubKind" type="hidden" value="0" /><input id="qs_7__Semester" name="qs[7].Semester" type="hidden" value="1151" /><input id="qs_7__CourseNo" name="qs[7].CourseNo" type="hidden" value="CC" /><input id="qs_7__TitleNo" name="qs[7].TitleNo" type="hidden" value="3 " /><input id="qs_7__QuestionNo" name="qs[7].QuestionNo" type="hidden" value="7 " />                                                        <div class="control-group">
+                                                            <h5> 7.若有筆試，您認為同學是否有作弊的情形？(本課程若無筆試，則免作答)                                                                                                                                                                                        </h5>
+                                                            <div class="controls">
+                                                                <label class="radio">
+<input id="qs_7__Value" name="qs[7].Value" type="radio" value="無" />無                                                                </label>
+                                                                <label class="radio">
+<input id="qs_7__Value" name="qs[7].Value" type="radio" value="有" />有                                                                </label>
+                                                            </div>
+                                                        </div>
+<input id="qs_8__Kind" name="qs[8].Kind" type="hidden" value="1" /><input id="qs_8__SubKind" name="qs[8].SubKind" type="hidden" value="0" /><input id="qs_8__Semester" name="qs[8].Semester" type="hidden" value="1151" /><input id="qs_8__CourseNo" name="qs[8].CourseNo" type="hidden" value="CC" /><input id="qs_8__TitleNo" name="qs[8].TitleNo" type="hidden" value="4 " /><input id="qs_8__QuestionNo" name="qs[8].QuestionNo" type="hidden" value="  " />                                                    <div class="alert alert-info" role="alert">
+                                                        <label class="control">肆、考試秩序(若有作弊情形發生，請對教師提出誠懇且有建設性的意見。)                                  </label>
+                                                    </div>
+                                                    <div class="control-group">
+                                                        <div class="controls">
+                                                            <textarea cols="20" id="qs_8__Value" name="qs[8].Value" rows="2" style="width: 600px; height: 100px;">
+</textarea>
+                                                        </div>
+                                                    </div>
+
+                                        <div class="form-actions">
+                                            <label for="captcha">驗證碼:</label>
+                                            <img id="captchaImage" src="/JudgeCourseServ/Captcha/GenerateCaptcha" alt="Captcha" />
+                                            <!-- 使用 Font Awesome 的圖示 -->
+                                            <button type="button" onclick="refreshCaptcha()" style="border: none; background: none;">
+                                                <i class="fas fa-sync-alt" style="font-size: 24px; cursor: pointer;"></i>
+                                            </button>
+                                            
+                                            <input type="text" style="width:90px;height:30px" id="captchaInput" name="captcha" value="" placeholder="輸入驗證碼" maxlength="4">
+                                            <button type="submit" class="btn btn-primary">儲存問卷結果</button>
+                                        </div>
+                                    </fieldset>
+</form>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    function refreshCaptcha() {
+        var captchaImage = document.getElementById("captchaImage");
+        captchaImage.src = '/JudgeCourseServ/Captcha/GenerateCaptcha' + '?t=' + new Date().getTime();
+    }
+</script>
+
+
+    </div>
+
+    <hr />
+
+    <footer>
+        <p>教務處課務組</p>
+        <p>&copy; 2026 - 課程評量系統</p>
+    </footer>
+
+    
+    
+</body>
+</html>

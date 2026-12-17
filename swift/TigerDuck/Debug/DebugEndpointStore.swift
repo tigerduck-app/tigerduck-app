@@ -75,6 +75,7 @@ nonisolated enum DebugEndpointStore {
         let written = KeychainManager.saveStringReportingSuccess(key: keychainKey, value: url.absoluteString)
         stored.forget()
         if written {
+            await CourseEvaluationRulesStore.endpointDidChange()
             await AcademicCalendarStore.shared.endpointDidChange()
             await CourseChangeStore.shared.endpointDidChange(for: AccountSession.school.startingSignIn)
             await BulletinsViewModel.endpointDidChange()
@@ -91,6 +92,7 @@ nonisolated enum DebugEndpointStore {
         CourseChangeStore.shared.endpointDidChange(for: AccountSession.school.currentSignIn)
         BulletinsViewModel.endpointDidChange()
         AppHomeFetch.endpointDidChange()
+        CourseEvaluationRulesStore.endpointDidChange()
     }
 }
 

@@ -16,6 +16,8 @@ struct CourseEvaluationSite {
     let studentId: String
     let password: String
     let signIn: SignIn
+    /// The language the school's pages are read and posted in: English unless the app is in Chinese.
+    var english = LanguageManager.isCurrentLanguageNonChinese(appLanguage: Defaults[.appLanguage])
 
     /// The open evaluation's list, or nil while none is open.
     func openList() async throws -> CourseEvaluationList? {
@@ -24,16 +26,23 @@ struct CourseEvaluationSite {
             guard signIn.isCurrent else { throw CourseEvaluationError.notAuthenticated }
             try await signInToService()
         }
+        let rules = Task { await CourseEvaluationRulesStore.refresh() }
         let (html, http) = try await signedInPage(URLRequest(url: Self.entryURL))
+        await rules.value
         // A server error at the entry page says nothing about whether an evaluation is open.
         guard http.statusCode < 500 else { throw CourseEvaluationError.serverError }
         guard let path = http.url?.path, let term = CourseEvaluationTerm(listPath: path) else { return nil }
-        return try await parsed { try CourseEvaluationList.parse(html, term: term) }
+        return try await parsed(.list, term: term, page: html, status: http.statusCode) {
+            try CourseEvaluationList.parse(html, term: term, rules: $0)
+        }
     }
 
     func list(_ term: CourseEvaluationTerm) async throws -> CourseEvaluationList {
-        let (html, _) = try await signedInPage(URLRequest(url: Self.url(term.listPath)))
-        return try await parsed { try CourseEvaluationList.parse(html, term: term) }
+        let (html, http) = try await signedInPage(URLRequest(url: Self.url(term.listPath)))
+        guard http.statusCode < 500 else { throw CourseEvaluationError.serverError }
+        return try await parsed(.list, term: term, page: html, status: http.statusCode) {
+            try CourseEvaluationList.parse(html, term: term, rules: $0)
+        }
     }
 
     /// Opens a course's form as the list's own link does. Opening one records nothing.
@@ -49,8 +58,16 @@ struct CourseEvaluationSite {
             ("givelessonteach", opening.givelessonteach), ("__RequestVerificationToken", list.token),
         ]).utf8)
         let (html, http) = try await signedInPage(request)
+        guard http.statusCode < 500 else { throw CourseEvaluationError.serverError }
         guard http.url?.path == list.term.formPath else { throw CourseEvaluationError.pageChanged }
-        return try await parsed { try CourseEvaluationForm.parse(html, term: list.term, course: course) }
+        let rules = CourseEvaluationRulesStore.current
+        let form = try await parsed(.form, term: list.term, page: html, status: http.statusCode, by: rules) {
+            try CourseEvaluationForm.parse(html, term: list.term, course: course, english: english, rules: $0)
+        }
+        if !form.unlisted.isEmpty, (200..<300).contains(http.statusCode) {
+            report(.unknownForm, term: list.term, problems: form.unlisted, page: html, rulesEtag: rules.etag)
+        }
+        return form
     }
 
     /// The forms that opened, by course number, a few at a time: the school once took a burst from
@@ -88,7 +105,9 @@ struct CourseEvaluationSite {
     func submit(
         _ body: String, of form: CourseEvaluationForm, before: CourseEvaluationList
     ) async -> (outcome: CourseEvaluationOutcome, list: CourseEvaluationList?, listReadStartedAt: Date) {
-        guard signIn.isCurrent else { return (.unknown, nil, Date()) }
+        // Every request of this site goes in its language, so none can take the form's cookie away
+        // while it is posted. A form read before the app's language changed is not posted.
+        guard signIn.isCurrent, form.isEnglish == english else { return (.unknown, nil, Date()) }
         CourseEvaluationUnsure.mark(form.courseNo, for: signIn)
         var request = URLRequest(url: Self.url(form.term.submitPath))
         request.httpMethod = "POST"
@@ -96,6 +115,8 @@ struct CourseEvaluationSite {
         request.setValue(CourseEvaluationTerm.origin, forHTTPHeaderField: "Origin")
         request.setValue(CourseEvaluationTerm.origin + form.term.formPath, forHTTPHeaderField: "Referer")
         request.httpBody = Data(body.utf8)
+        useLanguage(english: english)
+        defer { keepSitesChinese() }
         guard let (data, response) = try? await session.data(for: request, delegate: NoRedirectSessionDelegate()),
               let http = response as? HTTPURLResponse else { return (.unknown, nil, Date()) }
         let afterStartedAt = Date()
@@ -128,12 +149,28 @@ struct CourseEvaluationSite {
         URL(string: CourseEvaluationTerm.origin + path) ?? entryURL
     }
 
-    private func parsed<Value: Sendable>(_ parse: @escaping @Sendable () throws -> Value) async throws -> Value {
+    private func parsed<Value: Sendable>(
+        _ kind: CourseEvaluationReports.Kind, term: CourseEvaluationTerm, page: String, status: Int,
+        by rules: (rules: CourseEvaluationRules, etag: String?) = CourseEvaluationRulesStore.current,
+        _ parse: @escaping @Sendable (CourseEvaluationRules) throws -> Value
+    ) async throws -> Value {
         do {
-            return try await Task.detached(priority: .userInitiated) { try parse() }.value
-        } catch is CourseEvaluationPageChanged {
+            return try await Task.detached(priority: .userInitiated) { [rules = rules.rules] in try parse(rules) }.value
+        } catch let changed as CourseEvaluationPageChanged {
+            // An error page, such as the school refusing this address, is no layout of the service's.
+            if (200..<300).contains(status) {
+                report(kind, term: term, problems: changed.problems, page: page, rulesEtag: rules.etag)
+            }
             throw CourseEvaluationError.pageChanged
         }
+    }
+
+    private func report(
+        _ kind: CourseEvaluationReports.Kind, term: CourseEvaluationTerm, problems: [String], page: String, rulesEtag: String?
+    ) {
+        CourseEvaluationReports.send(
+            kind, term: term, problems: problems, page: page, studentId: studentId, rulesEtag: rulesEtag, for: signIn
+        )
     }
 
     private func signInToService() async throws {
@@ -147,6 +184,8 @@ struct CourseEvaluationSite {
     /// next account's cookies.
     private func page(_ request: URLRequest) async throws -> (String, HTTPURLResponse) {
         guard signIn.isCurrent else { throw CourseEvaluationError.notAuthenticated }
+        useLanguage(english: english)
+        defer { keepSitesChinese() }
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, let html = String(data: data, encoding: .utf8) else {
             throw CourseEvaluationError.invalidResponse
@@ -165,6 +204,16 @@ struct CourseEvaluationSite {
         let again = try await page(request)
         if isBounced(again) { throw CourseEvaluationError.notAuthenticated }
         return again
+    }
+
+    private func useLanguage(english: Bool) {
+        guard let jar = session.configuration.httpCookieStorage else { return }
+        NTUSTSessionManager.useLanguage(english: english, at: Self.entryURL, in: jar)
+    }
+
+    private func keepSitesChinese() {
+        guard let jar = session.configuration.httpCookieStorage else { return }
+        NTUSTSessionManager.keepSitesChinese(in: jar)
     }
 
     private func isBounced(_ page: (html: String, http: HTTPURLResponse)) -> Bool {
