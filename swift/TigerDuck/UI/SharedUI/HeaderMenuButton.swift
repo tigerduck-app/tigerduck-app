@@ -16,21 +16,35 @@ struct HeaderMenuButton<Items: View>: View {
     @ViewBuilder let items: () -> Items
 
     var body: some View {
-        let menu = Menu(content: items) {
+        Menu(content: items) {
             Image(systemName: "ellipsis")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.primary)
-                .frame(width: Self.height, height: Self.height)
-                // The glyph is smaller than its circle; without this only the glyph is tappable.
-                .contentShape(.rect)
+                .headerControlLabel()
         }
         .accessibilityLabel(Text(accessibilityLabel))
+        .headerCircle()
+    }
+}
+
+extension View {
+    /// The glyph is smaller than its circle; without the shape only the glyph is tappable.
+    func headerControlLabel() -> some View {
+        let side = HeaderMenuButton<EmptyView>.height
+        return frame(width: side, height: side).contentShape(.rect)
+    }
+
+    /// Sized outside the control: a menu closing back into its label resizes the label for a
+    /// moment, and glass sized by the label squashes with it.
+    @ViewBuilder
+    func headerCircle() -> some View {
+        let control = frame(width: HeaderMenuButton<EmptyView>.height, height: HeaderMenuButton<EmptyView>.height)
         if #available(iOS 26, *) {
-            menu.glassEffect(.regular.interactive(), in: .circle)
+            control.glassEffect(.regular.interactive(), in: .circle)
         } else {
             // Below 26 no glass supplies a backing, and a bare glyph reads as unfinished beside
             // Today's filled pill. `.secondarySystemFill` is what `.bordered` fills with.
-            menu.background(Circle().fill(Color(uiColor: .secondarySystemFill)))
+            control.background(Circle().fill(Color(uiColor: .secondarySystemFill)))
         }
     }
 }
