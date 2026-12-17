@@ -62,7 +62,7 @@ struct MoreFeatureDestination<Content: View>: View {
 
     var body: some View {
         content
-            .hidesBackButtonKeepingEdgeSwipe()
+            .hidesBackButtonKeepingSwipeBack()
             .accessibilityAction(.escape) { dismiss() }
     }
 }

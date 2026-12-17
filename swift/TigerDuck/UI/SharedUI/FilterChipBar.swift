@@ -11,7 +11,7 @@ struct FilterChipBar: View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
             if let title {
                 Text(title)
-                    .font(TigerDuckTheme.Typography.caption)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.textSecondary)
                     .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             }
@@ -23,7 +23,7 @@ struct FilterChipBar: View {
                             onToggle(option.id)
                         } label: {
                             Text(option.label)
-                                .font(TigerDuckTheme.Typography.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(chipLabelColor(isSelected: selected.contains(option.id)))
                                 .presetChip(policy: policy, isSelected: selected.contains(option.id))
                         }

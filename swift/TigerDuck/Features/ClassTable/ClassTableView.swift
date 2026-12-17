@@ -42,8 +42,6 @@ struct ClassTableView: View {
     private var content: some View {
         ScrollView {
                 VStack(spacing: TigerDuckTheme.Spacing.lg) {
-                    titleBar
-
                     if let reauthError = app.authService.reauthErrorMessage {
                         NTUSTReauthErrorBanner(
                             message: reauthError,
@@ -82,6 +80,7 @@ struct ClassTableView: View {
                         authenticatedContent
                     }
                 }
+                .padding(.top, TigerDuckTheme.Spacing.md)
                 .padding(.bottom, TigerDuckTheme.Spacing.xxl)
             }
             .scrollIndicators(.hidden)
@@ -112,6 +111,8 @@ struct ClassTableView: View {
                 }
             }
             .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+            .pageHeading(String(localized: "feature_class_table"))
+            .toolbar { toolbar }
             .onChange(of: viewModel.shownTable) { _, _ in
                 tableSwitches += 1
                 viewModel.showShownTable()
@@ -130,16 +131,17 @@ struct ClassTableView: View {
         return NTUSTProtectedAccessState(signedIn: app.authService.hasStoredCredentials, isEmpty: !viewModel.hasGrid)
     }
 
-    private var titleBar: some View {
-        PageTitleBar(String(localized: "feature_class_table")) {
-            if pageAccessState != .loginRequired {
-                HStack(spacing: TigerDuckTheme.Spacing.lg) {
-                    SyncStatusDot(servers: ServerKind.classTableSources, lastSynced: .schoolData)
-                    ClassTableHeaderMenu(
-                        viewModel: viewModel, canExportPicture: !viewModel.courses.isEmpty,
-                        export: $export, codeModel: $codeModel
-                    )
-                }
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if pageAccessState != .loginRequired {
+            HeaderToolbarItem {
+                SyncStatusDot(servers: ServerKind.classTableSources, lastSynced: .schoolData)
+            }
+            HeaderToolbarItem {
+                ClassTableHeaderMenu(
+                    viewModel: viewModel, canExportPicture: !viewModel.courses.isEmpty,
+                    export: $export, codeModel: $codeModel
+                )
             }
         }
     }

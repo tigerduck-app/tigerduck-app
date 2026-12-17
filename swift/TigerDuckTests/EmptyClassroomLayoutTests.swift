@@ -53,7 +53,7 @@ struct EmptyClassroomLayoutTests {
 
     private static func titleBarFrames(
         showsStatus: Bool, siteFailed: Bool = true, size: DynamicTypeSize = .large
-    ) async throws -> (title: CGRect, dot: CGRect?) {
+    ) async throws -> (title: CGRect, dot: CGRect?, menu: CGRect?) {
         let session = AccountSession()
         let model = await model(siteFailed: siteFailed, in: session)
         #expect(model.siteStatus == (siteFailed ? .failed : .unknown))
@@ -62,9 +62,12 @@ struct EmptyClassroomLayoutTests {
             let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
             let window = UIWindow(windowScene: scene)
             window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
-            let bar = EmptyClassroomTitleBar(viewModel: model, showsStatus: showsStatus)
-            let host = UIHostingController(rootView: VStack(spacing: 0) { bar; Spacer() }
-                .environment(\.dynamicTypeSize, size))
+            let page = NavigationStack {
+                Color.clear
+                    .pageHeading(String(localized: "feature_empty_classroom"))
+                    .toolbar { EmptyClassroomToolbar(viewModel: model, showsStatus: showsStatus, showsBrowser: true) }
+            }
+            let host = UIHostingController(rootView: page.environment(\.dynamicTypeSize, size))
             window.rootViewController = host
             window.makeKeyAndVisible()
             defer { window.isHidden = true }
@@ -73,22 +76,26 @@ struct EmptyClassroomLayoutTests {
             try await waitUntil { accessibilityElement(labeled: title, in: host.view) != nil }
             let titleFrame = try #require(accessibilityElement(labeled: title, in: host.view)).accessibilityFrame
             let dot = accessibilityElement(labeled: SyncStatusDot.statusText(model.siteStatus), in: host.view)
-            return (titleFrame, dot?.accessibilityFrame)
+            let menu = accessibilityElement(labeled: String(localized: "action_more_actions"), in: host.view)
+            return (titleFrame, dot?.accessibilityFrame, menu?.accessibilityFrame)
         }
     }
 
-    @Test("the title sits at the top left in the pages' title size, with the site's dot on its right")
+    @Test("the title sits at the bar's leading margin in the pages' title size, and the site's dot beside the menu at its trailing end")
     func titleBar() async throws {
         let frames = try await Self.titleBarFrames(showsStatus: true)
         let dot = try #require(frames.dot)
+        let menu = try #require(frames.menu)
         let titleHeight = UIHostingController(
             rootView: Text(String(localized: "feature_empty_classroom")).font(TigerDuckTheme.Typography.title)
         ).sizeThatFits(in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)).height
 
-        #expect(abs(frames.title.minX - TigerDuckTheme.Spacing.lg) <= 1)
+        #expect(frames.title.minX >= 8 && frames.title.minX <= 24, "\(frames.title)")
         #expect(abs(frames.title.height - titleHeight) <= 1)
-        #expect(abs(dot.maxX - (375 - TigerDuckTheme.Spacing.lg)) <= 1)
-        #expect(abs(dot.midY - frames.title.midY) <= 1)
+        #expect(menu.maxX <= 375 && menu.maxX >= 375 - 24, "\(menu)")
+        #expect(dot.maxX <= menu.minX)
+        #expect(abs(dot.midY - menu.midY) <= 1)
+        #expect(abs(frames.title.midY - menu.midY) <= 2)
     }
 
     @Test("signed out the header has no dot")
@@ -107,9 +114,11 @@ struct EmptyClassroomLayoutTests {
     func titleBarFits(size: DynamicTypeSize) async throws {
         let frames = try await Self.titleBarFrames(showsStatus: true, size: size)
         let dot = try #require(frames.dot)
+        let menu = try #require(frames.menu)
 
         #expect(frames.title.maxX <= dot.minX)
-        #expect(dot.maxX <= 375)
+        #expect(dot.maxX <= menu.minX)
+        #expect(menu.maxX <= 375)
     }
 }
 #endif

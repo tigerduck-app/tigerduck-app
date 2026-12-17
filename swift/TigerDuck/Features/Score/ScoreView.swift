@@ -22,8 +22,6 @@ struct ScoreView: View {
     private var content: some View {
         ScrollView {
             VStack(spacing: TigerDuckTheme.Spacing.lg) {
-                titleBar
-
                 if let reauthError = app.authService.reauthErrorMessage {
                     NTUSTReauthErrorBanner(
                         message: reauthError,
@@ -54,11 +52,14 @@ struct ScoreView: View {
                     ScoreTranscript(viewModel: viewModel, policy: app.preferences.visualStylePolicy) { selectedCourse = $0 }
                 }
             }
+            .padding(.top, TigerDuckTheme.Spacing.md)
             .padding(.bottom, TigerDuckTheme.Spacing.xxl)
         }
         .scrollIndicators(.hidden)
         .background(Color.backgroundPrimary)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+        .pageHeading(String(localized: "feature_score"))
+        .toolbar { toolbar }
         .refreshable {
             viewModel.triggerRefresh(authService: app.authService)
         }
@@ -71,9 +72,13 @@ struct ScoreView: View {
         NTUSTProtectedAccessState(signedIn: app.authService.hasStoredCredentials, isEmpty: !viewModel.hasContent)
     }
 
-    private var titleBar: some View {
-        PageTitleBar(String(localized: "feature_score")) {
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        HeaderToolbarItem {
             SyncStatusDot(servers: ServerKind.transcriptSources, lastSynced: .at(viewModel.cachedAt))
+        }
+        if !app.authService.session.currentSignIn.isDemo {
+            HeaderToolbarItem { OpenInBrowserMenu(url: SchoolWeb.transcriptPage) }
         }
     }
 }

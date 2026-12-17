@@ -35,8 +35,6 @@ struct CalendarTabView: View {
     private var content: some View {
         ScrollView {
                 VStack(spacing: TigerDuckTheme.Spacing.lg) {
-                    titleBar
-
                     switch pageAccessState {
                     case .loginRequired:
                         LoginRequiredView(
@@ -63,6 +61,7 @@ struct CalendarTabView: View {
                         )
                     }
                 }
+                .padding(.top, TigerDuckTheme.Spacing.md)
                 .padding(.bottom, TigerDuckTheme.Spacing.xxl)
             }
             .refreshable {
@@ -70,11 +69,16 @@ struct CalendarTabView: View {
             }
             .background(Color.backgroundPrimary)
             .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+            .pageHeading(String(localized: "feature_calendar"))
+            .toolbar { toolbar }
     }
 
-    private var titleBar: some View {
-        PageTitleBar(String(localized: "feature_calendar")) {
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        HeaderToolbarItem {
             SyncStatusDot(servers: [.moodle, .backend], lastSynced: .schoolData)
+        }
+        HeaderToolbarItem {
             Button {
                 withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .smoothSpring) {
                     viewModel.goToToday()

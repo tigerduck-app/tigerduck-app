@@ -12,11 +12,11 @@ struct HeaderMenuButton<Items: View>: View {
         if #available(iOS 26, *) { 36 } else { 40 }
     }
 
-    let accessibilityLabel: String
+    var accessibilityLabel = String(localized: "action_more_actions")
     @ViewBuilder let items: () -> Items
 
     var body: some View {
-        let menu = Menu(content: items) {
+        let menu = HapticMenu(items: items) {
             Image(systemName: "ellipsis")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.primary)

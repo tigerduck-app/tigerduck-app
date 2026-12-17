@@ -112,7 +112,7 @@ struct PageMenuScreenTests {
             VStack { HomeTitleBar(reminders: fixtures.reminders) {}; Spacer() }
                 .pageMenu(.home)
         case .mail:
-            VStack { MailTitleBar(viewModel: fixtures.mail, isLoggedIn: true); Spacer() }
+            NavigationStack { Color.clear.toolbar { MailToolbar(viewModel: fixtures.mail, isLoggedIn: true) } }
                 .pageMenu(.mail)
         case .library:
             VStack {
@@ -126,12 +126,13 @@ struct PageMenuScreenTests {
     }
 
     static func bulletinsTitleBar(_ fixtures: Fixtures) -> some View {
-        VStack {
-            BulletinsTitleBar(
-                unreadOnly: Bindable(fixtures.filter).unreadOnly, unreadShown: fixtures.unreadShown,
-                readState: fixtures.readState, bulletinsSyncedAt: nil
-            )
-            Spacer()
+        NavigationStack {
+            Color.clear.toolbar {
+                BulletinsToolbar(
+                    unreadOnly: Bindable(fixtures.filter).unreadOnly, unreadShown: fixtures.unreadShown,
+                    readState: fixtures.readState, bulletinsSyncedAt: nil
+                )
+            }
         }
     }
 
@@ -288,15 +289,14 @@ struct PageMenuScreenTests {
     func classTableSettingsSitAboveTheReset() async throws {
         try await withAccessibilityAutomation {
             let preferences = AppPreferences()
-            let menu = VStack {
-                HStack {
-                    Spacer()
-                    HeaderMenuButton(accessibilityLabel: String(localized: "class_table_more_actions")) {
-                        ClassTableResetSection {}
+            let menu = NavigationStack {
+                Color.clear.toolbar {
+                    HeaderToolbarItem {
+                        HeaderMenuButton(accessibilityLabel: String(localized: "class_table_more_actions")) {
+                            ClassTableResetSection {}
+                        }
                     }
                 }
-                .padding()
-                Spacer()
             }
             let (window, _) = try Self.show(menu, state: Screen.allOpenButSchool(preferences), preferences: preferences)
             defer { window.hideClosingMenus() }

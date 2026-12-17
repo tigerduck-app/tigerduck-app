@@ -89,6 +89,7 @@ struct FluidGlassTrackView: View {
                         lastDragX = 0
                     }
             )
+            .simultaneousGesture(TapGesture(count: 2).onEnded { viewModel.returnToNow() })
         }
         .frame(height: trackHeight)
     }

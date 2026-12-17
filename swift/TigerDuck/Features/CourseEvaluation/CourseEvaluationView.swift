@@ -128,10 +128,10 @@ struct CourseEvaluationView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if app.authService.hasStoredCredentials {
-            SyncStatusDotToolbarItem { statusDot }
+            HeaderToolbarItem { statusDot }
         }
         if !signIn.isDemo {
-            ToolbarItem(placement: .topBarTrailing) { CourseEvaluationBrowserMenu() }
+            HeaderToolbarItem { OpenInBrowserMenu(url: CourseEvaluations.entryURL) }
         }
     }
 
@@ -239,22 +239,6 @@ extension CourseEvaluationSection {
         case .lecture: "course_evaluation_section_lecture"
         case .project: "course_evaluation_section_project"
         case .internship: "course_evaluation_section_internship"
-        }
-    }
-}
-
-struct CourseEvaluationBrowserMenu: View {
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        Menu {
-            Button {
-                openURL(CourseEvaluations.entryURL)
-            } label: {
-                Label(String(localized: "action_open_in_browser"), systemImage: "safari")
-            }
-        } label: {
-            Image(systemName: "ellipsis")
         }
     }
 }

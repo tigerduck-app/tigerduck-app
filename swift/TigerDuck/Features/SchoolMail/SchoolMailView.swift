@@ -44,6 +44,8 @@ struct SchoolMailView: View {
             .linkRouting()
         })
         .sheet(isPresented: $showLoginSheet) { MailLoginSheet(isPresented: $showLoginSheet) }
+        .pageHeading(String(localized: "feature_school_mail"))
+        .toolbar { MailToolbar(viewModel: viewModel, isLoggedIn: account.isLoggedIn) }
         .pageMenu(.mail)
         #if DEBUG
         .onChange(of: DevMailServerSettings.shared.revision) { _, _ in
@@ -59,7 +61,6 @@ struct SchoolMailView: View {
     private var signedOut: some View {
         ScrollView {
             VStack(spacing: TigerDuckTheme.Spacing.lg) {
-                titleBar
                 #if DEBUG
                 if isDeveloperServerOverridden { MailDeveloperServerBanner() }
                 #endif
@@ -73,16 +74,8 @@ struct SchoolMailView: View {
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
     }
 
-    private var titleBar: some View {
-        MailTitleBar(viewModel: viewModel, isLoggedIn: account.isLoggedIn)
-    }
-
     private var mailList: some View {
         List {
-            titleBar
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets())
             #if DEBUG
             if isDeveloperServerOverridden {
                 MailDeveloperServerBanner()
