@@ -18,14 +18,14 @@ struct ClassTableSemesterTests {
         }
         defaults.set(terms, forKey: catalogueKey)
         Defaults[.classTableSelectedSemester, for: testSignIn] = storedPick
-        body()
+        CourseSelectionService.$currentSemesterForTesting.withValue("1151", operation: body)
     }
 
     private static func publish(_ terms: [String]) {
         UserDefaults.standard.set(terms, forKey: catalogueKey)
     }
 
-    @Test func aTermPublishedMidSessionOpensAnUnpickedTable() {
+    @Test func aNewerTermOnOfferLeavesAnUnpickedTableOnTheCurrentTerm() {
         Self.withCatalogue(["1151", "1142", "1141"], storedPick: nil) {
             let viewModel = ClassTableViewModel()
             #expect(viewModel.currentSemester == "1151")
@@ -34,7 +34,57 @@ struct ClassTableSemesterTests {
             viewModel.reloadFromCache()
 
             #expect(viewModel.availableSemesters.first == "1152")
+            #expect(viewModel.currentSemester == "1151")
+            #expect(Defaults[.classTableSelectedSemester] == nil)
+        }
+    }
+
+    @Test func anUnpickedTableMovesOnWithTheCurrentTerm() {
+        Self.withCatalogue(["1152", "1151", "1142"], storedPick: nil) {
+            let viewModel = ClassTableViewModel()
+            #expect(viewModel.currentSemester == "1151")
+
+            CourseSelectionService.$currentSemesterForTesting.withValue("1152") {
+                viewModel.reloadFromCache()
+            }
+
             #expect(viewModel.currentSemester == "1152")
+        }
+    }
+
+    @Test func aPickedTermIsDroppedOnceItIsInSession() {
+        Self.withCatalogue(["1152", "1151", "1142"], storedPick: "1152") {
+            let viewModel = ClassTableViewModel()
+            #expect(viewModel.currentSemester == "1152")
+
+            CourseSelectionService.$currentSemesterForTesting.withValue("1152") {
+                viewModel.reloadFromCache()
+            }
+            #expect(Defaults[.classTableSelectedSemester] == nil)
+
+            Self.publish(["1161", "1152", "1151"])
+            CourseSelectionService.$currentSemesterForTesting.withValue("1161") {
+                viewModel.reloadFromCache()
+            }
+            #expect(viewModel.currentSemester == "1161")
+        }
+    }
+
+    @Test func aCurrentTermMissingFromTheCatalogueTakesItsPlaceInThePicker() {
+        Self.withCatalogue(["1142", "1141"], storedPick: nil) {
+            #expect(ClassTableViewModel().availableSemesters == ["1151", "1142", "1141"])
+        }
+    }
+
+    @Test func pickingTheCurrentTermKeepsNoPick() {
+        Self.withCatalogue(["1152", "1151", "1142"], storedPick: "1142") {
+            let viewModel = ClassTableViewModel()
+
+            viewModel.pickSemester("1152", for: testSignIn)
+            #expect(Defaults[.classTableSelectedSemester] == "1152")
+
+            viewModel.pickSemester("1151", for: testSignIn)
+            #expect(viewModel.currentSemester == "1151")
             #expect(Defaults[.classTableSelectedSemester] == nil)
         }
     }
@@ -52,8 +102,8 @@ struct ClassTableSemesterTests {
         }
     }
 
-    @Test func aClearedPickFollowsTheNewestTermOnTheNextReload() {
-        Self.withCatalogue(["1151", "1142", "1141"], storedPick: "1142") {
+    @Test func aClearedPickFollowsTheCurrentTermOnTheNextReload() {
+        Self.withCatalogue(["1152", "1151", "1142"], storedPick: "1142") {
             let viewModel = ClassTableViewModel()
 
             Defaults[.classTableSelectedSemester, for: testSignIn] = nil

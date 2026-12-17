@@ -36,9 +36,12 @@ struct SemesterCatalogTests {
         #expect(SemesterCatalog.openTerm(in: list) == "1151")
     }
 
-    @Test("A stored pick wins over the newest published term")
+    @Test("A stored pick wins over the current term")
     func storedPickWins() {
-        #expect(SemesterCatalog.selectedSemester(storedPick: "1132") == "1132")
+        CourseSelectionService.$currentSemesterForTesting.withValue("1151") {
+            #expect(SchoolTerms.selected(storedPick: "1132") == "1132")
+            #expect(SchoolTerms.selected(storedPick: nil) == "1151")
+        }
     }
 
     @Test("Picker reaches back to the admission term, summer terms included")

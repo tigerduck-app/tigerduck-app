@@ -7,9 +7,9 @@ nonisolated enum SchoolTerms {
     /// The terms the class table offers, newest first.
     static func available() -> [String] { SemesterCatalog.availableSemesters() }
 
-    /// The term picked before, or else the newest term on offer, or else the current one.
+    /// The term picked before, or else the current one.
     static func selected(storedPick: String?) -> String {
-        SemesterCatalog.selectedSemester(storedPick: storedPick)
+        storedPick ?? current
     }
 
     static func isCourseNo(_ text: Substring) -> Bool { CourseSelectionService.isCourseNo(text) }
