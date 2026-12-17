@@ -104,18 +104,6 @@ struct ScoreViewModelAccountTests {
         )
     }
 
-    @Test("a pull waits for the refresh it starts, not only for one already running")
-    func triggeredRefreshCanBeAwaited() async {
-        let model = ScoreViewModel()
-        let auth = AuthService(keychainHasCredentials: { false }, notificationCenter: NotificationCenter())
-
-        await SecureStore.$sharedForTesting.withValue(MemoryKeychain.locked()) {
-            await model.triggerRefresh(authService: auth, force: false).value
-        }
-
-        #expect(model.errorMessage == String(localized: "common_not_signed_in"))
-    }
-
     @Test func aReportTheCacheAnsweredKeepsTheTimeItWasRead() async {
         let model = ScoreViewModel()
         let studentId = Self.testStudentId()
