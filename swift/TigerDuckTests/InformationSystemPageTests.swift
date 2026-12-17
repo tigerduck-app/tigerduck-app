@@ -143,7 +143,9 @@ struct InformationSystemPageTests {
             #expect(Self.shows(String(localized: PortalCategory.curriculum.titleKey), in: window))
             #expect(Self.shows("Licensed Software", in: window))
             #expect(Self.shows(String(localized: "information_system_campus_network_only"), in: window))
-            #expect(Self.shows(String(localized: "feature_information_system"), in: window))
+            #expect(exposedAccessibilityElements(in: window).contains {
+                $0.accessibilityLabel == String(localized: "feature_information_system") && $0.accessibilityTraits.contains(.header)
+            })
             #expect(window.descendants(ofType: UITextField.self).isEmpty)
             #expect(school.loads.isEmpty)
             try Self.expectNoOverflow(in: window)

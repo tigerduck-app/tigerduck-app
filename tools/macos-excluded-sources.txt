@@ -73,7 +73,7 @@ BulletinDetailView.swift
 BulletinPushSection.swift
 BulletinRows.swift
 BulletinRulesSections.swift
-BulletinsTitleBar.swift
+BulletinsToolbar.swift
 BulletinTaxonomyPickerView.swift
 SubscriptionRuleEditorView.swift
 

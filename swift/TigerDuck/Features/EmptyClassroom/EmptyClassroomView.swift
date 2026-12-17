@@ -20,7 +20,6 @@ struct EmptyClassroomView: View {
         let access = NTUSTProtectedAccessState(signedIn: app.authService.hasStoredCredentials, isEmpty: false)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                EmptyClassroomTitleBar(viewModel: viewModel, showsStatus: access != .loginRequired)
                 if let reauthError = app.authService.reauthErrorMessage {
                     NTUSTReauthErrorBanner(
                         message: reauthError,
@@ -52,6 +51,13 @@ struct EmptyClassroomView: View {
         .scrollIndicators(.hidden)
         .background(Color.backgroundPrimary)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+        .pageHeading(String(localized: "feature_empty_classroom"))
+        .toolbar {
+            EmptyClassroomToolbar(
+                viewModel: viewModel, showsStatus: access != .loginRequired,
+                showsBrowser: !app.authService.session.currentSignIn.isDemo
+            )
+        }
         .refreshable { await viewModel.refresh() }
         .sheet(item: openRoom) { room in
             EmptyClassroomContent.sheet(for: room, viewModel: viewModel, policy: app.preferences.visualStylePolicy)
@@ -83,13 +89,14 @@ struct EmptyClassroomView: View {
     }
 }
 
-struct EmptyClassroomTitleBar: View {
+struct EmptyClassroomToolbar: ToolbarContent {
     let viewModel: EmptyClassroomViewModel
     let showsStatus: Bool
+    let showsBrowser: Bool
 
-    var body: some View {
-        PageTitleBar(String(localized: "feature_empty_classroom")) {
-            if showsStatus {
+    var body: some ToolbarContent {
+        if showsStatus {
+            HeaderToolbarItem {
                 SyncStatusDot(
                     status: viewModel.siteStatus,
                     label: String(localized: "feature_empty_classroom"),
@@ -99,6 +106,9 @@ struct EmptyClassroomTitleBar: View {
                     lastSynced: viewModel.syncedAt.map { SyncStatusDot.LastSynced.at($0) } ?? .hidden
                 )
             }
+        }
+        if showsBrowser {
+            HeaderToolbarItem { OpenInBrowserMenu(url: SchoolWeb.classroomUsagePage) }
         }
     }
 }

@@ -31,6 +31,8 @@ struct LibraryView: View {
         }
         .background(Color.backgroundPrimary)
         .modifier(LibraryPageLifecycle(viewModel: viewModel))
+        .pageHeading(String(localized: "feature_library"))
+        .toolbar { toolbar }
         .pageMenu(.library)
     }
 
@@ -52,7 +54,6 @@ struct LibraryView: View {
 
     private var qrCenteredLayout: some View {
         VStack(spacing: TigerDuckTheme.Spacing.lg) {
-            headerSection
             errorBanner
             Spacer(minLength: 0)
             qrSection
@@ -64,7 +65,6 @@ struct LibraryView: View {
     private var scrollableLayout: some View {
         ScrollView {
             VStack(spacing: TigerDuckTheme.Spacing.lg) {
-                headerSection
                 errorBanner
                 if viewModel.isLoggedIn {
                     qrSection
@@ -72,25 +72,27 @@ struct LibraryView: View {
                     LibraryLoginForm(viewModel: viewModel)
                 }
             }
+            .padding(.top, TigerDuckTheme.Spacing.md)
             .padding(.bottom, TigerDuckTheme.Spacing.xxl)
         }
     }
 
-    private var headerSection: some View {
-        PageTitleBar(String(localized: "feature_library")) {
-            HStack(spacing: TigerDuckTheme.Spacing.lg) {
-                SyncStatusDot(
-                    status: viewModel.errorMessage != nil ? .failed : (viewModel.isLoggedIn ? .ok : .unknown),
-                    label: String(localized: "feature_library"),
-                    icon: "books.vertical.fill",
-                    text: viewModel.isLoggedIn
-                        ? String(localized: "library_status_signed_in")
-                        : String(localized: "common_not_signed_in"),
-                    isLoading: viewModel.isLoadingQR,
-                    lastSynced: .at(viewModel.codeFetchedAt)
-                )
-                PageMenuButton(page: .library) { LibraryMenuItems() }
-            }
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        HeaderToolbarItem {
+            SyncStatusDot(
+                status: viewModel.errorMessage != nil ? .failed : (viewModel.isLoggedIn ? .ok : .unknown),
+                label: String(localized: "feature_library"),
+                icon: "books.vertical.fill",
+                text: viewModel.isLoggedIn
+                    ? String(localized: "library_status_signed_in")
+                    : String(localized: "common_not_signed_in"),
+                isLoading: viewModel.isLoadingQR,
+                lastSynced: .at(viewModel.codeFetchedAt)
+            )
+        }
+        HeaderToolbarItem {
+            PageMenuButton(page: .library) { LibraryMenuItems() }
         }
     }
 

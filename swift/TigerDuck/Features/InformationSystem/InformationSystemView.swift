@@ -66,12 +66,6 @@ struct InformationSystemPage: View {
     var body: some View {
         List {
             #if os(iOS)
-            PageTitleBar(String(localized: "feature_information_system")) {
-                if signedIn { statusDot }
-            }
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets())
             if isSearchRevealed || !viewModel.query.isEmpty {
                 SearchField(
                     text: $viewModel.query, prompt: String(localized: "information_system_search_prompt"),
@@ -87,6 +81,8 @@ struct InformationSystemPage: View {
         .background(Color.backgroundPrimary)
         #if os(iOS)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+        .pageHeading(String(localized: "feature_information_system"))
+        .toolbar { toolbar }
         .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !viewModel.query.isEmpty)
         #else
         .navigationTitle(String(localized: "feature_information_system"))
@@ -98,7 +94,17 @@ struct InformationSystemPage: View {
         .task(id: request) { await viewModel.open(request) }
     }
 
-    #if os(macOS)
+    #if os(iOS)
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if signedIn {
+            HeaderToolbarItem { statusDot }
+        }
+        if let request, !request.signIn.isDemo {
+            HeaderToolbarItem { OpenInBrowserMenu(url: request.language.pageURL) }
+        }
+    }
+    #else
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if signedIn {

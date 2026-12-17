@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Search in the page's own content rather than `.searchable`, which would put the field alone in
-/// the navigation bar of a page whose title is a `PageTitleBar` and push that title a bar lower
-/// than the other pages'.
+/// Search in the page's own content rather than `.searchable`, which keeps its field in the
+/// navigation bar at rest on a page without a large title.
 struct SearchField: View {
     @Binding var text: String
     let prompt: String

@@ -26,7 +26,7 @@ struct UnreadFilterButton<Icon: View>: View {
 }
 
 #if os(iOS)
-struct TitleBarUnreadFilter: View {
+struct HeaderUnreadFilter: View {
     @Binding var unreadOnly: Bool
     let accessibilityLabel: String
     let markAllReadTitle: String
@@ -44,8 +44,6 @@ struct TitleBarUnreadFilter: View {
                 .frame(width: Self.width, height: HeaderMenuButton<EmptyView>.height)
                 .contentShape(.rect)
         }
-        // A title bar is often a List row, where the default style gives the whole row one tap
-        // target and drops the tint. `MailFolderChipBar` and `SyncStatusDot` take `.plain` there.
         .buttonStyle(.borderless)
         if #available(iOS 26, *) {
             filter.glassEffect(.regular.interactive(), in: .capsule)

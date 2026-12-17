@@ -91,15 +91,6 @@ struct BulletinsView: View {
 
     private var content: some View {
         List {
-            BulletinsTitleBar(
-                unreadOnly: $unreadOnly,
-                unreadShown: unreadShown,
-                readState: readState,
-                bulletinsSyncedAt: bulletinsSyncedAt
-            )
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets())
             if isSearchRevealed || !viewModel.searchText.isEmpty {
                 SearchField(
                     text: $viewModel.searchText, prompt: String(localized: "bulletin_search_prompt"),
@@ -127,6 +118,15 @@ struct BulletinsView: View {
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+        .pageHeading(String(localized: "feature_announcements"))
+        .toolbar {
+            BulletinsToolbar(
+                unreadOnly: $unreadOnly,
+                unreadShown: unreadShown,
+                readState: readState,
+                bulletinsSyncedAt: bulletinsSyncedAt
+            )
+        }
         .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !viewModel.searchText.isEmpty)
         .refreshable { await viewModel.refresh() }
         .navigationDestination(item: $detailingBulletin) { row in

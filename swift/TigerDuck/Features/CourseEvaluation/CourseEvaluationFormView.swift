@@ -19,7 +19,7 @@ struct CourseEvaluationFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !isDemo {
-                    ToolbarItem(placement: .topBarTrailing) { CourseEvaluationBrowserMenu() }
+                    HeaderToolbarItem { OpenInBrowserMenu(url: CourseEvaluations.entryURL) }
                 }
             }
             .task { await model.load() }

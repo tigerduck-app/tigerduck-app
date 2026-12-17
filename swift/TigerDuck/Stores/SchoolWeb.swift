@@ -13,6 +13,9 @@ enum SchoolWeb {
 
     static var schoolCookies: HTTPCookieStorage { NTUSTSessionManager.shared.ntustCookieJar }
 
+    static var transcriptPage: URL { NTUSTScoreService.scoreRootURL }
+    static var classroomUsagePage: URL { ClassroomUsageService.queryURL }
+
     /// The school hosts the services in School/ reach on their own.
     static let serviceHosts: Set<String> = {
         let reached: [URL?] = [
