@@ -1098,5 +1098,21 @@
         { "symbol": "rectangle.stack", "title": "Loading screens", "body": "Animated placeholders while loading" }
       ]
     }
+  },
+  "4.2.6": {
+    "zh-TW": {
+      "title": "4.2.6 更新內容",
+      "items": [
+        { "symbol": "calendar.day.timeline.left", "title": "課表學期", "body": "預設顯示本學期" },
+        { "symbol": "person.2", "title": "社團訂閱", "body": "修正選課期間無法訂閱" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.6",
+      "items": [
+        { "symbol": "calendar.day.timeline.left", "title": "Class table term", "body": "Opens on the current term" },
+        { "symbol": "person.2", "title": "Club subscriptions", "body": "Fixes subscribing during course selection" }
+      ]
+    }
   }
 }
