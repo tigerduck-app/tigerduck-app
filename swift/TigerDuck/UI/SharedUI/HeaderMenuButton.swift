@@ -16,7 +16,7 @@ struct HeaderMenuButton<Items: View>: View {
     @ViewBuilder let items: () -> Items
 
     var body: some View {
-        let menu = HapticMenu(items: items) {
+        let menu = Menu(content: items) {
             Image(systemName: "ellipsis")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.primary)

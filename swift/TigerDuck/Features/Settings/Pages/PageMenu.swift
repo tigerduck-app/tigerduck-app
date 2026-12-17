@@ -55,7 +55,7 @@ struct PageMenuButton<Items: View>: View {
             case .header:
                 HeaderMenuButton(accessibilityLabel: accessibilityLabel, items: items)
             case .toolbar:
-                HapticMenu(items: items) { Image(systemName: "ellipsis") }
+                Menu(content: items) { Image(systemName: "ellipsis") }
                     .accessibilityLabel(Text(accessibilityLabel))
             }
         }
