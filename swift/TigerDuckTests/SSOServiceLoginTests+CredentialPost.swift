@@ -137,6 +137,44 @@ extension SSOServiceLoginTests {
         #expect(requests(to: Self.authorizeCallback).map(\.body) == [""])
     }
 
+    @Test("a password refused with a redirect to the sign-in form is posted once and counted")
+    func refusalRedirectedToTheFormIsCounted() async throws {
+        let root = try #require(URL(string: "https://ssoam2.ntust.edu.tw/"))
+        SSOServerStub.reset()
+        SSOServerStub.enqueue(.redirect(302, to: root), for: Self.postURL)
+        SSOServerStub.enqueue(.page(Pages.ssoam2LoginRejected), for: root)
+        let (outcome, refusals, _) = await renewal(from: Pages.ssoam2Login)
+        guard case .failure(MoodleWebserviceError.ssoLoginRejected(let reason)) = outcome else {
+            Issue.record("expected ssoLoginRejected, got \(outcome)")
+            return
+        }
+        #expect(reason == Pages.ssoam2WrongPassword)
+        #expect(refusals == 1)
+        #expect(requests(to: Self.postURL).count == 1)
+    }
+
+    @Test("the sign-in form coming back after the school passed the password on gets no second post")
+    func formAfterTheBridgeGetsNoSecondPost() async throws {
+        let bridge = try #require(URL(string: "https://moodle2.ntust.edu.tw/auth/oidc/"))
+        SSOServerStub.reset()
+        SSOServerStub.enqueue(.page("""
+            <html><body><form method="post" action="\(bridge.absoluteString)">
+            <input type="hidden" name="code" value="stub-code"><input type="hidden" name="state" value="stub">
+            <input type="hidden" name="iss" value="https://ssoam2.ntust.edu.tw">
+            </form></body></html>
+            """), for: Self.postURL)
+        SSOServerStub.enqueue(.redirect(302, to: Self.loginURL), for: bridge)
+        SSOServerStub.enqueue(.page(Pages.ssoam2Login), for: Self.loginURL)
+        let (outcome, refusals, _) = await renewal(from: Pages.ssoam2Login)
+        #expect(requests(to: bridge).map(\.method) == ["POST"])
+        guard case .failure(MoodleWebserviceError.malformedResponse) = outcome else {
+            Issue.record("expected malformedResponse, got \(outcome)")
+            return
+        }
+        #expect(refusals == 0)
+        #expect(requests(to: Self.postURL).count == 1)
+    }
+
     @Test("a renewal posts no password to a form action off ssoam2 or over plain HTTP", arguments: refusedActions)
     func renewalPostsNoPasswordOffTheSignInHost(action: String) async throws {
         let page = try Self.signInForm(postingTo: action)

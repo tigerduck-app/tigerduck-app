@@ -10,6 +10,24 @@ extension SSOServiceLoginTests {
         let course_no: String
     }
 
+    @Test("a failed sign-in of the evaluation leaves no English for every NTUST site")
+    func evaluationSignInLeavesNoEnglishSiteCookie() async throws {
+        SSOServerStub.reset()
+        SSOServerStub.enqueue(.failure(.cannotConnectToHost), for: URL.knownGood("https://ssoam2.ntust.edu.tw/"))
+        SSOServerStub.enqueue(.failure(.cannotConnectToHost), for: CourseEvaluationSite.entryURL)
+        let session = SSOServerStub.session()
+        let jar = try #require(session.configuration.httpCookieStorage)
+        jar.setCookie(try #require(HTTPCookie(properties: [
+            .name: "ntustLan", .value: "en-US", .domain: ".ntust.edu.tw", .path: "/",
+        ])))
+        let site = CourseEvaluationSite(
+            session: session, studentId: "B00000000", password: "not-a-password", signIn: testSignIn, english: true
+        )
+        await #expect(throws: (any Error).self) { try await site.openList() }
+        #expect(jar.cookies?.contains { $0.name == "ntustLan" } == false)
+        #expect(posts.isEmpty)
+    }
+
     @Test("a list read and a post's list each count as an attempt and keep their result for the red dot")
     func courseEvaluationReadsAreRecorded() async throws {
         try await withExclusiveRealDefaults {

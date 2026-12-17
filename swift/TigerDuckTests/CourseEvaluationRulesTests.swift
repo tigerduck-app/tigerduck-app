@@ -279,6 +279,21 @@ struct SchoolLanguageCookieTests {
         #expect(Self.languages(in: jar, at: Self.service).isEmpty)
     }
 
+    @Test func aLaunchKeepsSSOAndChineseCookiesAlone() throws {
+        let jar = try #require(URLSessionConfiguration.ephemeral.httpCookieStorage)
+        let sso = try #require(HTTPCookie(properties: [.name: "AuthServer", .value: "x", .domain: ".ntust.edu.tw", .path: "/"]))
+        let service = try #require(HTTPCookie(properties: [
+            .name: "JudgeCourseServ", .value: "x", .domain: "stuinfosys.ntust.edu.tw", .path: "/",
+        ]))
+        for cookie in [sso, service, try Self.siteWide("en-US")] { jar.setCookie(cookie) }
+        NTUSTSessionManager.dropAtLaunch(from: jar)
+        #expect(jar.cookies?.map(\.name) == ["AuthServer"])
+
+        jar.setCookie(try Self.siteWide("zh-TW"))
+        NTUSTSessionManager.dropAtLaunch(from: jar)
+        #expect(Self.languages(in: jar, at: Self.score) == ["zh-TW"])
+    }
+
     @Test func onlyAChineseSiteWideCookieStays() throws {
         let jar = try #require(URLSessionConfiguration.ephemeral.httpCookieStorage)
         jar.setCookie(try Self.siteWide("en-US"))
