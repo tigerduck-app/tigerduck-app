@@ -68,7 +68,7 @@ nonisolated extension SettingsRow {
         case .appIcon, .apiEndpoint, .storage: .section(.other)
         case .version, .checkForUpdates, .whatsNew, .website, .aboutOthers: .section(.about)
         case .serverStatus, .feedback, .privacyPolicy, .deleteAccount, .licenses, .sourceCode: .page(.aboutOthers)
-        case .showFullDueDate, .invertSlider: .page(.home)
+        case .invertSlider: .page(.home)
         case .classTableList, .classTableExport, .pinTodayCourses, .showClassroom, .outlineRequiredCourses, .showAllPeriods,
              .courseNameSize, .englishCourseNames, .englishClassroomNames, .mandarinClassroomNames,
              .reassignCourseColors: .page(.classTable)

@@ -156,7 +156,6 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `semesterResetAt` | school | `swift/TigerDuck/Persistence/CourseFiles.swift` `forgetAccount` |
 | defaults | `semesterResetClocks` | school | `swift/TigerDuck/Persistence/CourseFiles.swift` `forgetAccount` |
 | defaults | `serverPushUserOptOut` | device |  |
-| defaults | `showAbsoluteAssignmentTime` | device |  |
 | defaults | `showAssignmentScenario` | device |  |
 | defaults | `showClassPreparingScenario` | device |  |
 | defaults | `showInClassScenario` | device |  |

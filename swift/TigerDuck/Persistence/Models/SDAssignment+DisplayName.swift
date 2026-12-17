@@ -16,9 +16,18 @@ extension SDAssignment {
 
     var displayTitle: String { title.decodingHTMLEntities() }
 
-    func dueLabel(now: Date, absolute: Bool) -> String {
+    func dueLabel(now: Date) -> String {
         guard let dueDate else { return "—" }
-        return absolute || dueDate < now ? dueDate.absoluteTimeString : dueDate.relativeTimeString(from: now)
+        return dueDate < now ? dueDate.absoluteTimeString : dueDate.relativeTimeString(from: now)
+    }
+
+    /// The date Home shows and sorts an assignment by: a submission's time stands in for a missing
+    /// due date.
+    var listedDate: Date? { dueDate ?? (isCompleted ? submittedAt : nil) }
+
+    func listedTimeLines(now: Date) -> [String] {
+        guard let date = listedDate else { return [] }
+        return date > now ? [date.relativeTimeString(from: now), date.absoluteTimeString] : [date.absoluteTimeString]
     }
 
     func courseLineLabel(matching course: SDCourse?) -> String {

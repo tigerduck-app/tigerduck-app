@@ -31,6 +31,11 @@ extension OpenURLAction {
         guard let url = links.open ?? links.fallback else { return }
         await self(url, fallback: links.open == nil ? nil : links.fallback)
     }
+
+    func callAsFunction(_ assignment: AssignmentStore.Assignment) async {
+        guard let url = assignment.moodleOpenURL else { return }
+        await self(url, fallback: assignment.moodleWebURL)
+    }
 }
 
 struct MoodleLinkAction {

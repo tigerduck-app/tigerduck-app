@@ -76,11 +76,11 @@ enum TimetableCourseMenu {
 
     private static func ignoreRow(_ course: CourseStore.Course, editor: ClassTableEditor, term: String?) -> ContextMenuRow {
         if editor.ignoresAssignments(of: course.courseNo) {
-            return ContextMenuRow(String(localized: "class_table_ignore_assignments_undo"), systemImage: "arrow.uturn.backward") {
+            return ContextMenuRow(String(localized: "assignment_ignore_course_undo"), systemImage: "eye") {
                 editor.setIgnoresAssignments(false, for: course, shownIn: term)
             }
         }
-        return ContextMenuRow(String(localized: "class_table_ignore_assignments"), systemImage: "archivebox") {
+        return ContextMenuRow(String(localized: "assignment_ignore_course"), systemImage: "eye.slash") {
             editor.setIgnoresAssignments(true, for: course, shownIn: term)
         }
     }

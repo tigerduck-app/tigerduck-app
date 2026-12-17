@@ -5,7 +5,6 @@ struct UpcomingAssignmentRow: View {
     let course: CourseStore.Course?
     let now: Date
     let policy: VisualStylePolicy
-    let showAbsoluteTime: Bool
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -18,7 +17,7 @@ struct UpcomingAssignmentRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(assignment.displayTitle)
                         .font(TigerDuckTheme.Typography.body)
-                        .foregroundStyle(policy.primaryTextColor)
+                        .foregroundStyle(status == .archived ? policy.secondaryTextColor : policy.primaryTextColor)
                         .lineLimit(stacked ? nil : 2)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -53,7 +52,6 @@ struct UpcomingAssignmentRow: View {
         assignment.courseLineLabel(matching: course)
     }
 
-    @ViewBuilder
     private func trailingStatus(
         assignment: AssignmentStore.Assignment,
         status: AssignmentStatus,
@@ -61,53 +59,29 @@ struct UpcomingAssignmentRow: View {
         policy: VisualStylePolicy,
         stacked: Bool
     ) -> some View {
-        let lineLimit = stacked ? nil : 1
-        VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
-            if let extra = secondaryBadge(for: assignment, status: status, now: now) {
-                Text(extra.label)
-                    .font(statusFont(status: status))
-                    .foregroundStyle(extra.tint)
-                    .lineLimit(lineLimit)
+        let times = assignment.listedTimeLines(now: now)
+        let userMark = status == .archived || status == .locallyCompleted ? "*" : ""
+        let spoken = (times + [status.badgeLabel, pastDueLabel(assignment, status: status, now: now)].compactMap { $0 })
+            .joined(separator: ", ")
+        return VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
+            ForEach(times.isEmpty ? ["\u{2014}"] : times, id: \.self) { line in
+                Text(line + userMark)
+                    .font(timeFont(status: status))
+                    .foregroundStyle(timeColor(status: status, policy: policy))
+                    .lineLimit(stacked ? nil : 1)
             }
-            if let label = status.badgeLabel {
-                Text(label)
-                    .font(statusFont(status: status))
-                    .foregroundStyle(status.tint)
-                    .lineLimit(lineLimit)
-            }
-            Text(assignment.dueLabel(now: now, absolute: showAbsoluteTime))
-                .font(timeFont(status: status))
-                .foregroundStyle(timeColor(status: status, policy: policy))
-                .lineLimit(lineLimit)
-                .accessibilityHidden(assignment.dueDate == nil)
         }
         .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+        .accessibilityHidden(spoken.isEmpty)
     }
 
-    private func secondaryBadge(
-        for assignment: AssignmentStore.Assignment,
-        status: AssignmentStatus,
-        now: Date
-    ) -> (label: String, tint: Color)? {
-        if (status == .submitted || status == .submittedLate) && assignment.isLocallyCompleted {
-            return (AssignmentStatus.locallyCompleted.badgeLabel!, AssignmentStatus.locallyCompleted.tint)
-        }
-        if (status == .submitted || status == .submittedLate) && assignment.isArchived {
-            return (AssignmentStatus.archived.badgeLabel!, AssignmentStatus.archived.tint)
-        }
-        if status == .locallyCompleted || status == .archived {
-            guard assignment.isPastDue(now: now) else { return nil }
-            if let cutoff = assignment.cutoffDate, now > cutoff {
-                return (AssignmentStatus.overdueRejected.badgeLabel!, AssignmentStatus.overdueRejected.tint)
-            }
-            return (AssignmentStatus.overdueAcceptable.badgeLabel!, AssignmentStatus.overdueAcceptable.tint)
-        }
-        return nil
-    }
-
-    private func statusFont(status: AssignmentStatus) -> Font {
-        let base = TigerDuckTheme.Typography.caption
-        return status.usesEmphasis ? base.weight(.bold) : base.weight(.semibold)
+    /// A marked or ignored row's color no longer tells that it is overdue, so VoiceOver still says it.
+    private func pastDueLabel(_ assignment: AssignmentStore.Assignment, status: AssignmentStatus, now: Date) -> String? {
+        guard status == .archived || status == .locallyCompleted, assignment.isPastDue(now: now) else { return nil }
+        let closed = assignment.cutoffDate.map { now > $0 } ?? false
+        return (closed ? AssignmentStatus.overdueRejected : .overdueAcceptable).badgeLabel
     }
 
     private func timeFont(status: AssignmentStatus) -> Font {
@@ -117,12 +91,11 @@ struct UpcomingAssignmentRow: View {
 
     private func timeColor(status: AssignmentStatus, policy: VisualStylePolicy) -> Color {
         switch status {
-        case .overdueAcceptable, .overdueRejected:
-            return status.tint
-        case .archived, .locallyCompleted:
-            return .badgeRed
-        case .pending, .submitted, .submittedLate:
-            return policy.secondaryTextColor
+        case .pending: policy.primaryTextColor
+        case .submitted, .locallyCompleted: .green
+        case .submittedLate: .orange
+        case .overdueAcceptable, .overdueRejected: .badgeRed
+        case .archived: policy.secondaryTextColor
         }
     }
 }

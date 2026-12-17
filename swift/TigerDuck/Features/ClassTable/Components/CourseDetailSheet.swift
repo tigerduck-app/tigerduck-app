@@ -180,9 +180,7 @@ struct CourseDetailSheet: View {
             return
         }
         #endif
-        guard let url = assignment.moodleOpenURL else { return }
-        let web = assignment.moodleWebURL
-        Task { await openURL(url, fallback: web) }
+        Task { await openURL(assignment) }
     }
 
     private func openAssignment(_ entry: MoodleCourseAssignments.Entry) {

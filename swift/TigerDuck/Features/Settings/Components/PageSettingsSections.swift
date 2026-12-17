@@ -4,8 +4,6 @@ struct HomeDisplayToggles: View {
     @Bindable var preferences: AppPreferences
 
     var body: some View {
-        Toggle(SettingsRow.showFullDueDate.label, isOn: $preferences.showAbsoluteAssignmentTime)
-            .settingsRow(.showFullDueDate)
         #if os(iOS)
         Toggle(SettingsRow.invertSlider.label, isOn: $preferences.invertSliderDirection)
             .settingsRow(.invertSlider)

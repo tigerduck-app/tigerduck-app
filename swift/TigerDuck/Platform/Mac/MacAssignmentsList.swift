@@ -72,7 +72,7 @@ struct MacAssignmentsList: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(status.tint)
                     }
-                    Text(assignment.dueLabel(now: now, absolute: app.preferences.showAbsoluteAssignmentTime))
+                    Text(assignment.dueLabel(now: now))
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(timeColor(status: status))
                         .accessibilityHidden(assignment.dueDate == nil)
@@ -128,7 +128,7 @@ struct MacAssignmentsList: View {
                 MacAssignmentListModel.shared.archive(assignment)
                 app.edits.syncAssignmentOverride(moodleId: assignment.assignmentId, status: "archived", for: app.authService.session.currentSignIn)
             } label: {
-                Label(String(localized: "assignment_ignore"), systemImage: "archivebox.fill")
+                Label(String(localized: "assignment_ignore"), systemImage: "eye.slash")
             }
 
         case .locallyCompleted:

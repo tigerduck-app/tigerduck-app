@@ -64,7 +64,7 @@ struct PageMenuScreenTests {
             return switch self {
             case .home:
                 [String(localized: "home_edit")]
-                    + [SettingsRow.showFullDueDate, .invertSlider, .assignmentReminders, .liveActivity].map(\.label) + [settings]
+                    + [SettingsRow.invertSlider, .assignmentReminders, .liveActivity].map(\.label) + [settings]
             case .moodle: [settings]
             case .mail: [SettingsRow.mailNotifications.label, settings]
             case .library: [SettingsRow.flipToLibrary.label, settings, String(localized: "settings_library_sign_out")]

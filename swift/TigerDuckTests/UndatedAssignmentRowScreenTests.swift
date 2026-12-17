@@ -22,11 +22,10 @@ struct UndatedAssignmentRowScreenTests {
         let course = SDCourse(courseNo: "CS3105301", courseName: "Data Structures")
         return ScrollView {
             VStack(spacing: TigerDuckTheme.Spacing.sm) {
-                ForEach(assignments.upcomingSorted(), id: \.assignmentId) { assignment in
+                ForEach(assignments.homeOrdered(now: now, partitioned: false), id: \.assignmentId) { assignment in
                     Button {} label: {
                         UpcomingAssignmentRow(
-                            assignment: assignment, course: course, now: now,
-                            policy: VisualStylePolicy(preset: .default), showAbsoluteTime: false
+                            assignment: assignment, course: course, now: now, policy: VisualStylePolicy(preset: .default)
                         )
                         .cardPadding()
                         .glassCard()
@@ -44,7 +43,7 @@ struct UndatedAssignmentRowScreenTests {
         exposedAccessibilityElements(in: window).first { $0.accessibilityLabel?.contains(title) == true }
     }
 
-    @Test("Home lists an undated assignment last, with a dash for its time that VoiceOver does not read",
+    @Test("Home pins an undated assignment still to do first, with a dash for its time that VoiceOver does not read",
           arguments: looks)
     func undatedRowComesLastWithADash(look: ClubScreensTests.Look) async throws {
         try await withAccessibilityAutomation {
@@ -64,13 +63,13 @@ struct UndatedAssignmentRowScreenTests {
             let undated = try #require(Self.row("Reading notes", in: window))
             let shownDated = try #require(Self.row("HW 2", in: window))
             let past = try #require(Self.row("Lab 3", in: window))
+            #expect(undated.accessibilityFrame.maxY <= past.accessibilityFrame.minY + 0.5)
             #expect(past.accessibilityFrame.maxY <= shownDated.accessibilityFrame.minY + 0.5)
-            #expect(shownDated.accessibilityFrame.maxY <= undated.accessibilityFrame.minY + 0.5)
             #expect(undated.accessibilityFrame.maxX <= window.bounds.maxX + 0.5, "\(undated.accessibilityFrame)")
             #expect(undated.accessibilityLabel?.contains("Data Structures") == true)
             #expect(undated.accessibilityLabel?.contains("\u{2014}") == false, "\(undated.accessibilityLabel ?? "")")
             #expect(
-                shownDated.accessibilityLabel?.contains(dated.dueLabel(now: Self.now, absolute: false)) == true,
+                shownDated.accessibilityLabel?.contains(dated.listedTimeLines(now: Self.now).joined(separator: ", ")) == true,
                 "\(shownDated.accessibilityLabel ?? "")"
             )
         }

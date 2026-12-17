@@ -131,6 +131,7 @@ struct PersistenceFormatTests {
         #expect(first.extensionDueDate == Date(timeIntervalSinceReferenceDate: 800_172_800))
         let second = try #require(assignments.first { $0.assignmentId == "2" })
         #expect(second.isIgnoredByCourse && second.isCompleted)
+        #expect(!second.isArchived && !second.isLocallyCompleted)
         #expect(store.loadClosedUnsubmittedAssignments() == ["3": Date(timeIntervalSinceReferenceDate: 800_000_000)])
         #expect(store.loadCalendarEvents().map(\.eventId) == ["moodle-1"])
         #expect(store.loadCalendarEvents().first?.source == .moodle)
