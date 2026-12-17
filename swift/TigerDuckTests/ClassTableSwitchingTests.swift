@@ -67,7 +67,7 @@ struct ClassTableSwitchingTests {
         }
         defaults.set(terms, forKey: catalogueKey)
         Defaults[.classTableSelectedSemester, for: testSignIn] = storedPick
-        try CourseSelectionService.$currentSemesterForTesting.withValue("1151", operation: body)
+        try AcademicCalendar.$cachedForTesting.withValue(.inSession("1151"), operation: body)
     }
 
     private static func withCatalogue(_ terms: [String], storedPick: String?, _ body: () async throws -> Void) async rethrows {
@@ -80,7 +80,7 @@ struct ClassTableSwitchingTests {
         }
         defaults.set(terms, forKey: catalogueKey)
         Defaults[.classTableSelectedSemester, for: testSignIn] = storedPick
-        try await CourseSelectionService.$currentSemesterForTesting.withValue("1151", operation: body)
+        try await AcademicCalendar.$cachedForTesting.withValue(.inSession("1151"), operation: body)
     }
 
     private static func show(_ id: UUID?, in people: People, on viewModel: ClassTableViewModel) {
@@ -164,6 +164,22 @@ struct ClassTableSwitchingTests {
             viewModel.showShownTable()
             #expect(viewModel.shownPerson == nil)
             #expect(viewModel.selection.course == nil)
+        }
+    }
+
+    @Test("a pick of the term now in session is dropped while someone else's class table is shown")
+    func pickDroppedUnderAShownTable() throws {
+        try Self.withCatalogue(["1152", "1151", "1142"], storedPick: "1152") {
+            let people = try Self.people(Folder())
+            let viewModel = ClassTableViewModel(importedTables: people.store)
+            Self.show(people.ming.id, in: people, on: viewModel)
+
+            AcademicCalendar.$cachedForTesting.withValue(.inSession("1152")) {
+                viewModel.followCurrentSemesterIfUnpicked()
+            }
+
+            #expect(viewModel.shownPerson?.id == people.ming.id)
+            #expect(Defaults[.classTableSelectedSemester] == nil)
         }
     }
 

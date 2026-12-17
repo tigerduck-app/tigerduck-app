@@ -90,12 +90,11 @@ final class ClassTableViewModel {
     /// A pick of the term now in session is dropped, so the table moves on when that term ends.
     @discardableResult
     func followCurrentSemesterIfUnpicked() -> Bool {
-        guard shownPerson == nil else { return false }
-        let current = SchoolTerms.current
-        if Defaults[.classTableSelectedSemester] == current {
-            SchoolAccountKeys.pickSemester(current, for: AccountSession.school.currentSignIn)
+        if let confirmed = SchoolTerms.confirmedCurrent, Defaults[.classTableSelectedSemester] == confirmed {
+            SchoolAccountKeys.pickSemester(confirmed, for: AccountSession.school.currentSignIn)
         }
-        guard Defaults[.classTableSelectedSemester] == nil, current != currentSemester else { return false }
+        let current = SchoolTerms.current
+        guard shownPerson == nil, Defaults[.classTableSelectedSemester] == nil, current != currentSemester else { return false }
         follow(current)
         return true
     }
