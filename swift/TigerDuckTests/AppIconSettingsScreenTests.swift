@@ -94,18 +94,19 @@ struct AppIconSettingsScreenTests {
     @Test("tapping a cell applies its icon and moves the mark to it")
     func tappingACellAppliesIt() async throws {
         try await Self.withStoredChoice(nil) {
+            let alternate = try #require(AppIcon.allCases.first { $0 != AppIcon.primary() })
             let host = FakeAlternateIconHost()
             let (window, hosting) = try Screen.show(AppIconSettingsView(host: host), state: Screen.closed, height: 874)
             defer { window.isHidden = true }
-            let christmas = String(localized: AppIcon.tigerDuckChristmas.titleKey)
+            let label = String(localized: alternate.titleKey)
             @MainActor func cell(_ label: String) -> NSObject? { Screen.elements(in: hosting).first { $0.accessibilityLabel == label } }
-            try await waitUntil { cell(christmas) != nil }
+            try await waitUntil { cell(label) != nil }
 
-            _ = try #require(cell(christmas)).accessibilityActivate()
+            _ = try #require(cell(label)).accessibilityActivate()
 
-            try await waitUntil { cell(christmas)?.accessibilityTraits.contains(.selected) == true }
-            #expect(host.requests == ["TigerDuckChristmas"])
-            #expect(Defaults[.appIcon] == .tigerDuckChristmas)
+            try await waitUntil { cell(label)?.accessibilityTraits.contains(.selected) == true }
+            #expect(host.requests == [alternate.rawValue])
+            #expect(Defaults[.appIcon] == alternate)
             #expect(cell(Self.labels[0])?.accessibilityTraits.contains(.selected) == false)
         }
     }
