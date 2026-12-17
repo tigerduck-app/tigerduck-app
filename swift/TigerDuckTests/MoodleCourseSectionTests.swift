@@ -99,7 +99,7 @@ struct MoodleCourseSectionTests {
     func announcementsWithoutNewsForum() async throws {
         let store = await Self.store(summary: .empty)
         #expect(store.announcementPages == nil)
-        #expect(store.forumsFetchedAt != nil)
+        #expect(!store.announcementsAwaitFirstLoad)
     }
 }
 #endif

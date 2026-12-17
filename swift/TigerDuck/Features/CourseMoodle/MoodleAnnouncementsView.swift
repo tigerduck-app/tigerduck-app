@@ -20,7 +20,7 @@ struct MoodleAnnouncementsView: View {
             ) { open(.announcement($0)) }
         } else {
             ScrollView {
-                if store.forumsFetchedAt == nil {
+                if store.announcementsAwaitFirstLoad {
                     MoodleFirstLoadView(
                         failure: store.forums.isRefreshing ? nil : store.forums.failure,
                         layout: .cards(),
