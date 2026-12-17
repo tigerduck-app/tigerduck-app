@@ -14,8 +14,8 @@ final class ClassTableViewModel {
 
     /// The user's own table keeps the term picked on it; someone else's shown table does not.
     func pickSemester(_ semester: String, for signIn: SignIn) {
-        guard semester != currentSemester else { return }
         if shownPerson == nil { SchoolAccountKeys.pickSemester(semester, for: signIn) }
+        guard semester != currentSemester else { return }
         currentSemester = semester
     }
 
@@ -118,6 +118,7 @@ final class ClassTableViewModel {
 
     func reloadFromCache() {
         defer { refreshClubs() }
+        guard !followCurrentSemesterIfUnpicked() else { return }
         if let shownPerson {
             today.reload()
             courses = shownPerson.courses(in: currentSemester)
@@ -125,7 +126,6 @@ final class ClassTableViewModel {
             PenPalRefresh.shared.courses.lookUp(shownPerson.id, in: currentSemester, for: AccountSession.school.currentSignIn)
             return
         }
-        guard !followCurrentSemesterIfUnpicked() else { return }
         terms.options = Self.semesterOptions(including: currentSemester)
         editor.reloadMarks()
         TigerDuckTheme.reload()

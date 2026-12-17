@@ -80,11 +80,13 @@ struct ClassTableSemesterTests {
         Self.withCatalogue(["1152", "1151", "1142"], storedPick: nil) {
             AcademicCalendar.$cachedForTesting.withValue(.empty) {
                 let estimated = SchoolTerms.current
-                Defaults[.classTableSelectedSemester, for: testSignIn] = estimated
-                ClassTableViewModel().reloadFromCache()
+                let viewModel = ClassTableViewModel()
+                #expect(viewModel.currentSemester == estimated)
+
+                viewModel.pickSemester(estimated, for: testSignIn)
                 #expect(Defaults[.classTableSelectedSemester] == estimated)
 
-                SchoolAccountKeys.pickSemester(estimated, for: testSignIn)
+                viewModel.reloadFromCache()
                 #expect(Defaults[.classTableSelectedSemester] == estimated)
             }
         }

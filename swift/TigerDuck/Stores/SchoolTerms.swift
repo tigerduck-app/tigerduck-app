@@ -8,7 +8,7 @@ nonisolated enum SchoolTerms {
     static func available() -> [String] { SemesterCatalog.availableSemesters() }
 
     /// The current term when the backend calendar names it; nil while only the month estimate can.
-    static var confirmedCurrent: String? { AcademicCalendar.cached.currentTerm(on: Date())?.code }
+    static var confirmedCurrent: String? { AcademicCalendar.cached.currentTerm(on: AppClock.now())?.code }
 
     /// The term picked before, or else the current one.
     static func selected(storedPick: String?) -> String {

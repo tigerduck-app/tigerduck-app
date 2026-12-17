@@ -175,7 +175,7 @@ struct ClassTableSwitchingTests {
             Self.show(people.ming.id, in: people, on: viewModel)
 
             AcademicCalendar.$cachedForTesting.withValue(.inSession("1152")) {
-                viewModel.followCurrentSemesterIfUnpicked()
+                viewModel.reloadFromCache()
             }
 
             #expect(viewModel.shownPerson?.id == people.ming.id)
