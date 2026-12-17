@@ -179,6 +179,9 @@ struct CourseEvaluationReportsTests {
         <script src="/JudgeCourseServ/Scripts/jquery-3.3.1.js"></script><script>\(Self.knownScript)</script>
         <script type="text/javascript">var key = "\(token)";</script>
         <textarea data-note="a > b" placeholder='\(token)' name="qs[3].Value">\(token)</textarea>
+        <form data-request-verification-token="\(token)" action="/JudgeCourseServ/JudgeCourse/Save"><a href="/Fill?RN=\(rn)">Fill</a>
+        <span title="&#29579;&#23567;&#26126;">&#x738b;&#x5c0f;&#x660e;</span>
+        <script>var box = $('<textarea>');</script><textarea name="qs[4].Value">\(token)</textarea><input name="subKind" type="hidden" value="0" />
         <script src="/x.js?sessionKey=\(token)" data-session="\(token)"></script><script>var k = "\(token)";
         """
     }
@@ -191,9 +194,9 @@ struct CourseEvaluationReportsTests {
     }
 
     @Test func aReportedPageLeavesOutTheSessionAndTheStudentAndReadsTheSameOnEveryVisit() throws {
-        let name = try #require(CourseEvaluationReports.studentName(in: Self.page(token: "abc-1", rn: "6HWRZ")))
-        let first = CourseEvaluationReports.redacted(Self.page(token: "abc-1", rn: "6HWRZ"), studentId: "B11015000", name: name)
-        let second = CourseEvaluationReports.redacted(Self.page(token: "xyz-2", rn: "Q9P0A"), studentId: "B11015000", name: name)
+        let name = try #require(CourseEvaluationReports.studentName(in: Self.page(token: "abc-1-session-token", rn: "6HWRZ")))
+        let first = CourseEvaluationReports.redacted(Self.page(token: "abc-1-session-token", rn: "6HWRZ"), studentId: "B11015000", name: name)
+        let second = CourseEvaluationReports.redacted(Self.page(token: "xyz-2-session-token", rn: "Q9P0A"), studentId: "B11015000", name: name)
         #expect(first == second)
         #expect(first == """
             <a href="#" class="nav-link">STUDENT_NAME</a> STUDENT_NAME 同學
@@ -209,6 +212,9 @@ struct CourseEvaluationReportsTests {
             <script src="/JudgeCourseServ/Scripts/jquery-3.3.1.js"></script><script>\(Self.knownScript)</script>
             <script type></script>
             <textarea data-note placeholder name="qs[3].Value"></textarea>
+            <form data-request-verification-token="" action="/JudgeCourseServ/JudgeCourse/Save"><a href="/Fill?RN=">Fill</a>
+            <span title="STUDENT_NAME">STUDENT_NAME</span>
+            <script></script><textarea name="qs[4].Value"></textarea><input name="subKind" type="hidden" value="0" />
             <script src="/x.js" data-session></script><script></script>
             """)
     }

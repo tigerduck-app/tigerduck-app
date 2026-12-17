@@ -45,12 +45,13 @@ enum CourseEvaluationReports {
         rulesEtag: String?, for signIn: SignIn, client: BackendClient = BackendClient(auth: .account)
     ) {
         guard signIn.isCurrent, !refused.contains(studentId), let name = studentName(in: page) else { return }
+        let original = page
         let page = redacted(page, studentId: studentId, name: name)
         let digest = Data(SHA256.hash(data: Data(page.utf8))).hexEncodedString()
         guard page.unicodeScalars.count <= maxPageLength, !Defaults[.courseEvaluationReportedPages].contains(digest) else { return }
         let report = Report(
             kind: kind, term: term.rawValue,
-            problems: lines(problems.map { redacted($0, studentId: studentId, name: name) }), page: page,
+            problems: lines(problems.map { redacted($0, studentId: studentId, name: name, from: original) }), page: page,
             rulesEtag: rulesEtag, platform: PushDeviceClass.platform(for: PushDeviceClass.resolvedForBuild),
             appVersion: AppVersion.bundleShortVersion ?? "0"
         )
@@ -77,10 +78,18 @@ enum CourseEvaluationReports {
     }
 
     /// The page with only the values of choices and of the hidden fields answers are posted with, and
-    /// only the inline scripts the rules list, without what text boxes hold, the session's `rn` query
-    /// value, the student id and the student's name, so the same page reads the same on every visit.
-    nonisolated static func redacted(_ page: String, studentId: String, name: String) -> String {
-        var page = page.replacing(#/<input\b(?:[^>"']|"[^"]*"|'[^']*')*>/#.ignoresCase()) { tag -> String in
+    /// only the inline scripts the rules list, without what text boxes hold, the student id, the
+    /// student's name in any spelling, and the session's anti-forgery tokens and `rn` values wherever
+    /// `source` repeats them, so the same page reads the same on every visit.
+    nonisolated static func redacted(_ page: String, studentId: String, name: String, from source: String? = nil) -> String {
+        let session = sessionValues(in: source ?? page)
+        // Scripts go first: one may hold a text box's markup in a string.
+        var page = page.replacing(#/(<script\b(?:[^>"']|"[^"]*"|'[^']*')*>)(.*?)(?:</script\s*>|$)/#.ignoresCase().dotMatchesNewlines()) { script in
+            let body = String(script.output.2)
+            let known = CourseEvaluationRules.builtIn.form.inlineScripts.contains(Markup.collapsed(body))
+            return opening(String(script.output.1), keeping: "src") + (known ? body : "") + "</script>"
+        }
+        page = page.replacing(#/<input\b(?:[^>"']|"[^"]*"|'[^']*')*>/#.ignoresCase()) { tag -> String in
             let text = String(tag.output)
             let attributes = attributes(of: text)
             let type = attributes.first { $0.name == "type" }?.value.lowercased() ?? ""
@@ -92,15 +101,30 @@ enum CourseEvaluationReports {
         page = page.replacing(#/(<textarea\b(?:[^>"']|"[^"]*"|'[^']*')*>).*?(?:</textarea\s*>|$)/#.ignoresCase().dotMatchesNewlines()) {
             opening(String($0.output.1), keeping: "name") + "</textarea>"
         }
-        page = page.replacing(#/(<script\b(?:[^>"']|"[^"]*"|'[^']*')*>)(.*?)(?:</script\s*>|$)/#.ignoresCase().dotMatchesNewlines()) { script in
-            let body = String(script.output.2)
-            let known = CourseEvaluationRules.builtIn.form.inlineScripts.contains(Markup.collapsed(body))
-            return opening(String(script.output.1), keeping: "src") + (known ? body : "") + "</script>"
-        }
-        page = page.replacing(#/([?&](?:amp;)?rn=)[^&"'\s<>]*/#) { String($0.output.1) }
+        page = page.replacing(#/([?&](?:amp;)?rn=)[^&"'\s<>]*/#.ignoresCase()) { String($0.output.1) }
+        for value in session { page = page.replacingOccurrences(of: value, with: "") }
         if !studentId.isEmpty { page = page.replacingOccurrences(of: studentId, with: "STUDENT_ID", options: .caseInsensitive) }
-        if !name.isEmpty { page = page.replacingOccurrences(of: name, with: "STUDENT_NAME") }
+        for spelling in spellings(of: name) { page = page.replacingOccurrences(of: spelling, with: "STUDENT_NAME") }
         return page.replacingOccurrences(of: "\u{0}", with: "")
+    }
+
+    /// The anti-forgery tokens and `rn` values a page holds, long enough not to match its other text.
+    private nonisolated static func sessionValues(in page: String) -> Set<String> {
+        let tokens = page.matches(of: #/<input\b(?:[^>"']|"[^"]*"|'[^']*')*>/#.ignoresCase()).compactMap { tag -> String? in
+            let attributes = attributes(of: String(tag.output))
+            guard attributes.contains(where: { $0.name == "name" && $0.value == "__RequestVerificationToken" }) else { return nil }
+            return attributes.first { $0.name == "value" }?.value
+        }
+        let rn = page.matches(of: #/[?&](?:amp;)?rn=([^&"'\s<>]+)/#.ignoresCase()).map { String($0.output.1) }
+        return Set(tokens + rn).filter { $0.count >= 8 }
+    }
+
+    /// The name as written, unescaped, and as decimal and hexadecimal character references.
+    private nonisolated static func spellings(of name: String) -> [String] {
+        let plain = Markup.text(name)
+        let decimal = plain.unicodeScalars.map { "&#\($0.value);" }.joined()
+        let hex = plain.unicodeScalars.map { "&#x\(String($0.value, radix: 16));" }.joined()
+        return [decimal, hex, hex.uppercased().replacingOccurrences(of: "&#X", with: "&#x"), name, plain].filter { !$0.isEmpty }
     }
 
     /// An opening tag with its attributes' names only, but for the value of `kept`; a kept `src` loses

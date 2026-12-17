@@ -75,11 +75,11 @@ nonisolated enum DebugEndpointStore {
         let written = KeychainManager.saveStringReportingSuccess(key: keychainKey, value: url.absoluteString)
         stored.forget()
         if written {
+            await CourseEvaluationRulesStore.endpointDidChange()
             await AcademicCalendarStore.shared.endpointDidChange()
             await CourseChangeStore.shared.endpointDidChange(for: AccountSession.school.startingSignIn)
             await BulletinsViewModel.endpointDidChange()
             await AppHomeFetch.endpointDidChange()
-            await CourseEvaluationRulesStore.endpointDidChange()
         }
         return written
     }
