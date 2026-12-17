@@ -144,7 +144,9 @@ enum AssignmentRecords {
         let parts = fullname.components(separatedBy: " ")
         guard parts.count >= 2 else { return fullname }
 
-        if let index = parts.firstIndex(where: { CourseSelectionService.isCourseNo($0[...]) }), index + 1 < parts.count {
+        // Moodle names may glue a bracketed department to the course number, with no space between.
+        let isCourseNo = { (part: String) in CourseSelectionService.isCourseNo(part.split(separator: "】").last ?? part[...]) }
+        if let index = parts.firstIndex(where: isCourseNo), index + 1 < parts.count {
             return parts[(index + 1)...].joined(separator: " ")
         }
 

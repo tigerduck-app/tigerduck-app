@@ -56,12 +56,12 @@ struct MoodleMaterialsView: View {
             }
         }
         .background(Color.backgroundPrimary)
-        .refreshable { await store.refreshMaterials() }
         .moodleRefreshFailureNote(store.materials, hasContent: store.materials.value != nil)
         .moodleListChrome(
             title: String(localized: "course_detail_files_label"),
             page: .course(store.courseId),
             willOpenPage: { files.forgetPendingOpen() },
+            load: store.materials.load,
             refresh: { await store.refreshMaterials() }
         )
         .moodleAutoRefresh(every: store.materials.ttl, fetchedAt: { store.materialsFetchedAt }) {

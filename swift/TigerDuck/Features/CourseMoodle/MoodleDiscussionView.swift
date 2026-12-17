@@ -42,9 +42,8 @@ struct MoodleDiscussionView: View {
                 .padding(.trailing, TigerDuckTheme.Spacing.lg)
                 .padding(.bottom, TigerDuckTheme.Spacing.xxl)
         }
-        .refreshable { await refresh() }
         .moodleRefreshFailureNote(thread, hasContent: thread.value != nil)
-        .moodleArticleChrome()
+        .moodleArticleChrome(refresh: { await refresh() })
         .moodleRefreshShortcut { await refresh() }
         .moodleAutoRefresh(every: thread.ttl, fetchedAt: { thread.fetchedAt }) {
             await refresh()

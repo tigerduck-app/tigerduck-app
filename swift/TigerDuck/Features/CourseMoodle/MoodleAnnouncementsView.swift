@@ -23,10 +23,10 @@ struct MoodleAnnouncementsView: View {
                 }
             }
             .background(Color.backgroundPrimary)
-            .refreshable { await store.refreshForums() }
             .moodleListChrome(
                 title: String(localized: "feature_announcements"),
                 page: nil,
+                load: store.forums.load,
                 refresh: { await store.refreshForums() }
             )
             .moodleAutoRefresh(every: store.forums.ttl, fetchedAt: { store.forumsFetchedAt }) {

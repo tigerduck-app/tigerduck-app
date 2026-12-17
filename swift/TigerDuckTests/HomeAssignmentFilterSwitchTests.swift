@@ -31,7 +31,7 @@ struct HomeAssignmentFilterSwitchTests {
                 // Due dates rather than "in 2 hours", which the clock moves on between two pictures.
                 UpcomingAssignmentsView(
                     assignments: model.assignments.upcoming, policy: policy, filter: model.assignments.filter,
-                    showAbsoluteTime: true, asListRows: true
+                    asListRows: true
                 )
             }
             .listStyle(.plain)
@@ -81,7 +81,7 @@ struct HomeAssignmentFilterSwitchTests {
 
     static let shown: [AssignmentFilter: [String]] = [
         .incomplete: ["o2", "o1", "u1", "u2", "u3"].map { "Homework \($0)" },
-        .all: ["u1", "u2", "c1", "u3", "l1", "o1", "c2", "o2"].map { "Homework \($0)" },
+        .all: ["u1", "u2", "c1", "u3", "l1", "a1", "o1", "c2", "o2"].map { "Homework \($0)" },
     ]
 
     static func model(_ filter: AssignmentFilter, now: Date, done: Set<String> = []) -> Model {

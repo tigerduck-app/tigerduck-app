@@ -6,7 +6,7 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
     case visualPreset, colorTheme, tabBar
     case notificationPermissions, liveActivity, assignmentReminders, bulletinPush
     case mailNotifications, moodleNotifications
-    case showFullDueDate, invertSlider
+    case invertSlider
     case classTableList, classTableExport, pinTodayCourses, showClassroom, outlineRequiredCourses, showAllPeriods, courseNameSize
     case englishCourseNames, englishClassroomNames, mandarinClassroomNames, reassignCourseColors
     case mailDisplayName, mailStorage
@@ -52,7 +52,6 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
         case .whatsNew: "settings_whats_new"
         case .website: "settings_official_website"
         case .aboutOthers: "settings_about_others"
-        case .showFullDueDate: "settings_home_full_due_date"
         case .invertSlider: "settings_invert_slider_direction"
         case .assignmentReminders: "settings_assignment_due_reminder"
         case .liveActivity: "live_activity_settings_nav_title"

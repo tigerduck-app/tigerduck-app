@@ -18,7 +18,7 @@ final class HomeViewModel {
     @ObservationIgnored private var storeObservation: StoreObservation?
     @ObservationIgnored private var layoutObservation: StoreObservation?
 
-    private var isRefreshing = false
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
     init() {
         storeObservation = StoreObservation(read: { _ = AppDataRevision.current }) { [weak self] in
@@ -51,17 +51,17 @@ final class HomeViewModel {
         await fetchData(authService: authService)
     }
 
-    func triggerRefresh(authService: AuthService) {
+    /// The refresh this starts, or the one already running.
+    @discardableResult
+    func triggerRefresh(authService: AuthService) -> Task<Void, Never> {
         TransientRetry.hurry()
-        guard !isRefreshing else { return }
-        isRefreshing = true
-        Task { [weak self] in
-            guard let self else { return }
-            await self.fetchData(authService: authService)
-            await MainActor.run { [weak self] in
-                self?.isRefreshing = false
-            }
+        if let refreshTask { return refreshTask }
+        let task = Task { [weak self] in
+            await self?.fetchData(authService: authService)
+            self?.refreshTask = nil
         }
+        refreshTask = task
+        return task
     }
 
     private func fetchData(authService: AuthService) async {
@@ -87,6 +87,11 @@ final class HomeViewModel {
 
     func undoLocallyCompleted(_ assignment: AssignmentStore.Assignment) {
         withAnimation(markAnimation) { assignments.undoCompleted(assignment) }
+    }
+
+    func setIgnoresCourse(_ ignore: Bool, courseNo: String, for signIn: SignIn) {
+        AssignmentStore.shared.apply(.ignoreCourse(courseNo: courseNo, semester: SchoolTerms.current, ignored: ignore), for: signIn)
+        withAnimation(markAnimation) { reloadFromCache() }
     }
 
     private var markAnimation: Animation? {

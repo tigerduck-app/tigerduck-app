@@ -84,17 +84,20 @@ final class CalendarViewModel {
         }
     }
 
-    private var isRefreshing = false
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
-    func triggerRefresh(authService: AuthService) {
+    /// The refresh this starts, or the one already running.
+    @discardableResult
+    func triggerRefresh(authService: AuthService) -> Task<Void, Never> {
         TransientRetry.hurry()
-        guard !isRefreshing else { return }
-        isRefreshing = true
+        if let refreshTask { return refreshTask }
         let signIn = authService.session.currentSignIn
-        Task {
+        let task = Task {
             await refresh(authService: authService, for: signIn)
-            isRefreshing = false
+            refreshTask = nil
         }
+        refreshTask = task
+        return task
     }
 
     func refresh(authService: AuthService, for signIn: SignIn) async {

@@ -27,7 +27,7 @@ struct HomeAssignmentList {
         case .incomplete:
             upcoming = all.upcomingSorted()
         case .all:
-            upcoming = all.allCandidates()
+            upcoming = all
         case .ignored:
             upcoming = all.ignoredSorted()
         }

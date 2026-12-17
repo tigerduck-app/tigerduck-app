@@ -33,10 +33,6 @@ struct AppDisplayToggles {
         didSet { Defaults[.invertSliderDirection] = invertSliderDirection }
     }
 
-    var showAbsoluteAssignmentTime: Bool = Defaults[.showAbsoluteAssignmentTime] {
-        didSet { Defaults[.showAbsoluteAssignmentTime] = showAbsoluteAssignmentTime }
-    }
-
     var flipToLibraryEnabled: Bool = Defaults[.flipToLibraryEnabled] {
         didSet { Defaults[.flipToLibraryEnabled] = flipToLibraryEnabled }
     }

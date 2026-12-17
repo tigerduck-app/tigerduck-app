@@ -7,6 +7,7 @@ struct EmptyClassroomView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel = EmptyClassroomViewModel()
     @State private var wasInBackground = false
+    @State private var pull = PullRefresh()
 
     var body: some View {
         if embedded {
@@ -55,10 +56,11 @@ struct EmptyClassroomView: View {
         .toolbar {
             EmptyClassroomToolbar(
                 viewModel: viewModel, showsStatus: access != .loginRequired,
-                showsBrowser: !app.authService.session.currentSignIn.isDemo
+                showsBrowser: !app.authService.session.currentSignIn.isDemo,
+                pull: pull
             )
         }
-        .refreshable { await viewModel.refresh() }
+        .pullToRefresh(pull) { await viewModel.refresh() }
         .sheet(item: openRoom) { room in
             EmptyClassroomContent.sheet(for: room, viewModel: viewModel, policy: app.preferences.visualStylePolicy)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -93,6 +95,7 @@ struct EmptyClassroomToolbar: ToolbarContent {
     let viewModel: EmptyClassroomViewModel
     let showsStatus: Bool
     let showsBrowser: Bool
+    var pull: PullRefresh? = nil
 
     var body: some ToolbarContent {
         if showsStatus {
@@ -103,7 +106,8 @@ struct EmptyClassroomToolbar: ToolbarContent {
                     icon: AppFeature.emptyClassroom.iconName,
                     text: SyncStatusDot.statusText(viewModel.siteStatus),
                     isLoading: viewModel.isReading,
-                    lastSynced: viewModel.syncedAt.map { SyncStatusDot.LastSynced.at($0) } ?? .hidden
+                    lastSynced: viewModel.syncedAt.map { SyncStatusDot.LastSynced.at($0) } ?? .hidden,
+                    pull: pull
                 )
             }
         }

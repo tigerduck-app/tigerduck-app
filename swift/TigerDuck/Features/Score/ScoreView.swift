@@ -6,6 +6,7 @@ struct ScoreView: View {
     @Environment(AppEnvironment.self) private var app
     @State private var viewModel = ScoreViewModel()
     @State private var selectedCourse: CourseGrade?
+    @State private var pull = PullRefresh()
 
     var body: some View {
         if embedded {
@@ -60,8 +61,11 @@ struct ScoreView: View {
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .pageHeading(String(localized: "feature_score"))
         .toolbar { toolbar }
-        .refreshable {
+        .pullToRefresh(pull) {
             viewModel.triggerRefresh(authService: app.authService)
+            while viewModel.isRefreshing {
+                try? await AppClock.sleep(until: .now + .milliseconds(100))
+            }
         }
         .sheet(item: $selectedCourse) { course in
             ScoreCourseDetailSheet(course: course, policy: app.preferences.visualStylePolicy)
@@ -75,7 +79,7 @@ struct ScoreView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         HeaderToolbarItem {
-            SyncStatusDot(servers: ServerKind.transcriptSources, lastSynced: .at(viewModel.cachedAt))
+            SyncStatusDot(servers: ServerKind.transcriptSources, lastSynced: .at(viewModel.cachedAt), pull: pull)
         }
         if !app.authService.session.currentSignIn.isDemo {
             HeaderToolbarItem { OpenInBrowserMenu(url: SchoolWeb.transcriptPage) }

@@ -147,10 +147,11 @@ struct MoodleAssignmentPage: Hashable {
         if let context = MoodleCacheContext.signedIn(authService, for: authService.session.currentSignIn),
            let store = MoodleCourseStore.forAssignment(assignment.assignmentId, context: context),
            let entry = store.assignments.entry(for: assignment) {
-            show(MoodleAssignmentPage(entry: entry, store: store, courseName: assignment.displayCourseName))
-        } else if let url = assignment.moodleDeepLink {
-            let web = assignment.moodleWebURL
-            Task { await openURL(url, fallback: web) }
+            let course = CourseStore.shared.loadCourses(semester: assignment.semester ?? SchoolTerms.current)
+                .first { $0.courseNo == assignment.courseNo }
+            show(MoodleAssignmentPage(entry: entry, store: store, courseName: assignment.displayCourseName(matching: course)))
+        } else {
+            Task { await openURL(assignment) }
         }
     }
 }

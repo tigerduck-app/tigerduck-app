@@ -43,10 +43,6 @@ struct MacGeneralSettingsView: View {
                 .buttonStyle(.plain)
             }
 
-            Section(String(localized: PageSettings.home.titleKey)) {
-                HomeDisplayToggles(preferences: preferences)
-            }
-
             Section(String(localized: PageSettings.classTable.titleKey)) {
                 ClassTableDisplayToggles()
             }

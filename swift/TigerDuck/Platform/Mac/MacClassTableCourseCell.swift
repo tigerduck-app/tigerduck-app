@@ -70,10 +70,10 @@ struct MacClassTableCourseCell: View {
         }
         guard isViewingCurrentSemester else { return [ContextMenuSection(rows: [recolor])] }
         let ignore = ignored
-            ? ContextMenuRow(String(localized: "class_table_ignore_assignments_undo"), systemImage: "arrow.uturn.backward") {
+            ? ContextMenuRow(String(localized: "assignment_ignore_course_undo"), systemImage: "eye") {
                 editor.setIgnoresAssignments(false, for: course, shownIn: term)
             }
-            : ContextMenuRow(String(localized: "class_table_ignore_assignments"), systemImage: "archivebox") {
+            : ContextMenuRow(String(localized: "assignment_ignore_course"), systemImage: "eye.slash") {
                 editor.setIgnoresAssignments(true, for: course, shownIn: term)
             }
         return [

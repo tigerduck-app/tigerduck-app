@@ -22,7 +22,6 @@ struct MoodleAssignmentsView: View {
             }
         }
         .background(Color.backgroundPrimary)
-        .refreshable { await refresh() }
         .moodleListChrome(
             title: String(localized: "course_detail_assignments_label"),
             page: .assignments(courseId: store.courseId),

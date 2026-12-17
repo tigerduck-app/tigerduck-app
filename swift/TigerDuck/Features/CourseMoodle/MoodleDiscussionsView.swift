@@ -84,11 +84,11 @@ struct MoodleDiscussionsView: View {
         #if os(iOS)
         .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !query.isEmpty)
         #endif
-        .refreshable { await pages.refresh() }
         .moodleRefreshFailureNote(pages.feed, hasContent: pages.list != nil)
         .moodleListChrome(
             title: title,
             page: page,
+            load: pages.feed.load,
             refresh: { await pages.refresh() }
         )
         .moodleAutoRefresh(every: pages.feed.ttl, fetchedAt: { pages.fetchedAt }) {

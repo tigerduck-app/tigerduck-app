@@ -79,7 +79,7 @@ struct ClassTableMenuScreenTests {
             let center = window.convert(CGPoint(x: frame.midX, y: frame.midY), from: window.screen.coordinateSpace)
 
             try await fingerTap(at: center, in: window, holding: .milliseconds(1200))
-            let rows = ["class_table_rename_title", "course_color_picker_title", "class_table_ignore_assignments", "class_table_delete"]
+            let rows = ["class_table_rename_title", "course_color_picker_title", "assignment_ignore_course", "class_table_delete"]
                 .map { String(localized: String.LocalizationValue($0)) }
             try await waitUntil(timeout: .seconds(5)) { Set(exposedAccessibilityLabels(in: window)).isSuperset(of: rows) }
             try await Task.sleep(for: .milliseconds(500))

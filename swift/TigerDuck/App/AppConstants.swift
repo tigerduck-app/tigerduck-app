@@ -82,7 +82,6 @@ nonisolated enum AppConstants {
         static let browserDesktopSites = "browserDesktopSites"
         // Keep this storage key stable so existing Mac preferences remain readable.
         static let moodleOpenTarget = "macMoodleOpenTarget"
-        static let showAbsoluteAssignmentTime = "showAbsoluteAssignmentTime"
         static let pinMyselfInCourseMembers = "pinMyselfInCourseMembers"
         static let configuredTabs = "configuredTabs"
         static let macConfiguredTabs = "macConfiguredTabs"
