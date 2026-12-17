@@ -104,5 +104,42 @@ struct MoreHomeLayoutTests {
             #expect(heading.minX >= 0 && heading.maxX <= 375, "\(heading)")
         }
     }
+
+    @Test("feature pages pushed from More keep iOS 26's swipe from anywhere, stacked or reopened, and give it back once gone")
+    func contentSwipeOnFeaturePages() async throws {
+        guard #available(iOS 26, *) else { return }
+        let path = MoreScreen.Path()
+        let window = try MoreScreen.window(path: path, width: 375, height: 812, settings: EmptyView(), feature: Text("Page"))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        func stacks(in controller: UIViewController) -> [UINavigationController] {
+            [controller as? UINavigationController].compactMap { $0 } + controller.children.flatMap(stacks)
+        }
+        let root = try #require(window.rootViewController)
+        try await waitUntil { !stacks(in: root).isEmpty }
+        let stack = try #require(stacks(in: root).first)
+        let swipe = try #require(stack.interactiveContentPopGestureRecognizer)
+        let system = try #require(swipe.delegate)
+        // The system delegate refuses every touch through this callback while the back button is hidden.
+        let refusesTouches = NSSelectorFromString("_gestureRecognizer:shouldReceiveEvent:")
+        #expect(system.responds(to: refusesTouches))
+        func kept() -> Bool { swipe.delegate !== system && swipe.delegate?.responds(to: refusesTouches) == false }
+
+        path.value.append(AppFeature.courseEvaluation)
+        try await waitUntil { stack.viewControllers.count == 2 && kept() }
+        path.value.append(AppFeature.gpa)
+        try await waitUntil { stack.viewControllers.count == 3 }
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(kept())
+        path.value.removeLast()
+        try await waitUntil { stack.viewControllers.count == 2 }
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(kept())
+        path.value.removeLast()
+        try await waitUntil { stack.viewControllers.count == 1 && swipe.delegate === system }
+
+        path.value.append(AppFeature.courseEvaluation)
+        try await waitUntil { stack.viewControllers.count == 2 && kept() }
+    }
 }
 #endif

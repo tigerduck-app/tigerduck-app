@@ -1,3 +1,4 @@
+import ObjectiveC
 import SwiftUI
 import UIKit
 
@@ -21,7 +22,90 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 }
 
 extension View {
-    func hidesBackButtonKeepingEdgeSwipe() -> some View {
+    /// Hides the back button and keeps both ways back by swiping: from the left edge, and on
+    /// iOS 26 from anywhere in the page.
+    func hidesBackButtonKeepingSwipeBack() -> some View {
         navigationBarBackButtonHidden(true)
+            .background { ContentSwipeKeeper().frame(width: 0, height: 0) }
+    }
+}
+
+/// Keeps iOS 26's swipe from anywhere in the content (`interactiveContentPopGestureRecognizer`)
+/// while its page is on screen.
+private struct ContentSwipeKeeper: UIViewRepresentable {
+    func makeUIView(context: Context) -> KeeperView { KeeperView() }
+    func updateUIView(_ uiView: KeeperView, context: Context) {}
+
+    final class KeeperView: UIView {
+        private weak var navigationController: UINavigationController?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard #available(iOS 26, *) else { return }
+            if window != nil, navigationController == nil {
+                navigationController = sequence(first: self as UIResponder, next: \.next)
+                    .lazy.compactMap { $0 as? UINavigationController }.first
+                navigationController.map(ContentPopDelegate.keep)
+            } else if window == nil, let navigationController {
+                ContentPopDelegate.release(navigationController)
+                self.navigationController = nil
+            }
+        }
+    }
+}
+
+/// Stands in for the content swipe's system delegate while any page that hides its back button is
+/// on screen, then hands the swipe back. The system delegate refuses every touch while the back
+/// button is hidden, through a private callback UIKit asks before the public
+/// `gestureRecognizer(_:shouldReceive:)`. Only the public callbacks are passed on, so UIKit asks
+/// those, and the system still orders the swipe against the gestures under the finger.
+@available(iOS 26, *)
+private final class ContentPopDelegate: NSObject, UIGestureRecognizerDelegate {
+    nonisolated(unsafe) private static var key = 0
+    private weak var navigationController: UINavigationController?
+    nonisolated(unsafe) private weak var system: UIGestureRecognizerDelegate?
+    private var pages = 0
+
+    private init(navigationController: UINavigationController, system: UIGestureRecognizerDelegate?) {
+        self.navigationController = navigationController
+        self.system = system
+    }
+
+    static func keep(_ navigationController: UINavigationController) {
+        guard let swipe = navigationController.interactiveContentPopGestureRecognizer else { return }
+        let delegate = objc_getAssociatedObject(navigationController, &key) as? ContentPopDelegate ?? {
+            let delegate = ContentPopDelegate(navigationController: navigationController, system: swipe.delegate)
+            objc_setAssociatedObject(navigationController, &key, delegate, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+            swipe.delegate = delegate
+            return delegate
+        }()
+        delegate.pages += 1
+    }
+
+    static func release(_ navigationController: UINavigationController) {
+        guard let delegate = objc_getAssociatedObject(navigationController, &key) as? ContentPopDelegate else { return }
+        delegate.pages -= 1
+        guard delegate.pages == 0 else { return }
+        if let swipe = navigationController.interactiveContentPopGestureRecognizer, swipe.delegate === delegate {
+            swipe.delegate = delegate.system
+        }
+        objc_setAssociatedObject(navigationController, &key, nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        (navigationController?.viewControllers.count ?? 0) > 1
+            && system?.gestureRecognizerShouldBegin?(gestureRecognizer) != false
+    }
+
+    nonisolated override func responds(to aSelector: Selector!) -> Bool {
+        super.responds(to: aSelector) || forwards(aSelector)
+    }
+
+    nonisolated override func forwardingTarget(for aSelector: Selector!) -> Any? {
+        forwards(aSelector) ? system : super.forwardingTarget(for: aSelector)
+    }
+
+    nonisolated private func forwards(_ selector: Selector) -> Bool {
+        !NSStringFromSelector(selector).hasPrefix("_") && system?.responds(to: selector) == true
     }
 }
