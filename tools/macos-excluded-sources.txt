@@ -177,7 +177,7 @@ HomeFeatureDestination.swift
 HomeLayout.swift
 HomeSectionView.swift
 HomeSheets.swift
-HomeTitleBar.swift
+HomeToolbar.swift
 
 # Features/Library — iOS library QR + brightness control (UIScreen)
 HDRQRCodeImage.swift

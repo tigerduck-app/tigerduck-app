@@ -14,9 +14,6 @@ struct HomeBrowsePage: View {
 
     var body: some View {
         List {
-            HomeTitleBar(reminders: app.liveActivity.preferences, pull: pull, onEdit: onEdit)
-                .homeListRow(top: 0)
-
             if let reauthError = app.authService.reauthErrorMessage {
                 NTUSTReauthErrorBanner(
                     message: reauthError,
@@ -48,6 +45,7 @@ struct HomeBrowsePage: View {
             UpcomingAssignmentsView.listChangeAnimation,
             value: viewModel.assignments.upcoming.map(\.assignmentId)
         )
+        .toolbar { HomeToolbar(reminders: app.liveActivity.preferences, pull: pull, onEdit: onEdit) }
         .pullToRefresh(pull) {
             let refresh = viewModel.triggerRefresh(authService: app.authService)
             let signIn = app.authService.session.currentSignIn

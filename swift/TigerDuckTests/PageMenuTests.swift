@@ -109,7 +109,7 @@ struct PageMenuScreenTests {
     static func header(of page: Page, _ fixtures: Fixtures) -> some View {
         switch page {
         case .home:
-            VStack { HomeTitleBar(reminders: fixtures.reminders) {}; Spacer() }
+            NavigationStack { Color.clear.toolbar { HomeToolbar(reminders: fixtures.reminders) {} } }
                 .pageMenu(.home)
         case .mail:
             NavigationStack { Color.clear.toolbar { MailToolbar(viewModel: fixtures.mail, isLoggedIn: true) } }
