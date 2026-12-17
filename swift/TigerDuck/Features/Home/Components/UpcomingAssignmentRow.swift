@@ -21,7 +21,7 @@ struct UpcomingAssignmentRow: View {
                         .lineLimit(stacked ? nil : 2)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(courseLineLabel(for: assignment))
+                    Text(assignment.displayCourseName(matching: course))
                         .font(TigerDuckTheme.Typography.caption)
                         .foregroundStyle(policy.secondaryTextColor)
                         .lineLimit(stacked ? nil : 1)
@@ -48,9 +48,6 @@ struct UpcomingAssignmentRow: View {
         }
     }
 
-    private func courseLineLabel(for assignment: AssignmentStore.Assignment) -> String {
-        assignment.courseLineLabel(matching: course)
-    }
 
     private func trailingStatus(
         assignment: AssignmentStore.Assignment,

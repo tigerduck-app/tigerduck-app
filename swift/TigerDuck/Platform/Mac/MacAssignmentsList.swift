@@ -60,7 +60,7 @@ struct MacAssignmentsList: View {
                         .foregroundStyle(.primary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
-                    Text(assignment.courseLineLabel(matching: courseByNo[assignment.courseNo]))
+                    Text(assignment.displayCourseName(matching: courseByNo[assignment.courseNo]))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

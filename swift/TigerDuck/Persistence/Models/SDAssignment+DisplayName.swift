@@ -12,8 +12,6 @@ extension SDAssignment {
         return raw.decodingHTMLEntities()
     }
 
-    var displayCourseName: String { displayCourseName(matching: nil) }
-
     var displayTitle: String { title.decodingHTMLEntities() }
 
     func dueLabel(now: Date) -> String {
@@ -28,14 +26,5 @@ extension SDAssignment {
     func listedTimeLines(now: Date) -> [String] {
         guard let date = listedDate else { return [] }
         return date > now ? [date.relativeTimeString(from: now), date.absoluteTimeString] : [date.absoluteTimeString]
-    }
-
-    func courseLineLabel(matching course: SDCourse?) -> String {
-        let name = displayCourseName(matching: course)
-        let code = course?.courseNo ?? courseNo
-        if code.isEmpty || name.isEmpty || name == code {
-            return name
-        }
-        return "\(name) • \(code)"
     }
 }
