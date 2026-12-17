@@ -173,7 +173,9 @@ struct CourseEvaluationSite {
         )
     }
 
+    /// The sign-in lands on the service, whose English page sets English for every NTUST site.
     private func signInToService() async throws {
+        defer { keepSitesChinese() }
         let signedIn = try await SSOLoginService.ensureServiceLogin(
             session: session, serviceURL: Self.entryURL, studentId: studentId, password: password, for: signIn
         )
