@@ -1062,5 +1062,21 @@
         { "symbol": "person.badge.key", "title": "Signing in again", "body": "Fixes when you are asked to sign in again." }
       ]
     }
+  },
+  "4.2.4": {
+    "zh-TW": {
+      "title": "4.2.4 更新內容",
+      "items": [
+        { "symbol": "globe", "title": "課程評量", "body": "支援英文介面" },
+        { "symbol": "exclamationmark.triangle", "title": "問卷開啟", "body": "修正部分問卷無法開啟" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.4",
+      "items": [
+        { "symbol": "globe", "title": "Course evaluation", "body": "Available in English" },
+        { "symbol": "exclamationmark.triangle", "title": "Opening forms", "body": "Fixes some forms that could not be opened" }
+      ]
+    }
   }
 }
