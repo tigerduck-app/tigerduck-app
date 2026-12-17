@@ -38,7 +38,8 @@ extension SSOServiceLoginTests {
             let listURL = URL(string: CourseEvaluationTerm.origin + CourseEvaluationTerm.final.listPath)!
             let submitURL = URL(string: CourseEvaluationTerm.origin + CourseEvaluationTerm.final.submitPath)!
             let site = CourseEvaluationSite(
-                session: SSOServerStub.session(), studentId: "B00000000", password: "not-a-password", signIn: testSignIn
+                session: SSOServerStub.session(), studentId: "B00000000", password: "not-a-password", signIn: testSignIn,
+                english: false
             )
             let pending = list.courses.filter { !$0.isDone }.count
             func storeOldResult() {

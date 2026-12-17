@@ -25,7 +25,8 @@ enum CourseEvaluationDemo {
             )
         }
         return CourseEvaluationForm(
-            term: .final, courseNo: course.courseNo, controls: [], questions: questions, hasCaptcha: false, isKnown: true
+            term: .final, courseNo: course.courseNo, controls: [], questions: questions, hasCaptcha: false, isEnglish: false, unknown: [],
+            unseen: [], rules: CourseEvaluationRules.builtIn.form
         )
     }
 }

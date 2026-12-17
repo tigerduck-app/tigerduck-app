@@ -117,6 +117,41 @@ final class NTUSTSessionManager {
         return domain == "ssoam2.ntust.edu.tw" || domain == "ntust.edu.tw"
     }
 
+    /// NTUST serves a site in the language of its `ntustLan` cookie, and a site's own pages set one
+    /// for every NTUST host, which the readers of the other sites still read as Chinese. A service
+    /// read in English therefore gets a cookie of its host and path alone, and the site-wide one
+    /// goes so that it is the only one sent; Chinese needs no cookie.
+    nonisolated static func useLanguage(english: Bool, at service: URL, in jar: HTTPCookieStorage) {
+        let scoped = english ? service.host.flatMap { host in
+            HTTPCookie(properties: [.name: languageCookie, .value: "en-US", .domain: host, .path: service.path])
+        } : nil
+        // A cookie already in place stays, so a request sent meanwhile never goes without it.
+        for cookie in jar.cookies ?? [] where cookie.name == languageCookie && !isSame(cookie, scoped)
+            && (english || !isSiteWideChinese(cookie)) {
+            jar.deleteCookie(cookie)
+        }
+        if let scoped, !(jar.cookies ?? []).contains(where: { isSame($0, scoped) }) { jar.setCookie(scoped) }
+    }
+
+    private nonisolated static func isSame(_ cookie: HTTPCookie, _ other: HTTPCookie?) -> Bool {
+        guard let other else { return false }
+        return (cookie.name, cookie.value, cookie.domain, cookie.path) == (other.name, other.value, other.domain, other.path)
+    }
+
+    /// Drops a language cookie for every NTUST host other than Chinese, which a service may set.
+    nonisolated static func keepSitesChinese(in jar: HTTPCookieStorage) {
+        for cookie in jar.cookies ?? [] where cookie.name == languageCookie && cookie.domain.hasPrefix(".")
+            && !isSiteWideChinese(cookie) {
+            jar.deleteCookie(cookie)
+        }
+    }
+
+    private nonisolated static let languageCookie = "ntustLan"
+
+    private nonisolated static func isSiteWideChinese(_ cookie: HTTPCookie) -> Bool {
+        cookie.domain.hasPrefix(".") && cookie.value == "zh-TW"
+    }
+
     func dropServiceCookies(for url: URL) {
         for cookie in ntustCookieJar.cookies ?? []
         where cookie.domain.trimmingCharacters(in: CharacterSet(charactersIn: ".")) == url.host {

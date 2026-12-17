@@ -30,26 +30,12 @@ extension CourseEvaluationTerm {
     }
 }
 
-extension CourseEvaluationSection {
-    /// The list's headings in page order, in each language the school serves the page in.
-    static let headings = [
-        ["一般課程", "演講性質課程", "實務專題課程", "校外實習課程"],
-        ["General Course", "Speech Course", "Research Projects Course", "Extramural Internship Courses"],
-    ]
-}
-
 extension CourseEvaluationList {
-    static let headers = [
-        ["課程代碼", "課程名稱", "是否已填寫", "授課教師", "學分數", "選/必", "全半學年", "備註說明", ""],
-        ["Course Number", "Course Title", "Writed", "Faculty", "Credits",
-         "Required Curriculum / Elective Curriculum", "Half / Full Semester", "Note", ""],
-    ]
-
-    static func parse(_ page: String, term: CourseEvaluationTerm) throws -> CourseEvaluationList {
+    static func parse(_ page: String, term: CourseEvaluationTerm, rules: CourseEvaluationRules = .builtIn) throws -> CourseEvaluationList {
         let html = Markup.withoutComments(Markup.unixLines(page))
         let headingMatches = html.matches(of: #/</span>\[(.*?)\]</h2>/#)
         let headings = headingMatches.map { Markup.text(String($0.output.1)) }
-        guard CourseEvaluationSection.headings.contains(headings) else {
+        guard rules.list.headings.contains(headings) else {
             throw CourseEvaluationPageChanged(problems: ["sections \(headings)"])
         }
         var problems: [String] = []
@@ -57,7 +43,7 @@ extension CourseEvaluationList {
             String(head.output.1).matches(of: #/<th[^>]*>(.*?)</th>/#.dotMatchesNewlines())
                 .map { Markup.text(String($0.output.1)) }
         }
-        if heads.isEmpty || heads.contains(where: { !headers.contains($0) }) { problems.append("headers") }
+        if heads.isEmpty || heads.contains(where: { !rules.list.headers.contains($0) }) { problems.append("headers") }
         let tokens = html.matches(of: #/<input[^>]*name="__RequestVerificationToken"[^>]*value="([^"]*)"/#)
             .map { Markup.unescape(String($0.output.1)) }
         if tokens.count != headings.count || tokens.contains(where: \.isEmpty) {
@@ -81,9 +67,7 @@ extension CourseEvaluationList {
             let state = Self.doneState(cells[2])
             let isDone = state == true
             let posts = String(row.output.1).components(separatedBy: "post(").count - 1
-            // The school keeps a course withdrawn in the second drop period on the list, unchecked,
-            // with no link and this note, in Chinese on the English page too.
-            let isWithdrawn = !isDone && links.isEmpty && Markup.text(cells[7]) == "二次退選"
+            let isWithdrawn = !isDone && links.isEmpty && rules.list.withdrawnNotes.contains(Markup.text(cells[7]))
             if state == nil || links.count > 1 || posts != links.count || (isDone == (links.count == 1) && !isWithdrawn) {
                 problems.append("\(courseNo) has \(links.count) links, done \(String(describing: state))")
             }
@@ -143,12 +127,15 @@ extension CourseEvaluationForm {
         return SSOForms.formBody(pairs)
     }
 
-    static func parse(_ page: String, term: CourseEvaluationTerm, course: CourseEvaluationCourse) throws -> CourseEvaluationForm {
+    static func parse(
+        _ page: String, term: CourseEvaluationTerm, course: CourseEvaluationCourse, english: Bool = false,
+        rules: CourseEvaluationRules = .builtIn
+    ) throws -> CourseEvaluationForm {
         let html = Markup.unixLines(page)
-        var reader = CourseEvaluationFormReader(term: term)
+        var reader = CourseEvaluationFormReader(term: term, rules: rules.form)
         for event in Markup.events(html) { reader.read(event) }
         guard reader.inFormSeen else { throw CourseEvaluationPageChanged(problems: ["no answer form"]) }
-        return try reader.form(course: course, html: html)
+        return try reader.form(course: course, html: html, english: english)
     }
 }
 
@@ -174,10 +161,16 @@ nonisolated enum CourseEvaluationOutcome: Sendable, Equatable {
             && response.components(separatedBy: #"<form action="\#(after.term.submitPath)""#).count == 2
             && response.matches(of: #/name="courseNo" value="([^"]*)"/#).map { String($0.output.1) } == [courseNo]
         if flipped.isEmpty && ((toList && hasMessages(response)) || rejectedOnForm) {
-            return .rejected(captcha: !errors.isEmpty && errors.allSatisfy(isCaptchaComplaint))
+            return .rejected(captcha: !errors.isEmpty && errors.allSatisfy { line in
+                captchaWords.contains { line.localizedCaseInsensitiveContains($0) }
+            })
         }
         return .unknown
     }
+
+    /// Words of a validation line that complains only about the captcha. They stay in the app: a
+    /// complaint read as the captcha's has its answers posted again.
+    private static let captchaWords = ["驗證碼", "captcha"]
 
     /// The lines of the validation summary a rejected post serves its form again with.
     static func validationErrors(_ page: String) -> [String] {
@@ -188,10 +181,6 @@ nonisolated enum CourseEvaluationOutcome: Sendable, Equatable {
         return String(summary.output.1).matches(of: #/<li>(.*?)</li>/#.dotMatchesNewlines()).flatMap { item in
             String(item.output.1).split(separator: #/<br\s*/?>/#).map { Markup.text(String($0)) }
         }.filter { !$0.isEmpty }
-    }
-
-    private static func isCaptchaComplaint(_ line: String) -> Bool {
-        line.contains("驗證碼") || line.localizedCaseInsensitiveContains("captcha")
     }
 
     private static func hasMessages(_ page: String) -> Bool {
