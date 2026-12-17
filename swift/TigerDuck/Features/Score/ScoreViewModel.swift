@@ -91,14 +91,15 @@ final class ScoreViewModel {
         inFlightRefresh = nil
     }
 
-    func triggerRefresh(authService: AuthService, force: Bool = true) {
+    @discardableResult
+    func triggerRefresh(authService: AuthService, force: Bool = true) -> Task<Void, Never> {
         if force { TransientRetry.hurry() }
-        guard !isRefreshing else { return }
+        guard !isRefreshing else { return Task {} }
         // Pinned to MainActor: `refresh` writes `manager.loadingState` and `@Observable` state that
         // SwiftUI reads on main, and a `Task` without an actor inherits the enclosing isolation, so
         // it could resume on a background executor after the network await.
         let signIn = authService.session.currentSignIn
-        Task { @MainActor [weak self] in
+        return Task { @MainActor [weak self] in
             await self?.refresh(authService: authService, force: force, for: signIn)
         }
     }
