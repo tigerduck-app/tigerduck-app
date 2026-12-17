@@ -49,7 +49,7 @@ struct HomeBrowsePage: View {
             value: viewModel.assignments.upcoming.map(\.assignmentId)
         )
         .pullToRefresh(pull) {
-            viewModel.triggerRefresh(authService: app.authService)
+            let refresh = viewModel.triggerRefresh(authService: app.authService)
             let signIn = app.authService.session.currentSignIn
             Task { await SchoolRefresh.courseChanges(for: signIn) }
             SchoolRefresh.penPals(for: signIn)
@@ -57,6 +57,7 @@ struct HomeBrowsePage: View {
             if Defaults[.cloudSyncEnabled] {
                 Task { await app.fullSync.sync() }
             }
+            await refresh.value
         }
     }
 

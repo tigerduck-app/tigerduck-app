@@ -96,11 +96,12 @@ struct ClassTableView: View {
                     return
                 }
                 SchoolRefresh.penPals(for: signIn)
-                viewModel.loader.triggerRefresh(authService: app.authService)
+                let refresh = viewModel.loader.triggerRefresh(authService: app.authService)
                 Task { await SchoolRefresh.courseChanges(for: signIn) }
                 if Defaults[.cloudSyncEnabled] {
                     Task { await app.fullSync.sync() }
                 }
+                await refresh?.value
             }
             .background(Color.backgroundPrimary)
             .pageMenu(.classTable)

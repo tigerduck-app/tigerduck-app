@@ -5,6 +5,7 @@ import Foundation
 final class ClassTableLoader {
     @ObservationIgnored weak var owner: ClassTableViewModel?
     let refreshing = StateSignal(false)
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
     private var hasLoaded = false
     private var hasWarmedCaches = false
     // `nonisolated(unsafe)` lets `deinit`, nonisolated even on a `@MainActor`
@@ -120,12 +121,16 @@ final class ClassTableLoader {
         }
     }
 
-    func triggerRefresh(authService: AuthService, semester: String? = nil) {
+    /// The refresh this starts, or the one it started that is still running.
+    @discardableResult
+    func triggerRefresh(authService: AuthService, semester: String? = nil) -> Task<Void, Never>? {
         TransientRetry.hurry()
-        guard !refreshing.value, let table = owner else { return }
+        if let refreshTask { return refreshTask }
+        guard !refreshing.value, let table = owner else { return nil }
         refreshing.value = true
         let signIn = authService.session.currentSignIn
-        Task { [self, table] in
+        let task = Task { [self, table] in
+            defer { refreshTask = nil }
             guard await NetworkMonitor.shared.isReachable() else {
                 SchoolRefresh.showOffline(for: signIn)
                 self.refreshing.value = false
@@ -140,6 +145,8 @@ final class ClassTableLoader {
             }
             self.refreshing.value = false
         }
+        refreshTask = task
+        return task
     }
 
     func refresh(authService: AuthService) async {

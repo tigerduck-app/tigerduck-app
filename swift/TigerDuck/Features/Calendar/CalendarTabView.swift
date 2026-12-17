@@ -66,7 +66,7 @@ struct CalendarTabView: View {
                 .padding(.bottom, TigerDuckTheme.Spacing.xxl)
             }
             .pullToRefresh(pull) {
-                viewModel.triggerRefresh(authService: app.authService)
+                await viewModel.triggerRefresh(authService: app.authService).value
             }
             .background(Color.backgroundPrimary)
             .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
