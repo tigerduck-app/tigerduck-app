@@ -74,7 +74,7 @@ struct UpcomingAssignmentRow: View {
         .accessibilityHidden(spoken.isEmpty)
     }
 
-    /// A marked or ignored row's color no longer tells that it is overdue, so VoiceOver still says it.
+    /// A marked or ignored row is drawn without the overdue color, so VoiceOver says it is overdue.
     private func pastDueLabel(_ assignment: AssignmentStore.Assignment, status: AssignmentStatus, now: Date) -> String? {
         guard status == .archived || status == .locallyCompleted, assignment.isPastDue(now: now) else { return nil }
         let closed = assignment.cutoffDate.map { now > $0 } ?? false

@@ -37,8 +37,6 @@ extension Array where Element == SDAssignment {
         partitionedByDueDate(\.dueDate, title: \.displayTitle, now: now)
     }
 
-    /// Home's order: undated assignments still to do come first, by title, then the rest by
-    /// `listedDate`, undated ones last. `partitioned` puts dates to come before past ones.
     func homeOrdered(now: Date, partitioned: Bool) -> [SDAssignment] {
         let isPinned = { (assignment: SDAssignment) in assignment.listedDate == nil && assignment.status(now: now) == .pending }
         let pinned = filter(isPinned).sortedByDueDate(\.listedDate, title: \.displayTitle, by: <)

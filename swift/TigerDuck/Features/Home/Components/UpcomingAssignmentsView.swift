@@ -108,8 +108,7 @@ struct UpcomingAssignmentsView: View {
             }
     }
 
-    /// The swipe actions, then the Moodle page, then the course's ignore, which only this term's
-    /// courses take, as on the class table.
+    /// Only this term's courses take a course's ignore, as on the class table.
     func menuSections(for assignment: AssignmentStore.Assignment, now: Date) -> [ContextMenuSection] {
         let actions = rowSwipeActions(for: assignment, now: now)
         var rows = [actions.leading, actions.trailing].compactMap { $0 }.map {
