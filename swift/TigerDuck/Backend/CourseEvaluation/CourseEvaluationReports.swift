@@ -39,6 +39,7 @@ enum CourseEvaluationReports {
     private static let pagesRemembered = 200
     /// The student ids the backend answered with a 429, whose reports wait for the next launch.
     private static var refused: Set<String> = []
+    private static let ledger = SendLedger()
 
     static func send(
         _ kind: Kind, term: CourseEvaluationTerm, problems: [String], page: String, studentId: String,
@@ -57,8 +58,12 @@ enum CourseEvaluationReports {
         )
         Task {
             do {
-                _ = try await client.send(BackendRequest("POST", "course-evaluations", "reports").json(report).sent(for: signIn))
-                Defaults[.courseEvaluationReportedPages] = remembering(digest, in: Defaults[.courseEvaluationReportedPages])
+                let outcome = try await ledger.send("course-evaluation-report:\(digest)", fingerprint: digest, resend: .never, for: signIn) {
+                    _ = try await client.send(BackendRequest("POST", "course-evaluations", "reports").json(report).sent(for: signIn))
+                }
+                if outcome == .sent {
+                    Defaults[.courseEvaluationReportedPages] = remembering(digest, in: Defaults[.courseEvaluationReportedPages])
+                }
             } catch PushAPIError.httpStatus(429, _, _) {
                 refused.insert(studentId)
             } catch {

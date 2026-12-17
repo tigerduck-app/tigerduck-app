@@ -94,8 +94,12 @@ nonisolated struct CourseEvaluationRules: Codable, Equatable, Sendable {
                 }
                 if !known { unknown.append("no best option in \(values)") }
             }
+            // A checkbox posts under its own option's name, beside a hidden twin of that name.
             if !controls.allSatisfy({ control in
-                control.type == "hidden" || control.question.map { control.name == "qs[\($0)].Value" } ?? true
+                guard control.type != "hidden", let question = control.question else { return true }
+                guard control.type == "checkbox" else { return control.name == "qs[\(question)].Value" }
+                return control.name.hasPrefix("qs[\(question)].")
+                    && control.name.wholeMatch(of: #/qs\[\d+\]\.Options\[\d+\]\.OIsChecked/#) != nil
             }) {
                 unknown.append("answer names")
             }

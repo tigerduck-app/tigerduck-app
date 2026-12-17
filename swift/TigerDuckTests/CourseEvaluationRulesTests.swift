@@ -105,20 +105,37 @@ struct CourseEvaluationRulesTests {
     }
 
     @Test func aMultipleChoiceIsFilledWithTheChecksTheRulesName() throws {
-        let options = ["講述", "討論", "實作", "其他"].map { CourseEvaluationForm.Option(label: $0, value: "true") }
+        let labels = ["講述", "討論", "實作", "其他"]
         let question = CourseEvaluationForm.Question(
-            index: 0, title: "1. 本課程的教學方式", section: "", kind: .multiple, options: options, hasText: true, fields: [:]
+            index: 0, title: "1. 本課程的教學方式", section: "", kind: .multiple,
+            options: labels.map { CourseEvaluationForm.Option(label: $0, value: "true") }, hasText: true, fields: [:]
         )
+        let controls = labels.indices.flatMap { position in [
+            CourseEvaluationForm.Control(type: "checkbox", name: "qs[0].Options[\(position)].OIsChecked", value: "true", question: 0, position: position),
+            CourseEvaluationForm.Control(type: "hidden", name: "qs[0].Options[\(position)].OIsChecked", value: "false", question: 0, position: nil),
+        ] }
         func form(_ rules: CourseEvaluationRules) -> CourseEvaluationForm {
             CourseEvaluationForm(
-                term: .midterm, courseNo: "CC9901101", controls: [], questions: [question], hasCaptcha: false,
-                isEnglish: false, unknown: [], unseen: [], rules: rules.form
+                term: .midterm, courseNo: "CC9901101", controls: controls, questions: [question], hasCaptcha: false, isEnglish: false,
+                unknown: rules.form.unknown(in: [question], controls: controls, term: .midterm), unseen: [], rules: rules.form
             )
         }
         #expect(!form(.builtIn).hasBestAnswers)
-        let rules = try Self.rules(Self.changing("form", "best_checks", to: [["options": ["講述", "討論", "實作", "其他"], "checked": ["講述", "實作"]]]))
+        let rules = try Self.rules { document in
+            var form = document["form"] as? [String: Any] ?? [:]
+            form["best_checks"] = [["options": labels, "checked": ["講述", "實作"]]]
+            var layouts = form["layouts"] as? [String: Any] ?? [:]
+            layouts["midterm"] = ["m1.1"]
+            form["layouts"] = layouts
+            var questions = form["questions"] as? [String: Any] ?? [:]
+            questions["1. 本課程的教學方式"] = labels
+            form["questions"] = questions
+            document["form"] = form
+        }
         let filled = form(rules).bestAnswers(comment: "無")
-        #expect(form(rules).hasBestAnswers && filled.checked == [0: [0, 2]] && form(rules).isComplete(filled))
+        #expect(form(rules).unknown.isEmpty && filled.checked == [0: [0, 2]] && form(rules).isComplete(filled))
+        let body = try #require(form(rules).body(filled, captcha: nil))
+        #expect(body.components(separatedBy: "=true").count - 1 == 2 && body.components(separatedBy: "=false").count - 1 == 4)
     }
 
     @Test func aFormIsPostedInTheLanguageItWasAskedForAndServedIn() throws {

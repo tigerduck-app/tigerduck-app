@@ -14,7 +14,6 @@ enum CourseEvaluationRulesStore {
     private static var endpoint = 0
     private static var loaded: (rules: CourseEvaluationRules, etag: String?)?
 
-    /// Decoded once per stored copy: pages read it on every render.
     static var current: (rules: CourseEvaluationRules, etag: String?) {
         if let loaded { return loaded }
         let copy = Defaults[.courseEvaluationRules].flatMap { $0.rules.isUsable ? $0 : nil }
@@ -23,7 +22,7 @@ enum CourseEvaluationRulesStore {
         return current
     }
 
-    /// The only writer of the stored copy, so `current` never serves one it replaced.
+    /// Writes the stored copy; a write that goes around it leaves `current` serving the copy it replaced.
     static func save(_ copy: Copy?) {
         Defaults[.courseEvaluationRules] = copy
         loaded = nil
