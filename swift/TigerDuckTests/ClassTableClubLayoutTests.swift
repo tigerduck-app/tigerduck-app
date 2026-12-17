@@ -160,7 +160,7 @@ struct ClassTableClubLayoutTests {
         }
         UserDefaults.standard.set(["1152", "1151", "1142"], forKey: catalogue)
         Defaults[.classTableSelectedSemester, for: testSignIn] = nil
-        try CourseSelectionService.$currentSemesterForTesting.withValue("1151", operation: body)
+        try AcademicCalendar.$cachedForTesting.withValue(.inSession("1151"), operation: body)
     }
 
     @Test("the first load draws the clubs the feed already holds, with no store change")

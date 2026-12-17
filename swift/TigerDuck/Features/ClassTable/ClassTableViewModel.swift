@@ -14,8 +14,8 @@ final class ClassTableViewModel {
 
     /// The user's own table keeps the term picked on it; someone else's shown table does not.
     func pickSemester(_ semester: String, for signIn: SignIn) {
-        guard semester != currentSemester else { return }
         if shownPerson == nil { SchoolAccountKeys.pickSemester(semester, for: signIn) }
+        guard semester != currentSemester else { return }
         currentSemester = semester
     }
 
@@ -90,12 +90,11 @@ final class ClassTableViewModel {
     /// A pick of the term now in session is dropped, so the table moves on when that term ends.
     @discardableResult
     func followCurrentSemesterIfUnpicked() -> Bool {
-        guard shownPerson == nil else { return false }
-        let current = SchoolTerms.current
-        if Defaults[.classTableSelectedSemester] == current {
-            SchoolAccountKeys.pickSemester(current, for: AccountSession.school.currentSignIn)
+        if let confirmed = SchoolTerms.confirmedCurrent, Defaults[.classTableSelectedSemester] == confirmed {
+            SchoolAccountKeys.pickSemester(confirmed, for: AccountSession.school.currentSignIn)
         }
-        guard Defaults[.classTableSelectedSemester] == nil, current != currentSemester else { return false }
+        let current = SchoolTerms.current
+        guard shownPerson == nil, Defaults[.classTableSelectedSemester] == nil, current != currentSemester else { return false }
         follow(current)
         return true
     }
@@ -119,6 +118,7 @@ final class ClassTableViewModel {
 
     func reloadFromCache() {
         defer { refreshClubs() }
+        guard !followCurrentSemesterIfUnpicked() else { return }
         if let shownPerson {
             today.reload()
             courses = shownPerson.courses(in: currentSemester)
@@ -126,7 +126,6 @@ final class ClassTableViewModel {
             PenPalRefresh.shared.courses.lookUp(shownPerson.id, in: currentSemester, for: AccountSession.school.currentSignIn)
             return
         }
-        guard !followCurrentSemesterIfUnpicked() else { return }
         terms.options = Self.semesterOptions(including: currentSemester)
         editor.reloadMarks()
         TigerDuckTheme.reload()

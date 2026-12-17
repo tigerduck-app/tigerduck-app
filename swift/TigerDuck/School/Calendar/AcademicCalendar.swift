@@ -53,7 +53,10 @@ nonisolated struct AcademicCalendar: Codable, Equatable, Sendable {
 
     static let empty = AcademicCalendar(revision: 0, terms: [], holidays: [])
 
+    @TaskLocal static var cachedForTesting: AcademicCalendar?
+
     static var cached: AcademicCalendar {
+        if let cachedForTesting { return cachedForTesting }
         let data = Defaults[.academicCalendarCache]
         guard !data.isEmpty else { return .empty }
         return lastDecoded.value(of: data) { (try? JSONDecoder().decode(AcademicCalendar.self, from: $0)) ?? .empty }
