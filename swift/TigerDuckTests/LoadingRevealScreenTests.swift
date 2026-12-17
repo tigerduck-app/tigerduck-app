@@ -31,7 +31,10 @@ struct LoadingRevealScreenTests {
         }
     }
 
-    @Test("rows that replace a skeleton fade in from the top of the screen down")
+    @Test(
+        "rows that replace a skeleton fade in from the top of the screen down",
+        .enabled(if: !UIAccessibility.isReduceMotionEnabled, "Reduce Motion shows the rows without a fade")
+    )
     func rowsFadeInFromTheTop() async throws {
         let load = Load()
         let window = try ClubScreensTests.show(Page(load: load), look: ClubScreensTests.looks[0])

@@ -206,7 +206,7 @@ final class LoadingRevealClock {
         if isArmed, window == nil { openWindow() }
     }
 
-    /// Fills the page from the top whatever order a list lays its rows out in.
+    /// A List calls `onAppear` for its bottom rows first, so a row waits by its position instead.
     func delay(forTop top: CGFloat) -> Double {
         Double(min(max(top - origin, 0) / 50, 12)) * 0.025
     }
