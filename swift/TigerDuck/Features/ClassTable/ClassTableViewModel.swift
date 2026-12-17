@@ -14,8 +14,8 @@ final class ClassTableViewModel {
 
     /// The user's own table keeps the term picked on it; someone else's shown table does not.
     func pickSemester(_ semester: String, for signIn: SignIn) {
-        guard semester != currentSemester else { return }
         if shownPerson == nil { SchoolAccountKeys.pickSemester(semester, for: signIn) }
+        guard semester != currentSemester else { return }
         currentSemester = semester
     }
 
@@ -79,7 +79,7 @@ final class ClassTableViewModel {
     /// catalogue window — a `Picker` whose tag matches no option renders blank.
     static func semesterOptions(including selected: String) -> [String] {
         let options = SchoolTerms.available()
-        return options.contains(selected) ? options : options + [selected]
+        return options.contains(selected) ? options : (options + [selected]).sorted { AcademicTerm.precedes($1, $0) }
     }
 
     func refreshSemesterOptions() {
@@ -87,13 +87,15 @@ final class ClassTableViewModel {
         terms.options = Self.semesterOptions(including: currentSemester)
     }
 
+    /// A pick of the term now in session is dropped, so the table moves on when that term ends.
     @discardableResult
-    func followNewestSemesterIfUnpicked() -> Bool {
-        guard shownPerson == nil,
-              Defaults[.classTableSelectedSemester] == nil,
-              let newest = SchoolTerms.available().first,
-              newest != currentSemester else { return false }
-        follow(newest)
+    func followCurrentSemesterIfUnpicked() -> Bool {
+        if let confirmed = SchoolTerms.confirmedCurrent, Defaults[.classTableSelectedSemester] == confirmed {
+            SchoolAccountKeys.pickSemester(confirmed, for: AccountSession.school.currentSignIn)
+        }
+        let current = SchoolTerms.current
+        guard shownPerson == nil, Defaults[.classTableSelectedSemester] == nil, current != currentSemester else { return false }
+        follow(current)
         return true
     }
 
@@ -116,6 +118,7 @@ final class ClassTableViewModel {
 
     func reloadFromCache() {
         defer { refreshClubs() }
+        guard !followCurrentSemesterIfUnpicked() else { return }
         if let shownPerson {
             today.reload()
             courses = shownPerson.courses(in: currentSemester)
@@ -123,7 +126,6 @@ final class ClassTableViewModel {
             PenPalRefresh.shared.courses.lookUp(shownPerson.id, in: currentSemester, for: AccountSession.school.currentSignIn)
             return
         }
-        guard !followNewestSemesterIfUnpicked() else { return }
         terms.options = Self.semesterOptions(including: currentSemester)
         editor.reloadMarks()
         TigerDuckTheme.reload()
@@ -152,7 +154,7 @@ final class ClassTableViewModel {
 
     var showsClubs: Bool {
         #if os(iOS)
-        shownPerson == nil && currentSemester == SchoolTerms.available().first
+        shownPerson == nil && currentSemester == SchoolTerms.current
         #else
         false
         #endif

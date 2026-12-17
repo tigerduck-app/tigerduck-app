@@ -150,7 +150,7 @@ struct ClassTableClubLayoutTests {
     }
 
     /// Run inside `withExclusiveRealDefaults`.
-    static func withNewestTerm1151(_ body: () throws -> Void) rethrows {
+    static func withCurrentTerm1151(_ body: () throws -> Void) rethrows {
         let catalogue = "semesterCatalog.semesters"
         let savedTerms = UserDefaults.standard.stringArray(forKey: catalogue)
         let savedPick = Defaults[.classTableSelectedSemester]
@@ -158,15 +158,15 @@ struct ClassTableClubLayoutTests {
             UserDefaults.standard.set(savedTerms, forKey: catalogue)
             Defaults[.classTableSelectedSemester, for: testSignIn] = savedPick
         }
-        UserDefaults.standard.set(["1151", "1142"], forKey: catalogue)
+        UserDefaults.standard.set(["1152", "1151", "1142"], forKey: catalogue)
         Defaults[.classTableSelectedSemester, for: testSignIn] = nil
-        try body()
+        try AcademicCalendar.$cachedForTesting.withValue(.inSession("1151"), operation: body)
     }
 
     @Test("the first load draws the clubs the feed already holds, with no store change")
     func firstLoadShowsCachedClubs() async throws {
         try await withExclusiveRealDefaults {
-            try Self.withNewestTerm1151 {
+            try Self.withCurrentTerm1151 {
                 let now = AppClock.now()
                 let week = (1...7).map { ClassTableViewModel.nextDate(onWeekday: $0, from: now) }
                 let stores = try ClubMock.stores(dates: week)
@@ -181,10 +181,10 @@ struct ClassTableClubLayoutTests {
         }
     }
 
-    @Test("only the user's own table for the newest term shows clubs, which show its grid without courses")
-    func newestTermOnly() async throws {
+    @Test("only the user's own table for the current term shows clubs, a newer term on offer included, which show its grid without courses")
+    func currentTermOnly() async throws {
         try await withExclusiveRealDefaults {
-            try Self.withNewestTerm1151 {
+            try Self.withCurrentTerm1151 {
                 let stores = try ClubMock.stores(dates: Self.dates)
                 defer { ClubMock.reset(stores) }
                 let model = Self.model(stores)
@@ -196,7 +196,7 @@ struct ClassTableClubLayoutTests {
                 #expect(model.courses.isEmpty)
                 #expect(model.hasGrid)
 
-                model.pickSemester("1142", for: testSignIn)
+                model.pickSemester("1152", for: testSignIn)
                 model.refreshClubs(now: Self.monday)
                 #expect(!model.showsClubs)
                 #expect(model.grid.clubs.isEmpty)

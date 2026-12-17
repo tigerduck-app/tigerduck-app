@@ -14,7 +14,7 @@ struct ClassTableShareModelTests {
         String(semester.dropLast()) + "-" + String(semester.suffix(1))
     }
 
-    private static func model(_ terms: [Term]? = nil) -> ClassTableShareModel {
+    private static func model(_ terms: [Term]? = nil, selecting shown: String? = nil) -> ClassTableShareModel {
         ClassTableShareModel(
             studentId: "b11300000",
             terms: terms ?? [
@@ -26,6 +26,7 @@ struct ClassTableShareModelTests {
                     SDCourse(courseNo: "MA1010003", courseName: "Calculus", schedule: [3: ["1"]]),
                 ]),
             ],
+            selecting: shown,
             semesterLabel: label,
             now: { now }
         )
@@ -33,6 +34,12 @@ struct ClassTableShareModelTests {
 
     private static func decoded(_ model: ClassTableShareModel) throws -> ClassTableShareCode {
         try ClassTableShareCode.decode(try #require(model.code))
+    }
+
+    @Test("the sheet opens on the term the class table shows, or the latest one when that term has no courses")
+    func opensOnTheShownTerm() {
+        #expect(Self.model(selecting: "1142").selection == .semester("1142"))
+        #expect(Self.model(selecting: "1131").selection == .semester("1151"))
     }
 
     @Test("the options are all semesters, then each term with courses, newest first")

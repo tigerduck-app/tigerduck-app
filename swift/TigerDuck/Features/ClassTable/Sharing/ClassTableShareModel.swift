@@ -45,6 +45,7 @@ final class ClassTableShareModel: Identifiable {
     init(
         studentId: String,
         terms: [Term],
+        selecting shownSemester: String? = nil,
         semesterLabel: @escaping (String) -> String,
         now: @escaping () -> Date = Date.init
     ) {
@@ -52,7 +53,8 @@ final class ClassTableShareModel: Identifiable {
         self.terms = terms
         self.semesterLabel = semesterLabel
         self.now = now
-        selection = terms.first.map { .semester($0.semester) } ?? .allSemesters
+        let opening = terms.first { $0.semester == shownSemester } ?? terms.first
+        selection = opening.map { .semester($0.semester) } ?? .allSemesters
         rebuild()
     }
 

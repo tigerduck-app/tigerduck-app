@@ -54,12 +54,6 @@ enum SemesterCatalog {
         return Int(studentId.dropFirst().prefix(3))
     }
 
-    nonisolated static func selectedSemester(storedPick: String?) -> String {
-        storedPick
-            ?? availableSemesters().first
-            ?? CourseSelectionService.currentSemesterCode()
-    }
-
     nonisolated static func selectionSemesterCode() -> String {
         AppUserDefaults.standard.string(forKey: selectionKey)
             ?? CourseSelectionService.currentSemesterCode()

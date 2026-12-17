@@ -108,7 +108,10 @@ struct ClassTableView: View {
                 TimelineView(.everyMinute) { _ in
                     let _ = AppClockState.shared.version
                     let now = AppClock.now()
-                    Color.clear.onChange(of: TaipeiTime.dayKey(for: now)) { viewModel.refreshClubs(now: now) }
+                    Color.clear.onChange(of: TaipeiTime.dayKey(for: now)) {
+                        viewModel.followCurrentSemesterIfUnpicked()
+                        viewModel.refreshClubs(now: now)
+                    }
                 }
             }
             .toolbarBackground(.ultraThinMaterial, for: .navigationBar)

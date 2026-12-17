@@ -57,7 +57,7 @@ final class ClassTableLoader {
             await SchoolRefresh.missingTerms(authService: authService, for: signIn)
         }
         guard let table = owner else { return }
-        table.followNewestSemesterIfUnpicked()
+        table.followCurrentSemesterIfUnpicked()
         table.refreshSemesterOptions()
         table.today.reload()
     }

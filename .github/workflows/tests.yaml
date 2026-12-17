@@ -86,6 +86,7 @@ env:
     TigerDuckTests/HomeScrollAnchorTests
     TigerDuckTests/InformationSystemPageTests
     TigerDuckTests/LibraryWaitLayoutTests
+    TigerDuckTests/LoadingRevealScreenTests
     TigerDuckTests/ModalClosingTests
     TigerDuckTests/MoodleAssignmentPageStateTests
     TigerDuckTests/MoodleAssignmentPageTests/fetchesOnReturn()
