@@ -30,10 +30,11 @@ final class HomeScrollAnchor {
         rowTops = [:]
     }
 
-    /// The section to scroll to, once, if the page still has it; otherwise the page stays at its top.
+    /// The section to scroll to, once, if the page still has it; otherwise the page stays at its top,
+    /// as it does for the first section, which starts the page.
     func takeTarget(in order: [String]) -> String? {
         defer { target = nil }
-        return target.flatMap { order.contains($0) ? $0 : nil }
+        return target.flatMap { order.contains($0) && $0 != order.first ? $0 : nil }
     }
 
     fileprivate func record(_ top: CGFloat?, section: String, row: ObjectIdentifier) {
