@@ -79,7 +79,7 @@ final class ClassTableViewModel {
     /// catalogue window — a `Picker` whose tag matches no option renders blank.
     static func semesterOptions(including selected: String) -> [String] {
         let options = SchoolTerms.available()
-        return options.contains(selected) ? options : options + [selected]
+        return options.contains(selected) ? options : (options + [selected]).sorted { AcademicTerm.precedes($1, $0) }
     }
 
     func refreshSemesterOptions() {
@@ -87,13 +87,16 @@ final class ClassTableViewModel {
         terms.options = Self.semesterOptions(including: currentSemester)
     }
 
+    /// A pick of the term now in session is dropped, so the table moves on when that term ends.
     @discardableResult
-    func followNewestSemesterIfUnpicked() -> Bool {
-        guard shownPerson == nil,
-              Defaults[.classTableSelectedSemester] == nil,
-              let newest = SchoolTerms.available().first,
-              newest != currentSemester else { return false }
-        follow(newest)
+    func followCurrentSemesterIfUnpicked() -> Bool {
+        guard shownPerson == nil else { return false }
+        let current = SchoolTerms.current
+        if Defaults[.classTableSelectedSemester] == current {
+            SchoolAccountKeys.pickSemester(current, for: AccountSession.school.currentSignIn)
+        }
+        guard Defaults[.classTableSelectedSemester] == nil, current != currentSemester else { return false }
+        follow(current)
         return true
     }
 
@@ -123,7 +126,7 @@ final class ClassTableViewModel {
             PenPalRefresh.shared.courses.lookUp(shownPerson.id, in: currentSemester, for: AccountSession.school.currentSignIn)
             return
         }
-        guard !followNewestSemesterIfUnpicked() else { return }
+        guard !followCurrentSemesterIfUnpicked() else { return }
         terms.options = Self.semesterOptions(including: currentSemester)
         editor.reloadMarks()
         TigerDuckTheme.reload()
@@ -152,7 +155,7 @@ final class ClassTableViewModel {
 
     var showsClubs: Bool {
         #if os(iOS)
-        shownPerson == nil && currentSemester == SchoolTerms.available().first
+        shownPerson == nil && currentSemester == SchoolTerms.current
         #else
         false
         #endif

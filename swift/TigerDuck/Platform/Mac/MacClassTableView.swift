@@ -166,6 +166,7 @@ struct MacClassTableView: View {
         shareModel = ClassTableShareModel(
             studentId: studentId,
             terms: terms,
+            selecting: viewModel.currentSemester,
             semesterLabel: viewModel.displayLabel(for:)
         )
     }

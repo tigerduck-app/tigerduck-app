@@ -183,8 +183,10 @@ enum CourseSelectionService {
         }
     }
 
+    @TaskLocal nonisolated static var currentSemesterForTesting: String?
+
     nonisolated static func currentSemesterCode() -> String {
-        semesterCode(on: Date())
+        currentSemesterForTesting ?? semesterCode(on: Date())
     }
 
     nonisolated static func semesterCode(on day: Date, calendar: AcademicCalendar = .cached) -> String {

@@ -67,7 +67,20 @@ struct ClassTableSwitchingTests {
         }
         defaults.set(terms, forKey: catalogueKey)
         Defaults[.classTableSelectedSemester, for: testSignIn] = storedPick
-        try body()
+        try CourseSelectionService.$currentSemesterForTesting.withValue("1151", operation: body)
+    }
+
+    private static func withCatalogue(_ terms: [String], storedPick: String?, _ body: () async throws -> Void) async rethrows {
+        let defaults = UserDefaults.standard
+        let savedTerms = defaults.stringArray(forKey: catalogueKey)
+        let savedPick = Defaults[.classTableSelectedSemester]
+        defer {
+            defaults.set(savedTerms, forKey: catalogueKey)
+            Defaults[.classTableSelectedSemester, for: testSignIn] = savedPick
+        }
+        defaults.set(terms, forKey: catalogueKey)
+        Defaults[.classTableSelectedSemester, for: testSignIn] = storedPick
+        try await CourseSelectionService.$currentSemesterForTesting.withValue("1151", operation: body)
     }
 
     private static func show(_ id: UUID?, in people: People, on viewModel: ClassTableViewModel) {
@@ -77,7 +90,7 @@ struct ClassTableSwitchingTests {
 
     @Test("a shown pen pal's class table marks and lists their assignments that are not done while they allow them, opens one by its description, and has their clubs in their colours")
     func aPenPalsAssignmentsAndClubs() throws {
-        try Self.withCatalogue(["1151", "1142", "1141"], storedPick: nil) {
+        try Self.withCatalogue(["1152", "1151", "1142", "1141"], storedPick: nil) {
             let people = try Self.people(Folder())
             let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: true)
             var record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
@@ -120,6 +133,7 @@ struct ClassTableSwitchingTests {
                 0xD35400, ClubSubscriptions.defaultColor(of: 41, palette: TigerDuckTheme.coursePaletteHexes),
             ])
             #expect(penPal.sharedClubs(in: "1142").isEmpty)
+            #expect(penPal.sharedClubs(in: "1152").isEmpty)
             #expect(people.ming.sharedClubs(in: "1151").isEmpty)
 
             people.store.update(for: testSignIn) { people in
@@ -488,100 +502,79 @@ struct ClassTableSwitchingTests {
 
     @Test("a pull on someone else's class table looks their term up again, and only that term")
     func pullLooksTheTermUpAgain() async throws {
-        let defaults = UserDefaults.standard
-        let savedTerms = defaults.stringArray(forKey: Self.catalogueKey)
-        let savedPick = Defaults[.classTableSelectedSemester]
-        defer {
-            defaults.set(savedTerms, forKey: Self.catalogueKey)
-            Defaults[.classTableSelectedSemester, for: testSignIn] = savedPick
+        try await Self.withCatalogue(["1151", "1142", "1141"], storedPick: nil) {
+
+            let people = try Self.people(Folder())
+            var lookups: [(semester: String, courseNos: [String], current: [String])] = []
+            var answers: [[SDCourse]?] = [
+                [Self.course("CS1010001", "Data Structures", semester: "1151", classroom: "TR-313")],
+                nil,
+            ]
+            let viewModel = ClassTableViewModel(importedTables: people.store) { semester, courseNos, current in
+                lookups.append((semester, courseNos, current.map(\.courseNo)))
+                return answers.removeFirst()
+            }
+
+            await viewModel.refreshShownPerson()
+            #expect(lookups.isEmpty, "the user's own class table refreshes from the school as before")
+
+            Self.show(people.ming.id, in: people, on: viewModel)
+            await viewModel.refreshShownPerson()
+
+            #expect(lookups.map(\.semester) == ["1151"])
+            #expect(lookups.first?.courseNos == ["CS1010001"])
+            #expect(lookups.first?.current == ["CS1010001"])
+            #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
+            #expect(!viewModel.people.showsLookupFailed)
+            #expect(!viewModel.people.isRefreshing)
+            var stored = try #require(people.store.people.first)
+            #expect(stored.courses(in: "1151").map(\.classroom) == ["TR-313"])
+            #expect(stored.courses(in: "1142").map(\.courseName) == ["Circuits"])
+
+            await viewModel.refreshShownPerson()
+
+            #expect(lookups.count == 2)
+            #expect(viewModel.people.showsLookupFailed)
+            stored = try #require(people.store.people.first)
+            #expect(stored.courses(in: "1151").map(\.classroom) == ["TR-313"])
+            #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
         }
-        defaults.set(["1151", "1142", "1141"], forKey: Self.catalogueKey)
-        Defaults[.classTableSelectedSemester, for: testSignIn] = nil
-
-        let people = try Self.people(Folder())
-        var lookups: [(semester: String, courseNos: [String], current: [String])] = []
-        var answers: [[SDCourse]?] = [
-            [Self.course("CS1010001", "Data Structures", semester: "1151", classroom: "TR-313")],
-            nil,
-        ]
-        let viewModel = ClassTableViewModel(importedTables: people.store) { semester, courseNos, current in
-            lookups.append((semester, courseNos, current.map(\.courseNo)))
-            return answers.removeFirst()
-        }
-
-        await viewModel.refreshShownPerson()
-        #expect(lookups.isEmpty, "the user's own class table refreshes from the school as before")
-
-        Self.show(people.ming.id, in: people, on: viewModel)
-        await viewModel.refreshShownPerson()
-
-        #expect(lookups.map(\.semester) == ["1151"])
-        #expect(lookups.first?.courseNos == ["CS1010001"])
-        #expect(lookups.first?.current == ["CS1010001"])
-        #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
-        #expect(!viewModel.people.showsLookupFailed)
-        #expect(!viewModel.people.isRefreshing)
-        var stored = try #require(people.store.people.first)
-        #expect(stored.courses(in: "1151").map(\.classroom) == ["TR-313"])
-        #expect(stored.courses(in: "1142").map(\.courseName) == ["Circuits"])
-
-        await viewModel.refreshShownPerson()
-
-        #expect(lookups.count == 2)
-        #expect(viewModel.people.showsLookupFailed)
-        stored = try #require(people.store.people.first)
-        #expect(stored.courses(in: "1151").map(\.classroom) == ["TR-313"])
-        #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
     }
 
     @Test("a pull-to-refresh whose action was cancelled still reads the pen pals and looks the shown person up")
     func cancelledPullStillRefreshes() async throws {
-        let defaults = UserDefaults.standard
-        let savedTerms = defaults.stringArray(forKey: Self.catalogueKey)
-        let savedPick = Defaults[.classTableSelectedSemester]
-        defer {
-            defaults.set(savedTerms, forKey: Self.catalogueKey)
-            Defaults[.classTableSelectedSemester, for: testSignIn] = savedPick
-        }
-        defaults.set(["1151", "1142", "1141"], forKey: Self.catalogueKey)
-        Defaults[.classTableSelectedSemester, for: testSignIn] = nil
-        let people = try Self.people(Folder())
-        let viewModel = ClassTableViewModel(importedTables: people.store) { _, _, _ in
-            Task.isCancelled ? nil : [Self.course("CS1010001", "Data Structures", semester: "1151", classroom: "TR-313")]
-        }
-        Self.show(people.ming.id, in: people, on: viewModel)
-        var readWhileCancelled: Bool?
+        try await Self.withCatalogue(["1151", "1142", "1141"], storedPick: nil) {
+            let people = try Self.people(Folder())
+            let viewModel = ClassTableViewModel(importedTables: people.store) { _, _, _ in
+                Task.isCancelled ? nil : [Self.course("CS1010001", "Data Structures", semester: "1151", classroom: "TR-313")]
+            }
+            Self.show(people.ming.id, in: people, on: viewModel)
+            var readWhileCancelled: Bool?
 
-        let pull = Task { await viewModel.refreshShownPerson { readWhileCancelled = Task.isCancelled } }
-        pull.cancel()
-        await pull.value
+            let pull = Task { await viewModel.refreshShownPerson { readWhileCancelled = Task.isCancelled } }
+            pull.cancel()
+            await pull.value
 
-        #expect(readWhileCancelled == false)
-        #expect(!viewModel.people.showsLookupFailed)
-        #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
+            #expect(readWhileCancelled == false)
+            #expect(!viewModel.people.showsLookupFailed)
+            #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
+        }
     }
 
     @Test("a lookup that fails for a person removed while it ran shows no alert")
     func lookupOfARemovedPersonFailsSilently() async throws {
-        let defaults = UserDefaults.standard
-        let savedTerms = defaults.stringArray(forKey: Self.catalogueKey)
-        let savedPick = Defaults[.classTableSelectedSemester]
-        defer {
-            defaults.set(savedTerms, forKey: Self.catalogueKey)
-            Defaults[.classTableSelectedSemester, for: testSignIn] = savedPick
-        }
-        defaults.set(["1151", "1142", "1141"], forKey: Self.catalogueKey)
-        Defaults[.classTableSelectedSemester, for: testSignIn] = nil
-        let people = try Self.people(Folder())
-        let viewModel = ClassTableViewModel(importedTables: people.store) { _, _, _ in
-            #expect(people.store.delete(people.ming.id, for: testSignIn) == .saved)
-            return nil
-        }
-        Self.show(people.ming.id, in: people, on: viewModel)
+        try await Self.withCatalogue(["1151", "1142", "1141"], storedPick: nil) {
+            let people = try Self.people(Folder())
+            let viewModel = ClassTableViewModel(importedTables: people.store) { _, _, _ in
+                #expect(people.store.delete(people.ming.id, for: testSignIn) == .saved)
+                return nil
+            }
+            Self.show(people.ming.id, in: people, on: viewModel)
 
-        await viewModel.refreshShownPerson()
+            await viewModel.refreshShownPerson()
 
-        #expect(!viewModel.people.showsLookupFailed)
+            #expect(!viewModel.people.showsLookupFailed)
+        }
     }
 
     @Test("failed rename, delete and refresh saves preserve the table and surface a save error", arguments: ["rename", "delete", "refresh"])

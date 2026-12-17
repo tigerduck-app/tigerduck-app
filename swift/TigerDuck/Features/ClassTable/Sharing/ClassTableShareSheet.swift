@@ -149,7 +149,11 @@ struct ClassTableExportPage: View {
         guard let studentId, ClassTableShareCode.isUpperAlphanumerics(studentId.uppercased()[...]) else { return nil }
         let terms = terms()
         guard !terms.isEmpty else { return nil }
-        return ClassTableShareModel(studentId: studentId, terms: terms, semesterLabel: ClassTableImportSummary.semesterLabel)
+        return ClassTableShareModel(
+            studentId: studentId, terms: terms,
+            selecting: SchoolTerms.selected(storedPick: Defaults[.classTableSelectedSemester]),
+            semesterLabel: ClassTableImportSummary.semesterLabel
+        )
     }
 }
 #endif
