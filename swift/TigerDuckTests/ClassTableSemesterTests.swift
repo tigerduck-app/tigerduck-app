@@ -92,6 +92,24 @@ struct ClassTableSemesterTests {
         }
     }
 
+    @Test func aPickIsKeptWhileNoTermInTheCalendarHasBegun() {
+        let start = Date().addingTimeInterval(7 * 86_400)
+        let upcoming = AcademicCalendar(revision: 0, terms: [
+            SemesterTerm(code: "1152", start: start, end: start.addingTimeInterval(120 * 86_400)),
+        ], holidays: [])
+        Self.withCatalogue(["1152", "1151", "1142"], storedPick: nil) {
+            AcademicCalendar.$cachedForTesting.withValue(upcoming) {
+                let viewModel = ClassTableViewModel()
+
+                viewModel.pickSemester("1152", for: testSignIn)
+                #expect(Defaults[.classTableSelectedSemester] == "1152")
+
+                viewModel.reloadFromCache()
+                #expect(Defaults[.classTableSelectedSemester] == "1152")
+            }
+        }
+    }
+
     @Test func pickingTheCurrentTermKeepsNoPick() {
         Self.withCatalogue(["1152", "1151", "1142"], storedPick: "1142") {
             let viewModel = ClassTableViewModel()
