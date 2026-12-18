@@ -158,7 +158,7 @@ struct InformationSystemPage: View {
             }
             ForEach(sections, id: \.category) { section in
                 Section {
-                    ForEach(Array(section.links.enumerated()), id: \.offset) { _, link in row(link).revealsAfterLoading() }
+                    ForEach(Array(section.links.enumerated()), id: \.offset) { _, link in row(link) }
                 } header: {
                     Text(section.category.titleKey)
                 }
@@ -219,7 +219,7 @@ struct InformationSystemPage: View {
                         .accessibilityHidden(true)
                 }
             }
-            .contentShape(Rectangle())
+            .contentShape(Rectangle()).revealsAfterLoading()
         }
         .disabled(!link.opens)
         .listRowBackground(Color.clear)
