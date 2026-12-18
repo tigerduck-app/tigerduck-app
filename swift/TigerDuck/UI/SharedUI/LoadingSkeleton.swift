@@ -143,7 +143,8 @@ extension View {
         modifier(SkeletonShimmer())
     }
 
-    /// Needs `loadingReveal()` on the page.
+    /// Needs `loadingReveal()` on the page. In a List row, apply it to the content the row's `listRow`
+    /// modifiers wrap: around them, it hides them from the List.
     func revealsAfterLoading() -> some View {
         modifier(RevealsAfterLoading())
     }
