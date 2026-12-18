@@ -7,6 +7,7 @@ struct DemoFixture: Decodable {
     let courses: [Course]
     let assignments: [Assignment]
     let moodle: Moodle
+    let mail: Mail
 
     struct Course: Decodable {
         let courseNo: String
@@ -25,6 +26,15 @@ struct DemoFixture: Decodable {
 
     struct MoodleCourse: Decodable {
         let courseNo: String
+    }
+
+    struct Mail: Decodable {
+        let messages: [Message]
+    }
+
+    struct Message: Decodable {
+        let subject: Text
+        let date: String
     }
 
     /// A plain string, or a `{"zh", "en"}` pair.
@@ -47,7 +57,7 @@ struct DemoFixture: Decodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case studentId, courses, assignments, moodle
+        case studentId, courses, assignments, moodle, mail
         case password = "school-password"
     }
 
@@ -65,6 +75,11 @@ struct DemoFixture: Decodable {
     }
 
     var courseNames: [String] { courses.map(\.name.shown) }
+
+    /// The mailbox's first row. The dates share one offset, so their text sorts by time.
+    var newestMailSubject: String {
+        mail.messages.max { $0.date < $1.date }?.subject.shown ?? ""
+    }
 
     private static func load() -> DemoFixture {
         let url = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

@@ -1,0 +1,334 @@
+import XCTest
+
+/// The pages `tools/screen_check.py` compares between versions, each shot light and dark. They run
+/// only when the checkout has `.out/screens`, which the script makes; CI's has none.
+final class ScreenCheckTests: XCTestCase {
+    private var driver: AppDriver!
+    private var app: XCUIApplication { driver.app }
+
+    /// Tuesday of the demo week, so every run shows the same dates.
+    private static let instant = ISO8601DateFormatter().date(from: "2026-12-15T09:41:00+08:00") ?? .now
+    private static let output = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appending(path: ".out/screens")
+
+    override func setUp() async throws {
+        guard FileManager.default.fileExists(atPath: Self.output.path(percentEncoded: false)) else {
+            throw XCTSkip(".out/screens is missing")
+        }
+        continueAfterFailure = false
+        await MainActor.run {
+            XCUIDevice.shared.appearance = .light
+            driver = AppDriver()
+            driver.launch(clock: AppDriver.frozenClock(at: Self.instant))
+        }
+    }
+
+    override func tearDown() async throws {
+        guard driver != nil else { return }
+        let description = await MainActor.run {
+            XCUIDevice.shared.appearance = .light
+            return driver.failureDescription
+        }
+        guard (testRun?.totalFailureCount ?? 0) > 0 else { return }
+        try? description.write(to: Self.output.appending(path: "\(method)-failed.txt"), atomically: true, encoding: .utf8)
+    }
+
+    /// The name `-only-testing` takes, such as `test302Mail`.
+    private var method: String {
+        name.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.last ?? "test"
+    }
+
+    // MARK: - Home
+
+    @MainActor
+    func test101Home() {
+        XCTAssertTrue(assignmentRow.waitForExistence(timeout: 15))
+        shoot("home")
+    }
+
+    @MainActor
+    func test102Assignment() {
+        driver.tap(assignmentRow)
+        XCTAssertTrue(assignmentRow.waitForNonExistence(timeout: 15))
+        shoot("assignment")
+    }
+
+    // MARK: - Class table
+
+    @MainActor
+    func test201ClassTable() {
+        openClassTable()
+        shoot("class-table")
+    }
+
+    @MainActor
+    func test202ClassTableMenu() {
+        openClassTableMenu()
+        shoot("class-table-menu")
+    }
+
+    @MainActor
+    func test203Clubs() {
+        openClassTableMenu()
+        driver.tapButton("class_table_subscribe_clubs")
+        XCTAssertTrue(app.searchFields[driver.text("class_table_club_search_prompt")].waitForExistence(timeout: 15))
+        shoot("clubs")
+    }
+
+    @MainActor
+    func test204ShareClassTable() {
+        openClassTableMenu()
+        driver.tapButton("class_table_share")
+        shoot("class-table-share")
+    }
+
+    @MainActor
+    func test205AddCourse() {
+        openClassTableMenu()
+        driver.tapButton("add_course_title")
+        shoot("add-course")
+    }
+
+    @MainActor
+    func test206ClassTableSwitcher() {
+        openClassTable()
+        driver.tabButton("feature_class_table_short").press(forDuration: 1)
+        shoot("class-table-switcher")
+    }
+
+    @MainActor
+    func test211Course() {
+        openClassTable()
+        driver.tap(driver.courseButton(DemoFixture.shared.moodleCourseName))
+        XCTAssertTrue(app.buttons.matching(labelStartingWith: driver.text("course_detail_members_label")).firstMatch
+            .waitForExistence(timeout: 15))
+        shoot("course")
+    }
+
+    @MainActor
+    func test212CourseMembers() {
+        driver.openMoodleCourseRow("course_detail_members_label")
+        shoot("course-members")
+    }
+
+    @MainActor
+    func test213CourseAnnouncements() {
+        driver.openMoodleCourseRow("feature_announcements")
+        shoot("course-announcements")
+    }
+
+    @MainActor
+    func test214CourseAssignments() {
+        driver.openMoodleCourseRow("course_detail_assignments_label")
+        shoot("course-assignments")
+    }
+
+    @MainActor
+    func test215CourseGrades() {
+        driver.openMoodleCourseRow("course_detail_moodle_grades_label")
+        shoot("course-grades")
+    }
+
+    @MainActor
+    func test216CourseFiles() {
+        driver.openMoodleCourseRow("course_detail_files_label")
+        shoot("course-files")
+    }
+
+    @MainActor
+    func test217CourseForums() {
+        driver.openMoodleCourseRow("course_detail_forums_label")
+        shoot("course-forums")
+    }
+
+    // MARK: - Mail
+
+    @MainActor
+    func test301MailSignIn() {
+        driver.openFeature("feature_school_mail")
+        XCTAssertTrue(app.buttons[driver.text("action_sign_in")].firstMatch.waitForExistence(timeout: 15))
+        shoot("mail-sign-in")
+    }
+
+    @MainActor
+    func test302Mail() {
+        driver.signInToMailIfNeeded()
+        shoot("mail")
+    }
+
+    @MainActor
+    func test303MailSearch() {
+        driver.signInToMailIfNeeded()
+        revealSearch(prompt: "school_mail_search_prompt")
+        shoot("mail-search")
+    }
+
+    @MainActor
+    func test304MailCompose() {
+        driver.signInToMailIfNeeded()
+        driver.tap(app.buttons[driver.text("school_mail_compose")].firstMatch)
+        shoot("mail-compose")
+    }
+
+    /// Last of the mail pages: opening a message marks it read.
+    @MainActor
+    func test309MailMessage() {
+        driver.signInToMailIfNeeded()
+        let firstMail = app.collectionViews.firstMatch.buttons
+            .matching(NSPredicate(format: "label CONTAINS %@", DemoFixture.shared.newestMailSubject)).firstMatch
+        driver.tap(firstMail)
+        XCTAssertTrue(firstMail.waitForNonExistence(timeout: 15))
+        shoot("mail-message")
+    }
+
+    // MARK: - Library and More
+
+    @MainActor
+    func test401Library() {
+        driver.openFeature("feature_library")
+        shoot("library")
+    }
+
+    @MainActor
+    func test501More() {
+        driver.openTab("feature_more_short")
+        shoot("more")
+    }
+
+    @MainActor
+    func test502Calendar() {
+        driver.openFeature("feature_calendar")
+        shoot("calendar")
+    }
+
+    @MainActor
+    func test503Announcements() {
+        driver.openFeature("feature_announcements")
+        shoot("announcements")
+    }
+
+    @MainActor
+    func test504AnnouncementsSearch() {
+        driver.openFeature("feature_announcements")
+        revealSearch(prompt: "bulletin_search_prompt")
+        shoot("announcements-search")
+    }
+
+    @MainActor
+    func test505Scores() {
+        driver.openFeature("feature_score")
+        shoot("scores")
+    }
+
+    @MainActor
+    func test506CourseEvaluation() {
+        driver.openFeature("feature_course_evaluation")
+        shoot("course-evaluation")
+    }
+
+    @MainActor
+    func test507InformationSystem() {
+        driver.openFeature("feature_information_system")
+        shoot("information-system")
+    }
+
+    @MainActor
+    func test508EmptyClassrooms() {
+        driver.openFeature("feature_empty_classroom")
+        shoot("empty-classrooms")
+    }
+
+    // MARK: - Settings
+
+    @MainActor
+    func test601Settings() {
+        openSettings()
+        shoot("settings")
+    }
+
+    @MainActor func test612NotificationPermissions() {
+        shootSettingsPage("notification_permission_settings_nav_title", as: "settings-notification-permissions")
+    }
+    @MainActor func test615BulletinNotifications() { shootSettingsPage("bulletin_notifications_title", as: "settings-bulletin-notifications") }
+    @MainActor func test616MoodleNotifications() {
+        shootSettingsPage("moodle_notification_settings_title", as: "settings-moodle-notifications")
+    }
+    @MainActor func test621HomePage() { shootSettingsPage("feature_home", as: "settings-home") }
+    @MainActor func test622ClassTablePage() { shootSettingsPage("feature_class_table", as: "settings-class-table") }
+    @MainActor func test623MailPage() { shootSettingsPage("feature_school_mail", as: "settings-mail") }
+    @MainActor func test625BrowserPage() { shootSettingsPage("settings_page_browser", as: "settings-browser") }
+    @MainActor func test626MoodlePage() { shootSettingsPage("settings_page_moodle", as: "settings-moodle") }
+    @MainActor func test631CloudSync() { shootSettingsPage("cloud_sync_title", as: "settings-cloud-sync") }
+    @MainActor func test632AppIcon() { shootSettingsPage("settings_app_icon", as: "settings-app-icon") }
+    @MainActor func test633Storage() { shootSettingsPage("settings_storage_title", as: "settings-storage") }
+    @MainActor func test634AboutOthers() { shootSettingsPage("settings_about_others", as: "settings-about-others") }
+    @MainActor func test635TabEditor() { shootSettingsPage("tab_editor_title", as: "settings-tab-editor") }
+
+    // MARK: - Steps
+
+    @MainActor
+    private var assignmentRow: XCUIElement {
+        app.buttons.matching(labelStartingWith: DemoFixture.shared.moodleAssignmentTitle).firstMatch
+    }
+
+    @MainActor
+    private func openClassTable() {
+        driver.openTab("feature_class_table_short")
+        XCTAssertTrue(driver.courseButton(DemoFixture.shared.moodleCourseName).waitForExistence(timeout: 15))
+    }
+
+    @MainActor
+    private func openClassTableMenu() {
+        openClassTable()
+        driver.tap(app.buttons[driver.text("class_table_more_actions")].firstMatch)
+        XCTAssertNotNil(driver.wait { self.driver.shownButton("class_table_share") != nil })
+    }
+
+    @MainActor
+    private func revealSearch(prompt key: String) {
+        app.collectionViews.firstMatch.swipeDown()
+        let field = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", driver.text(key))).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "no search field")
+    }
+
+    @MainActor
+    private func openSettings() {
+        driver.openTab("feature_more_short")
+        driver.tap(app.buttons[driver.text("feature_settings")].firstMatch)
+        XCTAssertTrue(app.buttons[driver.text("feature_settings")].firstMatch.waitForNonExistence(timeout: 15))
+    }
+
+    /// Settings rows share their names with tabs, so the row is looked up in the list. A row with a
+    /// value reads as its name, a separator and the value.
+    @MainActor
+    private func shootSettingsPage(_ key: String, as name: String) {
+        openSettings()
+        let title = driver.text(key)
+        let list = app.collectionViews.firstMatch
+        let row = list.buttons.matching(NSPredicate(
+            format: "label == %@ OR label BEGINSWITH %@ OR label BEGINSWITH %@", title, title + "、", title + ", "
+        )).firstMatch
+        // The floating tab bar covers the lowest rows, and a tap while the page still slides in is lost.
+        let reachable = app.frame.height * 0.7
+        for _ in 0..<12 where !(row.exists && row.isHittable && row.frame.maxY < reachable) {
+            list.swipeUp(velocity: .slow)
+        }
+        sleep(1)
+        driver.tap(row)
+        XCTAssertTrue(driver.wait { !row.isHittable })
+        shoot(name)
+    }
+
+    /// Light, then dark, once the page has settled. `<name>.test` names the test, so the script can
+    /// shoot a page again.
+    @MainActor
+    private func shoot(_ name: String) {
+        for (appearance, look) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
+            XCUIDevice.shared.appearance = appearance
+            sleep(2)
+            let png = XCUIScreen.main.screenshot().pngRepresentation
+            XCTAssertNoThrow(try png.write(to: Self.output.appending(path: "\(name)-\(look).png")))
+        }
+        XCTAssertNoThrow(try Data(method.utf8).write(to: Self.output.appending(path: "\(name).test")))
+    }
+}
