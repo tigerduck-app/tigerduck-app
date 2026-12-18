@@ -32,7 +32,6 @@ struct MailListRowsSection: View {
             ForEach(items) { item in
                 MailListRowButton(row: item, viewModel: viewModel, actions: actions, accentColor: accentColor, policy: policy,
                                   onOpen: onOpen)
-                .revealsAfterLoading()
             }
         }
         if !items.isEmpty || (viewModel.loadState != .idle && viewModel.loadState != .loading) {
@@ -94,6 +93,7 @@ struct MailListRowButton: View {
         let canFlag = viewModel.canFlag(row.folder)
         Button { onOpen(row) } label: {
             MailRowView(summary: row.summary, showsFlag: canFlag, policy: policy)
+                .revealsAfterLoading()
         }
         .buttonStyle(.plain)
         .listRowBackground(Color.clear)

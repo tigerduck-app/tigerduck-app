@@ -113,7 +113,9 @@ struct BulletinsView: View {
                 ))
             }
 
-            bodySection
+            // Without a section of their own, the rows' section moves when the search row above comes and
+            // goes, and the List fades them out and in.
+            Section { bodySection }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
