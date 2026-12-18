@@ -1114,5 +1114,23 @@
         { "symbol": "person.2", "title": "Club subscriptions", "body": "Fixes subscribing during course selection" }
       ]
     }
+  },
+  "4.2.7": {
+    "zh-TW": {
+      "title": "4.2.7 更新內容",
+      "items": [
+        { "symbol": "envelope", "title": "信箱列表", "body": "修正信件之間多出的分隔線" },
+        { "symbol": "megaphone", "title": "公告搜尋", "body": "修正開關搜尋列時公告閃爍" },
+        { "symbol": "building.columns", "title": "資訊系統", "body": "修正列表背景顏色" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.7",
+      "items": [
+        { "symbol": "envelope", "title": "Mail list", "body": "Fixes the extra lines between messages" },
+        { "symbol": "megaphone", "title": "Announcement search", "body": "Fixes announcements flickering when the search bar opens or closes" },
+        { "symbol": "building.columns", "title": "Information System", "body": "Fixes the list background" }
+      ]
+    }
   }
 }
