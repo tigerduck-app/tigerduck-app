@@ -35,6 +35,8 @@ struct DemoFixture: Decodable {
     struct Message: Decodable {
         let subject: Text
         let date: String
+        /// `drafts` or `sent`; none for the inbox.
+        let folder: String?
     }
 
     /// A plain string, or a `{"zh", "en"}` pair.
@@ -76,9 +78,10 @@ struct DemoFixture: Decodable {
 
     var courseNames: [String] { courses.map(\.name.shown) }
 
-    /// The mailbox's first row. The dates share one offset, so their text sorts by time.
-    var newestMailSubject: String {
-        mail.messages.max { $0.date < $1.date }?.subject.shown ?? ""
+    /// The newest received message; a draft opens in the editor instead. The dates share one
+    /// offset, so their text sorts by time.
+    var newestInboxSubject: String {
+        mail.messages.filter { $0.folder == nil }.max { $0.date < $1.date }?.subject.shown ?? ""
     }
 
     private static func load() -> DemoFixture {

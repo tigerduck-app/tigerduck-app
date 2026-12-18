@@ -174,10 +174,11 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     func test309MailMessage() {
         driver.signInToMailIfNeeded()
-        let firstMail = app.collectionViews.firstMatch.buttons
-            .matching(NSPredicate(format: "label CONTAINS %@", DemoFixture.shared.newestMailSubject)).firstMatch
-        driver.tap(firstMail)
-        XCTAssertTrue(firstMail.waitForNonExistence(timeout: 15))
+        let message = app.collectionViews.firstMatch.buttons
+            .matching(NSPredicate(format: "label CONTAINS %@", DemoFixture.shared.newestInboxSubject)).firstMatch
+        driver.tap(message)
+        XCTAssertTrue(message.waitForNonExistence(timeout: 15))
+        XCTAssertFalse(app.buttons[driver.text("school_mail_show_cc_bcc")].exists, "opened the editor")
         shoot("mail-message")
     }
 
@@ -281,7 +282,7 @@ final class ScreenCheckTests: XCTestCase {
     private func openClassTableMenu() {
         openClassTable()
         driver.tap(app.buttons[driver.text("class_table_more_actions")].firstMatch)
-        XCTAssertNotNil(driver.wait { self.driver.shownButton("class_table_share") != nil })
+        XCTAssertTrue(driver.wait { self.driver.shownButton("class_table_share") != nil })
     }
 
     @MainActor
