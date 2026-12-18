@@ -40,6 +40,14 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(json.loads((kept[-1] / "meta.json").read_text())["commit"], "2")
             self.assertEqual(screen_check.main(["latest", str(store)]), 0)
 
+    def test_store_refuses_a_folder_without_shots(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "shots").mkdir()
+            with self.assertRaises(ValueError):
+                screen_check.store_version(root / "shots", root / "store", keep=15, meta={})
+            self.assertEqual(screen_check.versions(root / "store"), [])
+
     def test_latest_of_an_empty_store_fails(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(screen_check.main(["latest", str(Path(folder) / "none")]), 1)
@@ -94,6 +102,8 @@ class CompareTests(unittest.TestCase):
             self.assertEqual(screen_check.main(["compare", str(old), str(new), str(root / "again")]), 1)
             pictures = screen_check.grid(root / "report", root / "grid", per_image=2)
             self.assertEqual(len(pictures), 2)
+            screen_check.grid(root / "report", root / "grid", per_image=8)
+            self.assertEqual(sorted(path.name for path in (root / "grid").iterdir()), ["screens-01.png"])
 
     def test_regions_group_nearby_pixels(self):
         from PIL import Image

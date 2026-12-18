@@ -217,6 +217,8 @@ def grid(report: Path, out: Path, per_image: int = PER_IMAGE) -> list[Path]:
     from PIL import Image, ImageDraw
 
     out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("screens-*.png"):
+        old.unlink()
     written = []
     columns = 4
     label = 28
@@ -248,6 +250,8 @@ def versions(store: Path) -> list[Path]:
 
 
 def store_version(shots: Path, store: Path, keep: int, meta: dict[str, str], now: datetime | None = None) -> Path:
+    if not shot_names(shots):
+        raise ValueError(f"no shots in {shots}")
     existing = versions(store)
     number = int(existing[-1].name[:4]) + 1 if existing else 1
     stamp = (now or datetime.now()).strftime("%Y%m%d-%H%M")
@@ -306,7 +310,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "store":
         meta = dict(item.split("=", 1) for item in args.meta)
-        print(store_version(args.shots, args.store, args.keep, meta))
+        try:
+            print(store_version(args.shots, args.store, args.keep, meta))
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 2
         return 0
     found = versions(args.store)
     if not found:
