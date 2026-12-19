@@ -7,8 +7,10 @@ import SwiftUI
 @Observable
 final class PullRefresh {
     static let distance: CGFloat = 110
+    static let steps = 10
 
     fileprivate(set) var progress: CGFloat = 0
+    fileprivate(set) var step = 0
     fileprivate(set) var isRefreshing = false
     fileprivate(set) var isPulledWhileRefreshing = false
     @ObservationIgnored fileprivate var releases: [CheckedContinuation<Void, Never>] = []
@@ -17,6 +19,10 @@ final class PullRefresh {
         isRefreshing = true
         await action()
         isRefreshing = false
+    }
+
+    static func step(after previous: Int, at progress: CGFloat) -> Int {
+        progress == 0 ? 0 : max(previous, Int(progress * CGFloat(steps)))
     }
 }
 
@@ -67,7 +73,10 @@ private struct PullToRefresh: ViewModifier {
                 update()
             }
             .onDisappear(perform: releaseSystemControl)
-            .sensoryFeedback(.impact, trigger: pull.progress >= 1) { _, isFull in isFull }
+            .sensoryFeedback(.impact(weight: .light), trigger: pull.step) { old, new in
+                new > old && new < PullRefresh.steps
+            }
+            .sensoryFeedback(.impact(weight: .heavy), trigger: pull.progress >= 1) { _, isFull in isFull }
             .overlay(alignment: .top) {
                 if pull.isPulledWhileRefreshing {
                     Text(String(localized: "refreshing_message"))
@@ -90,6 +99,7 @@ private struct PullToRefresh: ViewModifier {
     private func update() {
         let isPulling = phase == .interacting && pulled > 0
         pull.progress = isPulling && !pull.isRefreshing ? min(1, pulled / PullRefresh.distance) : 0
+        pull.step = PullRefresh.step(after: pull.step, at: pull.progress)
         pull.isPulledWhileRefreshing = isPulling && pull.isRefreshing
     }
 
