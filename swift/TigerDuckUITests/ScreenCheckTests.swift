@@ -325,11 +325,27 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     private func shoot(_ name: String) {
         for (appearance, look) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
+            let before = XCUIDevice.shared.appearance == appearance ? nil : XCUIScreen.main.screenshot().pngRepresentation
             XCUIDevice.shared.appearance = appearance
-            sleep(2)
-            let png = XCUIScreen.main.screenshot().pngRepresentation
+            let png = settledScreen(unlike: before)
             XCTAssertNoThrow(try png.write(to: Self.output.appending(path: "\(name)-\(look).png")))
         }
         XCTAssertNoThrow(try Data(method.utf8).write(to: Self.output.appending(path: "\(name).test")))
+    }
+
+    /// The screen once two captures in a row match and differ from `before`, the screen ahead of an
+    /// appearance switch, which can start a moment after it is set. A page that keeps moving, such
+    /// as a loading shimmer, gives its capture at five seconds.
+    @MainActor
+    private func settledScreen(unlike before: Data?) -> Data {
+        var last = XCUIScreen.main.screenshot().pngRepresentation
+        let deadline = Date.now.addingTimeInterval(5)
+        while Date.now < deadline {
+            usleep(300_000)
+            let next = XCUIScreen.main.screenshot().pngRepresentation
+            if next == last, next != before { return next }
+            last = next
+        }
+        return last
     }
 }
