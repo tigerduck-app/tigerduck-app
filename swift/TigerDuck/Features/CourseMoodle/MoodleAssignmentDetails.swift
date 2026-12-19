@@ -93,6 +93,26 @@ enum MoodleAssignmentDetails {
         }
     }
 
+    /// A grade as the assignment page shows it, its feedback in Markdown.
+    struct ShownGrade: Equatable {
+        let score: String?
+        let gradedAt: Date?
+        let feedback: String?
+    }
+
+    static func shownGrade(of submission: MoodleAssignmentSubmission?, report: MoodleGradeItem?) -> ShownGrade? {
+        if let submission {
+            return submission.grade.map {
+                ShownGrade(score: $0.grade, gradedAt: $0.gradedAt, feedback: $0.feedback.map { markdown(ofHTML: $0) })
+            }
+        }
+        guard let report, let score = report.shownGrade else { return nil }
+        return ShownGrade(
+            score: report.maxText.map { "\(score) / \($0)" } ?? score, gradedAt: nil,
+            feedback: report.shownFeedback.isEmpty ? nil : report.shownFeedback
+        )
+    }
+
     struct Score: Equatable {
         let value: String
         let max: String?

@@ -90,13 +90,13 @@ struct MoodleGradeServiceTests {
         #expect(items.map(\.id) == [3001, 3002, 3003, 3004, 3005, 3000])
         #expect(items[0] == MoodleGradeItem(
             id: 3001, name: "Lab 1 & sockets", type: "mod", module: "assign", cmid: 9101, grade: "92.00",
-            maxGrade: 100, isHidden: false, feedback: "Clear structure, **good** tests."
+            maxGrade: 100, isHidden: false, feedback: "Clear structure, **good** tests.", itemNumber: 0
         ))
         #expect(items[1].grade == nil)
         #expect(items[1].maxGrade == 10)
         #expect(items[2] == MoodleGradeItem(
             id: 3003, name: "Midterm", type: "manual", module: nil, cmid: nil, grade: "7.50",
-            maxGrade: 10, isHidden: false, feedback: ""
+            maxGrade: 10, isHidden: false, feedback: "", itemNumber: 0
         ))
         #expect(items[3].grade == nil)
         #expect(items[3].isHidden)

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MoodleGradesView: View {
     let store: MoodleCourseStore
+    let open: (MoodleCourseAssignments.Entry) -> Void
 
     @Environment(AppEnvironment.self) private var app
     @Environment(\.openURL) private var openURL
@@ -12,7 +13,7 @@ struct MoodleGradesView: View {
         List {
             if let grades = store.grades.value {
                 let total = grades.total
-                let items = grades.graded
+                let items = grades.listed
                 if total != nil || !items.isEmpty {
                     VStack(spacing: TigerDuckTheme.Spacing.lg) {
                         if let total {
@@ -72,7 +73,33 @@ struct MoodleGradesView: View {
 
     @ViewBuilder
     private func row(_ item: MoodleGradeItem) -> some View {
-        let content = MoodleGradeRow(item: item, accent: app.preferences.accentColor, isExpanded: isExpanded(item.id))
+        if let entry = assignment(of: item) {
+            withActivityMenu(item) {
+                Button {
+                    open(entry)
+                } label: {
+                    MoodleGradeRow(item: item, accent: app.preferences.accentColor, isExpanded: .constant(false), opensAssignment: true)
+                }
+                .buttonStyle(.plain)
+                .moodleRowHover()
+            }
+        } else {
+            withActivityMenu(item) {
+                MoodleGradeRow(item: item, accent: app.preferences.accentColor, isExpanded: isExpanded(item.id))
+            }
+        }
+    }
+
+    private func assignment(of item: MoodleGradeItem) -> MoodleCourseAssignments.Entry? {
+        guard item.module == "assign", let cmid = item.cmid, item.itemNumber == 0 else { return nil }
+        return store.assignments.list.first { $0.record.cmId == cmid }
+    }
+
+    @ViewBuilder
+    private func withActivityMenu<Content: View>(
+        _ item: MoodleGradeItem, @ViewBuilder content: () -> Content
+    ) -> some View {
+        let content = content()
         if let page = item.activityPage {
             content.contextMenu {
                 Button {
@@ -132,6 +159,7 @@ struct MoodleGradeRow: View {
     let item: MoodleGradeItem
     let accent: Color
     @Binding var isExpanded: Bool
+    var opensAssignment = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -142,7 +170,7 @@ struct MoodleGradeRow: View {
     private static let iconWidth: CGFloat = 28
 
     var body: some View {
-        if item.feedback.isEmpty {
+        if opensAssignment || item.shownFeedback.isEmpty {
             summary
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(item.name)
@@ -165,7 +193,7 @@ struct MoodleGradeRow: View {
     }
 
     private var summary: some View {
-        Group {
+        HStack(spacing: TigerDuckTheme.Spacing.md) {
             if dynamicTypeSize.isAccessibilitySize {
                 gradeUnderName
             } else {
@@ -173,6 +201,12 @@ struct MoodleGradeRow: View {
                     gradeBesideName
                     gradeUnderName
                 }
+            }
+            if opensAssignment {
+                Image(systemName: MoodleAssignmentsView.rowAccessory)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.textSecondary.opacity(0.5))
+                    .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
@@ -223,7 +257,7 @@ struct MoodleGradeRow: View {
                 .foregroundStyle(Color.textPrimary)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
-            if !item.feedback.isEmpty {
+            if !item.shownFeedback.isEmpty {
                 Image(systemName: "text.bubble")
                     .font(TigerDuckTheme.Typography.caption)
                     .foregroundStyle(Color.textSecondary)
@@ -232,10 +266,10 @@ struct MoodleGradeRow: View {
     }
 
     private var gradeText: some View {
-        Text(item.shownGrade ?? "")
+        Text(item.shownGrade ?? "—")
             .font(.title3.weight(.semibold))
             .monospacedDigit()
-            .foregroundStyle(Color.textPrimary)
+            .foregroundStyle(item.shownGrade == nil ? Color.textSecondary : Color.textPrimary)
     }
 
     @ViewBuilder
@@ -249,7 +283,7 @@ struct MoodleGradeRow: View {
     }
 
     private var feedback: some View {
-        Markdown(item.feedback)
+        Markdown(item.shownFeedback)
             .markdownTheme(.bulletin(accent: accent))
             .markdownTextStyle { FontSize(.em(0.88)) }
             .environment(\.openURL, OpenURLAction { url in
@@ -276,7 +310,8 @@ extension MoodleGradeItem {
     /// Points as Moodle writes them, "85.00", read without the zeros ending their decimals, as the
     /// assignment page shows a score. A letter, a percentage or a scale's word stays whole.
     var shownGrade: String? {
-        guard let grade, grade.wholeMatch(of: /-?[0-9]+([.,][0-9]+)?/) != nil else { return grade }
+        guard isShown, let grade else { return nil }
+        guard grade.wholeMatch(of: /-?[0-9]+([.,][0-9]+)?/) != nil else { return grade }
         return Self.withoutTrailingZeros(grade)
     }
 
@@ -289,21 +324,21 @@ extension MoodleGradeItem {
     }
 
     var maxText: String? {
-        guard let maxGrade, let grade, grade.wholeMatch(of: /-?[0-9]+([.,][0-9]+)?/) != nil else { return nil }
+        guard isShown, let maxGrade, let grade, grade.wholeMatch(of: /-?[0-9]+([.,][0-9]+)?/) != nil else { return nil }
         return maxGrade.formatted(
             .number.grouping(.never).precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US_POSIX"))
         )
     }
 
     var spokenGrade: String {
-        guard let grade = shownGrade else { return "" }
+        guard let grade = shownGrade else { return String(localized: "course_moodle_grade_pending") }
         guard let maxText else { return grade }
         let maximum = String(format: String(localized: "course_moodle_grade_out_of"), maxText)
         return "\(grade), \(maximum)"
     }
 
     func spokenGrade(isExpanded: Bool) -> String {
-        guard !feedback.isEmpty else { return spokenGrade }
+        guard !shownFeedback.isEmpty else { return spokenGrade }
         let state = isExpanded
             ? String(localized: "course_moodle_grade_expanded")
             : String(localized: "course_moodle_grade_collapsed")

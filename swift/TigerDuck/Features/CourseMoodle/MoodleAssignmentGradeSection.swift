@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct MoodleAssignmentGradeSection: View {
-    let grade: MoodleAssignmentGrade
+    let grade: MoodleAssignmentDetails.ShownGrade
     let policy: VisualStylePolicy
     let accent: Color
     let files: MoodleFileOpener
@@ -13,19 +13,19 @@ struct MoodleAssignmentGradeSection: View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.md) {
             MoodleAssignmentSectionTitle(title: String(localized: "assignment_detail_grade"))
             VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.md) {
-                if let shown = grade.grade {
+                if let shown = grade.score {
                     scoreRow(MoodleAssignmentDetails.score(of: shown))
                 }
                 if let gradedAt = grade.gradedAt {
                     MoodleAssignmentTimeRow(label: String(localized: "assignment_detail_graded_at"), time: MoodleAssignmentDetails.timeText(gradedAt))
                 }
                 if let feedback = grade.feedback {
-                    if grade.grade != nil || grade.gradedAt != nil { Divider() }
+                    if grade.score != nil || grade.gradedAt != nil { Divider() }
                     VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
                         Text(String(localized: "assignment_detail_feedback"))
                             .font(.footnote)
                             .foregroundStyle(Color.textSecondary)
-                        MoodleAssignmentMarkdown(text: MoodleAssignmentDetails.markdown(ofHTML: feedback), accent: accent, files: files)
+                        MoodleAssignmentMarkdown(text: feedback, accent: accent, files: files)
                     }
                 }
             }
