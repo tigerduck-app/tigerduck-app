@@ -54,7 +54,6 @@ final class CourseEvaluationDraft {
 
     var canFillBest: Bool { form?.hasBestAnswers == true }
 
-    /// Whether filling would change an answer the student already chose or typed.
     var fillBestReplacesAnswers: Bool {
         guard let best = bestAnswers else { return false }
         return answers.isReplaced(by: best)
