@@ -119,9 +119,17 @@ nonisolated final class PushIdentity: Sendable {
     }
 
     private static func mintedId(in store: Store) -> String {
-        let minted = UUID().uuidString.lowercased()
+        let minted = screenshotId ?? UUID().uuidString.lowercased()
         _ = store.save(idKey, minted)
         return minted
+    }
+
+    private static var screenshotId: String? {
+        #if DEBUG
+        AppUserDefaults.standard.string(forKey: "debug.pushDeviceId")
+        #else
+        nil
+        #endif
     }
 
     private static func movedLegacyId(in store: Store) -> String? {
