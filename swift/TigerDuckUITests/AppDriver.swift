@@ -10,7 +10,8 @@ final class AppDriver {
     func launch(clock: String?) {
         // The debug build's switch: a UI test counts as capturing the screen, and the protected
         // password field then never takes keyboard focus.
-        app.launchArguments += ["-debug.disableScreenCaptureProtection", "YES", "-debug.offline", "YES"]
+        app.launchArguments += ["-debug.disableScreenCaptureProtection", "YES", "-debug.offline", "YES",
+                                "-debug.pushDeviceId", "00000000-0000-4000-8000-000000000001"]
         // Offline, the app keeps this calendar the backend once answered: its terms and holidays.
         app.launchArguments += ["-academicCalendarCache", Self.calendar]
         if let clock {
