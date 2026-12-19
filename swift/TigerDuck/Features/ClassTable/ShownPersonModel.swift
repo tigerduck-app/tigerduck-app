@@ -8,6 +8,7 @@ final class ShownPersonModel {
     ) async -> [CourseStore.Course]?
 
     @ObservationIgnored let store: ImportedClassTableStore
+    let penPal: PenPalSwitchesModel
     @ObservationIgnored private let lookUpTerm: TermLookup
     private var displayedPerson: ImportedPerson?
 
@@ -22,6 +23,7 @@ final class ShownPersonModel {
     init(store: ImportedClassTableStore, lookUpTerm: @escaping TermLookup) {
         self.store = store
         self.lookUpTerm = lookUpTerm
+        penPal = PenPalSwitchesModel(changes: PenPalChanges(list: store))
         displayedPerson = store.shownPerson
     }
 
@@ -64,6 +66,17 @@ final class ShownPersonModel {
     func deletePersonInAlert() {
         guard let personInAlert else { return }
         if store.delete(personInAlert.id, for: AccountSession.school.currentSignIn) == .failed { showsSaveFailed = true }
+    }
+
+    func startEndingPenPal() {
+        guard let person = shownPerson, person.penPal != nil else { return }
+        personInAlert = person
+        penPal.asksToEnd = true
+    }
+
+    func endPenPalInAlert() {
+        guard let personInAlert else { return }
+        penPal.end(personInAlert.id, for: AccountSession.school.currentSignIn)
     }
 
     enum TermRefresh {

@@ -106,6 +106,7 @@ struct MacClassTableToolbar: ToolbarContent {
                         } label: {
                             Label(action.title, systemImage: action.systemImage)
                         }
+                        .disabled(action == .endPenPal && viewModel.people.penPal.isBusy)
                     }
                 }
             }
@@ -120,7 +121,8 @@ struct MacClassTableToolbar: ToolbarContent {
         case .exportScreenshot, .exportCalendar: break
         case .importClassTable: requestImport()
         case .rename: viewModel.people.startRenamingPerson()
-        case .deleteUser: viewModel.people.startDeletingPerson()
+        case .remove: viewModel.people.startDeletingPerson()
+        case .endPenPal: viewModel.people.startEndingPenPal()
         }
     }
 }
