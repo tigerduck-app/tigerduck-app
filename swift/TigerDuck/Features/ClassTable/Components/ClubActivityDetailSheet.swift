@@ -43,7 +43,7 @@ struct ClubActivityDetailSheet: View {
         .locationCardHost()
         .flickClosesSheet(at: detent)
         .toastHost()
-        .presentationDetents([.medium, .large], selection: $detent)
+        .flickableDetents(selection: $detent)
     }
 
     private var kindText: String {
