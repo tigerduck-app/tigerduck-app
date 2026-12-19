@@ -143,8 +143,9 @@ struct AddCourseSheet: View {
 
     private func addCourse(from group: AddCourseResults.Course) {
         let row = model.appLanguageRow(of: group.courseNo, language: language)
+        let teacher = row?.CourseTeacher ?? ""
         let course = group.tableCourse(
-            semester: semester, name: row?.CourseName ?? group.primaryName, instructor: row?.CourseTeacher ?? group.instructor
+            semester: semester, name: row?.CourseName ?? group.primaryName, instructor: teacher.isEmpty ? group.instructor : teacher
         )
         if onAdd(course) {
             sessionAddedCourseNos.insert(group.courseNo)

@@ -80,7 +80,7 @@ enum CourseDataBuilder {
         return SDCourse(
             courseNo: first.CourseNo,
             courseName: first.CourseName,
-            instructor: first.CourseTeacher,
+            instructor: results.map(\.CourseTeacher).first { !$0.isEmpty } ?? "",
             credits: Double(first.CreditPoint) ?? 0,
             classroom: allClassrooms.joined(separator: ", "),
             enrolledCount: first.ChooseStudent ?? 0,

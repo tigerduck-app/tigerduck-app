@@ -411,19 +411,21 @@ struct ClassTableSwitcherTests {
         #expect(recognizer.startedOnClassTable)
     }
 
-    @Test("someone else's menu has the screenshot and calendar exports, rename and delete user, and nothing else")
+    @Test("someone else's menu has the screenshot and calendar exports, rename and remove, and nothing else")
     func otherPersonMenu() {
         #expect(ClassTableOtherPersonAction.sections(isPenPal: false) == [
-            [.exportScreenshot, .exportCalendar], [.rename, .deleteUser],
+            [.exportScreenshot, .exportCalendar], [.rename, .remove],
         ])
         #expect(ClassTableOtherPersonAction.sections(isPenPal: false).joined().map(\.title) == [
             String(localized: "class_table_export_screenshot"),
             String(localized: "class_table_export_ics"),
             String(localized: "class_table_rename_title"),
-            String(localized: "class_table_delete_user"),
+            String(localized: "class_table_remove"),
         ])
-        #expect(ClassTableOtherPersonAction.sections(isPenPal: false).joined().filter { $0.role == .destructive } == [.deleteUser])
-        #expect(ClassTableOtherPersonAction.sections(isPenPal: true).last == [.rename])
+        #expect(ClassTableOtherPersonAction.sections(isPenPal: false).joined().filter { $0.role == .destructive } == [.remove])
+        #expect(ClassTableOtherPersonAction.sections(isPenPal: true).last == [.rename, .endPenPal])
+        #expect(ClassTableOtherPersonAction.endPenPal.title == String(localized: "pen_pal_end"))
+        #expect(ClassTableOtherPersonAction.endPenPal.role == .destructive)
     }
 
     private struct CourseCells: View {

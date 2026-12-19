@@ -112,11 +112,11 @@ enum ClassTableOtherPersonAction: Hashable {
     case exportCalendar
     case importClassTable
     case rename
-    case deleteUser
+    case remove
+    case endPenPal
 
-    /// A pairing ends on the pen pal's page in the class table list, which asks the backend.
     static func sections(isPenPal: Bool) -> [[ClassTableOtherPersonAction]] {
-        let people: [ClassTableOtherPersonAction] = isPenPal ? [.rename] : [.rename, .deleteUser]
+        let people: [ClassTableOtherPersonAction] = [.rename, isPenPal ? .endPenPal : .remove]
         #if os(iOS)
         return [[.exportScreenshot, .exportCalendar], people]
         #else
@@ -130,7 +130,8 @@ enum ClassTableOtherPersonAction: Hashable {
         case .exportCalendar: String(localized: "class_table_export_ics")
         case .importClassTable: String(localized: "class_table_import")
         case .rename: String(localized: "class_table_rename_title")
-        case .deleteUser: String(localized: "class_table_delete_user")
+        case .remove: String(localized: "class_table_remove")
+        case .endPenPal: String(localized: "pen_pal_end")
         }
     }
 
@@ -140,12 +141,13 @@ enum ClassTableOtherPersonAction: Hashable {
         case .exportCalendar: "calendar"
         case .importClassTable: "qrcode.viewfinder"
         case .rename: "pencil"
-        case .deleteUser: "trash"
+        case .remove: "trash"
+        case .endPenPal: "person.badge.minus"
         }
     }
 
     var role: ButtonRole? {
-        self == .deleteUser ? .destructive : nil
+        self == .remove || self == .endPenPal ? .destructive : nil
     }
 }
 
