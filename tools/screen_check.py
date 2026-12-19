@@ -18,7 +18,8 @@ A pixel differs when a channel is more than --tolerance (20 of 255) from every p
 pixel of it in the other shot, checked both ways, so an edge or a menu drawn a pixel away is not a
 change and a line removed is. A fainter difference (more than 2) counts only once it covers over 2%
 of the shot, such as a new background, so a small tint change is not seen. A shot passes on its own
-when at most --threshold (0.1%) of its pixels differ, the status bar's rows (--ignore-top) left out.
+when at most --threshold (0.1%) of its pixels differ, the status bar's rows (--ignore-top) and
+the page's rectangles in IGNORED left out.
 `compare` writes report.json and index.html with the old, new and difference images, and exits 1
 when a shot changed past the threshold, is new or went missing, else 0. `grid` puts the shots to
 review, old beside new with red boxes around the differences, at most 8 to an image. `store` keeps a folder as
@@ -45,6 +46,11 @@ FAINT_SHARE = 0.02
 SHIFT = 1
 # The status bar of an iPhone 18 Pro at 3x: its clock and battery are the simulator's.
 IGNORE_TOP = 186
+# Rectangles of a page, light and dark, at 3x that change with the time the shot is taken.
+IGNORED = {
+    # The countdown under the library QR code.
+    "library": ((450, 1565, 750, 1647),),
+}
 PER_IMAGE = 8
 TILE_WIDTH = 402
 KEEP = 15
@@ -76,7 +82,7 @@ def shot_names(folder: Path | None) -> set[str]:
     return {path.stem for path in folder.glob("*.png")}
 
 
-def difference(old: Path, new: Path, tolerance: int, ignore_top: int, shift: int = SHIFT):
+def difference(old: Path, new: Path, tolerance: int, ignore_top: int, shift: int = SHIFT, ignored=()):
     """The share of pixels that differ and the mask of them (white); None and a full mask for a new size."""
     from PIL import Image, ImageChops
 
@@ -84,6 +90,8 @@ def difference(old: Path, new: Path, tolerance: int, ignore_top: int, shift: int
     after = Image.open(new).convert("RGB")
     if before.size != after.size:
         return None, Image.new("L", after.size, 255)
+    for box in ignored:
+        after.paste(before.crop(box), box)
     top = ignore_top if after.height > ignore_top else 0
     box = (0, top, after.width, after.height)
     before, after = before.crop(box), after.crop(box)
@@ -91,7 +99,9 @@ def difference(old: Path, new: Path, tolerance: int, ignore_top: int, shift: int
         return 0.0, Image.new("L", (after.width, after.height + top), 0)
     gaps = ImageChops.lighter(nearest_gap(after, before, shift), nearest_gap(before, after, shift))
     histogram = gaps.histogram()
-    area = after.width * after.height
+    area = after.width * after.height - sum(
+        (right - left) * max(0, bottom - max(upper, top)) for left, upper, right, bottom in ignored
+    )
     faint = sum(histogram[FAINT_TOLERANCE + 1:max(tolerance, FAINT_TOLERANCE) + 1]) / area
     limit = min(tolerance, FAINT_TOLERANCE) if faint > FAINT_SHARE else tolerance
     mask = Image.new("L", (after.width, after.height + top), 0)
@@ -173,7 +183,7 @@ def compare(baseline: Path | None, shots: Path, report: Path, tolerance: int, th
             shutil.copyfile(old, images / f"{name}-old.png")
             results.append(Shot(name, MISSING))
             continue
-        ratio, mask = difference(old, new, tolerance, ignore_top)
+        ratio, mask = difference(old, new, tolerance, ignore_top, ignored=IGNORED.get(name.removesuffix("-light").removesuffix("-dark"), ()))
         shot = Shot(name, CHANGED, 1.0) if ratio is None else Shot(name, classify(ratio, threshold), ratio)
         if shot.status != SAME:
             shutil.copyfile(old, images / f"{name}-old.png")
