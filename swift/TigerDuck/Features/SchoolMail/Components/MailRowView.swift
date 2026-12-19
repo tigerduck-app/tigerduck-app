@@ -33,7 +33,7 @@ struct MailRowView: View {
     @ViewBuilder
     private var senderLine: some View {
         if !summary.isSeen {
-            UnreadDot(size: unreadDotSize).accessibilityHidden(true)
+            UnreadDot(size: unreadDotSize).accessibilityLabel(String(localized: "bulletin_unread_dot_label"))
         }
         Text(Self.sender(of: summary))
             .font(TigerDuckTheme.Typography.headline)
@@ -41,12 +41,7 @@ struct MailRowView: View {
             .foregroundStyle(Color.textPrimary)
             .lineLimit(1)
         if summary.isExternal {
-            Text(String(localized: "school_mail_external_badge"))
-                .font(TigerDuckTheme.Typography.caption2)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Color.orange.opacity(0.18), in: Capsule())
-                .foregroundStyle(Color.orange)
+            TintBadge(text: String(localized: "school_mail_external_badge"), tint: TigerDuckTheme.Tint.orange)
         }
     }
 

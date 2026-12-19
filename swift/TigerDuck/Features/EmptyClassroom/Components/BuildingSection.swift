@@ -78,8 +78,8 @@ struct BuildingSection: View {
     }
 
     private func count(_ count: Int, isSelected: Bool) -> some View {
-        let fill: Color = isSelected ? .white.opacity(0.24) : count > 0 ? .green.opacity(0.2) : Color.textPrimary.opacity(0.08)
-        let text: Color = isSelected ? .white : count > 0 ? .green : policy.secondaryTextColor
+        let fill: Color = isSelected ? .white.opacity(0.24) : count > 0 ? TigerDuckTheme.Tint.green.opacity(0.18) : Color.textPrimary.opacity(0.08)
+        let text: Color = isSelected ? .white : count > 0 ? TigerDuckTheme.Tint.green : policy.secondaryTextColor
         return Text(count, format: .number)
             .font(.footnote.weight(.bold))
             .monospacedDigit()

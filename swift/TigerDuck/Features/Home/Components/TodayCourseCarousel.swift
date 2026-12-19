@@ -37,6 +37,7 @@ struct TodayCourseCarousel: View {
     @State private var scrollPosition = ScrollPosition()
     #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let _ = AppClockState.shared.version
@@ -75,7 +76,7 @@ struct TodayCourseCarousel: View {
                             )
                         }
                         .buttonStyle(.plain)
-                        .opacity(opacityForCourse(course))
+                        .opacity(contrast == .increased ? max(opacityForCourse(course), 0.8) : opacityForCourse(course))
                     }
                 }
             }

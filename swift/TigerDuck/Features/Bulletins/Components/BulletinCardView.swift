@@ -100,11 +100,6 @@ struct BulletinCardView: View {
     }
 
     private var importanceBadge: some View {
-        Text(String(localized: "bulletin_importance_high_badge"))
-            .font(TigerDuckTheme.Typography.caption2)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(Color.orange.opacity(0.18), in: Capsule())
-            .foregroundStyle(Color.orange)
+        TintBadge(text: String(localized: "bulletin_importance_high_badge"), tint: TigerDuckTheme.Tint.orange)
     }
 }

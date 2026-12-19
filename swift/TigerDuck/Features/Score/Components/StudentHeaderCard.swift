@@ -32,12 +32,6 @@ struct StudentHeaderCard: View {
     }
 
     private func formatTerm(_ code: String) -> String {
-        guard case let (year, semester)? = AcademicTerm.displayParts(of: code) else { return code }
-        let label = semester == "1"
-            ? String(localized: "score_semester_first_short")
-            : semester == "2"
-                ? String(localized: "score_semester_second_short")
-                : semester
-        return String(format: String(localized: "score_academic_year_semester"), year, label)
+        ScoreTermName.long(code)
     }
 }

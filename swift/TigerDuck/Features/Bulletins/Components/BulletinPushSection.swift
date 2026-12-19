@@ -43,7 +43,7 @@ struct BulletinPushSection: View {
             } footer: {
                 if pushUpdateFailed {
                     Text(String(localized: "settings_server_push_update_failed"))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(TigerDuckTheme.Tint.orange)
                 }
             }
         } else {
@@ -80,12 +80,12 @@ struct BulletinPushSection: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if BulletinNotificationSettingsView.requiresSystemSettingsRoute(for: authStatus) {
                         Text(String(localized: "permission_not_granted_tap_settings"))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(TigerDuckTheme.Tint.orange)
                     }
                     Text(String(localized: "bulletin_push_footer"))
                     if pushUpdateFailed {
                         Text(String(localized: "settings_server_push_update_failed"))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(TigerDuckTheme.Tint.orange)
                     }
                 }
             }
@@ -110,8 +110,8 @@ struct BulletinPushSection: View {
 
     private var authStatusColor: Color {
         switch authStatus {
-        case .authorized, .provisional: return .green
-        case .denied: return .red
+        case .authorized, .provisional: return TigerDuckTheme.Tint.green
+        case .denied: return .badgeRedText
         default: return .secondary
         }
     }

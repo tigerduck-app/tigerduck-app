@@ -52,13 +52,7 @@ struct GPATrendSummary: View {
     }
 
     private func displayTerm(_ code: String) -> String {
-        guard case let (year, sem)? = AcademicTerm.displayParts(of: code) else { return code }
-        let label = sem == "1"
-            ? String(localized: "score_semester_first_short")
-            : sem == "2"
-                ? String(localized: "score_semester_second_short")
-                : sem
-        return "\(year)-\(label)"
+        ScoreTermName.short(code)
     }
 }
 

@@ -2,6 +2,7 @@ import SwiftUI
 import TigerDuckCore
 
 struct CourseTimeCard: View {
+    @Environment(\.colorSchemeContrast) private var contrast
     let state: ClassState<TimeSliderItem>
     let onSelect: ((CourseTimeSlot) -> Void)?
     var onSelectClub: ((ClubOccurrence) -> Void)? = nil
@@ -121,7 +122,7 @@ struct CourseTimeCard: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(CourseCardSurfaceModifier(tint: tint, policy: policy))
-        .opacity(opacity)
+        .opacity(contrast == .increased ? max(opacity, 0.8) : opacity)
     }
 
     private func subtitle(for slot: CourseTimeSlot) -> Text {
