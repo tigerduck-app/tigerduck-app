@@ -196,7 +196,7 @@ private struct CourseEvaluationRow: View {
                 Text(course.name)
                     .font(TigerDuckTheme.Typography.body)
                     .foregroundStyle(state == .withdrawn ? Color.textSecondary.opacity(0.5) : Color.textPrimary)
-                Text("\(course.courseNo)・\(course.teacher)")
+                Text("\(course.courseNo)・\(course.teacher.orDash)")
                     .font(.subheadline)
                     .foregroundStyle(Color.textSecondary.opacity(state == .withdrawn ? 0.5 : 1))
             }
