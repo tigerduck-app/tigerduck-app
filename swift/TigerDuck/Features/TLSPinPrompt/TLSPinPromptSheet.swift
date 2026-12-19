@@ -106,7 +106,7 @@ struct TLSPinPromptSheet: View {
             } label: {
                 capsuleLabel(String(localized: "tls_pin_mismatch_view_certificate"), systemImage: "chevron.forward")
             }
-            .promptButtonStyle(prominent: false)
+            .glassButtonStyle(prominent: false)
         } label: {
             Text(title)
         }
@@ -146,7 +146,7 @@ struct TLSPinPromptSheet: View {
 
     private var cancelButton: some View {
         Button(action: onCancel) { buttonLabel(String(localized: "action_cancel")) }
-            .promptButtonStyle(prominent: false)
+            .glassButtonStyle(prominent: false)
     }
 
     /// A sheet takes Escape only through a cancel button. This one closes the sheet unanswered, as
@@ -162,7 +162,7 @@ struct TLSPinPromptSheet: View {
 
     private var continueButton: some View {
         Button(action: onContinue) { buttonLabel(String(localized: "action_continue")) }
-            .promptButtonStyle(prominent: true)
+            .glassButtonStyle(prominent: true)
     }
 
     private func buttonLabel(_ title: String) -> some View {
@@ -243,7 +243,7 @@ private struct CapsuleDisclosure: DisclosureGroupStyle {
                         .accessibilityHidden(true)
                 }
             }
-            .promptButtonStyle(prominent: false)
+            .glassButtonStyle(prominent: false)
             .expandedStatus(configuration.isExpanded, label: title, action: toggle)
             if configuration.isExpanded { configuration.content }
         }
@@ -297,14 +297,5 @@ private extension View {
         #else
         self
         #endif
-    }
-
-    @ViewBuilder
-    func promptButtonStyle(prominent: Bool) -> some View {
-        if #available(iOS 26, macOS 26, *) {
-            if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
-        } else {
-            if prominent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
-        }
     }
 }

@@ -121,11 +121,7 @@ struct MailLoginCard: View {
                 .fontWeight(.semibold)
                 .frame(maxWidth: .infinity)
         }
-        if #available(iOS 26, *) {
-            Button(action: submit) { label }.buttonStyle(.glassProminent).disabled(disabled)
-        } else {
-            Button(action: submit) { label }.buttonStyle(.borderedProminent).disabled(disabled)
-        }
+        Button(action: submit) { label }.glassButtonStyle(prominent: true).disabled(disabled)
     }
 
     private func submit() {

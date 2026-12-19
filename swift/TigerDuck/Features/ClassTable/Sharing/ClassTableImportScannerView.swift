@@ -40,7 +40,8 @@ struct ClassTableImportScannerView: View {
                 }
                 .labelStyle(.iconOnly)
                 .controlSize(.large)
-                .modifier(GlassIconButtonModifier())
+                .glassButtonStyle()
+                .buttonBorderShape(.circle)
                 // Past this size three circles outgrow a 375pt-wide phone.
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .padding(.bottom, TigerDuckTheme.Spacing.lg)
@@ -203,16 +204,6 @@ private struct IconLabel: View {
             Text(title)
         } icon: {
             Image(systemName: systemImage).font(.title3).frame(width: side, height: side)
-        }
-    }
-}
-
-private struct GlassIconButtonModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
-            content.buttonStyle(.glass).buttonBorderShape(.circle)
-        } else {
-            content.buttonStyle(.bordered).buttonBorderShape(.circle)
         }
     }
 }
