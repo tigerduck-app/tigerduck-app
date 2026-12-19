@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// A short label in a capsule of its own tint.
 struct TintBadge: View {
     static let fillOpacity = 0.12
 

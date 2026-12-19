@@ -69,7 +69,7 @@ struct TintContrastTests {
 
     @Test("badge, empty classroom and status text colours read at 4.5:1 on their grounds in both themes")
     func tintsRead() {
-        let badges = [TigerDuckTheme.Tint.orange, TigerDuckTheme.Tint.grey, CreditTypeBadge.purple, CreditTypeBadge.red].map { ($0, true) }
+        let badges = [TigerDuckTheme.Tint.orange, TigerDuckTheme.Tint.grey, TigerDuckTheme.Tint.purple, TigerDuckTheme.Tint.red].map { ($0, true) }
         for (tint, onFill) in badges + [(TigerDuckTheme.Tint.green, true), (TigerDuckTheme.Tint.green, false)] {
             for (scheme, card) in [(ColorScheme.light, Self.lightCard), (.light, Self.lightPage), (.dark, Self.darkCard), (.dark, Self.darkList)] {
                 let ink = Self.hex(tint, scheme)
