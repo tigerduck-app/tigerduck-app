@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MacSyncStatusSection: View {
     let snapshot: PushDiagnostic?
+    let signIn: SignIn
     let asksToSignInAgain: Bool
     let signInAgain: () -> Void
 
@@ -11,7 +12,7 @@ struct MacSyncStatusSection: View {
             if let s = snapshot {
                 syncStatusRow(
                     label: String(localized: "push_server_status_device_registration"),
-                    ok: s.registration.lastRegisteredAt != nil,
+                    ok: s.isRegistered(for: signIn),
                     okText: String(localized: "push_server_status_done"),
                     badText: String(localized: "push_server_pending_incomplete")
                 )

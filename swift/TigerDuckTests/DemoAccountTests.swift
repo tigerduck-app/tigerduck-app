@@ -1,7 +1,9 @@
 import Defaults
 import Foundation
+import os
 import Testing
 import TigerDuckCore
+import UserNotifications
 @testable import TigerDuck
 
 /// Each test signs in on a series of its own: while the app's school sign-in is the demo, the
@@ -598,6 +600,40 @@ struct DemoAccountTests {
         #expect(!preference.isEnabled)
         preference.setEnabled(true, for: testSignIn)
         #expect(preference.isEnabled)
+    }
+
+    @Test("the demo's Moodle notification page reads the file and keeps a switch changed on it")
+    func moodleNotificationsFromTheFile() async throws {
+        let notifications = try #require(DemoFixture.bundled?.moodle?.notifications)
+        let api = MoodleNotificationAPI.demo(notifications.matrix(in: .zh), choices: OSAllocatedUnfairLock(initialState: [:]))
+        let matrix = try await api.load()
+        #expect(matrix.methods.map(\.id) == ["popup", "email"])
+        #expect(matrix.components.map(\.name) == ["作業", "討論區", "測驗卷", "系統"])
+        let digest = try #require(matrix.preference("message_provider_mod_forum_digests"))
+        #expect(digest.enabled.isEmpty)
+
+        let signIns = SignInSeries()
+        signIns.startDemo()
+        let ended = signIns.currentSignIn
+        signIns.startDemo()
+        await #expect(throws: CancellationError.self) { try await api.save(digest.setting("popup", on: true), ended) }
+        try await api.save(digest.setting("email", on: true), signIns.currentSignIn)
+        #expect(try await api.load().preference(digest.key)?.enabled == ["email"])
+        let served = try await MoodleNotificationAPI.serving(Self.demoSignIn(), chinese: false).load()
+        #expect(served.components.first?.name == "Assignment")
+    }
+
+    @Test("the demo device counts as registered with the backend it never reaches")
+    func demoDeviceIsRegistered() {
+        let diagnostic = PushDiagnostic(
+            isStarted: false, liveActivitiesEnabled: false, notificationAuthStatus: .notDetermined,
+            registration: PushRegistrationSnapshot(
+                ptsTokenLength: 0, deviceTokenLength: 0, lastError: nil, lastAttemptFoundNoSession: false, lastRegisteredAt: nil
+            ),
+            resolvedServerURL: URL(string: "https://backend.invalid")!, uuid: "demo"
+        )
+        #expect(diagnostic.isRegistered(for: Self.demoSignIn()))
+        #expect(!diagnostic.isRegistered(for: SignInSeries().currentSignIn))
     }
 
     @Test("a course page reads the file's Moodle, which needs no network")

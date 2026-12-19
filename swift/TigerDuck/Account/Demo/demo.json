@@ -450,6 +450,157 @@
 
   "moodle": {
     "ownMemberId": 9001,
+    "notifications": {
+      "methods": [
+        {
+          "id": "popup",
+          "name": {
+            "zh": "網頁彈出式通知",
+            "en": "Web"
+          }
+        },
+        {
+          "id": "email",
+          "name": "Email"
+        }
+      ],
+      "components": [
+        {
+          "name": {
+            "zh": "作業",
+            "en": "Assignment"
+          },
+          "preferences": [
+            {
+              "key": "mod_assign_assign_notification",
+              "name": {
+                "zh": "作業的通知",
+                "en": "Assignment notifications"
+              },
+              "enabled": [
+                "popup",
+                "email"
+              ]
+            },
+            {
+              "key": "mod_assign_assign_due_soon",
+              "name": {
+                "zh": "即將到期的作業通知",
+                "en": "Assignment due soon notification"
+              },
+              "enabled": [
+                "popup",
+                "email"
+              ]
+            },
+            {
+              "key": "mod_assign_assign_overdue",
+              "name": {
+                "zh": "作業逾期通知",
+                "en": "Assignment overdue notification"
+              },
+              "enabled": [
+                "popup"
+              ]
+            },
+            {
+              "key": "mod_assign_assign_due_digest",
+              "name": {
+                "zh": "7 天內到期的作業通知",
+                "en": "Assignments due in 7 days notification"
+              },
+              "enabled": [
+                "popup"
+              ]
+            }
+          ]
+        },
+        {
+          "name": {
+            "zh": "討論區",
+            "en": "Forum"
+          },
+          "preferences": [
+            {
+              "key": "mod_forum_posts",
+              "name": {
+                "zh": "訂閱的討論區貼文",
+                "en": "Subscribed forum posts"
+              },
+              "enabled": [
+                "popup",
+                "email"
+              ]
+            },
+            {
+              "key": "mod_forum_digests",
+              "name": {
+                "zh": "訂閱的討論區摘要",
+                "en": "Subscribed forum digests"
+              },
+              "enabled": []
+            }
+          ]
+        },
+        {
+          "name": {
+            "zh": "測驗卷",
+            "en": "Quiz"
+          },
+          "preferences": [
+            {
+              "key": "mod_quiz_quiz_open_soon",
+              "name": {
+                "zh": "測驗即將開始",
+                "en": "Quiz opens soon"
+              },
+              "enabled": [
+                "popup"
+              ]
+            }
+          ]
+        },
+        {
+          "name": {
+            "zh": "系統",
+            "en": "System"
+          },
+          "preferences": [
+            {
+              "key": "moodle_gradenotifications",
+              "name": {
+                "zh": "成績通知",
+                "en": "Grade notifications"
+              },
+              "enabled": [
+                "popup",
+                "email"
+              ]
+            },
+            {
+              "key": "moodle_coursecontentupdated",
+              "name": {
+                "zh": "課程內容變更紀錄",
+                "en": "Course content changes"
+              },
+              "enabled": [
+                "popup"
+              ]
+            },
+            {
+              "key": "moodle_newlogin",
+              "name": {
+                "zh": "新的登入通知",
+                "en": "New login notifications"
+              },
+              "enabled": [
+                "email"
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "courses": [
       {
         "courseNo": "CS3005301",

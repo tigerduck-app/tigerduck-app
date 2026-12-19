@@ -2,7 +2,29 @@ import Foundation
 
 nonisolated struct DemoMoodle: Decodable, Sendable {
     let ownMemberId: Int?
+    let notifications: Notifications?
     let courses: [Course]?
+
+    struct Notifications: Decodable, Sendable {
+        struct Method: Decodable, Sendable {
+            let id: String
+            let name: DemoText
+        }
+
+        struct Component: Decodable, Sendable {
+            let name: DemoText
+            let preferences: [Preference]
+        }
+
+        struct Preference: Decodable, Sendable {
+            let key: String
+            let name: DemoText
+            let enabled: [String]
+        }
+
+        let methods: [Method]
+        let components: [Component]
+    }
 
     struct Course: Decodable, Sendable {
         let courseNo: String
