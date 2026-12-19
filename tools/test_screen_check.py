@@ -168,6 +168,39 @@ class CompareTests(unittest.TestCase):
             results = screen_check.compare(root / "old", root / "new", root / "report", tolerance=2, threshold=0.001, ignore_top=186)
             self.assertEqual(results[0].status, screen_check.CHANGED)
 
+    def test_a_pages_ignored_rectangle_is_left_out(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            original = screen_check.IGNORED
+            screen_check.IGNORED = {"library": ((10, 10, 30, 30),)}
+            inside = [(x, 20) for x in range(10, 30)]
+            try:
+                for name, changed in (("library-dark", inside), ("library-light", inside + [(50, 50)]),
+                                      ("library-preview", inside), ("home-dark", inside)):
+                    self.shot(root / "old", name, [])
+                    self.shot(root / "new", name, changed)
+                results = screen_check.compare(root / "old", root / "new", root / "report", tolerance=2, threshold=0.0001, ignore_top=5)
+            finally:
+                screen_check.IGNORED = original
+            status = {shot.name: shot.status for shot in results}
+            self.assertEqual(status, {"home-dark": screen_check.CHANGED, "library-dark": screen_check.SAME,
+                                      "library-light": screen_check.CHANGED, "library-preview": screen_check.CHANGED})
+
+    def test_an_ignored_rectangle_leaves_the_area_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.shot(root / "old", "page", [])
+            self.shot(root / "new", "page", [(50, 50)])
+            ratio, _ = screen_check.difference(
+                root / "old" / "page.png", root / "new" / "page.png", tolerance=2, ignore_top=5, ignored=((10, 0, 30, 30),)
+            )
+            # 100 x 95 below the status bar, less the 20 x 25 of the rectangle under it.
+            self.assertAlmostEqual(ratio, 1 / (100 * 95 - 20 * 25))
+
+    def test_the_library_rectangle_covers_its_countdown(self):
+        # Where the countdown differed between two runs on 2026-12-19.
+        left, upper, right, bottom = screen_check.IGNORED["library"][0]
+        self.assertTrue(left <= 461 and upper <= 1575 and right >= 738 and bottom >= 1637)
 
 if __name__ == "__main__":
     unittest.main()
