@@ -105,6 +105,42 @@ class CompareTests(unittest.TestCase):
             screen_check.grid(root / "report", root / "grid", per_image=8)
             self.assertEqual(sorted(path.name for path in (root / "grid").iterdir()), ["screens-01.png"])
 
+    def block(self, folder: Path, name: str, box: tuple[int, int, int, int], step: int = 50):
+        from PIL import Image
+
+        image = Image.new("RGB", (100, 100), (200, 200, 200))
+        image.paste((200 + step, 200, 200), box)
+        folder.mkdir(parents=True, exist_ok=True)
+        image.save(folder / f"{name}.png")
+
+    def test_a_block_drawn_a_pixel_away_is_no_change_but_a_move_or_a_removed_line_is(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("nudged", "moved"):
+                self.block(root / "old", name, (40, 40, 60, 60))
+            self.block(root / "old", "removed", (0, 50, 100, 51))
+            self.block(root / "new", "nudged", (41, 39, 61, 59))
+            self.block(root / "new", "moved", (43, 40, 63, 60))
+            self.block(root / "new", "removed", (0, 0, 0, 0))
+            results = screen_check.compare(
+                root / "old", root / "new", root / "report", tolerance=screen_check.TOLERANCE, threshold=0.001, ignore_top=5
+            )
+            self.assertEqual(
+                {shot.name: shot.status for shot in results}, {"moved": "changed", "nudged": "same", "removed": "changed"}
+            )
+
+    def test_a_faint_change_counts_once_it_covers_a_wide_area(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("shadow", "background"):
+                self.block(root / "old", name, (0, 0, 0, 0))
+            self.block(root / "new", "shadow", (10, 50, 90, 51), step=16)
+            self.block(root / "new", "background", (0, 80, 100, 100), step=8)
+            results = screen_check.compare(
+                root / "old", root / "new", root / "report", tolerance=screen_check.TOLERANCE, threshold=0.001, ignore_top=5
+            )
+            self.assertEqual({shot.name: shot.status for shot in results}, {"background": "changed", "shadow": "same"})
+
     def test_regions_group_nearby_pixels(self):
         from PIL import Image
 
