@@ -1348,11 +1348,15 @@
       { "courseNo": "GE3601301", "name": { "zh": "科技與社會", "en": "Technology and Society" }, "teacher": { "zh": "陳思妤", "en": "Chen Szu-Yu" }, "done": true }
     ],
     "questions": [
-      { "section": "一、課程與教學", "title": "1. 教師授課準備充分。", "options": ["優", "良", "可", "不佳", "差"] },
-      { "section": "一、課程與教學", "title": "2. 教師授課內容充實。", "options": ["優", "良", "可", "不佳", "差"] },
-      { "section": "一、課程與教學", "title": "3. 教師能清楚說明課程內容。", "options": ["優", "良", "可", "不佳", "差"] },
-      { "section": "一、課程與教學", "title": "4. 整體而言，我對這門課感到滿意。", "options": ["優", "良", "可", "不佳", "差"] },
-      { "section": "二、建議", "title": "請寫下您對這門課的建議。" }
+      { "section": { "zh": "一、學生自我評估", "en": "Part I: Background" }, "title": { "zh": "1. 這門課我的出缺席狀況是：", "en": "1. How many times have I missed class?" }, "options": [{ "zh": "從不缺課", "en": "Never" }, { "zh": "缺課1-2次", "en": "1-2 times" }, { "zh": "缺課3-4次", "en": "3-4 times" }, { "zh": "缺課5-9次", "en": "5-9 times" }, { "zh": "缺課10次 (含) 以上", "en": "10 times or above" }] },
+      { "section": { "zh": "一、學生自我評估", "en": "Part I: Background" }, "title": { "zh": "2. 我每週平均花多少時間進行本課程的課外學習 (預習或複習或其他相關學習活動)？", "en": "2. How many hours per week (on average) did I spend on this course outside the classroom?(Preview, review or other related learning activities.)" }, "options": [{ "zh": "0小時", "en": "0" }, { "zh": "1小時以內 (包含1小時)", "en": "One Hour or Less" }, { "zh": "超過1- 2小時以下", "en": "More Than One Hour to Two Hours" }, { "zh": "超過2 – 3小時以下", "en": "More Than Two Hours to Three Hours" }, { "zh": "超過3 - 4小時以下", "en": "More Than Three Hours to Four Hours" }, { "zh": "超過4小時", "en": "More Than Four Hours" }] },
+      { "section": { "zh": "一、學生自我評估", "en": "Part I: Background" }, "title": { "zh": "3. 本課程的學習活動對我很有幫助。", "en": "3. The assignments and learning activities of this course were helpful." }, "options": [{ "zh": "非常同意", "en": "Strongly agree" }, { "zh": "同意", "en": "Agree" }, { "zh": "普通", "en": "Neutral" }, { "zh": "不同意", "en": "Disagree" }, { "zh": "非常不同意", "en": "Strongly Disagree" }] },
+      { "section": { "zh": "二、課程與教學", "en": "Part II: Curriculum and Instruction" }, "title": { "zh": "1. 教師態度認真，在教學過程中顯示其熱忱。", "en": "1. The instructor was devoted to teaching." }, "options": [{ "zh": "優", "en": "5(Agree)" }, { "zh": "良", "en": "4" }, { "zh": "尚可", "en": "3" }, { "zh": "不佳", "en": "2" }, { "zh": "差", "en": "1(Disagree)" }] },
+      { "section": { "zh": "二、課程與教學", "en": "Part II: Curriculum and Instruction" }, "title": { "zh": "2. 本課程內容充實，組織完善。", "en": "2. The course was rich and well-organized." }, "options": [{ "zh": "優", "en": "5(Agree)" }, { "zh": "良", "en": "4" }, { "zh": "尚可", "en": "3" }, { "zh": "不佳", "en": "2" }, { "zh": "差", "en": "1(Disagree)" }] },
+      { "section": { "zh": "二、課程與教學", "en": "Part II: Curriculum and Instruction" }, "title": { "zh": "3. 教師的教學方式與表達良好，有助於學生理解。", "en": "3. The instructor utilized good instructional skills to make the course content understandable." }, "options": [{ "zh": "優", "en": "5(Agree)" }, { "zh": "良", "en": "4" }, { "zh": "尚可", "en": "3" }, { "zh": "不佳", "en": "2" }, { "zh": "差", "en": "1(Disagree)" }] },
+      { "section": { "zh": "二、課程與教學", "en": "Part II: Curriculum and Instruction" }, "title": { "zh": "4. 考試的秩序 (無作弊情形)。", "en": "4. Exams are well-proctored to prevent cheating" }, "options": [{ "zh": "優", "en": "5(Agree)" }, { "zh": "良", "en": "4" }, { "zh": "尚可", "en": "3" }, { "zh": "不佳", "en": "2" }, { "zh": "差", "en": "1(Disagree)" }] },
+      { "section": { "zh": "三、建議", "en": "Part III: Recommendations and Feedback" }, "title": { "zh": "1. 根據這門課程的學習經驗，您會不會推薦這位老師給其他同學?", "en": "1. Will you recommend the instructor to others?" }, "options": [{ "zh": "會", "en": "Yes" }, { "zh": "不會", "en": "No" }, { "zh": "沒意見", "en": "Neutral." }] },
+      { "section": { "zh": "三、建議", "en": "Part III: Recommendations and Feedback" }, "title": { "zh": "2. 請寫下您對於修習這門課程的整體想法或具建設性的建議。(例如在課程中學習到最多/最深刻的部份、本課程需要改善之處、或者其他正向的意見。)", "en": "2. Please share your learning experience of this course or provide your comments and constructive suggestions to the instructor." } }
     ]
   }
 }

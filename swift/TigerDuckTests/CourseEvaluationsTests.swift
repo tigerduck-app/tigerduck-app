@@ -33,7 +33,7 @@ struct CourseEvaluationsTests {
         #expect(!model.isBusy)
     }
 
-    @Test("a demo form needs every choice before it sends, the wand fills them and 無, and sending marks it done")
+    @Test("a demo form needs every choice before it sends, the wand fills them and 無 or None, and sending marks it done")
     func demoDraft() async throws {
         let (model, _) = await Self.demo()
         let course = try #require(model.fillable(in: .general).first)
@@ -43,7 +43,8 @@ struct CourseEvaluationsTests {
         #expect(!draft.canSend && draft.canFillBest)
         draft.fillBest()
         #expect(draft.canSend)
-        #expect(form.questions.filter { $0.kind == .text }.allSatisfy { draft.answers.texts[$0.index] == "無" })
+        let comment = form.isEnglish ? "None" : "無"
+        #expect(form.questions.filter { $0.kind == .text }.allSatisfy { draft.answers.texts[$0.index] == comment })
         #expect(await draft.send())
         let shown = try #require(model.courses(in: .general).first { $0.courseNo == course.courseNo })
         #expect(model.state(of: shown) == .done)
@@ -142,6 +143,19 @@ struct CourseEvaluationsTests {
         #expect(request.prompt?.image == Data([3]))
         request.reply(nil)
         #expect(await next.value == nil)
+    }
+
+    @Test("the demo form is in the app's language, and the wand fills every question in either")
+    func demoFormLanguages() throws {
+        let course = try #require(CourseEvaluationDemo.list(done: []).courses.first)
+        let zh = CourseEvaluationDemo.form(for: course, language: .zh)
+        let en = CourseEvaluationDemo.form(for: course, language: .en)
+        #expect(zh.questions.first?.section == "一、學生自我評估" && en.questions.first?.section == "Part I: Background")
+        #expect(!zh.isEnglish && en.isEnglish)
+        for form in [zh, en] {
+            #expect(form.hasBestAnswers)
+            #expect(form.isComplete(form.bestAnswers(comment: form.isEnglish ? "None" : "無")))
+        }
     }
 
     @Test("with no page showing the prompt, a code request ends at once, and a page leaving ends the one it showed")

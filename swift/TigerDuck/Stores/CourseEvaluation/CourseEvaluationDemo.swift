@@ -15,17 +15,21 @@ enum CourseEvaluationDemo {
         return CourseEvaluationList(term: .final, courses: rows, token: "demo")
     }
 
-    static func form(for course: CourseEvaluationCourse, fixture: DemoFixture? = .bundled) -> CourseEvaluationForm {
+    static func form(
+        for course: CourseEvaluationCourse, fixture: DemoFixture? = .bundled, language: DemoLanguage = .shown
+    ) -> CourseEvaluationForm {
         let questions = (fixture?.courseEvaluations?.questions ?? []).enumerated().map { index, question in
-            let options = question.options ?? []
+            let options = (question.options ?? []).map { $0.text(in: language) }
             return CourseEvaluationForm.Question(
-                index: index, title: question.title, section: question.section, kind: options.isEmpty ? .text : .single,
+                index: index, title: question.title.text(in: language), section: question.section.text(in: language),
+                kind: options.isEmpty ? .text : .single,
                 options: options.map { CourseEvaluationForm.Option(label: $0, value: $0) }, hasText: options.isEmpty,
                 fields: [:]
             )
         }
         return CourseEvaluationForm(
-            term: .final, courseNo: course.courseNo, controls: [], questions: questions, hasCaptcha: false, isEnglish: false, unknown: [],
+            term: .final, courseNo: course.courseNo, controls: [], questions: questions, hasCaptcha: false,
+            isEnglish: language == .en, unknown: [],
             unseen: [], rules: CourseEvaluationRules.builtIn.form
         )
     }
