@@ -108,7 +108,7 @@ final class CourseEvaluationDraft {
         case .accepted:
             return true
         case .rejected(captcha: true):
-            captchaImage = await renewedCaptcha(on: site)
+            captchaImage = await renewedCaptcha { try? await site.captcha() }
             if captchaImage == nil, owner.owns(site) { owner.markNeedsHand(course.courseNo) }
             return captchaImage == nil
         case .rejected, .unknown:
@@ -119,18 +119,18 @@ final class CourseEvaluationDraft {
 
     func newCaptchaImage() async {
         guard let site, !isSending, !isRenewingCaptcha, owner.owns(site) else { return }
-        guard let image = await renewedCaptcha(on: site), owner.owns(site) else { return }
+        guard let image = await renewedCaptcha({ try? await site.captcha() }), owner.owns(site) else { return }
         captchaImage = image
     }
 
-    private func renewedCaptcha(on site: CourseEvaluationSite) async -> Data? {
+    func renewedCaptcha(_ read: () async -> Data?) async -> Data? {
         isRenewingCaptcha = true
         captchaCode = ""
         defer {
             isRenewingCaptcha = false
             captchaCode = ""
         }
-        return try? await site.captcha()
+        return await read()
     }
 }
 

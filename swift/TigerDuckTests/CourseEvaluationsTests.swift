@@ -50,6 +50,24 @@ struct CourseEvaluationsTests {
         #expect(model.state(of: shown) == .done)
     }
 
+    @Test("while a form reads a new captcha image nothing is sent, and the code typed before or meanwhile is cleared, also when no image comes")
+    func draftRenewsCaptcha() async throws {
+        let (model, _) = await Self.demo()
+        let course = try #require(model.fillable(in: .general).first)
+        let draft = CourseEvaluationDraft(course: course, in: model)
+        await draft.load()
+        draft.fillBest()
+        draft.captchaCode = "1234"
+        let gate = TestGate()
+        let renewing = Task { await draft.renewedCaptcha { await gate.wait(); return nil } }
+        while !gate.isWaiting { await Task.yield() }
+        #expect(draft.isRenewingCaptcha && draft.captchaCode.isEmpty && !draft.canSend)
+        draft.captchaCode = "5678"
+        gate.open()
+        #expect(await renewing.value == nil)
+        #expect(!draft.isRenewingCaptcha && draft.captchaCode.isEmpty && draft.canSend)
+    }
+
     @Test("another account starts from nothing: the demo's done courses are not carried over")
     func accountChange() async {
         let (model, session) = await Self.demo("D00000001")
