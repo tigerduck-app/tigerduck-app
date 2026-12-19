@@ -60,17 +60,22 @@ struct MoodleGradeItemDisplayTests {
     }
 
     #if os(iOS)
-    @Test("the assignment page shows the submission's grade, or the grade report's while it has none")
+    @Test("the assignment page shows the submission's grade, or the grade report's while no submission status is cached")
     func assignmentPageGrade() {
-        let report = Self.item(grade: "85.00", feedback: "Well done")
-        let submitted = MoodleAssignmentGrade(grade: "90.00 / 100.00", gradedAt: Date(timeIntervalSince1970: 0), feedback: "<p>Good</p>")
+        let report = Self.item(grade: "85.00", feedback: "**Well done**")
+        func submission(_ grade: MoodleAssignmentGrade?) -> MoodleAssignmentSubmission {
+            MoodleAssignmentSubmission(
+                status: "submitted", modified: nil, files: [], onlineText: nil, id: 1, takesComments: false, groupId: nil, grade: grade
+            )
+        }
+        let graded = submission(MoodleAssignmentGrade(grade: "90.00 / 100.00", gradedAt: Date(timeIntervalSince1970: 0), feedback: "<p>Good</p>"))
         #expect(MoodleAssignmentDetails.shownGrade(of: nil, report: report)
-            == .init(score: "85 / 100", gradedAt: nil, feedback: "Well done"))
-        #expect(MoodleAssignmentDetails.shownGrade(of: submitted, report: report)
-            == .init(score: "90.00 / 100.00", gradedAt: Date(timeIntervalSince1970: 0), feedback: MoodleAssignmentDetails.markdown(ofHTML: "<p>Good</p>")))
+            == .init(score: "85 / 100", gradedAt: nil, feedback: "**Well done**"))
+        #expect(MoodleAssignmentDetails.shownGrade(of: graded, report: report)
+            == .init(score: "90.00 / 100.00", gradedAt: Date(timeIntervalSince1970: 0), feedback: "Good"))
+        #expect(MoodleAssignmentDetails.shownGrade(of: submission(nil), report: report) == nil)
         #expect(MoodleAssignmentDetails.shownGrade(of: nil, report: Self.item(grade: "85.00")) == .init(score: "85 / 100", gradedAt: nil, feedback: nil))
         #expect(MoodleAssignmentDetails.shownGrade(of: nil, report: Self.item(grade: nil)) == nil)
-        #expect(MoodleAssignmentDetails.shownGrade(of: nil, report: nil) == nil)
     }
     #endif
 

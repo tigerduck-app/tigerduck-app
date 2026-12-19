@@ -100,11 +100,13 @@ enum MoodleAssignmentDetails {
         let feedback: String?
     }
 
-    /// The submission's grade, or the grade report's while the submission has none, such as
+    /// The submission's grade, or the grade report's while no submission status is cached, such as
     /// offline before the assignment was ever opened.
-    static func shownGrade(of submitted: MoodleAssignmentGrade?, report: MoodleGradeItem?) -> ShownGrade? {
-        if let submitted {
-            return ShownGrade(score: submitted.grade, gradedAt: submitted.gradedAt, feedback: submitted.feedback.map { markdown(ofHTML: $0) })
+    static func shownGrade(of submission: MoodleAssignmentSubmission?, report: MoodleGradeItem?) -> ShownGrade? {
+        if let submission {
+            return submission.grade.map {
+                ShownGrade(score: $0.grade, gradedAt: $0.gradedAt, feedback: $0.feedback.map { markdown(ofHTML: $0) })
+            }
         }
         guard let report, let score = report.shownGrade else { return nil }
         return ShownGrade(
