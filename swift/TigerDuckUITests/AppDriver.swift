@@ -30,7 +30,7 @@ final class AppDriver {
             let frozen = true
             let savedAtReal: Date
         }
-        argument((try? JSONEncoder().encode(Override(instant: instant, savedAtReal: instant))) ?? Data())
+        return argument((try? JSONEncoder().encode(Override(instant: instant, savedAtReal: instant))) ?? Data())
     }
 
     private static let calendar = argument(
