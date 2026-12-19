@@ -206,15 +206,56 @@ private struct MoodleOpenButton: View {
     var willOpen: () -> Void = {}
 
     @Environment(\.openURL) private var openURL
+    #if os(iOS)
+    @Environment(\.openMoodleLinkIn) private var openIn
+    @Default(.moodleOpenTarget) private var target
+    #endif
 
     var body: some View {
-        Button {
-            willOpen()
-            Task { await openURL(page) }
-        } label: {
-            Image(systemName: "arrow.up.right.square")
+        Group {
+            #if os(iOS)
+            if let openIn, LinkRouting.isMoodleAppInstalled, let link = page.links.open {
+                Menu {
+                    ForEach(Self.choices, id: \.target) { choice in
+                        Toggle(isOn: Binding(get: { choice.target == target }, set: { _ in
+                            willOpen()
+                            openIn(link, in: choice.target)
+                        })) {
+                            Text(choice.title)
+                        }
+                    }
+                } label: {
+                    icon
+                } primaryAction: {
+                    open()
+                }
+                .accessibilityActions {
+                    ForEach(Self.choices, id: \.target) { choice in
+                        Button(String(localized: choice.title)) {
+                            willOpen()
+                            openIn(link, in: choice.target)
+                        }
+                    }
+                }
+            } else {
+                Button(action: open) { icon }
+            }
+            #else
+            Button(action: open) { icon }
+            #endif
         }
         .accessibilityLabel(String(localized: "action_open_in_moodle"))
+    }
+
+    private static let choices: [(target: MoodleOpenTarget, title: LocalizedStringResource)] = [
+        (.app, "action_open_in_moodle_app"), (.browser, "action_open_in_app_browser"),
+    ]
+
+    private var icon: some View { Image(systemName: "arrow.up.right.square") }
+
+    private func open() {
+        willOpen()
+        Task { await openURL(page) }
     }
 }
 
