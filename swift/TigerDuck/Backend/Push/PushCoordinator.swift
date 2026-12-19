@@ -33,6 +33,11 @@ struct PushDiagnostic: Sendable {
     let registration: PushRegistrationSnapshot
     let resolvedServerURL: URL
     let uuid: String
+
+    /// The demo account sends nothing to the backend, so its device counts as registered.
+    func isRegistered(for signIn: SignIn) -> Bool {
+        signIn.isDemo || registration.lastRegisteredAt != nil
+    }
 }
 
 @MainActor

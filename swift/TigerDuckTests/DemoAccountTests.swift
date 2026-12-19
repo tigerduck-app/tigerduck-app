@@ -1,7 +1,9 @@
 import Defaults
 import Foundation
+import os
 import Testing
 import TigerDuckCore
+import UserNotifications
 @testable import TigerDuck
 
 /// Each test signs in on a series of its own: while the app's school sign-in is the demo, the
@@ -118,7 +120,7 @@ struct DemoAccountTests {
         #expect(fixture.libraryPassword == Self.libraryPassword)
         #expect(fixture.courses?.count == 5)
         #expect(fixture.classmates?.count == 1)
-        #expect(fixture.assignments?.count == 3)
+        #expect(fixture.assignments?.count == 5)
         #expect(fixture.bulletins?.count == 2)
         #expect(fixture.calendar?.count == 3)
         #expect(fixture.moodle?.courses?.count == 3)
@@ -229,10 +231,10 @@ struct DemoAccountTests {
         #expect(cache.moodle.loadEnrolledMoodleCourseIds().contains(90501))
 
         let assignments = cache.assignments.loadAssignments(semester: semester)
-        #expect(Set(assignments.map(\.assignmentId)) == ["900001", "900002", "900003"])
+        #expect(Set(assignments.map(\.assignmentId)) == ["900001", "900002", "900003", "900004", "900005"])
         #expect(assignments.first { $0.assignmentId == "900003" }?.isCompleted == true)
         let context = MoodleCacheContext(account: Self.studentId, cache: cache.moodle, assignments: cache.assignments, signIn: signIn)
-        #expect(MoodleCourseAssignments.records(in: context).map(\.cmId).sorted() == [950001, 950002, 950003])
+        #expect(MoodleCourseAssignments.records(in: context).map(\.cmId).sorted() == [950001, 950002, 950003, 950004, 950005])
 
         let events = cache.assignments.loadCalendarEvents()
         #expect(Set(events.map(\.source)) == [.moodle, .semester, .holiday, .exam])
@@ -600,6 +602,40 @@ struct DemoAccountTests {
         #expect(preference.isEnabled)
     }
 
+    @Test("the demo's Moodle notification page reads the file and keeps a switch changed on it")
+    func moodleNotificationsFromTheFile() async throws {
+        let notifications = try #require(DemoFixture.bundled?.moodle?.notifications)
+        let api = MoodleNotificationAPI.demo(notifications.matrix(in: .zh), choices: OSAllocatedUnfairLock(initialState: [:]))
+        let matrix = try await api.load()
+        #expect(matrix.methods.map(\.id) == ["popup", "email"])
+        #expect(matrix.components.map(\.name) == ["作業", "討論區", "測驗卷", "系統"])
+        let digest = try #require(matrix.preference("message_provider_mod_forum_digests"))
+        #expect(digest.enabled.isEmpty)
+
+        let signIns = SignInSeries()
+        signIns.startDemo()
+        let ended = signIns.currentSignIn
+        signIns.startDemo()
+        await #expect(throws: CancellationError.self) { try await api.save(digest.setting("popup", on: true), ended) }
+        try await api.save(digest.setting("email", on: true), signIns.currentSignIn)
+        #expect(try await api.load().preference(digest.key)?.enabled == ["email"])
+        let served = try await MoodleNotificationAPI.serving(Self.demoSignIn(), chinese: false).load()
+        #expect(served.components.first?.name == "Assignment")
+    }
+
+    @Test("the demo device counts as registered with the backend it never reaches")
+    func demoDeviceIsRegistered() {
+        let diagnostic = PushDiagnostic(
+            isStarted: false, liveActivitiesEnabled: false, notificationAuthStatus: .notDetermined,
+            registration: PushRegistrationSnapshot(
+                ptsTokenLength: 0, deviceTokenLength: 0, lastError: nil, lastAttemptFoundNoSession: false, lastRegisteredAt: nil
+            ),
+            resolvedServerURL: URL(string: "https://backend.invalid")!, uuid: "demo"
+        )
+        #expect(diagnostic.isRegistered(for: Self.demoSignIn()))
+        #expect(!diagnostic.isRegistered(for: SignInSeries().currentSignIn))
+    }
+
     @Test("a course page reads the file's Moodle, which needs no network")
     func moodleAnswersFromTheFile() async throws {
         let moodle = try #require(DemoFixture.bundled?.moodle?.courses(in: .en))
@@ -613,7 +649,14 @@ struct DemoAccountTests {
         #expect(try await !api.posts(thread.id).isEmpty)
         #expect(try await api.materials(90501).sections.count == 3)
         #expect(try await api.members(90501).members.count == 20)
-        #expect(try await api.gradeItems(90501).count == 5)
+        let grades = MoodleCourseGrades(items: try await api.gradeItems(90501))
+        #expect(grades.items.count == 6)
+        #expect(grades.assignmentGrade(cmId: 950004)?.shownGrade == "92")
+        #expect(grades.assignmentGrade(cmId: 950005)?.shownGrade == "85")
+        let pending = try #require(grades.listed.first { $0.cmid == 950001 && $0.itemNumber == 0 })
+        #expect(pending.shownGrade == nil)
+        #expect(moodle.course(90501)?.assignments.contains { $0.cmid == 950001 } == true)
+        #expect(try await api.submission(900004).grade?.grade == "92.00 / 100.00")
         #expect(try await api.summary(90501).names.isEmpty == false)
 
         let graded = try #require(try await api.submission(900003).id)

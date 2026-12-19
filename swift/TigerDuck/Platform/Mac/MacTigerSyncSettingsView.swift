@@ -73,7 +73,7 @@ struct MacTigerSyncSettingsView: View {
                 }
             }
 
-            MacSyncStatusSection(snapshot: snapshot, asksToSignInAgain: asksToSignInAgain) { showSignIn = true }
+            MacSyncStatusSection(snapshot: snapshot, signIn: signIn, asksToSignInAgain: asksToSignInAgain) { showSignIn = true }
 
             Section {
                 Link(destination: AppURLs.learnMoreTigerSync) {

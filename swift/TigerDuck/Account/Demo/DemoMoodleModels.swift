@@ -8,6 +8,24 @@ nonisolated extension DemoMoodle {
     }
 }
 
+nonisolated extension DemoMoodle.Notifications {
+    func matrix(in language: DemoLanguage) -> MoodleNotificationMatrix {
+        let processors = methods.map(\.id)
+        return MoodleNotificationMatrix(
+            methods: methods.map { .init(id: $0.id, name: $0.name.text(in: language)) },
+            components: components.map { component in
+                .init(name: component.name.text(in: language), preferences: component.preferences.map {
+                    .init(
+                        key: "message_provider_" + $0.key, name: $0.name.text(in: language),
+                        processors: processors, enabled: Set($0.enabled), locked: []
+                    )
+                })
+            },
+            disablesAll: false
+        )
+    }
+}
+
 private nonisolated final class DemoMoodleReader {
     let language: DemoLanguage
     private(set) var files: [String: Data] = [:]
@@ -69,9 +87,10 @@ private nonisolated final class DemoMoodleReader {
         let type = entry.type ?? "mod"
         let id = moodleId * 100 + index + 1
         return MoodleGradeItem(
-            id: id, name: text(entry.name), type: type, module: entry.module, cmid: type == "mod" ? id : nil,
-            grade: entry.grade, maxGrade: entry.max, isHidden: false,
-            feedback: BulletinBodyRenderer.normalize(MoodleHTMLText.markdown(fromHTML: text(entry.feedback)))
+            id: id, name: text(entry.name), type: type, module: entry.module,
+            cmid: type == "mod" ? entry.cmid ?? id : nil, grade: entry.grade, maxGrade: entry.max, isHidden: false,
+            feedback: BulletinBodyRenderer.normalize(MoodleHTMLText.markdown(fromHTML: text(entry.feedback))),
+            itemNumber: type == "mod" ? 0 : nil
         )
     }
 

@@ -42,7 +42,7 @@ struct SettingsNotificationsSection: View {
                 AppDestination { app in
                     MoodleNotificationSettingsView(settings: MoodleNotificationSettings(
                         signIn: app.authService.session.currentSignIn,
-                        api: .live(chinese: !LanguageManager.isCurrentLanguageNonChinese(
+                        api: .serving(app.authService.session.currentSignIn, chinese: !LanguageManager.isCurrentLanguageNonChinese(
                             appLanguage: app.preferences.appLanguage
                         ))
                     ), account: app.authService.session)

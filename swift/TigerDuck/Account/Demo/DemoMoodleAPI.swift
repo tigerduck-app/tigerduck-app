@@ -1,6 +1,35 @@
 import Foundation
 import os
 
+nonisolated extension MoodleNotificationAPI {
+    static func serving(_ signIn: SignIn, chinese: Bool) -> MoodleNotificationAPI {
+        guard signIn.isDemo, let demo = DemoFixture.bundled?.moodle?.notifications else { return .live(chinese: chinese) }
+        return .demo(demo.matrix(in: chinese ? .zh : .en))
+    }
+
+    static let demoChoices = OSAllocatedUnfairLock(initialState: [String: Set<String>]())
+
+    /// Switches changed on the demo's page stay changed until the app quits, as Moodle would keep them.
+    static func demo(
+        _ matrix: MoodleNotificationMatrix,
+        choices: OSAllocatedUnfairLock<[String: Set<String>]> = demoChoices
+    ) -> MoodleNotificationAPI {
+        MoodleNotificationAPI(
+            load: {
+                choices.withLock { $0 }.reduce(matrix) { shown, choice in
+                    guard var preference = shown.preference(choice.key) else { return shown }
+                    preference.enabled = choice.value
+                    return shown.replacing(preference)
+                }
+            },
+            save: { preference, signIn in
+                guard signIn.isCurrent else { throw CancellationError() }
+                choices.withLock { $0[preference.key] = preference.enabled }
+            }
+        )
+    }
+}
+
 nonisolated extension MoodleCourseAPI {
     static func serving(_ signIn: SignIn) -> MoodleCourseAPI {
         guard signIn.isDemo, let demo = bundledDemo else { return .live }

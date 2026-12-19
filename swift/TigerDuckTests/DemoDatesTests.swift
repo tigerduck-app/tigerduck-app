@@ -31,11 +31,11 @@ struct DemoDatesTests {
     func datesFollowToday() throws {
         let measured = try Self.days.map { try Self.offsets(on: try Self.day($0)) }
 
-        #expect(measured[0].count == 14)
+        #expect(measured[0].count == 16)
         #expect(measured[0] == measured[1])
     }
 
-    @Test("the assignments are due in the coming days, with one done and none overdue, and the mail is recent")
+    @Test("the assignments are due in the coming days, with three done and none overdue, and the mail is recent")
     func theDataLooksCurrent() throws {
         let today = try Self.day(Self.days[0])
         let fixture = try #require(DemoFixture.load(from: .main, today: today))
@@ -44,7 +44,7 @@ struct DemoDatesTests {
         let newest = try #require(mail.folders.values.flatMap { $0.map(\.date) }.max())
 
         #expect(assignments.filter { !$0.isCompleted }.allSatisfy { ($0.dueDate ?? .distantPast) > today })
-        #expect(assignments.filter(\.isCompleted).count == 1)
+        #expect(assignments.filter(\.isCompleted).count == 3)
         #expect(newest < today)
         #expect(today.timeIntervalSince(newest) < 3 * 86_400)
     }
