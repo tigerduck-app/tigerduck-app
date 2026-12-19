@@ -13,7 +13,7 @@ struct SettingsNotificationsSection: View {
                         String(localized: "settings_notifications_disabled_warning"),
                         systemImage: "exclamationmark.triangle.fill"
                     )
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(TigerDuckTheme.Tint.orange)
                 }
             }
             NavigationLink(SettingsRow.notificationPermissions.label) {

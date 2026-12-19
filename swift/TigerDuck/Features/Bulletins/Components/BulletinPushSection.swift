@@ -43,7 +43,7 @@ struct BulletinPushSection: View {
             } footer: {
                 if pushUpdateFailed {
                     Text(String(localized: "settings_server_push_update_failed"))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(TigerDuckTheme.Tint.orange)
                 }
             }
         } else {
@@ -110,8 +110,8 @@ struct BulletinPushSection: View {
 
     private var authStatusColor: Color {
         switch authStatus {
-        case .authorized, .provisional: return .green
-        case .denied: return .red
+        case .authorized, .provisional: return TigerDuckTheme.Tint.green
+        case .denied: return .badgeRedText
         default: return .secondary
         }
     }

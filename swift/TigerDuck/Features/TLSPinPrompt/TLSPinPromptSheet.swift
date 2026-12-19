@@ -244,58 +244,8 @@ private struct CapsuleDisclosure: DisclosureGroupStyle {
                 }
             }
             .glassButtonStyle(prominent: false)
-            .expandedStatus(configuration.isExpanded, label: title, action: toggle)
+            .expandedStatus(configuration.isExpanded, label: title, insideDisclosure: true, action: toggle)
             if configuration.isExpanded { configuration.content }
         }
-    }
-}
-
-#if os(iOS)
-/// A button for VoiceOver with an expanded status. SwiftUI keeps the view in no window, so it
-/// takes no touches.
-private struct ExpandableElement: UIViewRepresentable {
-    let label: String
-    let isExpanded: Bool
-    let action: () -> Void
-
-    func makeUIView(context: Context) -> Element {
-        let element = Element()
-        element.isAccessibilityElement = true
-        element.accessibilityTraits = .button
-        return element
-    }
-
-    func updateUIView(_ element: Element, context: Context) {
-        element.accessibilityLabel = label
-        element.accessibilityExpandedStatus = isExpanded ? .expanded : .collapsed
-        element.action = action
-    }
-
-    final class Element: UIView {
-        var action: () -> Void = {}
-
-        override func accessibilityActivate() -> Bool {
-            action()
-            return true
-        }
-    }
-}
-#endif
-
-private extension View {
-    /// Below iOS 27, SwiftUI gives no element, not even a `DisclosureGroup`, an expanded status
-    /// (https://developer.apple.com/documentation/objectivec/nsobject-swift.class/accessibilityexpandedstatus),
-    /// so VoiceOver reads a UIKit stand-in there. iOS 27 reads the disclosure's own button.
-    @ViewBuilder
-    func expandedStatus(_ isExpanded: Bool, label: String, action: @escaping () -> Void) -> some View {
-        #if os(iOS)
-        if #available(iOS 27, *) {
-            self
-        } else {
-            accessibilityRepresentation { ExpandableElement(label: label, isExpanded: isExpanded, action: action) }
-        }
-        #else
-        self
-        #endif
     }
 }

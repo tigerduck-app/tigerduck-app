@@ -71,7 +71,7 @@ struct CloudSyncSettingsView: View {
                     Text(String(localized: "settings_server_push_footer"))
                     if serverPushOptOutFailed {
                         Text(String(localized: "settings_server_push_update_failed"))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(TigerDuckTheme.Tint.orange)
                     }
                 }
             }

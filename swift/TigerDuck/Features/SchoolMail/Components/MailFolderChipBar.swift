@@ -69,6 +69,7 @@ struct MailFolderChipBar: View {
             .padding(.horizontal, TigerDuckTheme.Spacing.md)
             .padding(.vertical, TigerDuckTheme.Spacing.xs)
             .glassChip(isSelected: isSelected)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 #endif

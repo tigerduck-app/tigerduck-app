@@ -56,7 +56,7 @@ struct SuggestionSection: View {
         return Text(TimeRange.text(start, end))
             .font(.headline)
             .monospacedDigit()
-            .foregroundStyle(Color.green)
+            .foregroundStyle(TigerDuckTheme.Tint.green)
             .lineLimit(1)
             .accessibilityLabel(RoomAvailability.freeSpanLabel(from: span.lowerBound, to: span.upperBound))
     }

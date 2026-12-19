@@ -30,7 +30,7 @@ struct TabEditorView: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: TigerDuckTheme.Spacing.md) {
                                 ForEach(tabs, id: \.self) { feature in
-                                    TabPreviewItem(feature: feature, isDragging: draggingTab == feature) {
+                                    TabPreviewItem(feature: feature, isDragging: draggingTab == feature, tabs: $tabs) {
                                         withAnimation(reduceMotion ? nil : .smoothSpring) {
                                             tabs.removeAll { $0 == feature }
                                         }
@@ -211,6 +211,7 @@ private struct TabFrameKey: PreferenceKey {
 private struct TabPreviewItem: View {
     let feature: AppFeature
     let isDragging: Bool
+    @Binding var tabs: [AppFeature]
     let onRemove: () -> Void
 
     var body: some View {
@@ -229,7 +230,12 @@ private struct TabPreviewItem: View {
                     .foregroundStyle(.white, .red)
                     .font(.caption)
             }
+            .accessibilityLabel(String(localized: "action_remove"))
             .offset(x: 4, y: -4)
         }
+        .reorderAccessibilityActions(
+            feature.rawValue, shown: tabs.map(\.rawValue), currentIDs: { tabs.map(\.rawValue) },
+            moveAction: { tabs.move(fromOffsets: $0, toOffset: $1) }, onPersist: {}
+        )
     }
 }
