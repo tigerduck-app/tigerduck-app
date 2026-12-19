@@ -211,7 +211,7 @@ struct ClassTableListRows: UIViewRepresentable {
             }
             delete.image = UIImage(systemName: "minus.circle")
             delete.backgroundColor = .systemRed
-            delete.accessibilityLabel = String(localized: "class_table_delete_user")
+            delete.accessibilityLabel = String(localized: "class_table_remove")
             return UISwipeActionsConfiguration(actions: [delete])
         }
 
@@ -227,7 +227,7 @@ struct ClassTableListRows: UIViewRepresentable {
                     return true
                 }
             }
-            let delete = UIAccessibilityCustomAction(name: String(localized: "class_table_delete_user")) { [weak self] _ in
+            let delete = UIAccessibilityCustomAction(name: String(localized: "class_table_remove")) { [weak self] _ in
                 guard let person = self?.person(id) else { return false }
                 self?.parent?.dialogs.startDeletingPerson(person)
                 return true

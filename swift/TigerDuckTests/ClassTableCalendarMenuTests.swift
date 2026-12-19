@@ -24,9 +24,9 @@ struct ClassTableCalendarMenuTests {
                     + exports + [String(localized: "action_settings"), String(localized: "class_table_reset_title")]
             case .other:
                 exports + [String(localized: "class_table_rename_title"),
-                           String(localized: "action_settings"), String(localized: "class_table_delete_user")]
+                           String(localized: "action_settings"), String(localized: "class_table_remove")]
             case .penPal:
-                Table.other.items.filter { $0 != String(localized: "class_table_delete_user") }
+                Table.other.items.dropLast() + [String(localized: "pen_pal_end")]
             }
         }
     }

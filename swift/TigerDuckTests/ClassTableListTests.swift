@@ -135,6 +135,28 @@ struct ClassTableListTests {
         #expect(dialogs.nicknameDraft.isEmpty)
     }
 
+    @Test("the menu's remove pen pal asks about the pen pal shown, and does nothing for someone imported")
+    func endingThePenPalShown() throws {
+        let people = try Self.people(Folder())
+        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+        let pal = ImportedPerson(
+            id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: [],
+            penPal: ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
+        )
+        people.store.update(for: testSignIn) { $0 = [pal] + $0 }
+
+        people.store.show(people.hua)
+        let imported = ShownPersonModel(store: people.store) { _, _, _ in nil }
+        imported.startEndingPenPal()
+        #expect(!imported.penPal.asksToEnd)
+
+        people.store.show(pal.id)
+        let dialogs = ShownPersonModel(store: people.store) { _, _, _ in nil }
+        dialogs.startEndingPenPal()
+        #expect(dialogs.penPal.asksToEnd)
+        #expect(dialogs.personInAlert?.id == pal.id)
+    }
+
     @Test("a pen pal's page closes when they leave the list")
     func thePageClosesWithThePenPal() async throws {
         let people = try Self.people(Folder())
@@ -270,7 +292,7 @@ struct ClassTableListTests {
         let delete = try #require(swipe.actions.first)
         #expect(swipe.actions.count == 1)
         #expect(delete.backgroundColor == .systemRed)
-        #expect(delete.accessibilityLabel == String(localized: "class_table_delete_user"))
+        #expect(delete.accessibilityLabel == String(localized: "class_table_remove"))
         let dialogs = try #require(shown.rows.parent?.dialogs)
         delete.handler(delete, shown.list) { _ in }
 
@@ -291,7 +313,7 @@ struct ClassTableListTests {
             Self.rename,
             String(localized: "class_table_list_section_double_tap"),
             String(localized: "class_table_list_section_other"),
-            String(localized: "class_table_delete_user"),
+            String(localized: "class_table_remove"),
         ])
         #expect(hua.accessibilityTraits.contains(.button))
         let toOther = try #require(actions.dropFirst(2).first)
@@ -304,7 +326,7 @@ struct ClassTableListTests {
                 Self.rename,
                 String(localized: "class_table_list_section_double_tap"),
                 String(localized: "class_table_list_section_long_press"),
-                String(localized: "class_table_delete_user"),
+                String(localized: "class_table_remove"),
             ]
         }
     }
