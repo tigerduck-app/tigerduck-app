@@ -27,7 +27,7 @@ struct ScoreCourseDetailSheet: View {
         .background(Color.backgroundPrimary)
         .flickClosesSheet(at: detent)
         .toastHost()
-        .presentationDetents([.medium, .large], selection: $detent)
+        .flickableDetents(selection: $detent)
         .onAppear(perform: resolveRosterCourse)
     }
 

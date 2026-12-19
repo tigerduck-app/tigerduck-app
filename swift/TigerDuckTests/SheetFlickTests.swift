@@ -59,7 +59,7 @@ struct SheetFlickTests {
                 ScrollView { SheetFlickTests.rows }
                 .defaultScrollAnchor(startsAtBottom ? .bottom : .top)
                 .flickClosesSheet(at: flicks ? probe.detent : .medium)
-                .presentationDetents([.medium, .large], selection: $probe.detent)
+                .flickableDetents(selection: $probe.detent)
                 .onAppear { probe.isShown = true }
             }
         }
@@ -93,7 +93,7 @@ struct SheetFlickTests {
                             List(0..<200, id: \.self) { Text(verbatim: "Announcement \($0)") }
                         }
                 }
-                .presentationDetents([.medium, .large], selection: $stack.detent)
+                .flickableDetents(selection: $stack.detent)
                 .onAppear { stack.isShown = true }
             }
         }
@@ -152,6 +152,30 @@ struct SheetFlickTests {
 
         try await Self.drag(in: window, over: Self.flick, from: 300)
         try await waitUntil { !probe.isPresented }
+    }
+
+    @Test("a flick that stops before the finger lifts keeps the sheet up, and a slow drag after it reaches the medium detent")
+    func flickThenHold() async throws {
+        let (probe, window) = try await Self.present(from: .large)
+        defer {
+            window.rootViewController?.dismiss(animated: false)
+            window.isHidden = true
+        }
+        window.makeKeyAndVisible()
+        let start = CGPoint(x: 201, y: 300)
+        let stop = CGPoint(x: 201, y: 400)
+        let finger = try Finger(in: window)
+        try finger.down(at: start)
+        try await finger.slide(from: start, to: stop, steps: 4, pause: .milliseconds(16), even: true)
+        try await Task.sleep(for: .milliseconds(400))
+        try finger.up(at: stop)
+
+        try await Self.settle()
+        #expect(probe.isPresented)
+
+        try await Self.drag(in: window, over: .milliseconds(1_500), from: 300)
+        try await waitUntil { probe.detent == .medium || !probe.isPresented }
+        #expect(probe.isPresented)
     }
 
     @Test("a flick whose steps a busy main thread delivers late still closes the sheet")
