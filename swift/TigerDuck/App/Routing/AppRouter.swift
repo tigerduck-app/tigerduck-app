@@ -7,6 +7,7 @@ final class AppRouter {
     var isShowingNTUSTLoginSheet = false
     var pendingWidgetDestination: WidgetDestination?
     var pendingMoreDeepLink: AppFeature?
+    var pendingTab: AppFeature?
     #if os(iOS)
     var pendingDeepLink: DeepLink?
     var pendingServerPopup: ServerPopupPayload?

@@ -45,6 +45,15 @@ struct MacContentView: View {
         .onChange(of: app.router.pendingWidgetDestination) { _, _ in
             drainPendingWidgetDestination()
         }
+        .onChange(of: app.router.pendingTab) { _, feature in
+            guard let feature else { return }
+            app.router.pendingTab = nil
+            if pinnedFeatures.contains(feature) {
+                selection = .feature(feature)
+            } else {
+                app.router.pendingMoreDeepLink = feature
+            }
+        }
     }
 
     private func drainPendingWidgetDestination() {
