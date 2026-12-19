@@ -35,6 +35,17 @@ nonisolated enum LinkRouting {
     }
 }
 
+/// Opens a Moodle link in a target picked for that link alone rather than the one in Settings.
+struct MoodleOpenAction {
+    fileprivate let open: (URL, MoodleOpenTarget) -> Void
+
+    func callAsFunction(_ url: URL, in target: MoodleOpenTarget) { open(url, target) }
+}
+
+extension EnvironmentValues {
+    @Entry var openMoodleLinkIn: MoodleOpenAction?
+}
+
 extension View {
     /// Opens every link the content opens where `LinkRouting` says, showing the TigerDuck
     /// browser over this view. SwiftUI presents nothing over another presentation, so a sheet
@@ -46,21 +57,23 @@ extension View {
 
 private struct LinkRoutingHost: ViewModifier {
     @Environment(\.openURL) private var openOutside
+    /// The host this one's presentation sits in, which hands a link on with the same target.
+    @Environment(\.openMoodleLinkIn) private var openOutsideIn
     @State private var page: BrowserLink?
 
     func body(content: Content) -> some View {
         content
-            .environment(\.openURL, OpenURLAction { route($0) })
+            .environment(\.openURL, OpenURLAction { route($0, in: Defaults[.moodleOpenTarget]) })
+            .environment(\.openMoodleLinkIn, MoodleOpenAction { _ = route($0, in: $1) })
             .fullScreenCover(item: $page) { TigerDuckBrowserView(url: $0.url) }
     }
 
-    private func route(_ url: URL) -> OpenURLAction.Result {
+    private func route(_ url: URL, in target: MoodleOpenTarget) -> OpenURLAction.Result {
         let installed = url.scheme?.lowercased() == "moodlemobile" && LinkRouting.isMoodleAppInstalled
-        switch LinkRouting.destination(
-            for: url, moodleAppInstalled: installed, moodleOpenTarget: Defaults[.moodleOpenTarget]
-        ) {
+        switch LinkRouting.destination(for: url, moodleAppInstalled: installed, moodleOpenTarget: target) {
         case .browser(let url): page = BrowserLink(url: url)
-        case .system(let url): openOutside(url)
+        case .system(let url):
+            if let openOutsideIn { openOutsideIn(url, in: target) } else { openOutside(url) }
         }
         return .handled
     }
