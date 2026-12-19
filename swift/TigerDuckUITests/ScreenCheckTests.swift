@@ -19,7 +19,7 @@ final class ScreenCheckTests: XCTestCase {
         await MainActor.run {
             XCUIDevice.shared.appearance = .light
             driver = AppDriver()
-            driver.launch(clock: AppDriver.frozenClock(at: Self.instant))
+            driver.launch(clock: AppDriver.frozenClock(at: Self.instant), offline: true)
         }
     }
 
@@ -337,6 +337,7 @@ final class ScreenCheckTests: XCTestCase {
     /// `before` waits on.
     @MainActor
     private func settledScreen(unlike before: Data?) -> Data {
+        usleep(500_000)
         var last = XCUIScreen.main.screenshot().pngRepresentation
         let deadline = Date.now.addingTimeInterval(5)
         while Date.now < deadline {
@@ -345,6 +346,7 @@ final class ScreenCheckTests: XCTestCase {
             if next == last, next != before { return next }
             last = next
         }
+        XCTAssertNotEqual(last, before, "the appearance did not change")
         return last
     }
 }

@@ -7,12 +7,16 @@ final class AppDriver {
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     /// Launches the app, signed in with the demo account. `clock` is `frozenClock(at:)`'s argument.
-    func launch(clock: String?) {
+    /// `offline` also refuses every request and fixes the academic calendar and the push device id.
+    func launch(clock: String?, offline: Bool = false) {
         // The debug build's switch: a UI test counts as capturing the screen, and the protected
         // password field then never takes keyboard focus.
-        app.launchArguments += ["-debug.disableScreenCaptureProtection", "YES", "-debug.offline", "YES",
-                                "-debug.pushDeviceId", "00000000-0000-4000-8000-000000000001"]
-        app.launchArguments += ["-academicCalendarCache", Self.calendar]
+        app.launchArguments += ["-debug.disableScreenCaptureProtection", "YES"]
+        if offline {
+            XCTAssertNotEqual(Self.calendar, "<>", "ScreenCheckCalendar.json is not in the test bundle")
+            app.launchArguments += ["-debug.offline", "YES", "-debug.pushDeviceId", "00000000-0000-4000-8000-000000000001",
+                                    "-academicCalendarCache", Self.calendar]
+        }
         if let clock {
             app.launchArguments += ["-debug.clock.override", clock, "-debug.clock.shareWithExtensions", "YES"]
         }
