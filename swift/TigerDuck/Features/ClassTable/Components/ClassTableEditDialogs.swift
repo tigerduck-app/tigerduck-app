@@ -9,7 +9,7 @@ struct ClassTableEditDialogs: ViewModifier {
     func body(content: Content) -> some View {
         content
             .modifier(ClassTableCourseEditDialogs(viewModel: viewModel, editor: editor))
-            .sheet(item: $viewModel.selection.course) { course in
+            .queuedSheet(item: $viewModel.selection.course) { course in
                 CourseDetailSheet(
                     course: course,
                     assignments: viewModel.assignmentsFor(courseNo: course.courseNo),
@@ -48,7 +48,7 @@ struct ClassTableEditDialogs: ViewModifier {
             } message: {
                 Text(String(localized: "error_network_unavailable"))
             }
-            .sheet(item: $viewModel.selection.conflictPickerTarget) { target in
+            .queuedSheet(item: $viewModel.selection.conflictPickerTarget) { target in
                 ConflictPickerSheet(
                     title: String(localized: "conflict_course_picker_title"),
                     rows: target.courses.map(ConflictPickerSheet.Row.init(course:)),
@@ -58,7 +58,7 @@ struct ClassTableEditDialogs: ViewModifier {
                 )
                 .presentationDetents([.medium])
             }
-            .sheet(item: $viewModel.selection.clubPicker) { target in
+            .queuedSheet(item: $viewModel.selection.clubPicker) { target in
                 ConflictPickerSheet(
                     title: String(localized: "class_table_club_picker_title"),
                     rows: target.clubs.map(ConflictPickerSheet.Row.init(club:)),
@@ -68,7 +68,7 @@ struct ClassTableEditDialogs: ViewModifier {
                 )
                 .presentationDetents([.medium])
             }
-            .sheet(item: $viewModel.selection.club) { club in
+            .queuedSheet(item: $viewModel.selection.club) { club in
                 ClubActivityDetailSheet(club: club, policy: app.preferences.visualStylePolicy)
             }
             .sheet(isPresented: $editor.dialogs.showsClubSubscriptions) {

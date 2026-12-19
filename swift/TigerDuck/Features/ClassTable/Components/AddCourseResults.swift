@@ -101,7 +101,7 @@ enum AddCourseResults {
                     courseNo: existing.courseNo,
                     primaryName: existing.primaryName,
                     secondaryName: existing.secondaryName,
-                    instructor: existing.instructor,
+                    instructor: existing.instructor.isEmpty ? result.CourseTeacher : existing.instructor,
                     credits: existing.credits,
                     classroom: newClassroom,
                     classroomMap: mergedMap,
