@@ -369,7 +369,7 @@ struct CourseSearchTests {
     /// A backend that logs each language and ETag it is asked with, waits for `gate`, then answers.
     private static func backend(
         _ sent: Box<[String]>,
-        gate: Gate? = nil,
+        gate: TestGate? = nil,
         answer: @escaping @MainActor (_ language: String) throws -> CourseCatalogClient.Answer
     ) -> CourseSearchModel.FetchCatalog {
         { @MainActor semester, language, etag in
@@ -393,7 +393,7 @@ struct CourseSearchTests {
         }
         let freshEn = try Self.stored("en", etag: #"W/"en2""#, rows: renamed)
         let sent = Box<[String]>([])
-        let gate = Gate()
+        let gate = TestGate()
         let fetch = Self.backend(sent, gate: gate) { $0 == "zh" ? .notModified : .changed(freshEn) }
         let model = CourseSearchModel(catalog: cache.catalog)
 
@@ -433,7 +433,7 @@ struct CourseSearchTests {
     func nothingStored() async throws {
         let cache = Self.cache()
         let sent = Box<[String]>([])
-        let gate = Gate()
+        let gate = TestGate()
         let model = CourseSearchModel(catalog: cache.catalog)
         let fetch = Self.backend(sent, gate: gate) { .changed(try Self.stored($0, etag: #"W/"\#($0)""#)) }
 
@@ -538,7 +538,7 @@ struct CourseSearchTests {
     @Test("with nothing stored, a search started after one language answered waits for the other")
     func searchBetweenAnswers() async throws {
         let cache = Self.cache()
-        let enAnswer = Gate()
+        let enAnswer = TestGate()
         let model = CourseSearchModel(catalog: cache.catalog)
         let fetch: CourseSearchModel.FetchCatalog = { @MainActor _, language, _ in
             if language == "en" { await enAnswer.wait() }
@@ -582,22 +582,5 @@ private final class Box<Value> {
 
     init(_ value: Value) {
         self.value = value
-    }
-}
-
-@MainActor
-private final class Gate {
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-    private var isOpen = false
-
-    func wait() async {
-        guard !isOpen else { return }
-        await withCheckedContinuation { waiting.append($0) }
-    }
-
-    func open() {
-        isOpen = true
-        waiting.forEach { $0.resume() }
-        waiting = []
     }
 }

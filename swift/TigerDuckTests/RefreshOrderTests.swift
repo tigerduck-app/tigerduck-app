@@ -33,23 +33,6 @@ struct RefreshOrderTests {
         }
     }
 
-    @MainActor
-    private final class Gate {
-        private var opened = false
-        private var waiting: CheckedContinuation<Void, Never>?
-
-        func wait() async {
-            guard !opened else { return }
-            await withCheckedContinuation { waiting = $0 }
-        }
-
-        func open() {
-            opened = true
-            waiting?.resume()
-            waiting = nil
-        }
-    }
-
     private static func uploader(_ target: FirstPullGate, _ log: Log) -> SchoolDataUploader {
         SchoolDataUploader(
             target: target, backend: Backend(log: log),
@@ -65,7 +48,7 @@ struct RefreshOrderTests {
         let target = FirstPullGate()
         let log = Log()
         let uploader = Self.uploader(target, log)
-        let pull = Gate()
+        let pull = TestGate()
         let ticket = account.signIns.currentSignIn
 
         let refresh = Task {
@@ -121,7 +104,7 @@ struct RefreshOrderTests {
     @Test("A refresh cancelled before its pull ends tells its school fetch to apply nothing")
     func aCancelledRefreshAppliesNothing() async throws {
         let log = Log()
-        let pull = Gate()
+        let pull = TestGate()
         var applies: PullOutcome?
 
         let refresh = Task {

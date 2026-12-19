@@ -28,20 +28,6 @@ struct ClassTableImportModelTests {
         }
     }
 
-    private final class Gate {
-        private var continuation: CheckedContinuation<Void, Never>?
-        var isWaiting: Bool { continuation != nil }
-
-        func wait() async {
-            await withCheckedContinuation { continuation = $0 }
-        }
-
-        func open() {
-            continuation?.resume()
-            continuation = nil
-        }
-    }
-
     private nonisolated static let signedIn = "B11300000"
     private static let sharedAt = Date(timeIntervalSince1970: 1_791_871_500)
     private nonisolated static let fall = Term(semester: "1151", courseNos: ["CS1010001", "MA1010001"])
@@ -172,7 +158,7 @@ struct ClassTableImportModelTests {
 
     @Test("a second link replaces the code, lookup or prompt an import shows, and nothing of the first is saved")
     func secondLinkReplacesFirst() async throws {
-        let gate = Gate()
+        let gate = TestGate()
         let model = gatedModel(gate)
         model.linkOpened(try Self.code("B11300001"))
         model.importPending()
@@ -264,7 +250,7 @@ struct ClassTableImportModelTests {
     @Test("a chosen photo reserves the import before loading starts, so a camera code cannot replace it")
     func photoReadWinsOverCamera() async throws {
         let image = try Self.qrImage(try Self.code("B11300001"))
-        let gate = Gate()
+        let gate = TestGate()
         let model = makeModel()
         let reading = try #require(model.readImage(load: {
             await gate.wait()
@@ -284,7 +270,7 @@ struct ClassTableImportModelTests {
     @Test("a cancelled photo read cannot open a confirm screen when its loader answers afterwards")
     func cancelDuringPhotoRead() async throws {
         let image = try Self.qrImage(try Self.code("B11300001"))
-        let gate = Gate()
+        let gate = TestGate()
         let model = makeModel()
         let reading = try #require(model.readImage(load: {
             await gate.wait()
@@ -306,8 +292,8 @@ struct ClassTableImportModelTests {
     func cancelledPhotoDoesNotUnblockNewPhoto() async throws {
         let firstImage = try Self.qrImage(try Self.code("B11300001"))
         let secondImage = try Self.qrImage(try Self.code("B11300002"))
-        let firstGate = Gate()
-        let secondGate = Gate()
+        let firstGate = TestGate()
+        let secondGate = TestGate()
         let model = makeModel()
         let first = try #require(model.readImage(load: {
             await firstGate.wait()
@@ -336,7 +322,7 @@ struct ClassTableImportModelTests {
     func signOutDuringPhotoRead() async throws {
         let session = AccountSession()
         let image = try Self.qrImage(try Self.code("B11300001"))
-        let gate = Gate()
+        let gate = TestGate()
         let model = makeModel(signIn: session.signIns.currentSignIn)
         let reading = try #require(model.readImage(load: {
             await gate.wait()
@@ -691,7 +677,7 @@ struct ClassTableImportModelTests {
 
     @Test("Cancel during the lookup saves nothing, even when the lookup answers afterwards")
     func cancelDuringLookup() async throws {
-        let gate = Gate()
+        let gate = TestGate()
         let model = gatedModel(gate)
         model.scanned(try Self.code("B11300001"))
         model.importPending()
@@ -712,7 +698,7 @@ struct ClassTableImportModelTests {
     @Test("Cancel during an update leaves the person's courses as they were")
     func cancelDuringUpdate() async throws {
         store.add(try ClassTableShareCode.decode(try Self.code("B11300001")), nickname: "小明", courses: [:], for: testSignIn)
-        let gate = Gate()
+        let gate = TestGate()
         let model = gatedModel(gate)
         model.scanned(try Self.code("B11300001", [Self.spring]))
         guard case .replace(let job) = model.prompt else {
@@ -737,7 +723,7 @@ struct ClassTableImportModelTests {
         let person = try #require(
             store.add(try ClassTableShareCode.decode(try Self.code("B11300001")), nickname: "小明", courses: [:], for: testSignIn)
         )
-        let gate = Gate()
+        let gate = TestGate()
         let model = gatedModel(gate)
         model.scanned(try Self.code("B11300001", [Self.spring]))
         guard case .replace(let job) = model.prompt else {
@@ -759,7 +745,7 @@ struct ClassTableImportModelTests {
     func updateYieldsToChangesMadeMeanwhile() async throws {
         let first = try ClassTableShareCode.decode(try Self.code("B11300001"))
         _ = try #require(store.add(first, nickname: "小明", courses: [:], for: testSignIn))
-        let gate = Gate()
+        let gate = TestGate()
         let model = gatedModel(gate)
         model.scanned(try Self.code("B11300001", [Self.spring]))
         guard case .replace(let job) = model.prompt else {
@@ -776,23 +762,24 @@ struct ClassTableImportModelTests {
         #expect(store.person(withStudentId: "B11300001")?.nickname == "阿明")
         #expect(store.person(withStudentId: "B11300001")?.terms.map(\.semester) == ["1142"])
 
-        let again = gatedModel(gate)
+        let laterGate = TestGate()
+        let again = gatedModel(laterGate)
         again.scanned(try Self.code("B11300001"))
         guard case .replace(let older) = again.prompt else {
             Issue.record("expected the replace prompt, got \(String(describing: again.prompt))")
             return
         }
         again.lookUp(older)
-        try await Self.waitUntil { gate.isWaiting }
+        try await Self.waitUntil { laterGate.isWaiting }
         store.add(try ClassTableShareCode.decode(try Self.code("B11300001", [Self.spring])), nickname: "阿明", courses: [:], for: testSignIn)
-        gate.open()
+        laterGate.open()
         await again.lookupTask?.value
 
         #expect(store.person(withStudentId: "B11300001")?.terms.map(\.semester) == ["1142"])
         #expect(again.isFinished)
     }
 
-    private func gatedModel(_ gate: Gate) -> ClassTableImportModel {
+    private func gatedModel(_ gate: TestGate) -> ClassTableImportModel {
         ClassTableImportModel(
             store: store,
             signedInStudentId: { Self.signedIn },
