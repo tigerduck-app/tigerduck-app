@@ -153,7 +153,7 @@ struct ScoreCourseDetailSheet: View {
         case .exempted: return String(localized: "score_grade_exempted")
         case .passed:   return course.grade.isEmpty ? String(localized: "score_grade_passed") : course.grade
         case .graded:   return course.grade
-        case .unknown:  return course.grade.isEmpty ? "—" : course.grade
+        case .unknown:  return course.grade.orDash
         }
     }
 

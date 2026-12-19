@@ -88,7 +88,7 @@ struct MacScoreTermCard: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 64, alignment: .trailing)
 
-            Text(course.grade.isEmpty ? "—" : course.grade)
+            Text(course.grade.orDash)
                 .font(.callout.monospacedDigit().weight(.semibold))
                 .foregroundStyle(course.isPassStatusPassed ? Color.primary : Color.red)
                 .frame(width: 80, alignment: .trailing)
