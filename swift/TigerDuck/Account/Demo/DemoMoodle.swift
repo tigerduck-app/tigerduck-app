@@ -44,6 +44,7 @@ nonisolated struct DemoMoodle: Decodable, Sendable {
         let grade: String?
         let max: Double?
         let feedback: DemoText?
+        let cmid: Int?
     }
 
     struct Member: Decodable, Sendable {

@@ -69,9 +69,10 @@ private nonisolated final class DemoMoodleReader {
         let type = entry.type ?? "mod"
         let id = moodleId * 100 + index + 1
         return MoodleGradeItem(
-            id: id, name: text(entry.name), type: type, module: entry.module, cmid: type == "mod" ? id : nil,
-            grade: entry.grade, maxGrade: entry.max, isHidden: false,
-            feedback: BulletinBodyRenderer.normalize(MoodleHTMLText.markdown(fromHTML: text(entry.feedback)))
+            id: id, name: text(entry.name), type: type, module: entry.module,
+            cmid: type == "mod" ? entry.cmid ?? id : nil, grade: entry.grade, maxGrade: entry.max, isHidden: false,
+            feedback: BulletinBodyRenderer.normalize(MoodleHTMLText.markdown(fromHTML: text(entry.feedback))),
+            itemNumber: type == "mod" ? 0 : nil
         )
     }
 

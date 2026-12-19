@@ -320,6 +320,22 @@
       "title": "Exercises 4.1 – 4.3",
       "due": "2026-10-10T23:59",
       "completed": true
+    },
+    {
+      "id": "900004",
+      "courseNo": "CS3005301",
+      "courseName": "Data Structures",
+      "title": "Homework 1: Arrays and Lists",
+      "due": "2026-09-24T23:59",
+      "completed": true
+    },
+    {
+      "id": "900005",
+      "courseNo": "CS3005301",
+      "courseName": "Data Structures",
+      "title": "Homework 2: Stacks and Queues",
+      "due": "2026-10-01T23:59",
+      "completed": true
     }
   ],
 
@@ -460,6 +476,50 @@
               "text": {
                 "zh": "<p>草稿：目前完成插入與旋轉，刪除還在寫。</p>",
                 "en": "<p>Draft: insertion and rotations done, deletion still in progress.</p>"
+              }
+            }
+          },
+          {
+            "id": 900004,
+            "cmid": 950004,
+            "intro": {
+              "zh": "<p>以陣列與鏈結串列各實作一個動態清單，比較插入與刪除的時間。</p>",
+              "en": "<p>Implement a dynamic list with an array and with a linked list, and compare their insertion and deletion times.</p>"
+            },
+            "submission": {
+              "status": "submitted",
+              "time": "2026-09-23T20:15",
+              "text": {
+                "zh": "<p>兩種實作都已完成，陣列版的插入在串列前段較慢。</p>",
+                "en": "<p>Both versions are done; the array version inserts more slowly near the front.</p>"
+              },
+              "grade": {
+                "grade": "92.00 / 100.00",
+                "gradedAt": "2026-09-28T10:30",
+                "feedback": {
+                  "zh": "<p>寫得很好，記得處理空串列的情況。</p>",
+                  "en": "<p>Well done. Remember to handle the empty list.</p>"
+                }
+              }
+            }
+          },
+          {
+            "id": 900005,
+            "cmid": 950005,
+            "intro": {
+              "zh": "<p>用堆疊檢查括號是否成對，並用兩個堆疊實作佇列。</p>",
+              "en": "<p>Check that brackets match with a stack, and build a queue from two stacks.</p>"
+            },
+            "submission": {
+              "status": "submitted",
+              "time": "2026-09-30T22:05",
+              "text": {
+                "zh": "<p>兩題都已完成。</p>",
+                "en": "<p>Both parts are done.</p>"
+              },
+              "grade": {
+                "grade": "85.00 / 100.00",
+                "gradedAt": "2026-10-05T14:00"
               }
             }
           }
@@ -891,10 +951,11 @@
         "grades": [
           {
             "name": {
-              "zh": "作業一：陣列與串列",
-              "en": "Homework 1: arrays and lists"
+              "zh": "Homework 1: Arrays and Lists",
+              "en": "Homework 1: Arrays and Lists"
             },
             "module": "assign",
+            "cmid": 950004,
             "grade": "92.00",
             "max": 100,
             "feedback": {
@@ -904,11 +965,21 @@
           },
           {
             "name": {
-              "zh": "作業二：堆疊與佇列",
-              "en": "Homework 2: stacks and queues"
+              "zh": "Homework 2: Stacks and Queues",
+              "en": "Homework 2: Stacks and Queues"
             },
             "module": "assign",
+            "cmid": 950005,
             "grade": "85.00",
+            "max": 100
+          },
+          {
+            "name": {
+              "zh": "Homework 3: Balanced Binary Trees",
+              "en": "Homework 3: Balanced Binary Trees"
+            },
+            "module": "assign",
+            "cmid": 950001,
             "max": 100
           },
           {
