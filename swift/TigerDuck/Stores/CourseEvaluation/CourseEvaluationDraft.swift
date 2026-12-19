@@ -17,6 +17,8 @@ final class CourseEvaluationDraft {
     /// Shown once the backend could not read the captcha: the student types it.
     private(set) var captchaImage: Data?
     var captchaCode = ""
+    /// Reading a new image replaces the code at the school, so nothing is sent meanwhile.
+    private(set) var isRenewingCaptcha = false
 
     @ObservationIgnored private let owner: CourseEvaluations
     /// The account the form was opened for; a post goes only to it.
@@ -32,7 +34,7 @@ final class CourseEvaluationDraft {
     }
 
     var canSend: Bool {
-        guard let form, !isSending, form.isComplete(answers) else { return false }
+        guard let form, !isSending, !isRenewingCaptcha, form.isComplete(answers) else { return false }
         return captchaImage == nil || captchaCode.count == 4
     }
 
@@ -61,6 +63,7 @@ final class CourseEvaluationDraft {
     /// can close; false while a typed code is still needed.
     func send() async -> Bool {
         guard let form, canSend, owner.hold(course.courseNo) else { return false }
+        let typedCode = captchaCode
         isSending = true
         defer {
             isSending = false
@@ -83,7 +86,7 @@ final class CourseEvaluationDraft {
         var code: String?
         if form.hasCaptcha {
             if captchaImage != nil {
-                code = captchaCode
+                code = typedCode
             } else {
                 let solved = await CourseEvaluationCaptchaSolver(site: site, reader: owner.captchaReader).solve()
                 guard owner.owns(site) else { return true }
@@ -105,8 +108,7 @@ final class CourseEvaluationDraft {
         case .accepted:
             return true
         case .rejected(captcha: true):
-            captchaCode = ""
-            captchaImage = try? await site.captcha()
+            captchaImage = await renewedCaptcha(on: site)
             if captchaImage == nil, owner.owns(site) { owner.markNeedsHand(course.courseNo) }
             return captchaImage == nil
         case .rejected, .unknown:
@@ -116,9 +118,19 @@ final class CourseEvaluationDraft {
     }
 
     func newCaptchaImage() async {
-        guard let site, owner.owns(site), let image = try? await site.captcha(), owner.owns(site) else { return }
+        guard let site, !isSending, !isRenewingCaptcha, owner.owns(site) else { return }
+        guard let image = await renewedCaptcha(on: site), owner.owns(site) else { return }
         captchaImage = image
+    }
+
+    private func renewedCaptcha(on site: CourseEvaluationSite) async -> Data? {
+        isRenewingCaptcha = true
         captchaCode = ""
+        defer {
+            isRenewingCaptcha = false
+            captchaCode = ""
+        }
+        return try? await site.captcha()
     }
 }
 

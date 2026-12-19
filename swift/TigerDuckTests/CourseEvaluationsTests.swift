@@ -111,6 +111,39 @@ struct CourseEvaluationsTests {
         #expect(request.prompt == nil)
     }
 
+    @Test("while a new image is read for the prompt, no code is taken, and the image that comes replaces the one shown")
+    func codeRequestNewImage() async throws {
+        let request = CourseEvaluationCodeRequest()
+        request.show()
+        let asked = Task { await request.ask(showing: Data([1])) }
+        while request.prompt == nil { await Task.yield() }
+        let renewing = try #require(request.beginNewImage())
+        #expect(request.beginNewImage() == nil)
+        request.reply("1234")
+        #expect(request.prompt?.isRenewing == true)
+        request.endNewImage(Data([2]), for: renewing)
+        #expect(request.prompt?.image == Data([2]) && request.prompt?.isRenewing == false)
+        request.reply("5678")
+        #expect(await asked.value == "5678")
+    }
+
+    @Test("a prompt cancelled while its new image is read ends, and the image that comes later is dropped")
+    func codeRequestCancelledWhileRenewing() async throws {
+        let request = CourseEvaluationCodeRequest()
+        request.show()
+        let asked = Task { await request.ask(showing: Data([1])) }
+        while request.prompt == nil { await Task.yield() }
+        let renewing = try #require(request.beginNewImage())
+        request.reply(nil)
+        #expect(await asked.value == nil)
+        let next = Task { await request.ask(showing: Data([3])) }
+        while request.prompt == nil { await Task.yield() }
+        request.endNewImage(Data([2]), for: renewing)
+        #expect(request.prompt?.image == Data([3]))
+        request.reply(nil)
+        #expect(await next.value == nil)
+    }
+
     @Test("with no page showing the prompt, a code request ends at once, and a page leaving ends the one it showed")
     func hiddenCodeRequest() async {
         let request = CourseEvaluationCodeRequest()

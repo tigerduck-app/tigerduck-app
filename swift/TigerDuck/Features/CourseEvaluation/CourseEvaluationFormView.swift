@@ -56,7 +56,7 @@ struct CourseEvaluationFormView: View {
                 }
                 if let image = model.captchaImage {
                     Section(String(localized: "course_evaluation_code")) {
-                        CourseEvaluationCaptchaRow(image: image, code: $model.captchaCode) {
+                        CourseEvaluationCaptchaRow(image: image, code: $model.captchaCode, isRenewing: model.isRenewingCaptcha) {
                             await model.newCaptchaImage()
                         }
                     }
@@ -175,6 +175,7 @@ struct CourseEvaluationFormView: View {
 struct CourseEvaluationCaptchaRow: View {
     let image: Data
     @Binding var code: String
+    let isRenewing: Bool
     let onNewImage: () async -> Void
 
     var body: some View {
@@ -193,6 +194,7 @@ struct CourseEvaluationCaptchaRow: View {
                 Image(systemName: "arrow.clockwise")
             }
             .buttonStyle(.borderless)
+            .disabled(isRenewing)
             .accessibilityLabel(String(localized: "a11y_course_evaluation_new_code"))
             CaptchaDigitsField(text: $code)
                 .accessibilityLabel(String(localized: "course_evaluation_code"))
@@ -202,6 +204,7 @@ struct CourseEvaluationCaptchaRow: View {
 
 struct CourseEvaluationCaptchaSheet: View {
     let image: Data
+    let isRenewing: Bool
     let onNewImage: () async -> Void
     let onDone: (String?) -> Void
     @State private var code = ""
@@ -209,8 +212,9 @@ struct CourseEvaluationCaptchaSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                CourseEvaluationCaptchaRow(image: image, code: $code, onNewImage: onNewImage)
+                CourseEvaluationCaptchaRow(image: image, code: $code, isRenewing: isRenewing, onNewImage: onNewImage)
             }
+            .onChange(of: isRenewing) { code = "" }
             .navigationTitle(String(localized: "course_evaluation_enter_code"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -219,7 +223,7 @@ struct CourseEvaluationCaptchaSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "action_send")) { onDone(code) }
-                        .disabled(code.count != 4)
+                        .disabled(isRenewing || code.count != 4)
                 }
             }
         }
@@ -251,6 +255,7 @@ struct CaptchaDigitsField: UIViewRepresentable {
 
     func updateUIView(_ field: UITextField, context: Context) {
         context.coordinator.text = $text
+        field.isEnabled = context.environment.isEnabled
         if field.text != text { field.text = text }
     }
 
