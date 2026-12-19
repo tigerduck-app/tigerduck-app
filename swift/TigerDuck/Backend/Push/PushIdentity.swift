@@ -124,8 +124,6 @@ nonisolated final class PushIdentity: Sendable {
         return minted
     }
 
-    /// The debug build's `-debug.pushDeviceId` launch argument: every fresh install that screenshots
-    /// are taken on shows the same id.
     private static var screenshotId: String? {
         #if DEBUG
         AppUserDefaults.standard.string(forKey: "debug.pushDeviceId")

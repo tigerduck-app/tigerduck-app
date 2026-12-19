@@ -333,9 +333,8 @@ final class ScreenCheckTests: XCTestCase {
         XCTAssertNoThrow(try Data(method.utf8).write(to: Self.output.appending(path: "\(name).test")))
     }
 
-    /// The screen once two captures in a row match and differ from `before`, the screen ahead of an
-    /// appearance switch, which can start a moment after it is set. A page that keeps moving, such
-    /// as a loading shimmer, gives its capture at five seconds.
+    /// An appearance switch can start a moment after it is set, so a capture that still matches
+    /// `before` waits on.
     @MainActor
     private func settledScreen(unlike before: Data?) -> Data {
         var last = XCUIScreen.main.screenshot().pngRepresentation

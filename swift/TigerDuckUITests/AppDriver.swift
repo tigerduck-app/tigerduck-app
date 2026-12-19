@@ -12,7 +12,6 @@ final class AppDriver {
         // password field then never takes keyboard focus.
         app.launchArguments += ["-debug.disableScreenCaptureProtection", "YES", "-debug.offline", "YES",
                                 "-debug.pushDeviceId", "00000000-0000-4000-8000-000000000001"]
-        // Offline, the app keeps this calendar the backend once answered: its terms and holidays.
         app.launchArguments += ["-academicCalendarCache", Self.calendar]
         if let clock {
             app.launchArguments += ["-debug.clock.override", clock, "-debug.clock.shareWithExtensions", "YES"]
