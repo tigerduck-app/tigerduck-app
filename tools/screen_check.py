@@ -14,7 +14,10 @@ such a folder with a baseline, keeps the approved sets, and draws what a reviewe
     uv run tools/screen_check.py store <shots dir> <store dir> [--keep 15] [--meta key=value ...]
     uv run tools/screen_check.py latest <store dir>
 
-A pixel differs when a channel moves by more than --tolerance (2 of 255); a shot passes on its own
+A pixel differs when a channel is more than --tolerance (20 of 255) from every pixel within one
+pixel of it in the other shot, checked both ways, so an edge or a menu drawn a pixel away is not a
+change and a line removed is. A fainter difference (more than 2) counts only once it covers over 2%
+of the shot, such as a new background, so a small tint change is not seen. A shot passes on its own
 when at most --threshold (0.1%) of its pixels differ, the status bar's rows (--ignore-top) left out.
 `compare` writes report.json and index.html with the old, new and difference images, and exits 1
 when a shot changed past the threshold, is new or went missing, else 0. `grid` puts the shots to
@@ -33,8 +36,13 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
-TOLERANCE = 2
+# Two cards' shadows overlap in either order between runs: up to 16, over about 1% of a shot.
+TOLERANCE = 20
 THRESHOLD = 0.001
+FAINT_TOLERANCE = 2
+FAINT_SHARE = 0.02
+# A menu or an edge is drawn a pixel away between runs.
+SHIFT = 1
 # The status bar of an iPhone 18 Pro at 3x: its clock and battery are the simulator's.
 IGNORE_TOP = 186
 PER_IMAGE = 8
@@ -68,7 +76,7 @@ def shot_names(folder: Path | None) -> set[str]:
     return {path.stem for path in folder.glob("*.png")}
 
 
-def difference(old: Path, new: Path, tolerance: int, ignore_top: int):
+def difference(old: Path, new: Path, tolerance: int, ignore_top: int, shift: int = SHIFT):
     """The share of pixels that differ and the mask of them (white); None and a full mask for a new size."""
     from PIL import Image, ImageChops
 
@@ -76,13 +84,34 @@ def difference(old: Path, new: Path, tolerance: int, ignore_top: int):
     after = Image.open(new).convert("RGB")
     if before.size != after.size:
         return None, Image.new("L", after.size, 255)
-    channels = ImageChops.difference(before, after).split()
-    mask = ImageChops.lighter(ImageChops.lighter(channels[0], channels[1]), channels[2])
-    mask = mask.point(lambda value: 255 if value > tolerance else 0)
     top = ignore_top if after.height > ignore_top else 0
-    mask.paste(0, (0, 0, after.width, top))
-    changed = mask.histogram()[255]
-    return changed / (after.width * (after.height - top)), mask
+    box = (0, top, after.width, after.height)
+    before, after = before.crop(box), after.crop(box)
+    if ImageChops.difference(before, after).getbbox() is None:
+        return 0.0, Image.new("L", (after.width, after.height + top), 0)
+    gaps = ImageChops.lighter(nearest_gap(after, before, shift), nearest_gap(before, after, shift))
+    histogram = gaps.histogram()
+    area = after.width * after.height
+    faint = sum(histogram[FAINT_TOLERANCE + 1:max(tolerance, FAINT_TOLERANCE) + 1]) / area
+    limit = min(tolerance, FAINT_TOLERANCE) if faint > FAINT_SHARE else tolerance
+    mask = Image.new("L", (after.width, after.height + top), 0)
+    mask.paste(gaps.point(lambda value: 255 if value > limit else 0), (0, top))
+    return mask.histogram()[255] / area, mask
+
+
+def nearest_gap(shot, other, shift: int):
+    """For each pixel of `shot`, the largest channel gap to the closest pixel within `shift` in `other`."""
+    from PIL import ImageChops
+
+    nearest = None
+    for dy in range(-shift, shift + 1):
+        for dx in range(-shift, shift + 1):
+            moved = other.copy()
+            moved.paste(other, (dx, dy))
+            channels = ImageChops.difference(shot, moved).split()
+            gap = ImageChops.lighter(ImageChops.lighter(channels[0], channels[1]), channels[2])
+            nearest = gap if nearest is None else ImageChops.darker(nearest, gap)
+    return nearest
 
 
 def highlighted(new: Path, mask):
@@ -156,6 +185,9 @@ def compare(baseline: Path | None, shots: Path, report: Path, tolerance: int, th
         "baseline": str(baseline) if baseline else None,
         "shots": str(shots),
         "tolerance": tolerance,
+        "faint_tolerance": FAINT_TOLERANCE,
+        "faint_share": FAINT_SHARE,
+        "shift": SHIFT,
         "threshold": threshold,
         "results": [asdict(shot) for shot in results],
     }
