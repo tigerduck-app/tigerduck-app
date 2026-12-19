@@ -69,39 +69,33 @@ struct CourseEvaluationFormView: View {
     }
 
     private var actions: some View {
-        HStack(spacing: TigerDuckTheme.Spacing.md) {
+        HStack(spacing: TigerDuckTheme.Spacing.sm) {
+            Spacer()
             if model.canFillBest {
                 Button {
                     model.fillBest()
                 } label: {
                     Image(systemName: "wand.and.rays")
-                        .font(.title3)
-                        .frame(width: 50, height: 50)
-                        .background(Circle().fill(Color.accentColor.opacity(0.15)))
                 }
+                .glassButtonStyle()
+                .buttonBorderShape(.circle)
                 .accessibilityLabel(String(localized: "a11y_course_evaluation_fill_best"))
             }
             Button {
                 confirming = true
             } label: {
-                Group {
-                    if model.isSending {
-                        ProgressView()
-                            .accessibilityLabel(String(localized: "a11y_course_evaluation_sending"))
-                    } else {
-                        Text(String(localized: "action_send"))
-                    }
+                LoadingButtonLabel(isLoading: model.isSending) {
+                    Text(String(localized: "action_send")).fontWeight(.semibold).lineLimit(1)
                 }
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 50)
             }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
+            .glassButtonStyle(prominent: true)
             .disabled(!model.canSend)
+            .accessibilityLabel(
+                model.isSending ? String(localized: "a11y_course_evaluation_sending") : String(localized: "action_send")
+            )
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         .padding(.vertical, TigerDuckTheme.Spacing.sm)
-        .background(.bar)
     }
 
     @ViewBuilder
