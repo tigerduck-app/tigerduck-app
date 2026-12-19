@@ -1,13 +1,24 @@
 import UIKit
 import WebKit
 
+nonisolated struct BrowserHistory: Equatable {
+    var canGoBack = false
+    var canGoForward = false
+}
+
+/// What WebKit reports about the committed page's connection, kept so a change redraws the address mark.
+nonisolated struct BrowserSecurity: Equatable {
+    var hasTrust = false
+    var hasOnlySecureContent = false
+}
+
 @MainActor
 @Observable
 final class BrowserShownPage {
     fileprivate(set) var url: URL?
     fileprivate(set) var title = ""
-    fileprivate(set) var canGoBack = false
-    fileprivate(set) var canGoForward = false
+    fileprivate(set) var history = BrowserHistory()
+    fileprivate(set) var security = BrowserSecurity()
     fileprivate(set) var isLoading = false
     fileprivate(set) var progress = 0.0
     fileprivate(set) var isCollapsed = false
@@ -105,8 +116,12 @@ final class BrowserNavigator: NSObject, WKNavigationDelegate {
         }
         track(\.url) { if shown.url != $0.url { shown.url = $0.url } }
         track(\.title) { if shown.title != $0.title ?? "" { shown.title = $0.title ?? "" } }
-        track(\.canGoBack) { if shown.canGoBack != $0.canGoBack { shown.canGoBack = $0.canGoBack } }
-        track(\.canGoForward) { if shown.canGoForward != $0.canGoForward { shown.canGoForward = $0.canGoForward } }
+        track(\.canGoBack) { if shown.history.canGoBack != $0.canGoBack { shown.history.canGoBack = $0.canGoBack } }
+        track(\.canGoForward) { if shown.history.canGoForward != $0.canGoForward { shown.history.canGoForward = $0.canGoForward } }
+        track(\.serverTrust) { if shown.security.hasTrust != ($0.serverTrust != nil) { shown.security.hasTrust = $0.serverTrust != nil } }
+        track(\.hasOnlySecureContent) {
+            if shown.security.hasOnlySecureContent != $0.hasOnlySecureContent { shown.security.hasOnlySecureContent = $0.hasOnlySecureContent }
+        }
         track(\.isLoading) { if shown.isLoading != $0.isLoading { shown.isLoading = $0.isLoading } }
         track(\.estimatedProgress) { if shown.progress != $0.estimatedProgress { shown.progress = $0.estimatedProgress } }
         observations.append(webView.scrollView.observe(\.contentOffset) { scrollView, _ in

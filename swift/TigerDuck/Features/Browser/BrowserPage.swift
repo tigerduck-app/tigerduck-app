@@ -43,8 +43,8 @@ final class BrowserPage {
     var storeResets: Int { opening.resets }
     var url: URL? { shown.url }
     var title: String { shown.title }
-    var canGoBack: Bool { shown.canGoBack }
-    var canGoForward: Bool { shown.canGoForward }
+    var canGoBack: Bool { shown.history.canGoBack }
+    var canGoForward: Bool { shown.history.canGoForward }
     var isLoading: Bool { shown.isLoading }
     var progress: Double { shown.progress }
     var isCollapsed: Bool { shown.isCollapsed }
@@ -73,7 +73,7 @@ final class BrowserPage {
 
     /// Only a page that loaded over a trusted connection is called secure, and none in a browser
     /// the student opened a page in at their own risk.
-    var connection: Connection { Self.connection(failure: failure, hasTrust: serverTrust != nil, isAtRisk: isAtRisk) }
+    var connection: Connection { Self.connection(failure: failure, hasTrust: shown.security.hasTrust, isAtRisk: isAtRisk) }
 
     static func connection(failure: Failure?, hasTrust: Bool, isAtRisk: Bool = false) -> Connection {
         switch failure {
@@ -81,6 +81,20 @@ final class BrowserPage {
         case .unreachable: .unknown
         case nil: hasTrust && !isAtRisk ? .secure : .unknown
         }
+    }
+
+    enum AddressMark { case lock, warning, none }
+
+    var addressMark: AddressMark {
+        Self.addressMark(connection: connection, isAtRisk: isAtRisk, url: url, hasOnlySecureContent: shown.security.hasOnlySecureContent)
+    }
+
+    /// The lock means the page shown came over a trusted connection with nothing loaded in the clear, as
+    /// `WKWebView.hasOnlySecureContent` reports for the committed page; an https page still loading shows
+    /// neither mark.
+    static func addressMark(connection: Connection, isAtRisk: Bool, url: URL?, hasOnlySecureContent: Bool) -> AddressMark {
+        if connection == .refused || isAtRisk || url?.scheme?.lowercased() == "http" { return .warning }
+        return connection == .secure && hasOnlySecureContent ? .lock : .none
     }
 
     func goBack() { webView?.goBack() }
