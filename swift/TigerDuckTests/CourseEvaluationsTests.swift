@@ -50,6 +50,49 @@ struct CourseEvaluationsTests {
         #expect(model.state(of: shown) == .done)
     }
 
+    @Test("the wand asks first only when it would change a choice or text the student gave")
+    func fillBestAsksBeforeReplacing() async throws {
+        let (model, _) = await Self.demo()
+        let course = try #require(model.fillable(in: .general).first)
+        let draft = CourseEvaluationDraft(course: course, in: model)
+        await draft.load()
+        let form = try #require(draft.form)
+        let single = try #require(form.questions.first { $0.kind == .single })
+        let text = try #require(form.questions.first { $0.kind == .text })
+        #expect(!draft.fillBestReplacesAnswers)
+        draft.answers.texts[text.index] = "  "
+        #expect(!draft.fillBestReplacesAnswers)
+        draft.fillBest()
+        let best = draft.answers
+        #expect(!draft.fillBestReplacesAnswers)
+
+        draft.answers = CourseEvaluationAnswers(choices: [single.index: try #require(best.choices[single.index])])
+        #expect(!draft.fillBestReplacesAnswers)
+        draft.answers.choices[single.index] = try #require(single.options.indices.first { $0 != best.choices[single.index] })
+        #expect(draft.fillBestReplacesAnswers)
+        draft.answers = CourseEvaluationAnswers(texts: [text.index: "Clear slides"])
+        #expect(draft.fillBestReplacesAnswers)
+        draft.fillBest()
+        #expect(draft.answers == best && !draft.fillBestReplacesAnswers)
+    }
+
+    @Test("answers count as replaced when a choice, a checked set or a text given is changed or dropped")
+    func answersReplaced() {
+        let given = CourseEvaluationAnswers(choices: [0: 1], checked: [1: [0, 2], 2: []], texts: [3: "Clear", 4: "  "])
+        #expect(!given.isReplaced(by: given))
+        var filled = given
+        filled.checked[2] = [1]
+        filled.texts[4] = "無"
+        filled.choices[5] = 0
+        #expect(!given.isReplaced(by: filled))
+        for change in [{ (a: inout CourseEvaluationAnswers) in a.choices[0] = nil },
+                       { $0.choices[0] = 2 }, { $0.checked[1] = [0] }, { $0.checked[1] = nil }, { $0.texts[3] = "無" }] {
+            var other = given
+            change(&other)
+            #expect(given.isReplaced(by: other))
+        }
+    }
+
     @Test("while a form reads a new captcha image nothing is sent, and the code typed before or meanwhile is cleared, also when no image comes")
     func draftRenewsCaptcha() async throws {
         let (model, _) = await Self.demo()

@@ -54,9 +54,19 @@ final class CourseEvaluationDraft {
 
     var canFillBest: Bool { form?.hasBestAnswers == true }
 
+    var fillBestReplacesAnswers: Bool {
+        guard let best = bestAnswers else { return false }
+        return answers.isReplaced(by: best)
+    }
+
     func fillBest() {
-        guard let form else { return }
-        answers = form.bestAnswers(comment: form.isEnglish ? "None" : "無", keeping: answers)
+        guard let best = bestAnswers else { return }
+        answers = best
+    }
+
+    private var bestAnswers: CourseEvaluationAnswers? {
+        guard let form else { return nil }
+        return form.bestAnswers(comment: form.isEnglish ? "None" : "無", keeping: answers)
     }
 
     /// Sends the answers once. True when the course is done or left for the student, and the page
