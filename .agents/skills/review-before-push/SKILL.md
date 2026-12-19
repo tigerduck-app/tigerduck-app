@@ -85,6 +85,8 @@ After every `await` that precedes a write, check `signIn.isCurrent` again before
   simulator takes Xcode 26 (`xcodebuild -downloadPlatform iOS -buildVersion 18.6`).
   iOS 18 differs in ways iOS 26 does not show: a change of a scroll view's `contentMargins`
   scrolls its content to offset zero there.
+- A change to `swift/TigerDuckUITests/` builds that target before pushing (`raw build-for-testing`
+  with remote-xcodebuild): unit test runs do not compile it, and CI runs no UI test.
 - CI's `Xcode 26 build` job compiles with Xcode 26, which gives up type-checking a long
   expression mixing operators and conversions that Xcode 27 accepts: split such arithmetic into
   typed `let`s.

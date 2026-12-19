@@ -7,10 +7,16 @@ final class AppDriver {
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     /// Launches the app, signed in with the demo account. `clock` is `frozenClock(at:)`'s argument.
-    func launch(clock: String?) {
+    /// `offline` also refuses every request and fixes the academic calendar and the push device id.
+    func launch(clock: String?, offline: Bool = false) {
         // The debug build's switch: a UI test counts as capturing the screen, and the protected
         // password field then never takes keyboard focus.
         app.launchArguments += ["-debug.disableScreenCaptureProtection", "YES"]
+        if offline {
+            XCTAssertNotEqual(Self.calendar, "<>", "ScreenCheckCalendar.json is not in the test bundle")
+            app.launchArguments += ["-debug.offline", "YES", "-debug.pushDeviceId", "00000000-0000-4000-8000-000000000001",
+                                    "-academicCalendarCache", Self.calendar]
+        }
         if let clock {
             app.launchArguments += ["-debug.clock.override", clock, "-debug.clock.shareWithExtensions", "YES"]
         }
@@ -20,15 +26,24 @@ final class AppDriver {
     }
 
     /// The debug build's frozen clock, `ClockOverride` in swift/TigerDuck/Support/Clock/ClockOverride.swift,
-    /// as JSON in the old-style property list data form a launch argument takes.
+    /// as a launch argument.
     static func frozenClock(at instant: Date) -> String {
         struct Override: Encodable {
             let instant: Date
             let frozen = true
             let savedAtReal: Date
         }
-        let json = (try? JSONEncoder().encode(Override(instant: instant, savedAtReal: instant))) ?? Data()
-        return "<" + json.map { String(format: "%02x", $0) }.joined() + ">"
+        return argument((try? JSONEncoder().encode(Override(instant: instant, savedAtReal: instant))) ?? Data())
+    }
+
+    private static let calendar = argument(
+        Bundle(for: AppDriver.self).url(forResource: "ScreenCheckCalendar", withExtension: "json")
+            .flatMap { try? Data(contentsOf: $0) } ?? Data()
+    )
+
+    /// Data in the old-style property list form a launch argument takes.
+    private static func argument(_ data: Data) -> String {
+        "<" + data.map { String(format: "%02x", $0) }.joined() + ">"
     }
 
     var failureDescription: String {

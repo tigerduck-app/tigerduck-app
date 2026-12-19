@@ -19,7 +19,7 @@ final class ScreenCheckTests: XCTestCase {
         await MainActor.run {
             XCUIDevice.shared.appearance = .light
             driver = AppDriver()
-            driver.launch(clock: AppDriver.frozenClock(at: Self.instant))
+            driver.launch(clock: AppDriver.frozenClock(at: Self.instant), offline: true)
         }
     }
 
@@ -325,11 +325,28 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     private func shoot(_ name: String) {
         for (appearance, look) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
+            let before = XCUIDevice.shared.appearance == appearance ? nil : XCUIScreen.main.screenshot().pngRepresentation
             XCUIDevice.shared.appearance = appearance
-            sleep(2)
-            let png = XCUIScreen.main.screenshot().pngRepresentation
+            let png = settledScreen(unlike: before)
             XCTAssertNoThrow(try png.write(to: Self.output.appending(path: "\(name)-\(look).png")))
         }
         XCTAssertNoThrow(try Data(method.utf8).write(to: Self.output.appending(path: "\(name).test")))
+    }
+
+    /// An appearance switch can start a moment after it is set, so a capture that still matches
+    /// `before` waits on.
+    @MainActor
+    private func settledScreen(unlike before: Data?) -> Data {
+        usleep(500_000)
+        var last = XCUIScreen.main.screenshot().pngRepresentation
+        let deadline = Date.now.addingTimeInterval(5)
+        while Date.now < deadline {
+            usleep(300_000)
+            let next = XCUIScreen.main.screenshot().pngRepresentation
+            if next == last, next != before { return next }
+            last = next
+        }
+        XCTAssertNotEqual(last, before, "the appearance did not change")
+        return last
     }
 }
