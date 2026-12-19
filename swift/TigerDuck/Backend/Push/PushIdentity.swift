@@ -19,7 +19,7 @@ nonisolated final class PushIdentity: Sendable {
     private let store: Store
     private let held: OSAllocatedUnfairLock<Held?>
     /// The id while the Keychain cannot be read; never saved, and no request carries it.
-    private let standIn = PushIdentity.screenshotId ?? UUID().uuidString.lowercased()
+    private let standIn = UUID().uuidString.lowercased()
 
     init(uuid: String, secret: String? = nil) {
         store = .keychain
