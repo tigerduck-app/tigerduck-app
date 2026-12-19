@@ -19,6 +19,29 @@ nonisolated struct CourseSearchResult: Codable {
     let Contents: String?
 }
 
+// The school sends a null teacher until one is assigned.
+nonisolated extension CourseSearchResult {
+    init(from decoder: any Decoder) throws {
+        let row = try decoder.container(keyedBy: CodingKeys.self)
+        Semester = try row.decode(String.self, forKey: .Semester)
+        CourseNo = try row.decode(String.self, forKey: .CourseNo)
+        CourseName = try row.decode(String.self, forKey: .CourseName)
+        CourseTeacher = try row.decodeIfPresent(String.self, forKey: .CourseTeacher) ?? ""
+        Dimension = try row.decodeIfPresent(String.self, forKey: .Dimension)
+        CreditPoint = try row.decode(String.self, forKey: .CreditPoint)
+        RequireOption = try row.decodeIfPresent(String.self, forKey: .RequireOption)
+        AllYear = try row.decodeIfPresent(String.self, forKey: .AllYear)
+        ChooseStudent = try row.decodeIfPresent(Int.self, forKey: .ChooseStudent)
+        Restrict1 = try row.decodeIfPresent(String.self, forKey: .Restrict1)
+        Restrict2 = try row.decodeIfPresent(String.self, forKey: .Restrict2)
+        CourseTimes = try row.decodeIfPresent(String.self, forKey: .CourseTimes)
+        PracticalTimes = try row.decodeIfPresent(String.self, forKey: .PracticalTimes)
+        ClassRoomNo = try row.decodeIfPresent(String.self, forKey: .ClassRoomNo)
+        Node = try row.decodeIfPresent(String.self, forKey: .Node)
+        Contents = try row.decodeIfPresent(String.self, forKey: .Contents)
+    }
+}
+
 struct CourseSearchRequest: Codable, Equatable {
     let Semester: String
     let CourseNo: String

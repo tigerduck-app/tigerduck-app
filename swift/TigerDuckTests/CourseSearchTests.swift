@@ -104,6 +104,16 @@ struct CourseSearchTests {
 
     // MARK: Local search
 
+    @Test("a course with no teacher assigned yet decodes with an empty teacher")
+    func unassignedTeacher() throws {
+        var null = Row(courseNo: "AI6002301", name: "課程").json
+        null["CourseTeacher"] = NSNull()
+        var missing = Row(courseNo: "AS5026701", name: "課程").json
+        missing["CourseTeacher"] = nil
+        let data = try JSONSerialization.data(withJSONObject: [null, missing])
+        #expect(try JSONDecoder().decode([CourseSearchResult].self, from: data).map(\.CourseTeacher) == ["", ""])
+    }
+
     @Test("letters and digits match a course-number prefix first, ignoring case")
     func prefixFirst() throws {
         #expect(try Self.search("cs10") == ["zh": ["CS1001301", "CS1002301"], "en": ["CS1001301", "CS1002301"]])
