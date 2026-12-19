@@ -135,8 +135,8 @@ struct ClassTableListTests {
         #expect(dialogs.nicknameDraft.isEmpty)
     }
 
-    @Test("the menu's remove pen pal asks about the pen pal shown, and does nothing for someone imported")
-    func endingThePenPalShown() throws {
+    @Test("the menu's remove pen pal asks about the pen pal shown with the pen pal page's confirmation, and does nothing for someone imported")
+    func endingThePenPalShown() async throws {
         let people = try Self.people(Folder())
         let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
         let pal = ImportedPerson(
@@ -151,10 +151,22 @@ struct ClassTableListTests {
         #expect(!imported.penPal.asksToEnd)
 
         people.store.show(pal.id)
-        let dialogs = ShownPersonModel(store: people.store) { _, _, _ in nil }
+        let shown = try await Self.show(people.store)
+        defer { shown.window.isHidden = true }
+        let dialogs = try #require(shown.rows.parent?.dialogs)
         dialogs.startEndingPenPal()
-        #expect(dialogs.penPal.asksToEnd)
         #expect(dialogs.personInAlert?.id == pal.id)
+        var asked: UIAlertController?
+        try await waitUntil {
+            var top = shown.window.rootViewController
+            while let next = top?.presentedViewController { top = next }
+            asked = top as? UIAlertController
+            return asked != nil
+        }
+        let alert = try #require(asked)
+        #expect(alert.title == String(format: String(localized: "pen_pal_end_confirm"), "Pal"))
+        #expect(alert.message == String(localized: "pen_pal_end_message"))
+        #expect(alert.actions.filter { $0.style == .destructive }.map(\.title) == [String(localized: "action_remove")])
     }
 
     @Test("a pen pal's page closes when they leave the list")

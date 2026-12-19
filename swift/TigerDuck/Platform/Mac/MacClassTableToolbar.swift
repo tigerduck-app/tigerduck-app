@@ -106,6 +106,7 @@ struct MacClassTableToolbar: ToolbarContent {
                         } label: {
                             Label(action.title, systemImage: action.systemImage)
                         }
+                        .disabled(action == .endPenPal && viewModel.people.penPal.isBusy)
                     }
                 }
             }
