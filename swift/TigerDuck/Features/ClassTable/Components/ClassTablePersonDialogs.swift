@@ -43,10 +43,10 @@ struct ClassTablePersonDialogs: ViewModifier {
             .alert(String(localized: "error_network_unavailable"), isPresented: $penPal.showsFailed) {
                 Button(String(localized: "action_confirm"), role: .cancel) {}
             }
-            .alert(String(localized: "class_table_import_lookup_failed"), isPresented: $people.showsLookupFailed) {
+            .alert(String(localized: "class_table_import_lookup_failed"), isPresented: $people.failures.showsLookupFailed) {
                 Button(String(localized: "action_confirm"), role: .cancel) {}
             }
-            .alert(String(localized: "bulletin_save_failed_title"), isPresented: $people.showsSaveFailed) {
+            .alert(String(localized: "bulletin_save_failed_title"), isPresented: $people.failures.showsSaveFailed) {
                 Button(String(localized: "action_confirm"), role: .cancel) {}
             }
     }

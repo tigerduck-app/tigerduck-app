@@ -16,8 +16,7 @@ final class ShownPersonModel {
     var nicknameDraft = ""
     var isDeletingPerson = false
     private(set) var personInAlert: ImportedPerson?
-    var showsLookupFailed = false
-    var showsSaveFailed = false
+    var failures = Failures()
     private(set) var isRefreshing = false
 
     init(store: ImportedClassTableStore, lookUpTerm: @escaping TermLookup) {
@@ -54,7 +53,7 @@ final class ShownPersonModel {
     func saveNickname() {
         guard let personInAlert else { return }
         let name = typedNickname.isEmpty ? nicknamePlaceholder : typedNickname
-        if store.rename(personInAlert.id, to: name, for: AccountSession.school.currentSignIn) == .failed { showsSaveFailed = true }
+        if store.rename(personInAlert.id, to: name, for: AccountSession.school.currentSignIn) == .failed { failures.showsSaveFailed = true }
     }
 
     func startDeletingPerson(_ person: ImportedPerson? = nil) {
@@ -65,7 +64,7 @@ final class ShownPersonModel {
 
     func deletePersonInAlert() {
         guard let personInAlert else { return }
-        if store.delete(personInAlert.id, for: AccountSession.school.currentSignIn) == .failed { showsSaveFailed = true }
+        if store.delete(personInAlert.id, for: AccountSession.school.currentSignIn) == .failed { failures.showsSaveFailed = true }
     }
 
     func startEndingPenPal() {
@@ -77,6 +76,11 @@ final class ShownPersonModel {
     func endPenPalInAlert() {
         guard let personInAlert else { return }
         penPal.end(personInAlert.id, for: AccountSession.school.currentSignIn)
+    }
+
+    struct Failures {
+        var showsLookupFailed = false
+        var showsSaveFailed = false
     }
 
     enum TermRefresh {
@@ -99,14 +103,14 @@ final class ShownPersonModel {
         isRefreshing = true
         defer { isRefreshing = false }
         guard let refreshed = await lookUpTerm(term.semester, term.courseNos, term.courses) else {
-            showsLookupFailed = store.people.contains { $0.id == person.id }
+            failures.showsLookupFailed = store.people.contains { $0.id == person.id }
             return .nothingToShow
         }
         let change = store.updateCourses(
             person.id, semester: term.semester, courseNos: term.courseNos, courses: refreshed,
             importedAt: person.importedAt, for: signIn
         )
-        if change == .failed { showsSaveFailed = true }
+        if change == .failed { failures.showsSaveFailed = true }
         return shownPerson?.id == person.id ? .lookedUpWhileShown : .nothingToShow
     }
 }

@@ -541,7 +541,7 @@ struct ClassTableSwitchingTests {
             #expect(lookups.first?.courseNos == ["CS1010001"])
             #expect(lookups.first?.current == ["CS1010001"])
             #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
-            #expect(!viewModel.people.showsLookupFailed)
+            #expect(!viewModel.people.failures.showsLookupFailed)
             #expect(!viewModel.people.isRefreshing)
             var stored = try #require(people.store.people.first)
             #expect(stored.courses(in: "1151").map(\.classroom) == ["TR-313"])
@@ -550,7 +550,7 @@ struct ClassTableSwitchingTests {
             await viewModel.refreshShownPerson()
 
             #expect(lookups.count == 2)
-            #expect(viewModel.people.showsLookupFailed)
+            #expect(viewModel.people.failures.showsLookupFailed)
             stored = try #require(people.store.people.first)
             #expect(stored.courses(in: "1151").map(\.classroom) == ["TR-313"])
             #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
@@ -572,7 +572,7 @@ struct ClassTableSwitchingTests {
             await pull.value
 
             #expect(readWhileCancelled == false)
-            #expect(!viewModel.people.showsLookupFailed)
+            #expect(!viewModel.people.failures.showsLookupFailed)
             #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
         }
     }
@@ -589,7 +589,7 @@ struct ClassTableSwitchingTests {
 
             await viewModel.refreshShownPerson()
 
-            #expect(!viewModel.people.showsLookupFailed)
+            #expect(!viewModel.people.failures.showsLookupFailed)
         }
     }
 
@@ -619,8 +619,8 @@ struct ClassTableSwitchingTests {
             await viewModel.refreshShownPerson()
         }
 
-        #expect(viewModel.people.showsSaveFailed)
-        #expect(!viewModel.people.showsLookupFailed)
+        #expect(viewModel.people.failures.showsSaveFailed)
+        #expect(!viewModel.people.failures.showsLookupFailed)
         #expect(people.store.shownTable == shown)
         #expect(viewModel.shownPerson?.nickname == "Ming")
         #expect(viewModel.courses.map(\.courseName) == ["Data Structures"])
@@ -648,8 +648,8 @@ struct ClassTableSwitchingTests {
 
         #expect(people.store.shownPerson?.courses(in: "1151").map(\.courseName) == ["New import"])
         #expect(viewModel.courses.map(\.courseName) == ["New import"])
-        #expect(!viewModel.people.showsSaveFailed)
-        #expect(!viewModel.people.showsLookupFailed)
+        #expect(!viewModel.people.failures.showsSaveFailed)
+        #expect(!viewModel.people.failures.showsLookupFailed)
     }
 
     @Test("signing out asks first while unsynced data or imported class tables would go with it, naming each")

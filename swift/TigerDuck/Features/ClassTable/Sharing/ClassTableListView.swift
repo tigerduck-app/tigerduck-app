@@ -175,7 +175,7 @@ struct ClassTableListRows: UIViewRepresentable {
         private func move(_ id: UUID, to placement: ImportedPerson.Placement, before next: UUID?) {
             guard let parent else { return }
             let change = parent.store.move(id, to: placement, before: next, for: AccountSession.school.currentSignIn)
-            if change == .failed { parent.dialogs.showsSaveFailed = true }
+            if change == .failed { parent.dialogs.failures.showsSaveFailed = true }
             if change != .saved { show(animated: true) }
         }
 
