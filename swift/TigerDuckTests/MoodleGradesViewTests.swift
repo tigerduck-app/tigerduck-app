@@ -45,7 +45,56 @@ struct MoodleGradeItemDisplayTests {
         #expect(maximum.contains("100"))
         #expect(Self.item(grade: "92.00").spokenGrade == "92, \(maximum)")
         #expect(Self.item(grade: "A-").spokenGrade == "A-")
-        #expect(Self.item(grade: nil).spokenGrade.isEmpty)
+        #expect(Self.item(grade: nil).spokenGrade == String(localized: "course_moodle_grade_pending"))
+    }
+
+    @Test("a hidden grade shows neither its grade nor its feedback")
+    func hiddenShowsNothing() {
+        let hidden = MoodleGradeItem(
+            id: 1, name: "Lab 1", type: "mod", module: "assign", cmid: 9101, grade: "92.00", maxGrade: 100,
+            isHidden: true, feedback: "Well done"
+        )
+        #expect(hidden.shownGrade == nil)
+        #expect(hidden.maxText == nil)
+        #expect(hidden.shownFeedback.isEmpty)
+    }
+
+    #if os(iOS)
+    @Test("the assignment page shows the submission's grade, or the grade report's while it has none")
+    func assignmentPageGrade() {
+        let report = Self.item(grade: "85.00", feedback: "Well done")
+        let submitted = MoodleAssignmentGrade(grade: "90.00 / 100.00", gradedAt: Date(timeIntervalSince1970: 0), feedback: "<p>Good</p>")
+        #expect(MoodleAssignmentDetails.shownGrade(of: nil, report: report)
+            == .init(score: "85 / 100", gradedAt: nil, feedback: "Well done"))
+        #expect(MoodleAssignmentDetails.shownGrade(of: submitted, report: report)
+            == .init(score: "90.00 / 100.00", gradedAt: Date(timeIntervalSince1970: 0), feedback: MoodleAssignmentDetails.markdown(ofHTML: "<p>Good</p>")))
+        #expect(MoodleAssignmentDetails.shownGrade(of: nil, report: Self.item(grade: "85.00")) == .init(score: "85 / 100", gradedAt: nil, feedback: nil))
+        #expect(MoodleAssignmentDetails.shownGrade(of: nil, report: Self.item(grade: nil)) == nil)
+        #expect(MoodleAssignmentDetails.shownGrade(of: nil, report: nil) == nil)
+    }
+    #endif
+
+    @Test("the grades page lists items not graded yet, and an assignment takes its own grade, not an outcome's")
+    func listedAndAssignmentGrade() {
+        func item(_ id: Int, type: String = "mod", cmid: Int? = 9101, grade: String?, number: Int? = 0) -> MoodleGradeItem {
+            MoodleGradeItem(
+                id: id, name: "Item \(id)", type: type, module: type == "mod" ? "assign" : nil, cmid: cmid,
+                grade: grade, maxGrade: 100, isHidden: false, feedback: "", itemNumber: number
+            )
+        }
+        let grades = MoodleCourseGrades(items: [
+            item(6, cmid: 9101, grade: "4", number: nil),
+            item(1, cmid: 9101, grade: "3", number: 1000),
+            item(2, cmid: 9101, grade: "92.00"),
+            item(3, cmid: 9102, grade: nil),
+            item(4, type: "category", cmid: nil, grade: "80.00", number: nil),
+            item(5, type: "course", cmid: nil, grade: "88.00", number: nil),
+        ])
+
+        #expect(grades.listed.map(\.id) == [6, 1, 2, 3])
+        #expect(grades.graded.map(\.id) == [6, 1, 2])
+        #expect(grades.assignmentGrade(cmId: 9101)?.id == 2)
+        #expect(grades.assignmentGrade(cmId: 9102) == nil)
     }
 
     @Test("VoiceOver announces whether feedback is open, and adds no state to an item without feedback")
@@ -127,6 +176,16 @@ struct MoodleGradeRowTests {
         let item = Self.item(name: "Lab 1", feedback: "Clear structure, **good** tests.")
 
         #expect(size(item, expanded: true).height > size(item).height + 10)
+    }
+
+    @Test("an item not graded yet keeps its feedback closed")
+    func pendingKeepsFeedbackClosed() {
+        let item = MoodleGradeItem(
+            id: 1, name: "Lab 1", type: "mod", module: "assign", cmid: 9101, grade: nil, maxGrade: 100,
+            isHidden: false, feedback: "Clear structure."
+        )
+
+        #expect(abs(size(item, expanded: true).height - size(item).height) < 0.5)
     }
 }
 #endif

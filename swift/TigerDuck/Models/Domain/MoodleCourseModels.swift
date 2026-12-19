@@ -97,10 +97,13 @@ nonisolated struct MoodleGradeItem: Codable, Sendable, Hashable, Identifiable {
     let maxGrade: Double?
     let isHidden: Bool
     let feedback: String
+    /// 0 for an activity's own grade; an outcome of the same activity counts from 1000.
+    var itemNumber: Int? = nil
 
     var isCourseTotal: Bool { type == "course" }
     var isCategoryTotal: Bool { type == "category" }
     var isShown: Bool { grade != nil && !isHidden }
+    var shownFeedback: String { isShown ? feedback : "" }
 }
 
 nonisolated struct MoodleCourseSummary: Codable, Sendable, Equatable {

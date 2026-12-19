@@ -474,7 +474,7 @@ struct MoodleCourseStoreTests {
         gradeItem(3000, type: "course", module: nil, grade: "87.50"),
     ]
 
-    @Test("the grades row counts the graded items shown, after the announcements, never the total or a subtotal")
+    @Test("the grades row counts the items listed, graded or not, after the announcements, never the total or a subtotal")
     func gradesRowCount() async {
         let folder = Folder()
         let site = Site()
@@ -486,28 +486,27 @@ struct MoodleCourseStoreTests {
         #expect(site.gradeCalls == [Self.courseId])
         #expect(store.sectionRows == [
             MoodleSectionRow(kind: .announcements, count: 2, hasUnread: true),
-            MoodleSectionRow(kind: .grades, count: 2, hasUnread: false),
+            MoodleSectionRow(kind: .grades, count: 4, hasUnread: false),
         ])
         #expect(store.grades.value?.graded.map(\.id) == [3001, 3003])
         #expect(store.grades.value?.total?.id == 3000)
     }
 
-    @Test("the grades row hides while no item but the total or a subtotal has a grade to show")
-    func gradesRowNeedsAGradedItem() async {
+    @Test("the grades row counts every item but the totals, graded or not, and hides without one")
+    func gradesRowNeedsAListedItem() async {
         let folder = Folder()
         let site = Site()
-        let ungraded = [
-            Self.gradeItem(3001, grade: nil),
-            Self.gradeItem(3004, hidden: true),
+        let totals = [
             Self.gradeItem(3005, type: "category", module: nil),
             Self.gradeItem(3000, type: "course", module: nil),
         ]
-        for items in [ungraded, []] {
+        let ungraded = [Self.gradeItem(3001, grade: nil), Self.gradeItem(3004, hidden: true)] + totals
+        for (items, count) in [(totals, nil), ([], nil), (ungraded, 2)] as [([MoodleGradeItem], Int?)] {
             site.set(gradeItems: items)
             let store = Self.store(folder, site: site)
             await store.refreshGrades()
             #expect(store.grades.value?.graded.isEmpty == true)
-            #expect(!store.sectionRows.contains { $0.kind == .grades })
+            #expect(store.sectionRows.first { $0.kind == .grades }?.count == count)
         }
     }
 
@@ -543,7 +542,7 @@ struct MoodleCourseStoreTests {
         await Self.store(folder, site: site).refreshGrades()
 
         let again = Self.store(folder, site: Site())
-        #expect(again.sectionRows == [MoodleSectionRow(kind: .grades, count: 2, hasUnread: false)])
+        #expect(again.sectionRows == [MoodleSectionRow(kind: .grades, count: 4, hasUnread: false)])
         #expect(again.grades.fetchedAt != nil)
         #expect(again.grades.status == .ok)
         #expect(Self.store(folder, site: Site(), account: "B11399002").grades.value == nil)

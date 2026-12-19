@@ -55,7 +55,9 @@ struct MoodleAssignmentView: View {
                         policy: policy, accent: accent, files: files, openOnMoodle: openOnMoodle
                     )
                 }
-                if let grade = submission?.grade {
+                if let grade = MoodleAssignmentDetails.shownGrade(
+                    of: submission?.grade, report: store.grades.value?.assignmentGrade(cmId: record.cmId)
+                ) {
                     MoodleAssignmentGradeSection(grade: grade, policy: policy, accent: accent, files: files)
                         .padding(.top, TigerDuckTheme.Spacing.sm)
                 }

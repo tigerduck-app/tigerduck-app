@@ -53,6 +53,14 @@ nonisolated struct MoodleCourseGrades: Codable, Sendable, Equatable {
     }
 
     var graded: [MoodleGradeItem] {
-        items.filter { !$0.isCourseTotal && !$0.isCategoryTotal && $0.isShown }
+        listed.filter(\.isShown)
+    }
+
+    var listed: [MoodleGradeItem] {
+        items.filter { !$0.isCourseTotal && !$0.isCategoryTotal }
+    }
+
+    func assignmentGrade(cmId: Int) -> MoodleGradeItem? {
+        items.first { $0.module == "assign" && $0.cmid == cmId && $0.itemNumber == 0 && $0.isShown }
     }
 }
