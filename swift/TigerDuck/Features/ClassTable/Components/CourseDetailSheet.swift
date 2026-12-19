@@ -95,7 +95,7 @@ struct CourseDetailSheet: View {
             if let moodle { moodle.assignments.reload() } else { moodleAttempt += 1 }
         }
         #if os(iOS)
-        .presentationDetents([.medium, .large], selection: $detent)
+        .flickableDetents(selection: $detent)
         .onChange(of: routes.wrappedValue) { _, path in
             if !path.isEmpty { detent = .large }
         }
