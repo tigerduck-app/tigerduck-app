@@ -56,7 +56,6 @@ nonisolated struct MoodleCourseGrades: Codable, Sendable, Equatable {
         listed.filter(\.isShown)
     }
 
-    /// Every item but the totals, graded or not yet; a hidden one shows without its grade or feedback.
     var listed: [MoodleGradeItem] {
         items.filter { !$0.isCourseTotal && !$0.isCategoryTotal }
     }

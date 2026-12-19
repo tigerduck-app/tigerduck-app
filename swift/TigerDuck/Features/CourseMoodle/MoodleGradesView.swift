@@ -78,7 +78,7 @@ struct MoodleGradesView: View {
                 Button {
                     open(entry)
                 } label: {
-                    MoodleGradeRow(item: item, accent: app.preferences.accentColor, isExpanded: .constant(false), opens: true)
+                    MoodleGradeRow(item: item, accent: app.preferences.accentColor, isExpanded: .constant(false), opensAssignment: true)
                 }
                 .buttonStyle(.plain)
                 .moodleRowHover()
@@ -91,7 +91,7 @@ struct MoodleGradesView: View {
     }
 
     private func assignment(of item: MoodleGradeItem) -> MoodleCourseAssignments.Entry? {
-        guard item.module == "assign", let cmid = item.cmid, (item.itemNumber ?? 0) == 0 else { return nil }
+        guard item.module == "assign", let cmid = item.cmid, item.itemNumber == 0 else { return nil }
         return store.assignments.list.first { $0.record.cmId == cmid }
     }
 
@@ -159,8 +159,7 @@ struct MoodleGradeRow: View {
     let item: MoodleGradeItem
     let accent: Color
     @Binding var isExpanded: Bool
-    /// Opens the item's assignment rather than its feedback, which the assignment page shows.
-    var opens = false
+    var opensAssignment = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -171,7 +170,7 @@ struct MoodleGradeRow: View {
     private static let iconWidth: CGFloat = 28
 
     var body: some View {
-        if opens || item.shownFeedback.isEmpty {
+        if opensAssignment || item.shownFeedback.isEmpty {
             summary
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(item.name)
@@ -203,7 +202,7 @@ struct MoodleGradeRow: View {
                     gradeUnderName
                 }
             }
-            if opens {
+            if opensAssignment {
                 Image(systemName: MoodleAssignmentsView.rowAccessory)
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.textSecondary.opacity(0.5))
