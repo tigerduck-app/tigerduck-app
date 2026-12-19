@@ -105,6 +105,30 @@ struct MoreHomeLayoutTests {
         }
     }
 
+    @Test("a More row of a feature that is a tab switches to that tab, and any other row is pushed in More")
+    func rowsOfTabsSwitchTabs() async throws {
+        try await withAccessibilityAutomation {
+            let path = MoreScreen.Path()
+            var shownTabs: [AppFeature] = []
+            let window = try MoreScreen.window(
+                path: path, width: 402, height: 874, settings: EmptyView(), feature: Text("Page"),
+                tabs: [.gpa], showTab: { shownTabs.append($0) }
+            )
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+
+            try await waitUntil { accessibilityElement(labeled: AppFeature.gpa.displayName, in: window) != nil }
+            #expect(try #require(accessibilityElement(labeled: AppFeature.gpa.displayName, in: window)).accessibilityActivate())
+            try await waitUntil { shownTabs == [.gpa] }
+            #expect(path.value.isEmpty)
+
+            try await waitUntil { accessibilityElement(labeled: AppFeature.courseEvaluation.displayName, in: window) != nil }
+            #expect(try #require(accessibilityElement(labeled: AppFeature.courseEvaluation.displayName, in: window)).accessibilityActivate())
+            try await waitUntil { path.value.count == 1 }
+            #expect(shownTabs == [.gpa])
+        }
+    }
+
     @Test("feature pages pushed from More keep iOS 26's swipe from anywhere, stacked or reopened, and give it back once gone")
     func contentSwipeOnFeaturePages() async throws {
         guard #available(iOS 26, *) else { return }

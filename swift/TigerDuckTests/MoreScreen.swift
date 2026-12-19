@@ -17,6 +17,8 @@ enum MoreScreen {
         @Bindable var path: Path
         let settings: Settings
         let feature: Feature
+        let tabs: [AppFeature]
+        let showTab: ((AppFeature) -> Void)?
 
         var body: some View {
             TabView(selection: .constant(AppFeature.more)) {
@@ -25,7 +27,7 @@ enum MoreScreen {
                 }
                 Tab(AppFeature.more.tabBarDisplayName, systemImage: AppFeature.more.iconName, value: .more) {
                     NavigationStack(path: $path.value) {
-                        MoreHome(navigationPath: $path.value) { settings }
+                        MoreHome(navigationPath: $path.value, tabs: tabs, showTab: showTab) { settings }
                             .navigationDestination(for: AppFeature.self) { _ in MoreFeatureDestination { feature } }
                     }
                 }
@@ -36,13 +38,14 @@ enum MoreScreen {
     /// The window, not yet shown: the suite that shows it is listed in `on_screen_tests`.
     static func window(
         path: Path = Path(), width: CGFloat, height: CGFloat, style: UIUserInterfaceStyle = .light,
-        textSize: UIContentSizeCategory? = nil, tint: AnyShapeStyle? = nil, settings: some View, feature: some View
+        textSize: UIContentSizeCategory? = nil, tint: AnyShapeStyle? = nil, settings: some View, feature: some View,
+        tabs: [AppFeature] = [], showTab: ((AppFeature) -> Void)? = nil
     ) throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         window.overrideUserInterfaceStyle = style
-        window.rootViewController = UIHostingController(rootView: Root(path: path, settings: settings, feature: feature).tint(tint))
+        window.rootViewController = UIHostingController(rootView: Root(path: path, settings: settings, feature: feature, tabs: tabs, showTab: showTab).tint(tint))
         // Set the way the system setting reaches the app, through the window's traits.
         if let textSize { window.traitOverrides.preferredContentSizeCategory = textSize }
         return window

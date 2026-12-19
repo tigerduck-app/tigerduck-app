@@ -35,7 +35,7 @@ struct BrowserBar: View {
             closeButton.hiddenWhenCollapsed(collapsed, toward: CGSize(width: Self.slideTowardCapsule, height: -24), moving: !reduceMotion)
             address(subtitle: page.title) {
                 HStack(spacing: collapsed ? 3 : 5) {
-                    lock(size: collapsed ? 9 : 12)
+                    addressMark(size: collapsed ? 9 : 12)
                     Text(page.host).font(.system(size: collapsed ? 12 : 15, weight: .semibold))
                 }
                 .offset(y: collapsed || page.title.isEmpty ? 0 : -Self.subtitleRoom)
@@ -152,6 +152,7 @@ struct BrowserBar: View {
         .browserGlass(in: Capsule())
         .contextMenu { BrowserAddressMenu(page: page, sheet: $sheet, onCopy: onCopy) }
         .accessibilityLabel(String(format: String(localized: "browser_address"), page.host))
+        .accessibilityValue(addressMarkSpoken)
         .crossFadingInsteadOfMorphing(when: reduceMotion && collapsed)
         .frame(maxWidth: .infinity)
         .overlay(alignment: .bottom) {
@@ -166,8 +167,23 @@ struct BrowserBar: View {
         }
     }
 
-    private func lock(size: CGFloat) -> some View {
-        Image(systemName: "lock.fill").modifier(SymbolSize(size: size)).foregroundStyle(.secondary)
+    private var addressMarkSpoken: String {
+        switch page.addressMark {
+        case .lock: String(localized: "browser_connection_secure")
+        case .warning where page.connection == .refused: String(localized: "browser_certificate_invalid")
+        case .warning where page.isAtRisk: String(localized: "browser_connection_at_risk")
+        case .warning: String(localized: "browser_connection_insecure")
+        case .none: ""
+        }
+    }
+
+    @ViewBuilder
+    private func addressMark(size: CGFloat) -> some View {
+        switch page.addressMark {
+        case .lock: Image(systemName: "lock.fill").modifier(SymbolSize(size: size)).foregroundStyle(.secondary)
+        case .warning: Image(systemName: "exclamationmark.triangle.fill").modifier(SymbolSize(size: size)).foregroundStyle(.secondary)
+        case .none: EmptyView()
+        }
     }
 
     private func reloadButton(size: CGFloat) -> some View {

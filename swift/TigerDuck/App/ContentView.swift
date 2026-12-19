@@ -262,6 +262,11 @@ struct MainTabView: View {
         .onChange(of: app.router.pendingWidgetDestination) { _, _ in
             drainPendingWidgetDestination()
         }
+        .onChange(of: app.router.pendingTab) { _, feature in
+            guard let feature else { return }
+            app.router.pendingTab = nil
+            open(feature)
+        }
         #if os(iOS)
         .onChange(of: app.router.pendingDeepLink, initial: true) { _, new in
             Self.route(new, in: hostWindow, open: open)
