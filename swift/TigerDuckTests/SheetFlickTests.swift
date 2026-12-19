@@ -154,7 +154,7 @@ struct SheetFlickTests {
         try await waitUntil { !probe.isPresented }
     }
 
-    @Test("a flick that stops before the finger lifts keeps the sheet up, and a slow drag after it reaches the medium detent")
+    @Test("a flick offers only the large detent until the finger stops, then a slow drag after it reaches the medium one")
     func flickThenHold() async throws {
         let (probe, window) = try await Self.present(from: .large)
         defer {
@@ -166,8 +166,11 @@ struct SheetFlickTests {
         let stop = CGPoint(x: 201, y: 400)
         let finger = try Finger(in: window)
         try finger.down(at: start)
+        let sheet = try #require(window.rootViewController?.presentedViewController?.sheetPresentationController)
+        #expect(sheet.detents.count == 2)
         try await finger.slide(from: start, to: stop, steps: 4, pause: .milliseconds(16), even: true)
-        try await Task.sleep(for: .milliseconds(400))
+        try await waitUntil { sheet.detents.count == 1 }
+        try await waitUntil { sheet.detents.count == 2 }
         try finger.up(at: stop)
 
         try await Self.settle()

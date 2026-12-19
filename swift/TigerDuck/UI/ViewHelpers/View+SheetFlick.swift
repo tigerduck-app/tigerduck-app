@@ -81,12 +81,12 @@ private struct FlickClosesSheet: ViewModifier {
             )
             .task(id: lastFlickedSample) {
                 // A finger that stops sends no more steps, and lifts without a flick.
-                guard lastFlickedSample != nil, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+                guard lastFlickedSample != nil, (try? await AppClock.sleep(until: .now + .milliseconds(100))) != nil else { return }
                 if isFingerDown { isFlicked = false }
             }
             .task(id: isFingerDown) {
                 // Both detents return once UIKit has settled the sheet.
-                guard !isFingerDown, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+                guard !isFingerDown, (try? await AppClock.sleep(until: .now + .seconds(1))) != nil else { return }
                 isFlicked = false
             }
             .preference(key: SheetIsFlickedKey.self, value: isFlicked)
