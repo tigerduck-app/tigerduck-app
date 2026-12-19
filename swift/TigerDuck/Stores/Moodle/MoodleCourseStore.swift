@@ -82,8 +82,8 @@ final class MoodleCourseStore {
         if !assignments.list.isEmpty {
             rows.append(MoodleSectionRow(kind: .assignments, count: assignments.list.count, hasUnread: false))
         }
-        if let graded = grades.value?.graded.count, graded > 0 {
-            rows.append(MoodleSectionRow(kind: .grades, count: graded, hasUnread: false))
+        if let grades = grades.value, !grades.listed.isEmpty {
+            rows.append(MoodleSectionRow(kind: .grades, count: grades.listed.count, hasUnread: false))
         }
         if let list = members.value, list.showsOthers {
             rows.append(MoodleSectionRow(kind: .members, count: list.members.count, hasUnread: false))

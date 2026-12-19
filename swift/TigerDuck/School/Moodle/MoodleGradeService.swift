@@ -45,6 +45,7 @@ private nonisolated struct RawGradeItem: Decodable, Sendable {
     let itemtype: String
     let itemmodule: String?
     let cmid: Int?
+    let itemnumber: Int?
     let graderaw: Double?
     let gradeformatted: String?
     let grademax: Double?
@@ -65,7 +66,8 @@ private nonisolated struct RawGradeItem: Decodable, Sendable {
             grade: graderaw == nil || formatted.isEmpty || formatted == "-" ? nil : formatted,
             maxGrade: grademax,
             isHidden: gradeishidden ?? false,
-            feedback: BulletinBodyRenderer.normalize(MoodleHTMLText.markdown(fromHTML: feedback ?? ""))
+            feedback: BulletinBodyRenderer.normalize(MoodleHTMLText.markdown(fromHTML: feedback ?? "")),
+            itemNumber: itemnumber
         )
     }
 }

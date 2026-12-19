@@ -20,7 +20,7 @@ struct CourseMoodleDestination: View {
         case .materials:
             MoodleMaterialsView(store: store, policy: app.preferences.visualStylePolicy)
         case .grades:
-            MoodleGradesView(store: store)
+            MoodleGradesView(store: store, open: openAssignment)
         case .members:
             MoodleMembersView(store: store, policy: app.preferences.visualStylePolicy) { path.append($0) }
         case .member(let member):
