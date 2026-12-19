@@ -4,6 +4,7 @@ import UIKit
 struct CourseEvaluationFormView: View {
     @State private var model: CourseEvaluationDraft
     @State private var confirming = false
+    @State private var confirmingFill = false
     @Environment(AppEnvironment.self) private var app
     @Environment(\.dismiss) private var dismiss
     private let isDemo: Bool
@@ -34,6 +35,10 @@ struct CourseEvaluationFormView: View {
                 }
             } message: {
                 Text(String(localized: "course_evaluation_send_message"))
+            }
+            .alert(String(localized: "course_evaluation_replace_answers_title"), isPresented: $confirmingFill) {
+                Button(String(localized: "action_cancel"), role: .cancel) {}
+                Button(String(localized: "action_replace"), role: .destructive) { model.fillBest() }
             }
     }
 
@@ -73,7 +78,7 @@ struct CourseEvaluationFormView: View {
             Spacer()
             if model.canFillBest {
                 Button {
-                    model.fillBest()
+                    if model.fillBestReplacesAnswers { confirmingFill = true } else { model.fillBest() }
                 } label: {
                     Image(systemName: "wand.and.rays")
                 }
