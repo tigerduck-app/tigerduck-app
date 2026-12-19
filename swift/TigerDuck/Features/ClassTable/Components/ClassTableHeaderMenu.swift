@@ -73,6 +73,7 @@ struct ClassTableHeaderMenu: View {
                         } label: {
                             Label(action.title, systemImage: action.systemImage)
                         }
+                        .disabled(action == .endPenPal && viewModel.people.penPal.isBusy)
                         if action == .rename { PageSettingsButton() }
                     }
                 }
@@ -86,7 +87,8 @@ struct ClassTableHeaderMenu: View {
         case .exportCalendar: exportCalendar()
         case .importClassTable: requestImport()
         case .rename: viewModel.people.startRenamingPerson()
-        case .deleteUser: viewModel.people.startDeletingPerson()
+        case .remove: viewModel.people.startDeletingPerson()
+        case .endPenPal: viewModel.people.startEndingPenPal()
         }
     }
 
