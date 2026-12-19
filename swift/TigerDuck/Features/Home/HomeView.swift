@@ -73,7 +73,7 @@ struct HomeView: View {
             guard let assignment = AssignmentStore.shared.loadAssignments().first(where: { $0.assignmentId == id }) else { return }
             hostWindow.closePresentations { closedAll in openAssignment(assignment, closingSheet: closedAll) }
         }
-        .sheet(item: $viewModel.sheets.selectedCourse, onDismiss: { viewModel.sheets.courseSheetDismissed() }) { course in
+        .queuedSheet(item: $viewModel.sheets.selectedCourse, onDismiss: { viewModel.sheets.courseSheetDismissed() }) { course in
             let slot = viewModel.sheets.selectedCourseSlot
             CourseDetailSheet(
                 course: course,
@@ -85,9 +85,11 @@ struct HomeView: View {
                 slot: slot
             )
             .linkRouting()
-            .onDisappear { viewModel.sheets.selectedCourseSlot = nil }
+            .onDisappear {
+                if (viewModel.sheets.selectedCourse?.id ?? course.id) == course.id { viewModel.sheets.selectedCourseSlot = nil }
+            }
         }
-        .sheet(item: $viewModel.sheets.selectedClub) { club in
+        .queuedSheet(item: $viewModel.sheets.selectedClub) { club in
             ClubActivityDetailSheet(club: club, policy: app.preferences.visualStylePolicy)
         }
         // Leaving Home, by tab, by push or by going to the background, ends editing as Done does.
