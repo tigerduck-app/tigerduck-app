@@ -10,7 +10,6 @@ final class PullRefresh {
     static let steps = 10
 
     fileprivate(set) var progress: CGFloat = 0
-    /// The furthest step of `distance` this pull has reached; a light tap marks each new one.
     fileprivate(set) var step = 0
     fileprivate(set) var isRefreshing = false
     fileprivate(set) var isPulledWhileRefreshing = false
