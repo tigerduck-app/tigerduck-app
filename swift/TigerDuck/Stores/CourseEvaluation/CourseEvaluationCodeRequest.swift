@@ -7,6 +7,8 @@ final class CourseEvaluationCodeRequest {
     struct Prompt: Identifiable {
         let id = UUID()
         var image: Data
+        /// Reading a new image replaces the code at the school, so no code is taken meanwhile.
+        var isRenewing = false
     }
 
     var prompt: Prompt?
@@ -27,9 +29,24 @@ final class CourseEvaluationCodeRequest {
     }
 
     func reply(_ code: String?) {
+        if code != nil, prompt?.isRenewing == true { return }
         prompt = nil
         answer?.resume(returning: code)
         answer = nil
+    }
+
+    /// The prompt a new image is read for; nil while none is shown or one is read already.
+    func beginNewImage() -> Prompt.ID? {
+        guard prompt?.isRenewing == false else { return nil }
+        prompt?.isRenewing = true
+        return prompt?.id
+    }
+
+    /// Ends that read; `image`, when it came, replaces the one shown, unless another prompt took its place.
+    func endNewImage(_ image: Data?, for id: Prompt.ID) {
+        guard prompt?.id == id else { return }
+        if let image { prompt?.image = image }
+        prompt?.isRenewing = false
     }
 
     func show() {

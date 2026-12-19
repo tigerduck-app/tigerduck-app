@@ -66,6 +66,7 @@ struct CourseEvaluationView: View {
             .sheet(item: Binding(get: { model.codeRequest.prompt }, set: { if $0 == nil { model.codeRequest.reply(nil) } })) { prompt in
                 CourseEvaluationCaptchaSheet(
                     image: model.codeRequest.prompt?.image ?? prompt.image,
+                    isRenewing: model.codeRequest.prompt?.isRenewing ?? false,
                     onNewImage: { await model.newPromptImage() },
                     onDone: { model.codeRequest.reply($0) }
                 )
