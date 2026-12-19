@@ -6,7 +6,6 @@ nonisolated struct BrowserHistory: Equatable {
     var canGoForward = false
 }
 
-/// What WebKit reports about the committed page's connection, kept so a change redraws the address mark.
 nonisolated struct BrowserSecurity: Equatable {
     var hasTrust = false
     var hasOnlySecureContent = false
