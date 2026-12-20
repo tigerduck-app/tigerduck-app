@@ -55,8 +55,10 @@ struct TextFileViewer: View {
             plainRows = await Task.detached(priority: .userInitiated) { TextFileRow.rows(of: AttributedString(text)) }.value
         }
         .task(id: darkTheme) {
-            guard highlighted?.dark != darkTheme, let rows = await highlightedRows(dark: darkTheme) else { return }
-            highlighted = (darkTheme, rows)
+            let dark = darkTheme
+            guard highlighted?.dark != dark, let rows = await highlightedRows(dark: dark),
+                  !Task.isCancelled, darkTheme == dark else { return }
+            highlighted = (dark, rows)
         }
     }
 
@@ -94,7 +96,6 @@ nonisolated struct TextFileRow: Identifiable, Sendable {
             } while segmentStart < end
             lineNumber += 1
         }
-        // A final line break ends the last line rather than starting an empty one.
         let end = text.characters.last == "\n" ? text.characters.index(before: text.endIndex) : text.endIndex
         var index = text.startIndex
         while index < end {
