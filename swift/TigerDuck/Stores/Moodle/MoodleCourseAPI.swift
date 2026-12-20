@@ -148,11 +148,11 @@ nonisolated struct MoodleCourseAPI: Sendable {
     static func markDiscussionViewed(
         _ discussionId: Int,
         for signIn: SignIn,
-        tokens: MoodleWebserviceClient.TokenSource = .keychain,
+        tokens: MoodleWebserviceClient.TokenSource? = nil,
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws {
-        try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
+        try await MoodleWebserviceClient.withRenewingToken((tokens ?? .keychain(for: signIn)).bound(to: signIn)) { token in
             guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
             try await MoodleForumService.markViewed(
                 discussionId: discussionId, token: token, session: session, siteURL: siteURL
@@ -163,11 +163,11 @@ nonisolated struct MoodleCourseAPI: Sendable {
     static func updatePicture(
         _ jpeg: Data,
         for signIn: SignIn,
-        tokens: MoodleWebserviceClient.TokenSource = .keychain,
+        tokens: MoodleWebserviceClient.TokenSource? = nil,
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws {
-        try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
+        try await MoodleWebserviceClient.withRenewingToken((tokens ?? .keychain(for: signIn)).bound(to: signIn)) { token in
             try await MoodleProfilePictureService.update(
                 jpeg: jpeg, token: token, for: signIn, session: session, siteURL: siteURL
             )

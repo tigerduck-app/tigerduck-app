@@ -54,4 +54,9 @@ struct MoodleMaterialsCachePurgeMigrationTests {
         #expect(UserDefaults.standard.bool(forKey: doneKey))
         #expect(!FileManager.default.fileExists(atPath: course.appendingPathComponent("materials.json").path))
     }
+
+    @Test("the Materials feed reads a file the purged name never was")
+    func feedNameDiffers() {
+        #expect(MoodleCourseMaterials.cacheName(courseId: 7) == "courses/7/materials-v2")
+    }
 }
