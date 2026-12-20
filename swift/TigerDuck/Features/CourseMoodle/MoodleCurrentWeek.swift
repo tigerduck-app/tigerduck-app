@@ -83,7 +83,7 @@ nonisolated enum MoodleCurrentWeek {
             return DatedSection(id: section.id, start: first, end: max(week, after))
         }
         let dated = longestRise(of: named)
-        guard dated.count == named.count || (dated.count >= 3 && dated.count * 4 >= named.count * 3) else { return [:] }
+        guard dated.count == named.count || dated.count * 4 >= named.count * 3 else { return [:] }
         var dates: [Int: Range<Date>] = [:]
         for (index, section) in dated.enumerated() {
             let next = dated.indices.contains(index + 1) ? dated[index + 1].start : section.end
@@ -112,7 +112,7 @@ nonisolated enum MoodleCurrentWeek {
         return run
     }
 
-    private static let monthDay = try! NSRegularExpression(pattern: #"(?<!\d)(\d{1,2})(?:[/／]|\s*月\s*)(\d{1,2})(?!\d)"#)
+    private static let monthDay = try! NSRegularExpression(pattern: #"(?<![0-9])([0-9]{1,2})(?:[/／]|\s*月\s*)([0-9]{1,2})(?![0-9])"#)
 
     private static func monthDays(in name: String) -> [(month: Int, day: Int)] {
         monthDay.matches(in: name, range: NSRange(name.startIndex..., in: name)).compactMap { match in
