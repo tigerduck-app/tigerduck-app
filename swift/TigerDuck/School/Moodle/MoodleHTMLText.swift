@@ -126,10 +126,10 @@ private nonisolated struct MarkdownWriter {
                 endParagraph()
                 let rows = tableRows(child, depth: depth + 1)
                 if !rows.isEmpty { result.append(rows.joined(separator: "  \n")) }
-            } else if style == .pageText, Self.embedTags.contains(tag) {
+            } else if style == .pageText, Self.embedTags.contains(tag), let link = embed(child) {
                 endParagraph()
-                if let link = embed(child) { result.append(link) }
-            } else if Self.blockTags.contains(tag) {
+                result.append(link)
+            } else if Self.blockTags.contains(tag) || (style == .pageText && Self.embedTags.contains(tag)) {
                 endParagraph()
                 result += blocks(in: child, depth: depth + 1)
             } else if let level = Self.headingLevel(tag) {
@@ -210,6 +210,7 @@ private nonisolated struct MarkdownWriter {
     private func inline(of element: Element, depth: Int) -> String {
         guard depth <= AppConstants.maximumHTMLDepth else { return Self.text(of: element) }
         let tag = element.tagName().lowercased()
+        if style == .pageText, Self.embedTags.contains(tag), let link = embed(element) { return link }
         switch tag {
         case "br":
             return "  \n"
@@ -217,8 +218,6 @@ private nonisolated struct MarkdownWriter {
             return image(element)
         case "code", "kbd", "samp", "tt":
             return Self.codeSpan(element)
-        case _ where style == .pageText && Self.embedTags.contains(tag):
-            return embed(element) ?? ""
         default:
             break
         }

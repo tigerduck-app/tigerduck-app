@@ -63,4 +63,16 @@ struct MoodlePageTextTests {
 
         #expect(markdown == "Week 1 · [Lecture 1](<https://www.youtube.com/embed/abc>)\n\nForm: [https://forms.example/f](<https://forms.example/f>)")
     }
+
+    @Test("an object without a source keeps its fallback content")
+    func objectFallback() {
+        let html = """
+        <object type="application/pdf"><a href="https://example.com/notes.pdf">Download notes</a></object>
+        <table><tr><td><object><a href="https://example.com/a.pdf">Slides</a></object></td></tr></table>
+        """
+
+        let markdown = MoodleHTMLText.markdown(fromHTML: html, baseURL: Self.site, style: .pageText)
+
+        #expect(markdown == "[Download notes](<https://example.com/notes.pdf>)\n\n[Slides](<https://example.com/a.pdf>)")
+    }
 }
