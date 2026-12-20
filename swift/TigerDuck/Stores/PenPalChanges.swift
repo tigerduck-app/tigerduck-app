@@ -59,6 +59,7 @@ struct PenPalChanges {
 @Observable
 final class PenPalSwitchesModel {
     @ObservationIgnored private let changes: PenPalChanges
+    @ObservationIgnored private let isConnected: @MainActor () -> Bool
     private var sending: PenPalAPI.Allows?
     private(set) var isEnding = false
     var asksToEnd = false
@@ -77,8 +78,16 @@ final class PenPalSwitchesModel {
         }
     }
 
-    init(changes: PenPalChanges? = nil) {
+    init(changes: PenPalChanges? = nil, isConnected: @escaping @MainActor () -> Bool = { NetworkMonitor.shared.isConnected }) {
         self.changes = changes ?? PenPalChanges()
+        self.isConnected = isConnected
+    }
+
+    /// An expired session whose renewal found no network fails as `notSignedIn` before any request.
+    private func failure(for error: any Error, otherwise: Failure) -> Failure {
+        if TransientRetry.isOffline(error) { return .offline }
+        if case PushAPIError.notSignedIn = error, !isConnected() { return .offline }
+        return otherwise
     }
 
     var isBusy: Bool { sending != nil || isEnding }
@@ -97,7 +106,7 @@ final class PenPalSwitchesModel {
             do {
                 try await changes.allow(shared, value, of: id, for: signIn)
             } catch {
-                failure = TransientRetry.isOffline(error) ? .offline : .change
+                failure = failure(for: error, otherwise: .change)
                 showsFailed = true
             }
             sending = nil
@@ -112,7 +121,7 @@ final class PenPalSwitchesModel {
             do {
                 try await changes.end(id, for: signIn)
             } catch {
-                failure = TransientRetry.isOffline(error) ? .offline : .end
+                failure = failure(for: error, otherwise: .end)
                 showsFailed = true
             }
             isEnding = false

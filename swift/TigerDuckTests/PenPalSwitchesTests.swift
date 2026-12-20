@@ -35,7 +35,7 @@ struct PenPalSwitchesTests {
         let reads: Reads
 
         @MainActor
-        init() {
+        init(session: String? = "Bearer session", isConnected: Bool = true) {
             let config = URLSessionConfiguration.ephemeral
             config.protocolClasses = [SettingsAPIStub.self]
             let base = base
@@ -50,9 +50,9 @@ struct PenPalSwitchesTests {
             )
             let copy = ImportedPerson(id: UUID(), studentId: "B11300010", nickname: "Copy", importedAt: Date(), sharedAt: nil, terms: [])
             list.update(for: testSignIn, penPalsETag: .some("\"v1\"")) { $0 = [penPal, copy] }
-            let client = PenPalClient(baseURL: { base }, session: URLSession(configuration: config), auth: .signedIn { "Bearer session" })
+            let client = PenPalClient(baseURL: { base }, session: URLSession(configuration: config), auth: .signedIn { session })
             changes = PenPalChanges(list: list, client: client) { [reads] _ in reads.count += 1 }
-            model = PenPalSwitchesModel(changes: changes)
+            model = PenPalSwitchesModel(changes: changes) { isConnected }
         }
 
         deinit { try? FileManager.default.removeItem(at: folder) }
@@ -117,6 +117,17 @@ struct PenPalSwitchesTests {
         await world.model.end(Self.ming, for: testSignIn)?.value
         #expect(world.model.showsFailed && world.model.failure == .end)
         #expect(world.list.people.map(\.nickname) == ["阿明", "Copy"])
+    }
+
+    @Test("a session that could not be renewed reads as no connection only while the device is offline")
+    func noSessionOffline() async throws {
+        let offline = World(session: nil, isConnected: false)
+        await offline.model.set(.clubs, to: true, of: Self.ming, from: Self.off, for: testSignIn)?.value
+        #expect(offline.model.showsFailed && offline.model.failure == .offline)
+
+        let online = World(session: nil)
+        await online.model.end(Self.ming, for: testSignIn)?.value
+        #expect(online.model.showsFailed && online.model.failure == .end)
     }
 
     @Test("a switch for a pairing the backend no longer knows takes the pen pal off the list")
