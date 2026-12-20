@@ -295,8 +295,6 @@ private nonisolated struct MarkdownWriter {
         return "[\(MoodleHTMLText.escaped(title.isEmpty ? url.absoluteString : title))](<\(url.absoluteString)>)"
     }
 
-    /// The caption first, then one line per row of this table, a nested table's rows staying in
-    /// their cell; a line is escaped where Markdown would start a list.
     private func tableRows(_ table: Element, depth: Int) -> [String] {
         let caption = table.children().array().first { $0.tagName().lowercased() == "caption" }
             .map { blocks(in: $0, depth: depth + 1).joined(separator: " ") }

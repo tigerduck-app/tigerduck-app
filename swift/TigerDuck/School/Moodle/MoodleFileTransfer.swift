@@ -86,7 +86,7 @@ nonisolated enum MoodleFileTransfer {
         return thumbnail
     }
 
-    /// HTTPS on the site's host and port, the host written without a trailing dot.
+    /// HTTPS on the site's host and port.
     static func isSiteOrigin(_ url: URL, siteURL: URL) -> Bool {
         url.scheme?.lowercased() == "https" && siteURL.scheme?.lowercased() == "https"
             && url.host?.hasSuffix(".") == false
@@ -106,7 +106,6 @@ nonisolated enum MoodleFileTransfer {
         }
     }
 
-    /// User information, a `token` or `wstoken` parameter or a `/wstoken/` segment, in any case.
     static func carriesCredential(_ url: URL) -> Bool {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return true }
         if components.percentEncodedUser != nil || components.percentEncodedPassword != nil { return true }

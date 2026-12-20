@@ -18,7 +18,6 @@ struct MoodleCacheContext {
     }
 }
 
-/// A value a feed shows but never writes to disk while `staysInMemory` is set.
 nonisolated protocol MoodleMemoryOnly {
     var staysInMemory: Bool { get }
 }
