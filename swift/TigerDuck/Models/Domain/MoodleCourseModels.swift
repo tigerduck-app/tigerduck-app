@@ -51,6 +51,10 @@ nonisolated struct MoodleFile: Codable, Sendable, Hashable {
 }
 
 nonisolated struct MoodleCourseMaterials: Codable, Sendable, Equatable, MoodleMemoryOnly {
+    static func cacheName(courseId: Int) -> String {
+        "courses/\(courseId)/materials-v2"
+    }
+
     var sections: [MoodleMaterialSection]
     /// Every section Moodle listed, those with nothing to show included, which section dates count.
     var sectionNames: [MoodleSectionName]? = nil

@@ -205,7 +205,7 @@ struct MoodleMaterialsTests {
         await store.refreshMaterials()
 
         #expect(store.materials.value == nil)
-        #expect(folder.cache.moodle.loadMoodleData(MoodleCourseMaterials.self, name: MoodleCourseStore.materialsCacheName(courseId: 20119), account: "B11399001") == nil)
+        #expect(folder.cache.moodle.loadMoodleData(MoodleCourseMaterials.self, name: MoodleCourseMaterials.cacheName(courseId: 20119), account: "B11399001") == nil)
     }
 
     @Test("an inline image that arrives after a sign-out is not shown")
@@ -259,12 +259,12 @@ struct MoodleMaterialsTests {
         await store.refreshMaterials()
         let copy = try #require(await store.download(Self.syllabusRef.file, in: Self.syllabusRef.owner))
         #expect(FileManager.default.fileExists(atPath: copy.path))
-        #expect(folder.cache.moodle.loadMoodleData(MoodleCourseMaterials.self, name: MoodleCourseStore.materialsCacheName(courseId: 20119), account: "B11399001") != nil)
+        #expect(folder.cache.moodle.loadMoodleData(MoodleCourseMaterials.self, name: MoodleCourseMaterials.cacheName(courseId: 20119), account: "B11399001") != nil)
 
         await withExclusiveRealDefaults { folder.cache.forgetAccount() }
 
         #expect(!FileManager.default.fileExists(atPath: folder.cache.moodleFilesDir.path))
-        #expect(folder.cache.moodle.loadMoodleData(MoodleCourseMaterials.self, name: MoodleCourseStore.materialsCacheName(courseId: 20119), account: "B11399001") == nil)
+        #expect(folder.cache.moodle.loadMoodleData(MoodleCourseMaterials.self, name: MoodleCourseMaterials.cacheName(courseId: 20119), account: "B11399001") == nil)
         #expect(store.downloadState(of: Self.syllabusRef.file, in: Self.syllabusRef.owner) == .notDownloaded)
     }
 
