@@ -1,7 +1,8 @@
 import Foundation
 
-/// A stored Materials list may hold label and summary text whose credential check ran without the
-/// private access key. Each course's list goes, and the next open fetches it again.
+/// A Materials list in `materials.json` may hold label and summary text whose credential check ran
+/// without the private access key. The feed reads `materials-v2.json`, so this only frees the old
+/// files.
 enum MoodleMaterialsCachePurgeMigration {
     private static let doneKey = "MoodleMaterialsCachePurgeMigration.v1.done"
 

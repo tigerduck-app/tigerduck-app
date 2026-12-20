@@ -26,6 +26,18 @@ nonisolated enum MoodleWebserviceClient {
             stored: { await MoodleTokenService.shared.currentToken() },
             renew: { try await MoodleTokenService.shared.refreshTokenIfNeeded(replacing: $0) }
         )
+
+        /// Renewal signs in whichever account is current, so a caller whose sign-in ended stops
+        /// before reading or renewing a token.
+        func bound(to signIn: SignIn) -> TokenSource {
+            TokenSource(
+                stored: { signIn.isCurrent ? await stored() : nil },
+                renew: { rejected in
+                    guard signIn.isCurrent else { throw CancellationError() }
+                    return try await renew(rejected)
+                }
+            )
+        }
     }
 
     /// An access error gets one more try with the same token: Moodle answers an expired token

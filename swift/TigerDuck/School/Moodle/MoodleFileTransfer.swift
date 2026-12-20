@@ -49,7 +49,8 @@ nonisolated enum MoodleFileTransfer {
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws -> CGImage {
-        guard let request = downloadRequest(for: source, accessKey: accessKey, token: token, siteURL: siteURL) else {
+        guard !carriesCredential(source),
+              let request = downloadRequest(for: source, accessKey: accessKey, token: token, siteURL: siteURL) else {
             throw MoodleWebserviceError.malformedResponse(detail: "image URL")
         }
         let delegate = InlineImageRedirects(siteURL: siteURL, posts: request.httpMethod == "POST", isCurrent: isCurrent)

@@ -428,6 +428,29 @@ struct MoodleCourseContentsServiceTests {
         #expect(SettingsAPIStub.requests(for: sent).isEmpty)
     }
 
+    @Test("an image whose sign-in ended neither reads nor renews a token")
+    func inlineImageNoRenewalAfterSignOut() async throws {
+        let current = TestSignIn()
+        let renewals = OSAllocatedUnfairLock(initialState: 0)
+        let tokens = MoodleWebserviceClient.TokenSource(
+            stored: { nil },
+            renew: { _ in
+                renewals.withLock { $0 += 1 }
+                return UUID().uuidString
+            }
+        )
+        current.signOut()
+        let source = try #require(URL(string: "https://moodle-stub.invalid/pluginfile.php/37/mod_label/intro/a.png"))
+
+        await #expect(throws: CancellationError.self) {
+            try await MoodleCourseAPI.inlineImage(
+                source, maxPixelSize: 10, for: current.signIn, tokens: tokens, accessKey: { _ in nil },
+                session: Self.session(), siteURL: Self.site
+            )
+        }
+        #expect(renewals.withLock { $0 } == 0)
+    }
+
     @Test("the value check reads any case, text with a stray percent sign and an encoded section name")
     func credentialForms() async throws {
         let token = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()

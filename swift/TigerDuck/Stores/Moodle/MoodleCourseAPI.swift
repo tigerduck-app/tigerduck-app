@@ -183,7 +183,7 @@ nonisolated struct MoodleCourseAPI: Sendable {
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws -> CGImage {
-        try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
+        try await MoodleWebserviceClient.withRenewingToken(tokens.bound(to: signIn)) { token in
             guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
             let key = try await accessKey(token)
             guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
@@ -201,7 +201,7 @@ nonisolated struct MoodleCourseAPI: Sendable {
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws {
-        try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
+        try await MoodleWebserviceClient.withRenewingToken(tokens.bound(to: signIn)) { token in
             guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
             try await MoodleCourseContentsService.markViewed(material, token: token, session: session, siteURL: siteURL)
         }

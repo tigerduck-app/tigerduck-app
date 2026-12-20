@@ -208,7 +208,7 @@ struct MoodleFileTransferTests {
     @Test("an inline image loads through the access key's GET and leaves no temporary file")
     func inlineImageWithKey() async throws {
         let path = "/pluginfile.php/37/mod_label/intro/\(UUID().uuidString).png"
-        let source = try #require(URL(string: "https://moodle-stub.invalid\(path)?token=old"))
+        let source = try #require(URL(string: "https://moodle-stub.invalid\(path)"))
         let served = try #require(URL(string: "https://moodle-stub.invalid/tokenpluginfile.php/\(Self.key)\(path.dropFirst("/pluginfile.php".count))"))
         SettingsAPIStub.enqueue(
             .init(statusCode: 200, body: try Self.png(width: 400, height: 200), headerFields: ["Content-Type": "image/png"]),
@@ -351,6 +351,21 @@ struct MoodleFileTransferTests {
         }
         #expect(SettingsAPIStub.requests(for: served).isEmpty)
         #expect(try await Self.redirect(to: "https://moodle2.ntust.edu.tw/pluginfile.php/37/b.png", posts: false, isCurrent: { false }) == nil)
+    }
+
+    @Test("an image source that carries a credential is refused before anything is sent")
+    func inlineImageSourceWithCredential() async throws {
+        let path = "/pluginfile.php/37/mod_label/intro/\(UUID().uuidString).png"
+        let source = try #require(URL(string: "https://moodle-stub.invalid\(path)?token=abc"))
+        let served = try #require(URL(string: "https://moodle-stub.invalid/tokenpluginfile.php/\(Self.key)\(path.dropFirst("/pluginfile.php".count))"))
+
+        await #expect(throws: MoodleWebserviceError.self) {
+            try await MoodleFileTransfer.inlineImage(
+                from: source, maxPixelSize: 100, accessKey: Self.key, token: "t0k3n",
+                session: Self.stubSession(), siteURL: Self.stubSite
+            )
+        }
+        #expect(SettingsAPIStub.requests(for: served).isEmpty)
     }
 
     private static func temporaryDownloads() -> Set<String> {
