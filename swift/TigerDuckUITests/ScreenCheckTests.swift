@@ -181,6 +181,9 @@ final class ScreenCheckTests: XCTestCase {
         driver.tap(darkTheme)
         XCTAssertTrue(darkTheme.waitForNonExistence(timeout: 5))
         shoot("course-code-file-light-theme", followsAppearance: false)
+        driver.tap(app.buttons[driver.text("action_more_actions")].firstMatch)
+        driver.tap(darkTheme)
+        XCTAssertTrue(darkTheme.waitForNonExistence(timeout: 5))
     }
 
     // MARK: - Mail

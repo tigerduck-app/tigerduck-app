@@ -139,11 +139,8 @@ private struct TextFileLines: View {
             .textSelection(.enabled)
             .padding(TigerDuckTheme.Spacing.lg)
         }
-        .background(Self.paper)
+        .background(Color.codeBackground)
     }
-
-    /// Xcode's default editor backgrounds, which the highlight theme's colors are made for.
-    private static let paper = Color.adaptive(light: .white, dark: Color(hex: 0x1F1F24))
 
     private func row(_ row: TextFileRow) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: TigerDuckTheme.Spacing.md) {
