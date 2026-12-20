@@ -35,6 +35,10 @@ final class MoodleCourseStore {
     private var context: MoodleCacheContext { source.context }
     private var downloads: MoodleFileDownloads { source.downloads }
 
+    nonisolated static func materialsCacheName(courseId: Int) -> String {
+        "courses/\(courseId)/materials-v2"
+    }
+
     init(
         courseId: Int,
         termCourseIds: [Int],
@@ -53,7 +57,7 @@ final class MoodleCourseStore {
         let forums = MoodleFeed<MoodleTermForums>(cacheName: "forums", ttl: MoodleRefreshInterval.forums, context: context)
         self.forums = forums
         materials = MoodleFeed(
-            cacheName: "courses/\(courseId)/materials-v2", ttl: MoodleRefreshInterval.materials, context: context
+            cacheName: Self.materialsCacheName(courseId: courseId), ttl: MoodleRefreshInterval.materials, context: context
         )
         grades = MoodleFeed(cacheName: "courses/\(courseId)/grades", ttl: MoodleRefreshInterval.grades, context: context)
         let members = MoodleFeed<MoodleMemberList>(
