@@ -66,7 +66,9 @@ nonisolated struct MoodleCourseAPI: Sendable {
                 var key: String?
                 var keyUnreadable = false
                 do {
-                    key = try await MoodleSiteInfoService.shared.privateAccessKey(token: token)
+                    let info = try await MoodleSiteInfoService.shared.siteInfo(token: token)
+                    key = info.privateAccessKey
+                    keyUnreadable = info.hasUnusableKey
                 } catch {
                     keyUnreadable = true
                 }
