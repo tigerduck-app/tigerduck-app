@@ -52,6 +52,8 @@ nonisolated struct MoodleFile: Codable, Sendable, Hashable {
 
 nonisolated struct MoodleCourseMaterials: Codable, Sendable, Equatable {
     var sections: [MoodleMaterialSection]
+    /// Every section Moodle listed, those with nothing to show included, which section dates count.
+    var sectionNames: [MoodleSectionName]? = nil
 
     var count: Int {
         sections.reduce(0) { total, section in
@@ -67,6 +69,12 @@ nonisolated struct MoodleMaterialSection: Codable, Sendable, Hashable, Identifia
     /// Moodle's section number, 0 for the general section.
     var number: Int? = nil
     var summary: MoodlePageText? = nil
+}
+
+nonisolated struct MoodleSectionName: Codable, Sendable, Hashable {
+    let id: Int
+    let number: Int?
+    let name: String
 }
 
 /// A label's or a section summary's HTML and text, with every Moodle credential removed before

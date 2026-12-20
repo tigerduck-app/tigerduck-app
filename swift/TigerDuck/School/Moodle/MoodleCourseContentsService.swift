@@ -19,7 +19,7 @@ nonisolated enum MoodleCourseContentsService {
             session: session,
             siteURL: siteURL
         )
-        return MoodleCourseMaterials(sections: sections.compactMap(\.model))
+        return MoodleCourseMaterials(sections: sections.compactMap(\.model), sectionNames: sections.map(\.sectionName))
     }
 
     static let viewCalls: [String: (function: String, parameter: String)] = [
@@ -95,6 +95,13 @@ nonisolated extension MoodlePageText {
     }
 }
 
+nonisolated extension MoodleSectionName {
+    /// A section name as Moodle sent it, entities decoded, whitespace collapsed and credentials removed.
+    static func shown(_ raw: String) -> String {
+        MoodleCredentialScrub.strippedText(MoodleHTMLText.plainText(fromHTML: raw))
+    }
+}
+
 nonisolated struct MoodleSectionPlace: Sendable {
     let number: Int
     let name: String
@@ -110,6 +117,10 @@ private nonisolated struct RawSection: Decodable, Sendable {
     let availabilityinfo: String?
     let modules: [RawModule]?
 
+    var sectionName: MoodleSectionName {
+        MoodleSectionName(id: id, number: section, name: MoodleSectionName.shown(name ?? ""))
+    }
+
     var model: MoodleMaterialSection? {
         guard uservisible != false else { return nil }
         let place = section.map { MoodleSectionPlace(number: $0, name: name ?? "") }
@@ -121,7 +132,7 @@ private nonisolated struct RawSection: Decodable, Sendable {
         guard !materials.isEmpty || summary != nil else { return nil }
         return MoodleMaterialSection(
             id: id,
-            name: MoodleCredentialScrub.strippedText(MoodleHTMLText.plainText(fromHTML: name ?? "")),
+            name: MoodleSectionName.shown(name ?? ""),
             materials: materials,
             number: section,
             summary: summary

@@ -6,6 +6,20 @@ import TigerDuckCore
 nonisolated enum MoodleCurrentWeek {
     static let weeklyFormat = "weeks"
 
+    /// The shown section today falls in, dated among every section Moodle listed.
+    static func sectionId(
+        in materials: MoodleCourseMaterials,
+        format: String?,
+        startDate: Date?,
+        now: Date,
+        calendar: Calendar
+    ) -> Int? {
+        let names = materials.sectionNames
+            ?? materials.sections.map { MoodleSectionName(id: $0.id, number: $0.number, name: $0.name) }
+        guard let id = current(in: names, format: format, startDate: startDate, now: now, calendar: calendar) else { return nil }
+        return materials.sections.contains { $0.id == id } ? id : nil
+    }
+
     static func sectionId(
         in sections: [MoodleMaterialSection],
         format: String?,
@@ -13,11 +27,41 @@ nonisolated enum MoodleCurrentWeek {
         now: Date,
         calendar: Calendar
     ) -> Int? {
+        sectionId(in: MoodleCourseMaterials(sections: sections), format: format, startDate: startDate, now: now, calendar: calendar)
+    }
+
+    static func current(
+        in sections: [MoodleSectionName],
+        format: String?,
+        startDate: Date?,
+        now: Date,
+        calendar: Calendar
+    ) -> Int? {
+        let today = calendar.startOfDay(for: now)
+        let dates = dates(of: sections, format: format, startDate: startDate, reference: today, calendar: calendar)
+        return sections.first { dates[$0.id]?.contains(today) == true }?.id
+    }
+
+    /// Each dated section's days, the end excluded. Section 0 has none.
+    static func dates(
+        of sections: [MoodleSectionName],
+        format: String?,
+        startDate: Date?,
+        reference: Date,
+        calendar: Calendar
+    ) -> [Int: Range<Date>] {
         guard format == weeklyFormat, let startDate else {
-            return sectionId(byNames: sections, today: calendar.startOfDay(for: now), calendar: calendar)
+            return datesByNames(sections, reference: calendar.startOfDay(for: reference), calendar: calendar)
         }
-        guard let week = calendar.week(of: now, countingFrom: startDate) else { return nil }
-        return sections.first { $0.number == week }?.id
+        let first = calendar.startOfDay(for: startDate)
+        var dates: [Int: Range<Date>] = [:]
+        for section in sections {
+            guard let number = section.number, number > 0,
+                  let start = calendar.date(byAdding: .day, value: (number - 1) * 7, to: first),
+                  let end = calendar.date(byAdding: .day, value: 7, to: start) else { continue }
+            dates[section.id] = start..<end
+        }
+        return dates
     }
 
     private struct DatedSection {
@@ -28,18 +72,21 @@ nonisolated enum MoodleCurrentWeek {
 
     /// A name often gives only its week's first day, so a section lasts at least a week. Dates
     /// that do not rise are likelier other numbers, such as "Quiz 1/2", than a schedule.
-    private static func sectionId(byNames sections: [MoodleMaterialSection], today: Date, calendar: Calendar) -> Int? {
-        let dated = sections.compactMap { section -> DatedSection? in
-            let days = monthDays(in: section.name).compactMap { date($0, near: today, calendar: calendar) }
+    private static func datesByNames(_ sections: [MoodleSectionName], reference: Date, calendar: Calendar) -> [Int: Range<Date>] {
+        let dated = sections.filter { $0.number != 0 }.compactMap { section -> DatedSection? in
+            let days = monthDays(in: section.name).compactMap { date($0, near: reference, calendar: calendar) }
             guard let first = days.first, let last = days.last,
                   let week = calendar.date(byAdding: .day, value: 7, to: first),
                   let after = calendar.date(byAdding: .day, value: 1, to: last) else { return nil }
             return DatedSection(id: section.id, start: first, end: max(week, after))
         }
-        guard zip(dated, dated.dropFirst()).allSatisfy({ $0.start <= $1.start }),
-              let index = dated.lastIndex(where: { $0.start <= today }) else { return nil }
-        let next = dated.indices.contains(index + 1) ? dated[index + 1].start : .distantFuture
-        return today < min(dated[index].end, next) ? dated[index].id : nil
+        guard zip(dated, dated.dropFirst()).allSatisfy({ $0.start <= $1.start }) else { return [:] }
+        var dates: [Int: Range<Date>] = [:]
+        for (index, section) in dated.enumerated() {
+            let next = dated.indices.contains(index + 1) ? dated[index + 1].start : section.end
+            dates[section.id] = section.start..<max(section.start, min(section.end, next))
+        }
+        return dates
     }
 
     private static let monthDay = try! NSRegularExpression(pattern: #"(?<!\d)(\d{1,2})(?:[/／]|\s*月\s*)(\d{1,2})(?!\d)"#)

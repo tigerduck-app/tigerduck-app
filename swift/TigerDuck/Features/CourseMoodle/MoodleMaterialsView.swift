@@ -89,10 +89,10 @@ struct MoodleMaterialsView: View {
 
     /// The course's details come from the summary call, which the course page keeps fresh.
     private var currentWeekSectionId: Int? {
-        guard let sections = store.materials.value?.sections else { return nil }
+        guard let materials = store.materials.value else { return nil }
         let course = store.summary.value
         return MoodleCurrentWeek.sectionId(
-            in: sections, format: course?.format, startDate: course?.startDate,
+            in: materials, format: course?.format, startDate: course?.startDate,
             now: AppClock.now(), calendar: TaipeiTime.calendar
         )
     }

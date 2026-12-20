@@ -183,6 +183,7 @@ struct MoodleCourseContentsServiceTests {
         let materials = try await Self.pageTextMaterials()
 
         #expect(materials.sections.map(\.id) == [200, 201])
+        #expect(materials.sectionNames?.map(\.id) == [200, 201, 202])
         let week = materials.sections[0]
         #expect(week.materials.map(\.id) == [9601, 9602, 9603, 9604, 9605])
         #expect(week.summary?.text == "Read chapter 1 before class.")
