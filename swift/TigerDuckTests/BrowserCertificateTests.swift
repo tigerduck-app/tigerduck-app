@@ -44,6 +44,23 @@ struct BrowserConnectionTests {
         #expect(BrowserPage.connection(failure: .unreachable(host: "moodle2.ntust.edu.tw"), hasTrust: true) == .unknown)
     }
 
+    @Test("the address shows a lock only for a page loaded wholly over a trusted connection, and warns for an unsafe one")
+    func addressMark() throws {
+        let https = try #require(URL(string: "https://moodle2.ntust.edu.tw/"))
+        let http = try #require(URL(string: "http://www.ntust.edu.tw/"))
+        func mark(_ connection: BrowserPage.Connection, atRisk: Bool = false, _ url: URL?, allSecure: Bool) -> BrowserPage.AddressMark {
+            BrowserPage.addressMark(connection: connection, isAtRisk: atRisk, url: url, hasOnlySecureContent: allSecure)
+        }
+        #expect(mark(.secure, https, allSecure: true) == .lock)
+        #expect(mark(.secure, https, allSecure: false) == .none)
+        #expect(mark(.unknown, https, allSecure: false) == .none)
+        #expect(mark(.unknown, nil, allSecure: false) == .none)
+        #expect(mark(.secure, http, allSecure: false) == .warning)
+        #expect(mark(.unknown, http, allSecure: false) == .warning)
+        #expect(mark(.refused, https, allSecure: true) == .warning)
+        #expect(mark(.unknown, atRisk: true, https, allSecure: true) == .warning)
+    }
+
     @Test func noPageIsSecureInABrowserThatOpenedOneAtRisk() {
         #expect(BrowserPage.connection(failure: nil, hasTrust: true, isAtRisk: true) == .unknown)
         #expect(BrowserPage.connection(failure: .certificate(host: "i.ntust.edu.tw"), hasTrust: true, isAtRisk: true) == .refused)

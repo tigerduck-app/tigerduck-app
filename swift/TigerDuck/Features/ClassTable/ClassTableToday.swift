@@ -1,4 +1,5 @@
 import Foundation
+import TigerDuckCore
 
 @MainActor
 @Observable
@@ -40,6 +41,20 @@ final class ClassTableToday {
         _ = classDayRevision
         guard isClassDay(AppClock.now()) else { return [] }
         return courses.coursesForToday()
+    }
+
+    /// The weekdays of the week from `now` on a holiday whose classes are not kept: the user's own
+    /// choice on their table, none on someone else's.
+    func holidayWeekdays(_ weekdays: [Int], now: Date, ownTable: Bool) -> Set<Int> {
+        _ = classDayRevision
+        return Self.holidayWeekdays(weekdays, today: now, term: SchoolCalendar.term(SchoolTerms.current, ownTable: ownTable))
+    }
+
+    static func holidayWeekdays(_ weekdays: [Int], today: Date, term: SchoolCalendar.Term?) -> Set<Int> {
+        guard let term else { return [] }
+        return Set(weekdays.filter {
+            term.quietDays.suppressesClasses(on: ClassTableViewModel.nextDate(onWeekday: $0, from: today))
+        })
     }
 
     func ongoingCourses(changes: SchoolCalendar.Changes) -> [OngoingCourseInfo] {

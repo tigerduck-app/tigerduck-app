@@ -6,7 +6,9 @@ struct MoreView: View {
 
     var body: some View {
         NavigationStack(path: $navigationPath) {
-            MoreHome(navigationPath: $navigationPath) { SettingsView() }
+            MoreHome(navigationPath: $navigationPath, tabs: app.preferences.configuredTabs, showTab: { app.router.pendingTab = $0 }) {
+                SettingsView()
+            }
                 .navigationDestination(for: AppFeature.self) { feature in
                     if feature == .settings {
                         SettingsView()
@@ -71,6 +73,8 @@ struct MoreFeatureDestination<Content: View>: View {
 /// test host does not build.
 struct MoreHome<Settings: View>: View {
     @Binding var navigationPath: NavigationPath
+    var tabs: [AppFeature] = []
+    var showTab: ((AppFeature) -> Void)?
     @ViewBuilder let settings: () -> Settings
     @State private var viewModel = MoreViewModel()
     @State private var showNotImplementedAlert = false
@@ -83,10 +87,12 @@ struct MoreHome<Settings: View>: View {
                         category: group.category,
                         features: group.features,
                         onFeatureTap: { feature in
-                            if feature.isImplemented {
-                                navigationPath.append(feature)
-                            } else {
+                            if !feature.isImplemented {
                                 showNotImplementedAlert = true
+                            } else if let showTab, AppFeature.tabRoute(to: feature, visibleTabs: tabs).moreDeepLink == nil {
+                                showTab(feature)
+                            } else {
+                                navigationPath.append(feature)
                             }
                         }
                     )

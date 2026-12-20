@@ -100,7 +100,7 @@ private struct GradeChip: View {
         case .graded:
             return (course.grade, ScoreColor.grade(course.grade), nil)
         case .unknown:
-            return (course.grade.isEmpty ? "—" : course.grade, Color.textSecondary, nil)
+            return (course.grade.orDash, Color.textSecondary, nil)
         }
     }
 }

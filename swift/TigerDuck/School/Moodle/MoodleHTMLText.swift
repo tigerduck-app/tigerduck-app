@@ -7,9 +7,17 @@ nonisolated enum MoodleHTMLText {
         return collapsed(visibleText(of: body))
     }
 
-    static func markdown(fromHTML html: String, baseURL: URL = AppConstants.moodleBaseURL) -> String {
+    enum Style: Sendable {
+        case announcement
+        /// Course page text: the site's file images inline, embeds as links and table rows as lines.
+        case pageText
+    }
+
+    static func markdown(
+        fromHTML html: String, baseURL: URL = AppConstants.moodleBaseURL, style: Style = .announcement
+    ) -> String {
         guard let body = try? SwiftSoup.parseBodyFragment(html).body() else { return escaped(collapsed(html)) }
-        return MarkdownWriter(baseURL: baseURL).blocks(in: body, depth: 0).joined(separator: "\n\n")
+        return MarkdownWriter(baseURL: baseURL, style: style).blocks(in: body, depth: 0).joined(separator: "\n\n")
     }
 
     static func resolvingPluginFiles(in html: String, files: [MoodleFile]) -> String {
@@ -85,6 +93,7 @@ nonisolated enum MoodleHTMLText {
 
 private nonisolated struct MarkdownWriter {
     let baseURL: URL
+    var style: MoodleHTMLText.Style = .announcement
     /// MarkdownUI sizes a list item's content several times, so layout time multiplies with each
     /// level, past three seconds at eight lists in the simulator.
     var nesting = 0
@@ -113,7 +122,14 @@ private nonisolated struct MarkdownWriter {
             guard let child = child as? Element else { continue }
             let tag = child.tagName().lowercased()
             if MoodleHTMLText.skippedTags.contains(tag) { continue }
-            if Self.blockTags.contains(tag) {
+            if style == .pageText, tag == "table" {
+                endParagraph()
+                let rows = tableRows(child, depth: depth + 1)
+                if !rows.isEmpty { result.append(rows.joined(separator: "  \n")) }
+            } else if style == .pageText, Self.embedTags.contains(tag), let link = embed(child) {
+                endParagraph()
+                result.append(link)
+            } else if Self.blockTags.contains(tag) || (style == .pageText && Self.embedTags.contains(tag)) {
                 endParagraph()
                 result += blocks(in: child, depth: depth + 1)
             } else if let level = Self.headingLevel(tag) {
@@ -146,7 +162,7 @@ private nonisolated struct MarkdownWriter {
     }
 
     private var nested: MarkdownWriter {
-        MarkdownWriter(baseURL: baseURL, nesting: nesting + 1)
+        MarkdownWriter(baseURL: baseURL, style: style, nesting: nesting + 1)
     }
 
     private static func heading(_ level: Int, _ inline: String) -> String? {
@@ -194,6 +210,7 @@ private nonisolated struct MarkdownWriter {
     private func inline(of element: Element, depth: Int) -> String {
         guard depth <= AppConstants.maximumHTMLDepth else { return Self.text(of: element) }
         let tag = element.tagName().lowercased()
+        if style == .pageText, Self.embedTags.contains(tag), let link = embed(element) { return link }
         switch tag {
         case "br":
             return "  \n"
@@ -248,7 +265,32 @@ private nonisolated struct MarkdownWriter {
               url.scheme != "mailto" else { return "" }
         let alt = MoodleHTMLText.collapsedKeepingEdges((try? element.attr("alt")) ?? "").trimmingCharacters(in: .whitespaces)
         let name = alt.isEmpty ? (url.lastPathComponent.removingPercentEncoding ?? url.lastPathComponent) : alt
-        return "[\(MoodleHTMLText.escaped(name.isEmpty ? url.absoluteString : name))](<\(url.absoluteString)>)"
+        let label = MoodleHTMLText.escaped(name.isEmpty ? url.absoluteString : name)
+        if style == .pageText, MoodleFileTransfer.isFileSource(url, siteURL: baseURL) {
+            return "![\(label)](<\(url.absoluteString)>)"
+        }
+        return "[\(label)](<\(url.absoluteString)>)"
+    }
+
+    private static let embedTags: Set<String> = ["iframe", "video", "audio", "object", "embed"]
+
+    private func embed(_ element: Element) -> String? {
+        let source = ["src", "data"].lazy.compactMap { try? element.attr($0) }.first { !$0.isEmpty }
+            ?? ((try? element.select("source[src]").first()?.attr("src")) ?? "")
+        guard let url = Self.linkURL(source, baseURL: baseURL) else { return nil }
+        let title = MoodleHTMLText.collapsedKeepingEdges((try? element.attr("title")) ?? "").trimmingCharacters(in: .whitespaces)
+        return "[\(MoodleHTMLText.escaped(title.isEmpty ? url.absoluteString : title))](<\(url.absoluteString)>)"
+    }
+
+    private func tableRows(_ table: Element, depth: Int) -> [String] {
+        let rows = (try? table.select("tr").array()) ?? []
+        return rows.compactMap { row in
+            let cells = row.children().array()
+                .filter { ["td", "th"].contains($0.tagName().lowercased()) }
+                .map { inline(of: $0, depth: depth + 1).trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            return cells.isEmpty ? nil : cells.joined(separator: " · ")
+        }
     }
 
     private func list(_ element: Element, ordered: Bool, depth: Int) -> String {
@@ -285,6 +327,6 @@ private nonisolated struct MarkdownWriter {
         let trimmed = href.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let url = URL(string: trimmed, relativeTo: baseURL)?.absoluteURL,
               let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) else { return nil }
-        return url
+        return scheme == "mailto" ? url : MoodleCredentialScrub.stripped(url)
     }
 }

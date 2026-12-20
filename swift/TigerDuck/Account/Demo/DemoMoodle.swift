@@ -2,7 +2,29 @@ import Foundation
 
 nonisolated struct DemoMoodle: Decodable, Sendable {
     let ownMemberId: Int?
+    let notifications: Notifications?
     let courses: [Course]?
+
+    struct Notifications: Decodable, Sendable {
+        struct Method: Decodable, Sendable {
+            let id: String
+            let name: DemoText
+        }
+
+        struct Component: Decodable, Sendable {
+            let name: DemoText
+            let preferences: [Preference]
+        }
+
+        struct Preference: Decodable, Sendable {
+            let key: String
+            let name: DemoText
+            let enabled: [String]
+        }
+
+        let methods: [Method]
+        let components: [Component]
+    }
 
     struct Course: Decodable, Sendable {
         let courseNo: String
@@ -44,6 +66,7 @@ nonisolated struct DemoMoodle: Decodable, Sendable {
         let grade: String?
         let max: Double?
         let feedback: DemoText?
+        let cmid: Int?
     }
 
     struct Member: Decodable, Sendable {
@@ -127,10 +150,12 @@ nonisolated struct DemoMoodle: Decodable, Sendable {
             let file: File?
             let files: [File]?
             let url: String?
+            let html: DemoText?
         }
 
         let id: Int
         let name: DemoText?
+        let summary: DemoText?
         let items: [Item]?
     }
 }

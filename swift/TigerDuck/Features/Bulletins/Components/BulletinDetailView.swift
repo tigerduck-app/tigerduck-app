@@ -160,12 +160,10 @@ struct BulletinDetailView: View {
     }
 
     private var importanceBadge: some View {
-        Text(String(localized: "bulletin_importance_high_badge"))
-            .font(TigerDuckTheme.Typography.caption)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Color.orange.opacity(0.18), in: Capsule())
-            .foregroundStyle(Color.orange)
+        TintBadge(
+            text: String(localized: "bulletin_importance_high_badge"), tint: TigerDuckTheme.Tint.orange,
+            font: TigerDuckTheme.Typography.caption, padding: EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8)
+        )
     }
 
     private var bulletinMarkdownTheme: Theme {

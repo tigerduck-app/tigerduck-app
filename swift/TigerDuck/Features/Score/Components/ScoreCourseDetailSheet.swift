@@ -27,7 +27,7 @@ struct ScoreCourseDetailSheet: View {
         .background(Color.backgroundPrimary)
         .flickClosesSheet(at: detent)
         .toastHost()
-        .presentationDetents([.medium, .large], selection: $detent)
+        .flickableDetents(selection: $detent)
         .onAppear(perform: resolveRosterCourse)
     }
 
@@ -153,7 +153,7 @@ struct ScoreCourseDetailSheet: View {
         case .exempted: return String(localized: "score_grade_exempted")
         case .passed:   return course.grade.isEmpty ? String(localized: "score_grade_passed") : course.grade
         case .graded:   return course.grade
-        case .unknown:  return course.grade.isEmpty ? "—" : course.grade
+        case .unknown:  return course.grade.orDash
         }
     }
 

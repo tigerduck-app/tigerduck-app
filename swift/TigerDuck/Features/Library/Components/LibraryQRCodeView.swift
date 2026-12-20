@@ -90,11 +90,15 @@ struct LibraryQRCodeView: View {
             HDRQRCodeImage(image: image)
                 .aspectRatio(1, contentMode: .fit)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(String(localized: "library_qr_content_description"))
+        .accessibilityAddTraits(.isImage)
         #else
         Image(uiImage: image)
             .interpolation(.none)
             .resizable()
             .scaledToFit()
+            .accessibilityLabel(String(localized: "library_qr_content_description"))
         #endif
     }
 }

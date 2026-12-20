@@ -107,7 +107,11 @@ struct MacMoreView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             guard feature.isImplemented else { return }
-            path.append(feature)
+            if AppFeature.tabRoute(to: feature, visibleTabs: app.preferences.macConfiguredTabs).moreDeepLink == nil {
+                app.router.pendingTab = feature
+            } else {
+                path.append(feature)
+            }
         }
     }
 

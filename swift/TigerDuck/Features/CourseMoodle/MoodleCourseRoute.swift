@@ -4,6 +4,7 @@ enum MoodleCourseRoute: Hashable {
     case announcements
     case announcement(MoodleDiscussion)
     case materials
+    case pageText(MoodlePageTextEntry)
     case grades
     case members
     case member(MoodleMember)
@@ -19,7 +20,7 @@ enum MoodleCourseRoute: Hashable {
         switch self {
         case .announcements, .materials, .grades, .members, .forums, .forum, .discussion, .assignments: true
         case .syllabus: true
-        case .announcement, .member, .assignment, .sharedAssignment: false
+        case .announcement, .pageText, .member, .assignment, .sharedAssignment: false
         }
     }
 }

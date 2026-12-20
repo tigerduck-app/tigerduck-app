@@ -145,7 +145,190 @@ struct MoodleCourseContentsServiceTests {
         #expect(files.map(\.path) == ["/", "/code/", "/"])
     }
 
-    @Test("the count is files and links, with each file of a folder on its own")
+    static let pageText = #"""
+    [
+      {"id": 200, "name": "Week 1", "visible": 1, "section": 1, "uservisible": true,
+       "summary": "<p>Read chapter 1 before class.</p>", "modules": [
+        {"id": 9601, "name": "Slides", "instance": 801, "visible": 1, "uservisible": true, "modname": "resource",
+         "contents": [{"type": "file", "filename": "w1.pdf", "filepath": "/", "filesize": 10,
+           "fileurl": "https://moodle2.ntust.edu.tw/webservice/pluginfile.php/36/mod_resource/content/1/w1.pdf",
+           "timemodified": 1788500000, "mimetype": "application/pdf"}]},
+        {"id": 9602, "name": "Quiz moved", "instance": 802, "visible": 1, "uservisible": true, "modname": "label",
+         "description": "<p>The quiz moves to <a href=\"https://moodle2.ntust.edu.tw/pluginfile.php/37/a.pdf?token=SECRET1\">Friday</a>.</p>"},
+        {"id": 9603, "name": "Map", "instance": 803, "visible": 1, "uservisible": true, "modname": "label",
+         "description": "<img src=\"https://moodle2.ntust.edu.tw/tokenpluginfile.php/KEY123/37/mod_label/intro/map.png\" alt=\"\">"},
+        {"id": 9604, "name": "Hidden note", "instance": 804, "visible": 0, "uservisible": true, "modname": "label",
+         "description": "<p>Only some see this.</p>"},
+        {"id": 9605, "name": "Restricted note", "instance": 805, "visible": 1, "uservisible": true, "modname": "label",
+         "availabilityinfo": "Not available unless: you belong to Group A", "description": "<p>Group A only.</p>"},
+        {"id": 9606, "name": "Empty", "instance": 806, "visible": 1, "uservisible": true, "modname": "label",
+         "description": "<p> </p>"}
+      ]},
+      {"id": 201, "name": "Week 2", "visible": 1, "section": 2, "uservisible": true,
+       "summary": "<p>No class this week.</p>", "modules": []},
+      {"id": 202, "name": "Week 3", "visible": 1, "section": 3, "uservisible": true, "summary": "", "modules": []}
+    ]
+    """#
+
+    private static func pageTextMaterials() async throws -> MoodleCourseMaterials {
+        let token = UUID().uuidString
+        Self.answer(Self.pageText, function: MoodleCourseContentsService.contentsFunction, token: token)
+        return try await MoodleCourseContentsService.materials(
+            courseId: 20119, token: token, session: Self.session(), siteURL: Self.site
+        )
+    }
+
+    @Test("a label is a text item at its place among the files, a section summary comes with its section, and a section of text alone stays")
+    func labelsAndSummaries() async throws {
+        let materials = try await Self.pageTextMaterials()
+
+        #expect(materials.sections.map(\.id) == [200, 201])
+        #expect(materials.sectionNames?.map(\.id) == [200, 201, 202])
+        let week = materials.sections[0]
+        #expect(week.materials.map(\.id) == [9601, 9602, 9603, 9604, 9605])
+        #expect(week.summary?.text == "Read chapter 1 before class.")
+        #expect(materials.sections[1].materials.isEmpty)
+        #expect(materials.sections[1].summary?.text == "No class this week.")
+        guard case .text(let quiz) = week.materials[1].content else {
+            Issue.record("a label decodes as text")
+            return
+        }
+        #expect(quiz.text == "The quiz moves to Friday.")
+        #expect(quiz.hasRichContent && !quiz.hasImage)
+        #expect(materials.count == 7)
+    }
+
+    @Test("a label of media alone lists its kinds once each in order, a known video host being a video and any other embed a website", arguments: [
+        (#"<iframe src="https://www.youtube.com/embed/abc"></iframe>"#, [MoodlePageMedia.video]),
+        (#"<iframe src="https://player.vimeo.com/video/1"></iframe><img src="https://moodle2.ntust.edu.tw/pluginfile.php/1/a.png">"#, [.video, .image]),
+        (#"<iframe src="https://docs.google.com/forms/d/e/x/viewform?embedded=true"></iframe>"#, [.website]),
+        (#"<img src="https://a.example/1.png"><video src="https://a.example/v.mp4"></video><img src="https://a.example/2.png">"#, [.image, .video]),
+        (#"<object data="https://notyoutube.com/x"></object><embed src="https://youtu.be/x">"#, [.website, .video]),
+    ])
+    func mediaKinds(_ html: String, _ kinds: [MoodlePageMedia]) throws {
+        let text = try #require(MoodlePageText.decoded(html: html, in: nil, visible: true, reportable: false))
+
+        #expect(text.text.isEmpty)
+        #expect(text.media == kinds)
+        #expect(text.hasRichContent)
+    }
+
+    @Test("a label of audio alone, or of nothing to show, is not listed")
+    func nothingToShow() {
+        #expect(MoodlePageText.decoded(html: #"<audio src="https://a.example/a.mp3"></audio>"#, in: nil, visible: true, reportable: false) == nil)
+        #expect(MoodlePageText.decoded(html: "<p>&nbsp;</p>", in: nil, visible: true, reportable: false) == nil)
+    }
+
+    @Test("an image-only label keeps its image and no text")
+    func imageOnlyLabel() async throws {
+        let materials = try await Self.pageTextMaterials()
+
+        guard case .text(let map) = materials.sections[0].materials[2].content else {
+            Issue.record("an image label decodes as text")
+            return
+        }
+        #expect(map.text.isEmpty)
+        #expect(map.hasImage && map.hasRichContent)
+        #expect(map.html.contains("https://moodle2.ntust.edu.tw/pluginfile.php/37/mod_label/intro/map.png"))
+    }
+
+    @Test("a hidden or restricted label still shows but gets no report version; a visible one and a summary do")
+    func reportable() async throws {
+        let materials = try await Self.pageTextMaterials()
+        let week = materials.sections[0]
+        let versions = week.materials.compactMap { material -> String?? in
+            guard case .text(let text) = material.content else { return nil }
+            return .some(text.reportVersion)
+        }
+
+        #expect(versions.map { $0 != nil } == [true, true, false, false])
+        #expect(week.summary?.reportVersion != nil)
+    }
+
+    @Test("the stored materials hold no token, access key or the HTML as Moodle sent it")
+    func storedWithoutCredentials() async throws {
+        let materials = try await Self.pageTextMaterials()
+
+        let stored = try #require(String(data: JSONEncoder().encode(materials), encoding: .utf8))
+        for secret in ["SECRET1", "KEY123", "tokenpluginfile", "token="] {
+            #expect(!stored.contains(secret), "\(secret) is stored")
+        }
+    }
+
+    @Test("a label or summary still holding the account's token or access key is left out, and a link loses its user information")
+    func credentialValues() async throws {
+        let token = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        let json = #"""
+        [{"id": 300, "name": "Week 1", "visible": 1, "section": 1, "uservisible": true,
+          "summary": "<p>Code TOKEN</p>", "modules": [
+           {"id": 9701, "name": "Nested", "instance": 901, "visible": 1, "uservisible": true, "modname": "label",
+            "description": "<a href=\"https://example.com/r?u=https%3A%2F%2Fmoodle2.ntust.edu.tw%2Fpluginfile.php%2F1%2Fa.pdf%3Ftoken%3DTOKEN\">Notes</a>"},
+           {"id": 9702, "name": "Key", "instance": 902, "visible": 1, "uservisible": true, "modname": "label",
+            "description": "<p>Key KEYVALUE9</p>"},
+           {"id": 9703, "name": "Site", "instance": 903, "visible": 1, "uservisible": true, "modname": "label",
+            "description": "<a href=\"https://user:pw@example.com/x\">Site</a>"}
+         ]}]
+        """#.replacingOccurrences(of: "TOKEN", with: token)
+        Self.answer(json, function: MoodleCourseContentsService.contentsFunction, token: token)
+
+        let materials = try await MoodleCourseContentsService.materials(
+            courseId: 20120, token: token, accessKey: "KEYVALUE9", session: Self.session(), siteURL: Self.site
+        )
+
+        let section = try #require(materials.sections.first)
+        #expect(section.summary == nil)
+        #expect(section.materials.map(\.id) == [9703])
+        let stored = try #require(String(data: JSONEncoder().encode(materials), encoding: .utf8))
+        for secret in [token, "KEYVALUE9", "user:pw"] {
+            #expect(!stored.contains(secret), "\(secret) is stored")
+        }
+    }
+
+    @Test("materials a previous release cached, with no text, still load")
+    func previousReleaseCache() throws {
+        let cached = Data(#"""
+        {"sections": [{"id": 101, "name": "Week 1", "number": 1, "materials": [
+          {"id": 9201, "instance": 401, "module": "url", "name": "HTTP reading",
+           "content": {"link": {"_0": "https://developer.mozilla.org/en-US/docs/Web/HTTP"}}}
+        ]}]}
+        """#.utf8)
+
+        let materials = try JSONDecoder().decode(MoodleCourseMaterials.self, from: cached)
+
+        #expect(materials.sections.first?.summary == nil)
+        #expect(materials.sections.first?.materials.first?.content == .link(URL(string: "https://developer.mozilla.org/en-US/docs/Web/HTTP")!))
+    }
+
+    private struct VersionCases: Decodable {
+        struct Case: Decodable {
+            let name: String
+            let section_number: Int
+            let section_name: String
+            let visible: Bool
+            let html: String
+            let version: String
+        }
+
+        let cases: [Case]
+        let same_version: [[String]]
+    }
+
+    @Test("report versions match the file shared with the backend")
+    func sharedVersions() throws {
+        let url = try #require(Bundle(for: SettingsAPIStub.self).url(forResource: "MoodlePageTextVersions", withExtension: "json"))
+        let vectors = try JSONDecoder().decode(VersionCases.self, from: Data(contentsOf: url))
+
+        for vector in vectors.cases {
+            let place = MoodleSectionPlace(number: vector.section_number, name: vector.section_name)
+            #expect(MoodlePageText.reportVersion(of: vector.html, in: place, visible: vector.visible) == vector.version, "\(vector.name)")
+        }
+        let versions = Dictionary(uniqueKeysWithValues: vectors.cases.map { ($0.name, $0.version) })
+        for group in vectors.same_version {
+            #expect(Set(group.compactMap { versions[$0] }).count == 1, "\(group)")
+        }
+    }
+
+    @Test("the count is every row the page lists, with each file of a folder on its own")
     func materialsCount() async throws {
         let token = UUID().uuidString
         Self.answer(Self.contents, function: MoodleCourseContentsService.contentsFunction, token: token)
@@ -216,5 +399,33 @@ struct MoodleCourseContentsServiceTests {
             session: Self.session(), siteURL: Self.site
         )
         #expect(SettingsAPIStub.requests(for: endpoint).count == 1)
+    }
+
+    @Test("an inline image goes out only under the account that opened it, after the token wait")
+    func inlineImageAfterSignOut() async throws {
+        let token = UUID().uuidString
+        let current = TestSignIn()
+        let gate = ManualSleeper()
+        let renewing = MoodleWebserviceClient.TokenSource(
+            stored: { nil },
+            renew: { _ in
+                await gate.sleep(for: .seconds(1))
+                return token
+            }
+        )
+        let source = try #require(URL(string: "https://moodle-stub.invalid/pluginfile.php/37/mod_label/intro/a.png"))
+        let sent = try #require(URL(string: "https://moodle-stub.invalid/webservice/pluginfile.php/37/mod_label/intro/a.png"))
+        let image = Task {
+            try await MoodleCourseAPI.inlineImage(
+                source, maxPixelSize: 10, for: current.signIn, tokens: renewing, accessKey: { _ in nil },
+                session: Self.session(), siteURL: Self.site
+            )
+        }
+        try await gate.waitUntilArmed()
+        current.signOut()
+        await gate.fire()
+
+        await #expect(throws: CancellationError.self) { try await image.value }
+        #expect(SettingsAPIStub.requests(for: sent).isEmpty)
     }
 }

@@ -66,6 +66,7 @@ struct CourseEvaluationView: View {
             .sheet(item: Binding(get: { model.codeRequest.prompt }, set: { if $0 == nil { model.codeRequest.reply(nil) } })) { prompt in
                 CourseEvaluationCaptchaSheet(
                     image: model.codeRequest.prompt?.image ?? prompt.image,
+                    isRenewing: model.codeRequest.prompt?.isRenewing ?? false,
                     onNewImage: { await model.newPromptImage() },
                     onDone: { model.codeRequest.reply($0) }
                 )
@@ -195,7 +196,7 @@ private struct CourseEvaluationRow: View {
                 Text(course.name)
                     .font(TigerDuckTheme.Typography.body)
                     .foregroundStyle(state == .withdrawn ? Color.textSecondary.opacity(0.5) : Color.textPrimary)
-                Text("\(course.courseNo)・\(course.teacher)")
+                Text("\(course.courseNo)・\(course.teacher.orDash)")
                     .font(.subheadline)
                     .foregroundStyle(Color.textSecondary.opacity(state == .withdrawn ? 0.5 : 1))
             }

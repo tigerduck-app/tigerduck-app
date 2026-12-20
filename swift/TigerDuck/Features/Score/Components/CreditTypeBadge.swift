@@ -5,12 +5,7 @@ struct CreditTypeBadge: View {
 
     var body: some View {
         if let payload = descriptor {
-            Text(payload.label)
-                .font(.caption2.weight(.semibold))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(payload.color.opacity(0.18), in: Capsule())
-                .foregroundStyle(payload.color)
+            TintBadge(text: payload.label, tint: payload.color, font: .caption2.weight(.semibold))
         }
     }
 

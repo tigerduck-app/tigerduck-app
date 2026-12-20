@@ -125,9 +125,11 @@ env:
     TigerDuckTests/TLSPinPromptTests
     TigerDuckTests/TodayCourseCardLayoutTests
     TigerDuckTests/UndatedAssignmentRowScreenTests
+    TigerDuckTests/VoiceOverStateTests
     TigerDuckTests/WidgetAppLanguageTests
     TigerDuckTests/WidgetLayoutTests
     TigerDuckTests/WidgetSnapshotPictureTests
+    TigerDuckTests/QueuedSheetTests
 
 jobs:
   unit-tests:

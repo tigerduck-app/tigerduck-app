@@ -51,6 +51,14 @@ nonisolated struct CourseEvaluationAnswers: Sendable, Equatable {
     var choices: [Int: Int] = [:]
     var checked: [Int: Set<Int>] = [:]
     var texts: [Int: String] = [:]
+
+    /// Whether `other` changes or drops an answer given here; blank text and no checked option
+    /// are no answer.
+    func isReplaced(by other: CourseEvaluationAnswers) -> Bool {
+        choices.contains { other.choices[$0.key] != $0.value }
+            || checked.contains { !$0.value.isEmpty && other.checked[$0.key] != $0.value }
+            || texts.contains { !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && other.texts[$0.key] != $0.value }
+    }
 }
 
 nonisolated struct CourseEvaluationForm: Sendable, Equatable {

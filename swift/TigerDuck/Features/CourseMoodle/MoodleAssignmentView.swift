@@ -55,7 +55,9 @@ struct MoodleAssignmentView: View {
                         policy: policy, accent: accent, files: files, openOnMoodle: openOnMoodle
                     )
                 }
-                if let grade = submission?.grade {
+                if let grade = MoodleAssignmentDetails.shownGrade(
+                    of: submission, report: store.grades.value?.assignmentGrade(cmId: record.cmId)
+                ) {
                     MoodleAssignmentGradeSection(grade: grade, policy: policy, accent: accent, files: files)
                         .padding(.top, TigerDuckTheme.Spacing.sm)
                 }
@@ -108,16 +110,11 @@ struct MoodleAssignmentView: View {
         let label = Text(String(localized: "assignment_detail_submit_on_moodle"))
             .fontWeight(.semibold)
             .frame(maxWidth: .infinity)
-        Group {
-            if #available(iOS 26, *) {
-                Button(action: openOnMoodle) { label }.buttonStyle(.glassProminent)
-            } else {
-                Button(action: openOnMoodle) { label }.buttonStyle(.borderedProminent)
-            }
-        }
-        .controlSize(.large)
-        .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-        .padding(.bottom, TigerDuckTheme.Spacing.sm)
+        Button(action: openOnMoodle) { label }
+            .glassButtonStyle(prominent: true)
+            .controlSize(.large)
+            .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+            .padding(.bottom, TigerDuckTheme.Spacing.sm)
     }
 
     private func openOnMoodle() {

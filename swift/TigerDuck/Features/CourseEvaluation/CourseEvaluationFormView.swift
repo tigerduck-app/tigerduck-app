@@ -4,6 +4,7 @@ import UIKit
 struct CourseEvaluationFormView: View {
     @State private var model: CourseEvaluationDraft
     @State private var confirming = false
+    @State private var confirmingFill = false
     @Environment(AppEnvironment.self) private var app
     @Environment(\.dismiss) private var dismiss
     private let isDemo: Bool
@@ -35,6 +36,10 @@ struct CourseEvaluationFormView: View {
             } message: {
                 Text(String(localized: "course_evaluation_send_message"))
             }
+            .alert(String(localized: "course_evaluation_replace_answers_title"), isPresented: $confirmingFill) {
+                Button(String(localized: "action_cancel"), role: .cancel) {}
+                Button(String(localized: "action_replace"), role: .destructive) { model.fillBest() }
+            }
     }
 
     @ViewBuilder
@@ -56,7 +61,7 @@ struct CourseEvaluationFormView: View {
                 }
                 if let image = model.captchaImage {
                     Section(String(localized: "course_evaluation_code")) {
-                        CourseEvaluationCaptchaRow(image: image, code: $model.captchaCode) {
+                        CourseEvaluationCaptchaRow(image: image, code: $model.captchaCode, isRenewing: model.isRenewingCaptcha) {
                             await model.newCaptchaImage()
                         }
                     }
@@ -69,39 +74,33 @@ struct CourseEvaluationFormView: View {
     }
 
     private var actions: some View {
-        HStack(spacing: TigerDuckTheme.Spacing.md) {
+        HStack(spacing: TigerDuckTheme.Spacing.sm) {
+            Spacer()
             if model.canFillBest {
                 Button {
-                    model.fillBest()
+                    if model.fillBestReplacesAnswers { confirmingFill = true } else { model.fillBest() }
                 } label: {
                     Image(systemName: "wand.and.rays")
-                        .font(.title3)
-                        .frame(width: 50, height: 50)
-                        .background(Circle().fill(Color.accentColor.opacity(0.15)))
                 }
+                .glassButtonStyle()
+                .buttonBorderShape(.circle)
                 .accessibilityLabel(String(localized: "a11y_course_evaluation_fill_best"))
             }
             Button {
                 confirming = true
             } label: {
-                Group {
-                    if model.isSending {
-                        ProgressView()
-                            .accessibilityLabel(String(localized: "a11y_course_evaluation_sending"))
-                    } else {
-                        Text(String(localized: "action_send"))
-                    }
+                LoadingButtonLabel(isLoading: model.isSending) {
+                    Text(String(localized: "action_send")).fontWeight(.semibold).lineLimit(1)
                 }
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 50)
             }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
+            .glassButtonStyle(prominent: true)
             .disabled(!model.canSend)
+            .accessibilityLabel(
+                model.isSending ? String(localized: "a11y_course_evaluation_sending") : String(localized: "action_send")
+            )
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         .padding(.vertical, TigerDuckTheme.Spacing.sm)
-        .background(.bar)
     }
 
     @ViewBuilder
@@ -175,6 +174,7 @@ struct CourseEvaluationFormView: View {
 struct CourseEvaluationCaptchaRow: View {
     let image: Data
     @Binding var code: String
+    let isRenewing: Bool
     let onNewImage: () async -> Void
 
     var body: some View {
@@ -193,6 +193,7 @@ struct CourseEvaluationCaptchaRow: View {
                 Image(systemName: "arrow.clockwise")
             }
             .buttonStyle(.borderless)
+            .disabled(isRenewing)
             .accessibilityLabel(String(localized: "a11y_course_evaluation_new_code"))
             CaptchaDigitsField(text: $code)
                 .accessibilityLabel(String(localized: "course_evaluation_code"))
@@ -202,6 +203,7 @@ struct CourseEvaluationCaptchaRow: View {
 
 struct CourseEvaluationCaptchaSheet: View {
     let image: Data
+    let isRenewing: Bool
     let onNewImage: () async -> Void
     let onDone: (String?) -> Void
     @State private var code = ""
@@ -209,8 +211,9 @@ struct CourseEvaluationCaptchaSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                CourseEvaluationCaptchaRow(image: image, code: $code, onNewImage: onNewImage)
+                CourseEvaluationCaptchaRow(image: image, code: $code, isRenewing: isRenewing, onNewImage: onNewImage)
             }
+            .onChange(of: isRenewing) { code = "" }
             .navigationTitle(String(localized: "course_evaluation_enter_code"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -219,7 +222,7 @@ struct CourseEvaluationCaptchaSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "action_send")) { onDone(code) }
-                        .disabled(code.count != 4)
+                        .disabled(isRenewing || code.count != 4)
                 }
             }
         }
@@ -251,6 +254,7 @@ struct CaptchaDigitsField: UIViewRepresentable {
 
     func updateUIView(_ field: UITextField, context: Context) {
         context.coordinator.text = $text
+        field.isEnabled = context.environment.isEnabled
         if field.text != text { field.text = text }
     }
 

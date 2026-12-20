@@ -320,6 +320,22 @@
       "title": "Exercises 4.1 – 4.3",
       "due": "2026-10-10T23:59",
       "completed": true
+    },
+    {
+      "id": "900004",
+      "courseNo": "CS3005301",
+      "courseName": "Data Structures",
+      "title": "Homework 1: Arrays and Lists",
+      "due": "2026-09-24T23:59",
+      "completed": true
+    },
+    {
+      "id": "900005",
+      "courseNo": "CS3005301",
+      "courseName": "Data Structures",
+      "title": "Homework 2: Stacks and Queues",
+      "due": "2026-10-01T23:59",
+      "completed": true
     }
   ],
 
@@ -434,6 +450,157 @@
 
   "moodle": {
     "ownMemberId": 9001,
+    "notifications": {
+      "methods": [
+        {
+          "id": "popup",
+          "name": {
+            "zh": "網頁彈出式通知",
+            "en": "Web"
+          }
+        },
+        {
+          "id": "email",
+          "name": "Email"
+        }
+      ],
+      "components": [
+        {
+          "name": {
+            "zh": "作業",
+            "en": "Assignment"
+          },
+          "preferences": [
+            {
+              "key": "mod_assign_assign_notification",
+              "name": {
+                "zh": "作業的通知",
+                "en": "Assignment notifications"
+              },
+              "enabled": [
+                "popup",
+                "email"
+              ]
+            },
+            {
+              "key": "mod_assign_assign_due_soon",
+              "name": {
+                "zh": "即將到期的作業通知",
+                "en": "Assignment due soon notification"
+              },
+              "enabled": [
+                "popup",
+                "email"
+              ]
+            },
+            {
+              "key": "mod_assign_assign_overdue",
+              "name": {
+                "zh": "作業逾期通知",
+                "en": "Assignment overdue notification"
+              },
+              "enabled": [
+                "popup"
+              ]
+            },
+            {
+              "key": "mod_assign_assign_due_digest",
+              "name": {
+                "zh": "7 天內到期的作業通知",
+                "en": "Assignments due in 7 days notification"
+              },
+              "enabled": [
+                "popup"
+              ]
+            }
+          ]
+        },
+        {
+          "name": {
+            "zh": "討論區",
+            "en": "Forum"
+          },
+          "preferences": [
+            {
+              "key": "mod_forum_posts",
+              "name": {
+                "zh": "訂閱的討論區貼文",
+                "en": "Subscribed forum posts"
+              },
+              "enabled": [
+                "popup",
+                "email"
+              ]
+            },
+            {
+              "key": "mod_forum_digests",
+              "name": {
+                "zh": "訂閱的討論區摘要",
+                "en": "Subscribed forum digests"
+              },
+              "enabled": []
+            }
+          ]
+        },
+        {
+          "name": {
+            "zh": "測驗卷",
+            "en": "Quiz"
+          },
+          "preferences": [
+            {
+              "key": "mod_quiz_quiz_open_soon",
+              "name": {
+                "zh": "測驗即將開始",
+                "en": "Quiz opens soon"
+              },
+              "enabled": [
+                "popup"
+              ]
+            }
+          ]
+        },
+        {
+          "name": {
+            "zh": "系統",
+            "en": "System"
+          },
+          "preferences": [
+            {
+              "key": "moodle_gradenotifications",
+              "name": {
+                "zh": "成績通知",
+                "en": "Grade notifications"
+              },
+              "enabled": [
+                "popup",
+                "email"
+              ]
+            },
+            {
+              "key": "moodle_coursecontentupdated",
+              "name": {
+                "zh": "課程內容變更紀錄",
+                "en": "Course content changes"
+              },
+              "enabled": [
+                "popup"
+              ]
+            },
+            {
+              "key": "moodle_newlogin",
+              "name": {
+                "zh": "新的登入通知",
+                "en": "New login notifications"
+              },
+              "enabled": [
+                "email"
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "courses": [
       {
         "courseNo": "CS3005301",
@@ -460,6 +627,50 @@
               "text": {
                 "zh": "<p>草稿：目前完成插入與旋轉，刪除還在寫。</p>",
                 "en": "<p>Draft: insertion and rotations done, deletion still in progress.</p>"
+              }
+            }
+          },
+          {
+            "id": 900004,
+            "cmid": 950004,
+            "intro": {
+              "zh": "<p>以陣列與鏈結串列各實作一個動態清單，比較插入與刪除的時間。</p>",
+              "en": "<p>Implement a dynamic list with an array and with a linked list, and compare their insertion and deletion times.</p>"
+            },
+            "submission": {
+              "status": "submitted",
+              "time": "2026-09-23T20:15",
+              "text": {
+                "zh": "<p>兩種實作都已完成，陣列版的插入在串列前段較慢。</p>",
+                "en": "<p>Both versions are done; the array version inserts more slowly near the front.</p>"
+              },
+              "grade": {
+                "grade": "92.00 / 100.00",
+                "gradedAt": "2026-09-28T10:30",
+                "feedback": {
+                  "zh": "<p>寫得很好，記得處理空串列的情況。</p>",
+                  "en": "<p>Well done. Remember to handle the empty list.</p>"
+                }
+              }
+            }
+          },
+          {
+            "id": 900005,
+            "cmid": 950005,
+            "intro": {
+              "zh": "<p>用堆疊檢查括號是否成對，並用兩個堆疊實作佇列。</p>",
+              "en": "<p>Check that brackets match with a stack, and build a queue from two stacks.</p>"
+            },
+            "submission": {
+              "status": "submitted",
+              "time": "2026-09-30T22:05",
+              "text": {
+                "zh": "<p>兩題都已完成。</p>",
+                "en": "<p>Both parts are done.</p>"
+              },
+              "grade": {
+                "grade": "85.00 / 100.00",
+                "gradedAt": "2026-10-05T14:00"
               }
             }
           }
@@ -790,7 +1001,23 @@
               "zh": "第 1 週：陣列與串列",
               "en": "Week 1: arrays and lists"
             },
+            "summary": {
+              "zh": "<p>本週閱讀課本第 1 章，下週上課前有隨堂小考。</p>",
+              "en": "<p>Read chapter 1 this week; a short quiz opens before next week's class.</p>"
+            },
             "items": [
+              {
+                "id": 905198,
+                "type": "label",
+                "name": {
+                  "zh": "作業 1 提醒",
+                  "en": "Homework 1 note"
+                },
+                "html": {
+                  "zh": "<p>作業 1 的繳交期限延到 <strong>9/25 23:59</strong>。請以學號加作業編號命名檔案，例如 <code>B11308964_HW1.zip</code>，檔名不符的作業不予評分。</p>",
+                  "en": "<p>Homework 1 is now due <strong>9/25 23:59</strong>. Name your file with your student ID and the homework number, such as <code>B11308964_HW1.zip</code>; files named otherwise are not graded.</p>"
+                }
+              },
               {
                 "id": 905103,
                 "type": "file",
@@ -847,6 +1074,19 @@
             },
             "items": [
               {
+                "id": 905199,
+                "type": "label",
+                "name": "",
+                "html": "<p><img src=\"https://moodle2.ntust.edu.tw/webservice/pluginfile.php/0/mod_label/intro/905199/schedule.png\" alt=\"\"></p>",
+                "file": {
+                  "name": "schedule.png",
+                  "size": 889,
+                  "mime": "image/png",
+                  "modified": "2026-10-12T08:00",
+                  "base64": "iVBORw0KGgoAAAANSUhEUgAAAtAAAAFoBAMAAACMCNEqAAAAElBMVEX3+Pri5uzmljygbr5aqnhSgsgxBzO8AAADIklEQVR42u3dzW3iUBSA0RuHAqADlAoipYEspuxZ0MBIVDCig1CAgdnMkizy/HOv7XOWkR7v5cvFUoyEIwAAAAAAAAAAAAAAAACArXp59sNDxK+mV+tP8bhGHAYc6P/67P0HrX+me/7jtt8zdp8j/f2z9x/f89C71pfbjXOq7P1nC90+GOOMVPb+c4XeJcxipf3nm2jmCf2Z8q6vs7+JXttEI7TQCC200AgtNEILLTRCC43QQguN0EIjtNBCI7TQCC200AgtNEILLTRCC43QQguN0EIjtNBCI7TQCC200AgtNEKXC30a8IKnEQ6Vvb+JXttE9+2v149xqOz955voU/I797S6K8c3ofvkgepXN9DfXaN/R+u33Y4je38AAIiWp1bEwKc+HFoXV3jqxNDzz3hTqfFXfdkXmb/xz9/N9z6ZdGH5808Tep+wsvj5u1IDUWSkpzi/G/+x4E9Y9klrK5/fRPvMUGiEFlpoCYQWGqGFFhqhhUZooYVGaKERWmihEVpohBZaaIQWGqGFFhqhhUZooYVGaKERWmihEVpohBZaaIQWGqGFFnpE16S1lc9vopc80Y+UpbXP3xV7711LjN8E5+9qjcSjxvt8gvNPdI3+av+q2xKWfn4AAGKZT63IXv/RtPh2HmX/Dd1Uauscr+/hfvSPgs2+cKOh3xNWbjH0a8pSH2WFzwzLXTmmu3aYaBMtNEILLbQEQguN0EILjdBCI7TQQiO00AgttNAILTRCCy00QguN0EILjdBCI7TQQiO00AgttNAILTRCCy00QguN0EILvSLnpLUm2kRP45aydIsTfY5qV46Vhr6VG+i1XqP/ROu37QIAQCz3qRVvTYvvlxJPzVjQPyxvjf9+HcNNpVlO1Qn9I8eElVsM3a3w3o0b/1sOfUxaa6JNNEILLTRCC43QQguN0EIjtNBCI7TQCC200AgtNEILLTRCC43QQguN0EIjtNBCI7TQCC200AgtNEILLTRCC43QQgvNRkJfktaaaBM9jXvK0i1O9GV1V46ioe+rG+iq1+i/0fptuwAAAAAAAAAAAAAAAAAAAAAwoX/aTHf1hBAIlAAAAABJRU5ErkJggg=="
+                }
+              },
+              {
                 "id": 905105,
                 "type": "file",
                 "name": {
@@ -891,10 +1131,11 @@
         "grades": [
           {
             "name": {
-              "zh": "作業一：陣列與串列",
-              "en": "Homework 1: arrays and lists"
+              "zh": "Homework 1: Arrays and Lists",
+              "en": "Homework 1: Arrays and Lists"
             },
             "module": "assign",
+            "cmid": 950004,
             "grade": "92.00",
             "max": 100,
             "feedback": {
@@ -904,11 +1145,21 @@
           },
           {
             "name": {
-              "zh": "作業二：堆疊與佇列",
-              "en": "Homework 2: stacks and queues"
+              "zh": "Homework 2: Stacks and Queues",
+              "en": "Homework 2: Stacks and Queues"
             },
             "module": "assign",
+            "cmid": 950005,
             "grade": "85.00",
+            "max": 100
+          },
+          {
+            "name": {
+              "zh": "Homework 3: Balanced Binary Trees",
+              "en": "Homework 3: Balanced Binary Trees"
+            },
+            "module": "assign",
+            "cmid": 950001,
             "max": 100
           },
           {
@@ -1348,11 +1599,15 @@
       { "courseNo": "GE3601301", "name": { "zh": "科技與社會", "en": "Technology and Society" }, "teacher": { "zh": "陳思妤", "en": "Chen Szu-Yu" }, "done": true }
     ],
     "questions": [
-      { "section": "一、課程與教學", "title": "1. 教師授課準備充分。", "options": ["優", "良", "可", "不佳", "差"] },
-      { "section": "一、課程與教學", "title": "2. 教師授課內容充實。", "options": ["優", "良", "可", "不佳", "差"] },
-      { "section": "一、課程與教學", "title": "3. 教師能清楚說明課程內容。", "options": ["優", "良", "可", "不佳", "差"] },
-      { "section": "一、課程與教學", "title": "4. 整體而言，我對這門課感到滿意。", "options": ["優", "良", "可", "不佳", "差"] },
-      { "section": "二、建議", "title": "請寫下您對這門課的建議。" }
+      { "section": { "zh": "一、學生自我評估", "en": "Part I: Background" }, "title": { "zh": "1. 這門課我的出缺席狀況是：", "en": "1. How many times have I missed class?" }, "options": [{ "zh": "從不缺課", "en": "Never" }, { "zh": "缺課1-2次", "en": "1-2 times" }, { "zh": "缺課3-4次", "en": "3-4 times" }, { "zh": "缺課5-9次", "en": "5-9 times" }, { "zh": "缺課10次 (含) 以上", "en": "10 times or above" }] },
+      { "section": { "zh": "一、學生自我評估", "en": "Part I: Background" }, "title": { "zh": "2. 我每週平均花多少時間進行本課程的課外學習 (預習或複習或其他相關學習活動)？", "en": "2. How many hours per week (on average) did I spend on this course outside the classroom?(Preview, review or other related learning activities.)" }, "options": [{ "zh": "0小時", "en": "0" }, { "zh": "1小時以內 (包含1小時)", "en": "One Hour or Less" }, { "zh": "超過1- 2小時以下", "en": "More Than One Hour to Two Hours" }, { "zh": "超過2 – 3小時以下", "en": "More Than Two Hours to Three Hours" }, { "zh": "超過3 - 4小時以下", "en": "More Than Three Hours to Four Hours" }, { "zh": "超過4小時", "en": "More Than Four Hours" }] },
+      { "section": { "zh": "一、學生自我評估", "en": "Part I: Background" }, "title": { "zh": "3. 本課程的學習活動對我很有幫助。", "en": "3. The assignments and learning activities of this course were helpful." }, "options": [{ "zh": "非常同意", "en": "Strongly agree" }, { "zh": "同意", "en": "Agree" }, { "zh": "普通", "en": "Neutral" }, { "zh": "不同意", "en": "Disagree" }, { "zh": "非常不同意", "en": "Strongly Disagree" }] },
+      { "section": { "zh": "二、課程與教學", "en": "Part II: Curriculum and Instruction" }, "title": { "zh": "1. 教師態度認真，在教學過程中顯示其熱忱。", "en": "1. The instructor was devoted to teaching." }, "options": [{ "zh": "優", "en": "5(Agree)" }, { "zh": "良", "en": "4" }, { "zh": "尚可", "en": "3" }, { "zh": "不佳", "en": "2" }, { "zh": "差", "en": "1(Disagree)" }] },
+      { "section": { "zh": "二、課程與教學", "en": "Part II: Curriculum and Instruction" }, "title": { "zh": "2. 本課程內容充實，組織完善。", "en": "2. The course was rich and well-organized." }, "options": [{ "zh": "優", "en": "5(Agree)" }, { "zh": "良", "en": "4" }, { "zh": "尚可", "en": "3" }, { "zh": "不佳", "en": "2" }, { "zh": "差", "en": "1(Disagree)" }] },
+      { "section": { "zh": "二、課程與教學", "en": "Part II: Curriculum and Instruction" }, "title": { "zh": "3. 教師的教學方式與表達良好，有助於學生理解。", "en": "3. The instructor utilized good instructional skills to make the course content understandable." }, "options": [{ "zh": "優", "en": "5(Agree)" }, { "zh": "良", "en": "4" }, { "zh": "尚可", "en": "3" }, { "zh": "不佳", "en": "2" }, { "zh": "差", "en": "1(Disagree)" }] },
+      { "section": { "zh": "二、課程與教學", "en": "Part II: Curriculum and Instruction" }, "title": { "zh": "4. 考試的秩序 (無作弊情形)。", "en": "4. Exams are well-proctored to prevent cheating" }, "options": [{ "zh": "優", "en": "5(Agree)" }, { "zh": "良", "en": "4" }, { "zh": "尚可", "en": "3" }, { "zh": "不佳", "en": "2" }, { "zh": "差", "en": "1(Disagree)" }] },
+      { "section": { "zh": "三、建議", "en": "Part III: Recommendations and Feedback" }, "title": { "zh": "1. 根據這門課程的學習經驗，您會不會推薦這位老師給其他同學?", "en": "1. Will you recommend the instructor to others?" }, "options": [{ "zh": "會", "en": "Yes" }, { "zh": "不會", "en": "No" }, { "zh": "沒意見", "en": "Neutral." }] },
+      { "section": { "zh": "三、建議", "en": "Part III: Recommendations and Feedback" }, "title": { "zh": "2. 請寫下您對於修習這門課程的整體想法或具建設性的建議。(例如在課程中學習到最多/最深刻的部份、本課程需要改善之處、或者其他正向的意見。)", "en": "2. Please share your learning experience of this course or provide your comments and constructive suggestions to the instructor." } }
     ]
   }
 }

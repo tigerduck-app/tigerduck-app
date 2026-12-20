@@ -42,7 +42,9 @@ enum GlassCard {
 }
 
 extension View {
+    /// Stays inside the 8 pt gap between list cards: a card's shadow never falls on its neighbour,
+    /// which a list may draw above or below it.
     func glassCardShadow() -> some View {
-        shadow(color: .black.opacity(0.2), radius: 8, x: 0, y: 4)
+        shadow(color: .black.opacity(0.15), radius: 4, x: 0, y: 2)
     }
 }

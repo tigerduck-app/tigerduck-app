@@ -29,7 +29,7 @@ struct AddCourseResultRows: View {
                         Text(group.displayName)
                             .font(TigerDuckTheme.Typography.headline)
                             .foregroundStyle(Color.textPrimary)
-                        Text(String(format: String(localized: "add_course_result_meta"), group.courseNo, group.instructor, group.credits.creditsText))
+                        Text(group.meta)
                             .font(TigerDuckTheme.Typography.caption)
                             .foregroundStyle(Color.textSecondary)
                         if !group.classroom.isEmpty {

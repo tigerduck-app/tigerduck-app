@@ -47,7 +47,7 @@ final class ClassTableShareModel: Identifiable {
         terms: [Term],
         selecting shownSemester: String? = nil,
         semesterLabel: @escaping (String) -> String,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = AppClock.now
     ) {
         self.studentId = studentId.uppercased()
         self.terms = terms

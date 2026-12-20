@@ -188,7 +188,7 @@ struct GPATrendChart: View {
     private func description(of point: GPATrendPoint, value: Double) -> String {
         let base = String(
             format: String(localized: "a11y_rankings_trend_point"),
-            point.term as CVarArg,
+            ScoreTermName.long(point.term) as CVarArg,
             value.formatted(.number.precision(.fractionLength(2))) as CVarArg
         )
         guard point.isProvisional else { return base }

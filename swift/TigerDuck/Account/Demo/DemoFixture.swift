@@ -178,9 +178,9 @@ nonisolated struct DemoFixture: Decodable, Sendable {
         }
 
         struct Question: Decodable, Sendable {
-            let section: String
-            let title: String
-            let options: [String]?
+            let section: DemoText
+            let title: DemoText
+            let options: [DemoText]?
         }
 
         let courses: [Course]

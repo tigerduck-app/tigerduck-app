@@ -8,6 +8,24 @@ nonisolated extension DemoMoodle {
     }
 }
 
+nonisolated extension DemoMoodle.Notifications {
+    func matrix(in language: DemoLanguage) -> MoodleNotificationMatrix {
+        let processors = methods.map(\.id)
+        return MoodleNotificationMatrix(
+            methods: methods.map { .init(id: $0.id, name: $0.name.text(in: language)) },
+            components: components.map { component in
+                .init(name: component.name.text(in: language), preferences: component.preferences.map {
+                    .init(
+                        key: "message_provider_" + $0.key, name: $0.name.text(in: language),
+                        processors: processors, enabled: Set($0.enabled), locked: []
+                    )
+                })
+            },
+            disablesAll: false
+        )
+    }
+}
+
 private nonisolated final class DemoMoodleReader {
     let language: DemoLanguage
     private(set) var files: [String: Data] = [:]
@@ -69,9 +87,10 @@ private nonisolated final class DemoMoodleReader {
         let type = entry.type ?? "mod"
         let id = moodleId * 100 + index + 1
         return MoodleGradeItem(
-            id: id, name: text(entry.name), type: type, module: entry.module, cmid: type == "mod" ? id : nil,
-            grade: entry.grade, maxGrade: entry.max, isHidden: false,
-            feedback: BulletinBodyRenderer.normalize(MoodleHTMLText.markdown(fromHTML: text(entry.feedback)))
+            id: id, name: text(entry.name), type: type, module: entry.module,
+            cmid: type == "mod" ? entry.cmid ?? id : nil, grade: entry.grade, maxGrade: entry.max, isHidden: false,
+            feedback: BulletinBodyRenderer.normalize(MoodleHTMLText.markdown(fromHTML: text(entry.feedback))),
+            itemNumber: type == "mod" ? 0 : nil
         )
     }
 
@@ -153,8 +172,15 @@ private nonisolated final class DemoMoodleReader {
 
     private func section(_ entry: DemoMoodle.Section) -> MoodleMaterialSection? {
         let materials = (entry.items ?? []).compactMap(material)
-        guard !materials.isEmpty else { return nil }
-        return MoodleMaterialSection(id: entry.id, name: text(entry.name), materials: materials)
+        let summary = pageText(entry.summary)
+        guard !materials.isEmpty || summary != nil else { return nil }
+        var section = MoodleMaterialSection(id: entry.id, name: text(entry.name), materials: materials)
+        section.summary = summary
+        return section
+    }
+
+    private func pageText(_ html: DemoText?) -> MoodlePageText? {
+        MoodlePageText.decoded(html: text(html), in: nil, visible: true, reportable: false)
     }
 
     private func material(_ item: DemoMoodle.Section.Item) -> MoodleMaterial? {
@@ -168,6 +194,9 @@ private nonisolated final class DemoMoodleReader {
             content = files.isEmpty ? nil : ("folder", MoodleMaterial.Content.folder(files))
         case "link":
             content = item.url.flatMap(URL.init(string:)).map { ("url", MoodleMaterial.Content.link($0)) }
+        case "label":
+            _ = item.file.map { file($0, area: "mod_label/intro/\(item.id)") }
+            content = pageText(item.html).map { ("label", MoodleMaterial.Content.text($0)) }
         default:
             content = nil
         }

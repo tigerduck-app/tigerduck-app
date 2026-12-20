@@ -260,8 +260,8 @@ final class CourseEvaluations {
     }
 
     func newPromptImage() async {
-        guard let site, codeRequest.prompt != nil, let image = try? await site.captcha() else { return }
-        codeRequest.prompt?.image = image
+        guard let site, let prompt = codeRequest.beginNewImage() else { return }
+        codeRequest.endNewImage(try? await site.captcha(), for: prompt)
     }
 
     private func reset(for studentId: String?) {

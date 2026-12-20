@@ -17,6 +17,10 @@ enum AddCourseResults {
         let allYear: String
         let requireOption: String
 
+        var meta: String {
+            String(format: String(localized: "add_course_result_meta"), courseNo, instructor.orDash, credits.creditsText)
+        }
+
         var displayName: String {
             guard let secondary = secondaryName,
                   !secondary.isEmpty,
@@ -101,7 +105,7 @@ enum AddCourseResults {
                     courseNo: existing.courseNo,
                     primaryName: existing.primaryName,
                     secondaryName: existing.secondaryName,
-                    instructor: existing.instructor,
+                    instructor: existing.instructor.isEmpty ? result.CourseTeacher : existing.instructor,
                     credits: existing.credits,
                     classroom: newClassroom,
                     classroomMap: mergedMap,

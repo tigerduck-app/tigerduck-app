@@ -175,7 +175,7 @@ struct ClassTableListRows: UIViewRepresentable {
         private func move(_ id: UUID, to placement: ImportedPerson.Placement, before next: UUID?) {
             guard let parent else { return }
             let change = parent.store.move(id, to: placement, before: next, for: AccountSession.school.currentSignIn)
-            if change == .failed { parent.dialogs.showsSaveFailed = true }
+            if change == .failed { parent.dialogs.failures.showsSaveFailed = true }
             if change != .saved { show(animated: true) }
         }
 
@@ -211,7 +211,7 @@ struct ClassTableListRows: UIViewRepresentable {
             }
             delete.image = UIImage(systemName: "minus.circle")
             delete.backgroundColor = .systemRed
-            delete.accessibilityLabel = String(localized: "class_table_delete_user")
+            delete.accessibilityLabel = String(localized: "class_table_remove")
             return UISwipeActionsConfiguration(actions: [delete])
         }
 
@@ -227,7 +227,7 @@ struct ClassTableListRows: UIViewRepresentable {
                     return true
                 }
             }
-            let delete = UIAccessibilityCustomAction(name: String(localized: "class_table_delete_user")) { [weak self] _ in
+            let delete = UIAccessibilityCustomAction(name: String(localized: "class_table_remove")) { [weak self] _ in
                 guard let person = self?.person(id) else { return false }
                 self?.parent?.dialogs.startDeletingPerson(person)
                 return true

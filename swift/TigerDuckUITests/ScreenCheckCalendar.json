@@ -1,0 +1,179 @@
+{
+  "revision": 1793291604,
+  "terms": [
+    {
+      "code": "1152",
+      "start": 824918400,
+      "end": 834508800
+    },
+    {
+      "code": "1151",
+      "start": 810403200,
+      "end": 819993600
+    },
+    {
+      "code": "114H",
+      "start": 804528000,
+      "end": 807120000
+    },
+    {
+      "code": "1142",
+      "start": 791568000,
+      "end": 804441600
+    },
+    {
+      "code": "1141",
+      "start": 775670400,
+      "end": 791481600
+    }
+  ],
+  "holidays": [
+    {
+      "id": 1,
+      "nameZh": "中秋節",
+      "nameEn": "Mid-Autumn Festival",
+      "start": 811958400,
+      "end": 811958400
+    },
+    {
+      "id": 2,
+      "nameZh": "教師節",
+      "nameEn": "Teachers' Day",
+      "start": 812217600,
+      "end": 812217600
+    },
+    {
+      "id": 3,
+      "nameZh": "國慶日補假",
+      "nameEn": "National Day (Observed)",
+      "start": 813168000,
+      "end": 813168000
+    },
+    {
+      "id": 4,
+      "nameZh": "國慶日",
+      "nameEn": "National Day",
+      "start": 813254400,
+      "end": 813254400
+    },
+    {
+      "id": 21,
+      "nameZh": "颱風假（薔琵）",
+      "nameEn": "Typhoon Day Off (Champi)",
+      "start": 814377600,
+      "end": 814464000
+    },
+    {
+      "id": 5,
+      "nameZh": "光復節",
+      "nameEn": "Taiwan Retrocession Day",
+      "start": 814550400,
+      "end": 814550400
+    },
+    {
+      "id": 6,
+      "nameZh": "光復節補假",
+      "nameEn": "Taiwan Retrocession Day (Observed)",
+      "start": 814636800,
+      "end": 814636800
+    },
+    {
+      "id": 7,
+      "nameZh": "行憲紀念日",
+      "nameEn": "Constitution Day",
+      "start": 819820800,
+      "end": 819820800
+    },
+    {
+      "id": 20,
+      "nameZh": "寒假",
+      "nameEn": "Winter Vacation",
+      "start": 820080000,
+      "end": 824832000
+    },
+    {
+      "id": 8,
+      "nameZh": "開國紀念日",
+      "nameEn": "Founding Day of the ROC",
+      "start": 820425600,
+      "end": 820425600
+    },
+    {
+      "id": 9,
+      "nameZh": "農曆春節",
+      "nameEn": "Spring Festival",
+      "start": 823276800,
+      "end": 823968000
+    },
+    {
+      "id": 10,
+      "nameZh": "和平紀念日",
+      "nameEn": "Peace Memorial Day",
+      "start": 825436800,
+      "end": 825436800
+    },
+    {
+      "id": 11,
+      "nameZh": "和平紀念日補假",
+      "nameEn": "Peace Memorial Day (Observed)",
+      "start": 825523200,
+      "end": 825523200
+    },
+    {
+      "id": 12,
+      "nameZh": "校慶運動會",
+      "nameEn": "Anniversary Sports Day",
+      "start": 827164800,
+      "end": 827164800
+    },
+    {
+      "id": 13,
+      "nameZh": "校慶運動會補假",
+      "nameEn": "Anniversary Sports Day (Day Off)",
+      "start": 827337600,
+      "end": 827337600
+    },
+    {
+      "id": 14,
+      "nameZh": "兒童節",
+      "nameEn": "Children’s Day",
+      "start": 828460800,
+      "end": 828460800
+    },
+    {
+      "id": 16,
+      "nameZh": "民族掃墓節",
+      "nameEn": "Tomb Sweeping Day",
+      "start": 828547200,
+      "end": 828547200
+    },
+    {
+      "id": 15,
+      "nameZh": "兒童節補假",
+      "nameEn": "Children's Day (Observed)",
+      "start": 828633600,
+      "end": 828633600
+    },
+    {
+      "id": 18,
+      "nameZh": "勞動節",
+      "nameEn": "Labor Day (Observed)",
+      "start": 830707200,
+      "end": 830707200
+    },
+    {
+      "id": 17,
+      "nameZh": "勞動節",
+      "nameEn": "Labor Day",
+      "start": 830793600,
+      "end": 830793600
+    },
+    {
+      "id": 19,
+      "nameZh": "端午節",
+      "nameEn": "Dragon Boat Festival",
+      "start": 834163200,
+      "end": 834163200
+    }
+  ]
+}

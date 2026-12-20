@@ -22,7 +22,7 @@ struct LocationCard: View {
         if dynamicTypeSize.stacksEmphasisCards {
             card.background { oneLineMeasure }
         } else {
-            EmphasisCard(label: label, value: shown.isEmpty ? "—" : shown, isChanged: isChanged, policy: policy)
+            EmphasisCard(label: label, value: shown.orDash, isChanged: isChanged, policy: policy)
                 .hidden()
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { slot = $0 }
                 .background { oneLineMeasure }

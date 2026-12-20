@@ -13,7 +13,7 @@ extension MoodleMaterial {
         switch content {
         case .file(let file): [MoodleFileRef(file: file, owner: .module(id))]
         case .folder(let files): files.map { MoodleFileRef(file: $0, owner: .module(id)) }
-        case .link: []
+        case .link, .text: []
         }
     }
 }

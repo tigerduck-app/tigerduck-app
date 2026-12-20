@@ -59,7 +59,7 @@ struct RoomAvailability: View {
             Text(until)
                 .font(.footnote.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(Color.green)
+                .foregroundStyle(TigerDuckTheme.Tint.green)
                 .lineLimit(1)
                 .frame(minWidth: labelWidth, alignment: .trailing)
         }

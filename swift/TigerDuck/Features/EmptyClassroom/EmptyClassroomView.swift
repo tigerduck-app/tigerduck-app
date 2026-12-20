@@ -62,7 +62,7 @@ struct EmptyClassroomView: View {
             )
         }
         .pullToRefresh(pull) { await viewModel.refresh() }
-        .sheet(item: openRoom) { room in
+        .queuedSheet(item: openRoom) { room in
             EmptyClassroomContent.sheet(for: room, viewModel: viewModel, policy: app.preferences.visualStylePolicy)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }

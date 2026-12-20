@@ -14,12 +14,7 @@ struct MailMessageHeader: View {
                     .font(TigerDuckTheme.Typography.headline)
                     .foregroundStyle(.tint)
                 if summary.isExternal {
-                    Text(String(localized: "school_mail_external_badge"))
-                        .font(TigerDuckTheme.Typography.caption2)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.orange.opacity(0.18), in: Capsule())
-                        .foregroundStyle(Color.orange)
+                    TintBadge(text: String(localized: "school_mail_external_badge"), tint: TigerDuckTheme.Tint.orange)
                 }
                 Spacer(minLength: 0)
                 if let date = summary.date {

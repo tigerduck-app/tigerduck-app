@@ -248,6 +248,20 @@ struct MoodleCourseAssignmentsTests {
         ])
     }
 
+    @Test("an assignment shows its grade from the course's grade report")
+    func rowGrade() {
+        let grade = MoodleGradeItem(
+            id: 1, name: "HW 1", type: "mod", module: "assign", cmid: 9001, grade: "92.00", maxGrade: 100,
+            isHidden: false, feedback: "", itemNumber: 0
+        )
+        let rows = MoodleAssignmentsView.rows(
+            of: [Self.entry(1, due: 0), Self.entry(2, due: 0)], grades: MoodleCourseGrades(items: [grade]), now: Self.due
+        )
+
+        #expect(rows.first { $0.id == 1 }?.grade == grade)
+        #expect(rows.first { $0.id == 2 }?.grade == nil)
+    }
+
     @Test("an assignment extended for the student stays with those to come until its extension")
     func extendedStaysToCome() throws {
         let day: TimeInterval = 86_400

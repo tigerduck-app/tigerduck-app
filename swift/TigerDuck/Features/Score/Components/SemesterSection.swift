@@ -40,20 +40,12 @@ struct SemesterSection: View {
                         .font(TigerDuckTheme.Typography.headline)
                         .foregroundStyle(Color.textPrimary)
                     HStack(spacing: TigerDuckTheme.Spacing.sm) {
-                        statPill(
-                            icon: "number",
-                            text: String(format: String(localized: "score_course_credits"), totalCredits.creditsText)
-                        )
-                        if let gpa = gpaPoint?.semester.gpa {
-                            let provisional = gpaPoint?.isProvisional == true
-                                ? " · " + String(localized: "score_gpa_provisional") : ""
-                            statPill(icon: "chart.bar", text: String(format: "GPA %.2f", gpa) + provisional)
+                        statPill(icon: "number", text: creditsText)
+                        if let gpaText {
+                            statPill(icon: "chart.bar", text: gpaText)
                         }
-                        if let classRank = gpaPoint?.semester.classRank, let deptRank = gpaPoint?.semester.deptRank {
-                            statPill(
-                                icon: "person.2",
-                                text: String(format: String(localized: "score_semester_ranking"), "\(deptRank)", "\(classRank)")
-                            )
+                        if let rankText {
+                            statPill(icon: "person.2", text: rankText)
                         }
                     }
                 }
@@ -66,16 +58,29 @@ struct SemesterSection: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .expandedStatus(
+            !isCollapsed, label: [displayTerm, creditsText, gpaText, rankText].compactMap(\.self).joined(separator: ", "),
+            action: onToggle
+        )
+    }
+
+    private var creditsText: String {
+        String(format: String(localized: "score_course_credits"), totalCredits.creditsText)
+    }
+
+    private var gpaText: String? {
+        guard let gpa = gpaPoint?.semester.gpa else { return nil }
+        let provisional = gpaPoint?.isProvisional == true ? " · " + String(localized: "score_gpa_provisional") : ""
+        return String(format: "GPA %.2f", gpa) + provisional
+    }
+
+    private var rankText: String? {
+        guard let classRank = gpaPoint?.semester.classRank, let deptRank = gpaPoint?.semester.deptRank else { return nil }
+        return String(format: String(localized: "score_semester_ranking"), "\(deptRank)", "\(classRank)")
     }
 
     private var displayTerm: String {
-        guard case let (year, sem)? = AcademicTerm.displayParts(of: term) else { return term }
-        let label = sem == "1"
-            ? String(localized: "score_semester_first_short")
-            : sem == "2"
-                ? String(localized: "score_semester_second_short")
-                : sem
-        return String(format: String(localized: "score_academic_year_semester"), year, label)
+        ScoreTermName.long(term)
     }
 
     private var totalCredits: Double {
