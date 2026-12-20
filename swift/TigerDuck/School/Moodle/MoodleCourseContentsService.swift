@@ -8,6 +8,7 @@ nonisolated enum MoodleCourseContentsService {
     static func materials(
         courseId: Int,
         token: String,
+        accessKey: String? = nil,
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws -> MoodleCourseMaterials {
@@ -20,6 +21,7 @@ nonisolated enum MoodleCourseContentsService {
             siteURL: siteURL
         )
         return MoodleCourseMaterials(sections: sections.compactMap(\.model), sectionNames: sections.map(\.sectionName))
+            .withoutPageText(holding: [token, accessKey ?? ""])
     }
 
     static let viewCalls: [String: (function: String, parameter: String)] = [
@@ -92,6 +94,42 @@ nonisolated extension MoodlePageText {
             MoodleCredentialScrub.strippedText(html).replacingOccurrences(of: "\r\n", with: "\n"),
         ]
         return Data(SHA256.hash(data: Data(fields.joined(separator: "\u{1F}").utf8))).hexEncodedString()
+    }
+}
+
+nonisolated extension MoodleCourseMaterials {
+    /// The scrub removes the credential forms it knows; this compares the values themselves. A label
+    /// or summary that still holds one, as written or percent-decoded, is left out, and any other
+    /// name loses it.
+    func withoutPageText(holding credentials: [String]) -> MoodleCourseMaterials {
+        let credentials = credentials.filter { !$0.isEmpty }
+        guard !credentials.isEmpty else { return self }
+        let holds = { (value: String) in
+            let decoded = value.removingPercentEncoding ?? value
+            return credentials.contains { value.contains($0) || decoded.contains($0) }
+        }
+        let masked = { (name: String) in credentials.reduce(name) { $0.replacingOccurrences(of: $1, with: "") } }
+        let safe = { (text: MoodlePageText?) in text.flatMap { holds($0.html) || holds($0.text) ? nil : $0 } }
+        let kept: [MoodleMaterialSection] = sections.compactMap { section in
+            let materials: [MoodleMaterial] = section.materials.compactMap { material in
+                if case .text(let text) = material.content {
+                    return safe(text) == nil || holds(material.name) ? nil : material
+                }
+                return MoodleMaterial(
+                    id: material.id, instance: material.instance, module: material.module,
+                    name: masked(material.name), content: material.content
+                )
+            }
+            let summary = safe(section.summary)
+            guard !materials.isEmpty || summary != nil else { return nil }
+            return MoodleMaterialSection(
+                id: section.id, name: masked(section.name), materials: materials, number: section.number, summary: summary
+            )
+        }
+        return MoodleCourseMaterials(
+            sections: kept,
+            sectionNames: sectionNames?.map { MoodleSectionName(id: $0.id, number: $0.number, name: masked($0.name)) }
+        )
     }
 }
 

@@ -684,7 +684,7 @@ struct DemoAccountTests {
         #expect(schedule.text.isEmpty && schedule.hasImage)
         let markdown = MoodleHTMLText.markdown(fromHTML: schedule.html, style: .pageText)
         let image = try #require(markdown.firstMatch(of: /!\[[^\]]*\]\(<([^>]+)>\)/).flatMap { URL(string: String($0.1)) })
-        #expect(try await api.inlineImage(image, 200).width == 200)
+        #expect(try await api.inlineImage(image, 200, Self.demoSignIn()).width == 200)
     }
 
     private nonisolated static var demoFiles: [MoodleFile] {

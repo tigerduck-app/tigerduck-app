@@ -234,7 +234,7 @@ final class MoodleCourseStore {
 
     func inlineImage(_ url: URL, maxPixelSize: Int) async -> CGImage? {
         guard context.signIn.isCurrent else { return nil }
-        let image = try? await api.inlineImage(url, maxPixelSize)
+        let image = try? await api.inlineImage(url, maxPixelSize, context.signIn)
         return context.signIn.isCurrent ? image : nil
     }
 

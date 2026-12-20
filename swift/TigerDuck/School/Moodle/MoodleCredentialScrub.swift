@@ -16,9 +16,10 @@ nonisolated enum MoodleCredentialScrub {
     }
 
     /// A site `url` without its credentials and otherwise unchanged, the key's file under
-    /// `/pluginfile.php/`; another host's URL comes back as it is. Names and segments compare after
-    /// percent-decoding.
+    /// `/pluginfile.php/`; another host's URL loses only its user information. Names and segments
+    /// compare after percent-decoding.
     static func stripped(_ url: URL, siteURL: URL = AppConstants.moodleBaseURL) -> URL {
+        let url = withoutUserInfo(url)
         if let host = url.host, !host.isEmpty,
            TLSPinMatcher.hostName(host) != siteURL.host.map(TLSPinMatcher.hostName) {
             return url
@@ -45,6 +46,14 @@ nonisolated enum MoodleCredentialScrub {
             }
         }
         if changed { components.percentEncodedPath = segments.joined(separator: "/") }
+        return components.url ?? url
+    }
+
+    private static func withoutUserInfo(_ url: URL) -> URL {
+        guard url.user != nil || url.password != nil,
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        components.percentEncodedUser = nil
+        components.percentEncodedPassword = nil
         return components.url ?? url
     }
 

@@ -83,7 +83,7 @@ nonisolated extension DemoMoodleCourses {
             },
             members: { MoodleMemberList(ownId: moodle.ownMemberId, members: moodle.course($0)?.members ?? []) },
             picture: { _ in throw URLError(.notConnectedToInternet) },
-            inlineImage: { url, maxPixelSize in
+            inlineImage: { url, maxPixelSize, _ in
                 guard let content = moodle.files[url.absoluteString] else { throw URLError(.notConnectedToInternet) }
                 let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("MoodleDownload-\(UUID().uuidString)")
                 try content.write(to: temporary)

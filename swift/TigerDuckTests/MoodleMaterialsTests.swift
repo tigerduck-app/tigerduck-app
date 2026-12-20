@@ -213,7 +213,7 @@ struct MoodleMaterialsTests {
         let folder = Folder()
         let signedIn = TestSignIn()
         var api = Site().api()
-        api.inlineImage = { _, _ in
+        api.inlineImage = { _, _, _ in
             signedIn.signOut()
             let context = CGContext(
                 data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,

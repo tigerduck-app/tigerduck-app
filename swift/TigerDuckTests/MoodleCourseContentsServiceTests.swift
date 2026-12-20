@@ -255,6 +255,35 @@ struct MoodleCourseContentsServiceTests {
         }
     }
 
+    @Test("a label or summary still holding the account's token or access key is left out, and a link loses its user information")
+    func credentialValues() async throws {
+        let token = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        let json = #"""
+        [{"id": 300, "name": "Week 1", "visible": 1, "section": 1, "uservisible": true,
+          "summary": "<p>Code TOKEN</p>", "modules": [
+           {"id": 9701, "name": "Nested", "instance": 901, "visible": 1, "uservisible": true, "modname": "label",
+            "description": "<a href=\"https://example.com/r?u=https%3A%2F%2Fmoodle2.ntust.edu.tw%2Fpluginfile.php%2F1%2Fa.pdf%3Ftoken%3DTOKEN\">Notes</a>"},
+           {"id": 9702, "name": "Key", "instance": 902, "visible": 1, "uservisible": true, "modname": "label",
+            "description": "<p>Key KEYVALUE9</p>"},
+           {"id": 9703, "name": "Site", "instance": 903, "visible": 1, "uservisible": true, "modname": "label",
+            "description": "<a href=\"https://user:pw@example.com/x\">Site</a>"}
+         ]}]
+        """#.replacingOccurrences(of: "TOKEN", with: token)
+        Self.answer(json, function: MoodleCourseContentsService.contentsFunction, token: token)
+
+        let materials = try await MoodleCourseContentsService.materials(
+            courseId: 20120, token: token, accessKey: "KEYVALUE9", session: Self.session(), siteURL: Self.site
+        )
+
+        let section = try #require(materials.sections.first)
+        #expect(section.summary == nil)
+        #expect(section.materials.map(\.id) == [9703])
+        let stored = try #require(String(data: JSONEncoder().encode(materials), encoding: .utf8))
+        for secret in [token, "KEYVALUE9", "user:pw"] {
+            #expect(!stored.contains(secret), "\(secret) is stored")
+        }
+    }
+
     @Test("materials a previous release cached, with no text, still load")
     func previousReleaseCache() throws {
         let cached = Data(#"""
@@ -370,5 +399,33 @@ struct MoodleCourseContentsServiceTests {
             session: Self.session(), siteURL: Self.site
         )
         #expect(SettingsAPIStub.requests(for: endpoint).count == 1)
+    }
+
+    @Test("an inline image goes out only under the account that opened it, after the token wait")
+    func inlineImageAfterSignOut() async throws {
+        let token = UUID().uuidString
+        let current = TestSignIn()
+        let gate = ManualSleeper()
+        let renewing = MoodleWebserviceClient.TokenSource(
+            stored: { nil },
+            renew: { _ in
+                await gate.sleep(for: .seconds(1))
+                return token
+            }
+        )
+        let source = try #require(URL(string: "https://moodle-stub.invalid/pluginfile.php/37/mod_label/intro/a.png"))
+        let sent = try #require(URL(string: "https://moodle-stub.invalid/webservice/pluginfile.php/37/mod_label/intro/a.png"))
+        let image = Task {
+            try await MoodleCourseAPI.inlineImage(
+                source, maxPixelSize: 10, for: current.signIn, tokens: renewing, accessKey: { _ in nil },
+                session: Self.session(), siteURL: Self.site
+            )
+        }
+        try await gate.waitUntilArmed()
+        current.signOut()
+        await gate.fire()
+
+        await #expect(throws: CancellationError.self) { try await image.value }
+        #expect(SettingsAPIStub.requests(for: sent).isEmpty)
     }
 }
