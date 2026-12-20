@@ -162,7 +162,7 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     func test220CourseCodeFile() {
         openCodeFile()
-        shoot("course-code-file")
+        shoot("course-code-file", followsAppearance: false)
     }
 
     @MainActor
@@ -171,6 +171,16 @@ final class ScreenCheckTests: XCTestCase {
         driver.tap(app.buttons[driver.text("action_more_actions")].firstMatch)
         XCTAssertTrue(app.buttons[driver.text("file_viewer_wrap_lines")].firstMatch.waitForExistence(timeout: 5))
         shoot("course-code-file-menu")
+    }
+
+    @MainActor
+    func test222CourseCodeFileLightTheme() {
+        openCodeFile()
+        driver.tap(app.buttons[driver.text("action_more_actions")].firstMatch)
+        let darkTheme = app.buttons[driver.text("file_viewer_dark_theme")].firstMatch
+        driver.tap(darkTheme)
+        XCTAssertTrue(darkTheme.waitForNonExistence(timeout: 5))
+        shoot("course-code-file-light-theme", followsAppearance: false)
     }
 
     // MARK: - Mail
@@ -364,11 +374,12 @@ final class ScreenCheckTests: XCTestCase {
     }
 
     /// Light, then dark, once the page has settled. `<name>.test` names the test, so the script can
-    /// shoot a page again.
+    /// shoot a page again. A page drawn in its own theme, such as the file viewer's, looks the same in both.
     @MainActor
-    private func shoot(_ name: String) {
+    private func shoot(_ name: String, followsAppearance: Bool = true) {
         for (appearance, look) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
-            let before = XCUIDevice.shared.appearance == appearance ? nil : XCUIScreen.main.screenshot().pngRepresentation
+            let before = !followsAppearance || XCUIDevice.shared.appearance == appearance
+                ? nil : XCUIScreen.main.screenshot().pngRepresentation
             XCUIDevice.shared.appearance = appearance
             let png = settledScreen(unlike: before)
             XCTAssertNoThrow(try png.write(to: Self.output.appending(path: "\(name)-\(look).png")))

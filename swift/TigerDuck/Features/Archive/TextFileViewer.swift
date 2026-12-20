@@ -14,6 +14,7 @@ struct TextFileViewer: View {
     @Default(.textFileWrapsLines) private var wrapsLines
     @Default(.textFileShowsLineNumbers) private var showsLineNumbers
     @Default(.textFileDarkTheme) private var darkTheme
+    @Default(.textFileTextZoom) private var textZoom
     @State private var plainRows: [TextFileRow]?
     @State private var highlighted: (dark: Bool, rows: [TextFileRow])?
     @Environment(\.dismiss) private var dismiss
@@ -24,12 +25,12 @@ struct TextFileViewer: View {
                 rows: highlighted.flatMap { $0.dark == darkTheme ? $0.rows : nil } ?? plainRows ?? [],
                 wrapsLines: wrapsLines,
                 showsLineNumbers: showsLineNumbers,
+                textZoom: PageZoom.textSize.clamped(textZoom),
                 note: file.loaded.isTruncated
                     ? String(format: String(localized: "file_viewer_text_truncated"),
                              TextFile.shownBytes.formatted(.byteCount(style: .file)))
                     : nil
             )
-            .environment(\.colorScheme, darkTheme ? .dark : .light)
             .navigationTitle(file.url.lastPathComponent)
             .inlineNavigationTitle()
             .toolbar {
@@ -41,6 +42,7 @@ struct TextFileViewer: View {
                         Label(String(localized: "file_viewer_share"), systemImage: "square.and.arrow.up")
                     }
                     Menu {
+                        TextSizeControl(.textFileTextZoom)
                         Toggle(String(localized: "file_viewer_wrap_lines"), isOn: $wrapsLines)
                         Toggle(String(localized: "file_viewer_line_numbers"), isOn: $showsLineNumbers)
                         Toggle(String(localized: "file_viewer_dark_theme"), isOn: $darkTheme)
@@ -50,6 +52,7 @@ struct TextFileViewer: View {
                 }
             }
         }
+        .preferredColorScheme(darkTheme ? .dark : .light)
         .task {
             let text = file.loaded.text
             plainRows = await Task.detached(priority: .userInitiated) { TextFileRow.rows(of: AttributedString(text)) }.value
@@ -114,7 +117,9 @@ private struct TextFileLines: View {
     let rows: [TextFileRow]
     let wrapsLines: Bool
     let showsLineNumbers: Bool
+    let textZoom: Int
     let note: String?
+    @ScaledMetric(relativeTo: .footnote) private var footnoteSize: CGFloat = 13
 
     var body: some View {
         ScrollView(wrapsLines ? .vertical : [.vertical, .horizontal]) {
@@ -130,12 +135,15 @@ private struct TextFileLines: View {
                 }
                 ForEach(rows) { row($0) }
             }
-            .font(.system(.footnote, design: .monospaced))
+            .font(.system(size: footnoteSize * CGFloat(textZoom) / 100, design: .monospaced))
             .textSelection(.enabled)
             .padding(TigerDuckTheme.Spacing.lg)
         }
-        .background(Color.backgroundPrimary)
+        .background(Self.paper)
     }
+
+    /// Xcode's default editor backgrounds, which the highlight theme's colors are made for.
+    private static let paper = Color.adaptive(light: .white, dark: Color(hex: 0x1F1F24))
 
     private func row(_ row: TextFileRow) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: TigerDuckTheme.Spacing.md) {
