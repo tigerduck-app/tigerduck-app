@@ -224,7 +224,7 @@ struct DemoScreensTests {
                 context: MoodleCacheContext(
                     account: DemoAccountTests.studentId, cache: folder.cache.moodle, signIn: DemoAccountTests.demoSignIn()
                 ),
-                api: MoodleCourseAPI.demo(moodle)
+                api: moodle.api()
             )
             await store.refreshMembers()
             #expect(store.members.value?.members.count == 20)

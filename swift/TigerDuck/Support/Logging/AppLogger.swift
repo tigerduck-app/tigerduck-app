@@ -58,15 +58,8 @@ nonisolated enum AppLogger {
     }
 
     static func scrubSensitive(_ value: String) -> String {
-        var out = value
-        for pattern in scrubPatterns {
-            out = out.replacingOccurrences(
-                of: pattern.pattern,
-                with: pattern.replacement,
-                options: [.regularExpression, .caseInsensitive]
-            )
-        }
-        return out
+        let queries = replacing(value, queryPattern)
+        return scrubPatterns.reduce(MoodleCredentialScrub.redacted(queries), replacing)
     }
 
     private struct ScrubPattern {
@@ -74,11 +67,15 @@ nonisolated enum AppLogger {
         let replacement: String
     }
 
+    private static func replacing(_ value: String, _ pattern: ScrubPattern) -> String {
+        value.replacingOccurrences(of: pattern.pattern, with: pattern.replacement, options: [.regularExpression, .caseInsensitive])
+    }
+
+    private static let queryPattern = ScrubPattern(
+        pattern: #"([a-z][a-z0-9+.-]*://[^\s?#"']*)\?[^\s#"']+"#, replacement: "$1?***"
+    )
+
     private static let scrubPatterns: [ScrubPattern] = [
-        ScrubPattern(pattern: #"([a-z][a-z0-9+.-]*://[^\s?#"']*)\?[^\s#"']+"#, replacement: "$1?***"),
-        ScrubPattern(pattern: #"(wstoken|token)=[^&\s"']+"#, replacement: "$1=***"),
-        ScrubPattern(pattern: #"/wstoken/[A-Za-z0-9+/=_-]+"#, replacement: "/wstoken/***"),
-        ScrubPattern(pattern: #"/tokenpluginfile\.php/(?!wstoken/)[^/\s?#"']+"#, replacement: "/tokenpluginfile.php/***"),
         ScrubPattern(pattern: #"(password|passwd|pwd)=[^&\s"']+"#, replacement: "$1=***"),
         ScrubPattern(pattern: #"Bearer\s+[A-Za-z0-9._\-+/=]+"#, replacement: "Bearer ***"),
     ]

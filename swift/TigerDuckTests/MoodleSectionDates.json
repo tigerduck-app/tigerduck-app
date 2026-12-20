@@ -1,0 +1,87 @@
+{
+  "about": "Section dates of Moodle courses, in Taipei days, the end excluded. Names are as Moodle sends them: entities are decoded and whitespace collapsed before dating. The same bytes live in tigerduck-app (swift/TigerDuckTests/MoodleSectionDates.json) and tigerduck-backend.",
+  "courses": [
+    {
+      "name": "dates in names",
+      "format": "topics",
+      "start_date": null,
+      "reference": "2026-10-05",
+      "sections": [
+        {"id": 100, "number": 0, "name": "General 9/8", "start": null, "end": null},
+        {"id": 101, "number": 1, "name": "第1週 9/8 Introduction", "start": "2026-09-08", "end": "2026-09-15"},
+        {"id": 102, "number": 2, "name": "Week   2 &amp;\n9/15", "start": "2026-09-15", "end": "2026-09-22"},
+        {"id": 103, "number": 3, "name": "9/22 Lab, nothing posted", "start": "2026-09-22", "end": "2026-09-29"},
+        {"id": 104, "number": 4, "name": "Week 5 10/6", "start": "2026-10-06", "end": "2026-10-13"},
+        {"id": 105, "number": 5, "name": "Midterm 10/13-10/24", "start": "2026-10-13", "end": "2026-10-20"},
+        {"id": 106, "number": 6, "name": "Review 10/20", "start": "2026-10-20", "end": "2026-10-20"},
+        {"id": 107, "number": 7, "name": "Quiz 10/20", "start": "2026-10-20", "end": "2026-10-27"},
+        {"id": 108, "number": 8, "name": "Notes", "start": null, "end": null}
+      ],
+      "current": [
+        {"day": "2026-09-07", "section": null},
+        {"day": "2026-09-08", "section": 101},
+        {"day": "2026-09-14", "section": 101},
+        {"day": "2026-09-15", "section": 102},
+        {"day": "2026-09-22", "section": 103},
+        {"day": "2026-09-29", "section": null},
+        {"day": "2026-10-06", "section": 104},
+        {"day": "2026-10-13", "section": 105},
+        {"day": "2026-10-19", "section": 105},
+        {"day": "2026-10-20", "section": 107},
+        {"day": "2026-10-27", "section": null}
+      ]
+    },
+    {
+      "name": "dates that fall",
+      "format": "topics",
+      "start_date": null,
+      "reference": "2026-03-05",
+      "sections": [
+        {"id": 200, "number": 0, "name": "General", "start": null, "end": null},
+        {"id": 201, "number": 1, "name": "Part 3/4", "start": null, "end": null},
+        {"id": 202, "number": 2, "name": "Part 1/2", "start": null, "end": null}
+      ],
+      "current": [
+        {"day": "2026-03-05", "section": null}
+      ]
+    },
+    {
+      "name": "a term across New Year",
+      "format": "topics",
+      "start_date": null,
+      "reference": "2026-12-20",
+      "sections": [
+        {"id": 300, "number": 0, "name": "General", "start": null, "end": null},
+        {"id": 301, "number": 1, "name": "Week 15 12/21", "start": "2026-12-21", "end": "2026-12-28"},
+        {"id": 302, "number": 2, "name": "Week 16 12/28-1/3", "start": "2026-12-28", "end": "2027-01-04"},
+        {"id": 303, "number": 3, "name": "Week 17 1/4", "start": "2027-01-04", "end": "2027-01-11"},
+        {"id": 304, "number": 4, "name": "Week 18 1/11 Final", "start": "2027-01-11", "end": "2027-01-18"}
+      ],
+      "current": [
+        {"day": "2026-12-23", "section": 301},
+        {"day": "2027-01-02", "section": 302},
+        {"day": "2027-01-05", "section": 303},
+        {"day": "2027-01-12", "section": 304}
+      ]
+    },
+    {
+      "name": "a weeks course",
+      "format": "weeks",
+      "start_date": "2026-09-07",
+      "reference": "2026-09-15",
+      "sections": [
+        {"id": 400, "number": 0, "name": "General 9/7", "start": null, "end": null},
+        {"id": 401, "number": 1, "name": "Intro 12/1", "start": "2026-09-07", "end": "2026-09-14"},
+        {"id": 402, "number": 2, "name": "Week 2", "start": "2026-09-14", "end": "2026-09-21"},
+        {"id": 403, "number": 3, "name": "Week 3", "start": "2026-09-21", "end": "2026-09-28"}
+      ],
+      "current": [
+        {"day": "2026-09-06", "section": null},
+        {"day": "2026-09-07", "section": 401},
+        {"day": "2026-09-20", "section": 402},
+        {"day": "2026-09-21", "section": 403},
+        {"day": "2026-09-28", "section": null}
+      ]
+    }
+  ]
+}

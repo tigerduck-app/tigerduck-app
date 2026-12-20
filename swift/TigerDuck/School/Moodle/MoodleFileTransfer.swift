@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 
 nonisolated enum MoodleFileTransfer {
     /// A GET under `tokenpluginfile.php` with the private access key, as the Moodle app downloads
@@ -10,13 +11,10 @@ nonisolated enum MoodleFileTransfer {
         token: String,
         siteURL: URL = AppConstants.moodleBaseURL
     ) -> URLRequest? {
-        guard fileURL.scheme?.lowercased() == "https",
-              let host = fileURL.host?.lowercased(), host == siteURL.host?.lowercased(),
+        guard isFileSource(fileURL, siteURL: siteURL),
               var components = URLComponents(url: fileURL, resolvingAgainstBaseURL: false) else { return nil }
         let path = components.percentEncodedPath
-        guard let script = ["/webservice/pluginfile.php/", "/pluginfile.php/"].first(where: { path.hasPrefix($0) }) else {
-            return nil
-        }
+        guard let script = fileScripts.first(where: { path.hasPrefix($0) }) else { return nil }
         let rest = path.dropFirst(script.count)
         let items = (components.queryItems ?? []).filter { $0.name != "token" }
         let key = accessKey?.addingPercentEncoding(withAllowedCharacters: .alphanumerics).flatMap { $0.isEmpty ? nil : $0 }
@@ -36,6 +34,87 @@ nonisolated enum MoodleFileTransfer {
         request.httpMethod == "POST" ? CredentialPostDelegate() : nil
     }
 
+    static let inlineImageByteLimit = 10 * 1024 * 1024
+    static let inlineImagePixelLimit = 4096
+
+    /// An image a teacher placed in course page text, at most `maxPixelSize` on its long side. Every
+    /// redirect must stay on the site's origin under a file path, and the temporary file goes once
+    /// the image is decoded.
+    static func inlineImage(
+        from source: URL,
+        maxPixelSize: Int,
+        accessKey: String?,
+        token: String,
+        session: URLSession = MoodleWebserviceClient.session,
+        siteURL: URL = AppConstants.moodleBaseURL
+    ) async throws -> CGImage {
+        guard let request = downloadRequest(for: source, accessKey: accessKey, token: token, siteURL: siteURL) else {
+            throw MoodleWebserviceError.malformedResponse(detail: "image URL")
+        }
+        let delegate = InlineImageRedirects(siteURL: siteURL, posts: request.httpMethod == "POST")
+        let (location, response) = try await download(
+            request, expectedSize: 0, limit: inlineImageByteLimit, delegate: delegate, session: session, progress: { _ in }
+        )
+        defer { try? FileManager.default.removeItem(at: location) }
+        let size = (try? FileManager.default.attributesOfItem(atPath: location.path))?[.size] as? Int ?? 0
+        guard size <= inlineImageByteLimit else { throw MoodleWebserviceError.malformedResponse(detail: "too large") }
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+              baseType(http.value(forHTTPHeaderField: "Content-Type"))?.hasPrefix("image/") == true else {
+            throw MoodleWebserviceError.malformedResponse(detail: "not an image")
+        }
+        return try decodedImage(at: location, maxPixelSize: maxPixelSize)
+    }
+
+    static func decodedImage(at location: URL, maxPixelSize: Int) throws -> CGImage {
+        guard let image = CGImageSourceCreateWithURL(location as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(image, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              max(width, height) <= inlineImagePixelLimit else {
+            throw MoodleWebserviceError.malformedResponse(detail: "image size")
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(1, min(maxPixelSize, inlineImagePixelLimit)),
+        ]
+        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(image, 0, options as CFDictionary) else {
+            throw MoodleWebserviceError.malformedResponse(detail: "image data")
+        }
+        return thumbnail
+    }
+
+    /// HTTPS on the site's host and port.
+    static func isSiteOrigin(_ url: URL, siteURL: URL) -> Bool {
+        url.scheme?.lowercased() == "https" && siteURL.scheme?.lowercased() == "https"
+            && url.host.map(TLSPinMatcher.hostName) == siteURL.host.map(TLSPinMatcher.hostName)
+            && (url.port ?? 443) == (siteURL.port ?? 443)
+    }
+
+    /// A `.` or `..` segment, percent-decoded, which the server would resolve out of the file path.
+    static func hasDotSegment(_ url: URL) -> Bool {
+        guard let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath else { return true }
+        return path.split(separator: "/", omittingEmptySubsequences: false).contains { segment in
+            let name = segment.removingPercentEncoding ?? String(segment)
+            return name == "." || name == ".."
+        }
+    }
+
+    private static let fileScripts = ["/webservice/pluginfile.php/", "/pluginfile.php/"]
+
+    /// A stored file of the site that `downloadRequest` can fetch.
+    static func isFileSource(_ url: URL, siteURL: URL) -> Bool {
+        guard isSiteOrigin(url, siteURL: siteURL), !hasDotSegment(url),
+              let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath else { return false }
+        return fileScripts.contains { path.hasPrefix($0) }
+    }
+
+    static func isFileHop(_ url: URL, siteURL: URL) -> Bool {
+        guard isSiteOrigin(url, siteURL: siteURL), !hasDotSegment(url),
+              let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath else { return false }
+        return ["/pluginfile.php/", "/webservice/pluginfile.php/", "/tokenpluginfile.php/"].contains { path.hasPrefix($0) }
+    }
+
     static func fetch(
         _ request: URLRequest,
         mimeType: String?,
@@ -43,7 +122,9 @@ nonisolated enum MoodleFileTransfer {
         session: URLSession = MoodleWebserviceClient.session,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> URL {
-        let (location, response) = try await download(request, expectedSize: expectedSize, session: session, progress: progress)
+        let (location, response) = try await download(
+            request, expectedSize: expectedSize, limit: nil, delegate: redirectGuard(for: request), session: session, progress: progress
+        )
         do {
             try check(response, at: location, mimeType: mimeType)
             return location
@@ -86,6 +167,8 @@ nonisolated enum MoodleFileTransfer {
     private static func download(
         _ request: URLRequest,
         expectedSize: Int,
+        limit: Int?,
+        delegate: (any URLSessionTaskDelegate)?,
         session: URLSession,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> (URL, URLResponse) {
@@ -94,6 +177,10 @@ nonisolated enum MoodleFileTransfer {
             try await withCheckedThrowingContinuation { continuation in
                 let task = session.downloadTask(with: request) { location, response, error in
                     running.finish()
+                    if running.wasTooLarge {
+                        continuation.resume(throwing: MoodleWebserviceError.malformedResponse(detail: "too large"))
+                        return
+                    }
                     if let error {
                         continuation.resume(throwing: Self.mapped(error))
                         return
@@ -112,8 +199,12 @@ nonisolated enum MoodleFileTransfer {
                         continuation.resume(throwing: error)
                     }
                 }
-                task.delegate = redirectGuard(for: request)
+                task.delegate = delegate
                 let observation = task.progress.observe(\.completedUnitCount) { transfer, _ in
+                    if let limit, max(transfer.completedUnitCount, transfer.totalUnitCount) > Int64(limit) {
+                        running.stopTooLarge()
+                        return
+                    }
                     let total = transfer.totalUnitCount > 0 ? transfer.totalUnitCount : Int64(expectedSize)
                     progress(total > 0 ? min(1, Double(transfer.completedUnitCount) / Double(total)) : 0)
                 }
@@ -136,6 +227,17 @@ private nonisolated final class RunningTransfer: @unchecked Sendable {
     private var task: URLSessionDownloadTask?
     private var observation: NSKeyValueObservation?
     private var isCancelled = false
+    private var tooLarge = false
+
+    var wasTooLarge: Bool { lock.withLock { tooLarge } }
+
+    func stopTooLarge() {
+        let task = lock.withLock {
+            tooLarge = true
+            return self.task
+        }
+        task?.cancel()
+    }
 
     func start(_ task: URLSessionDownloadTask, _ observation: NSKeyValueObservation) {
         let cancelled = lock.withLock {
@@ -161,5 +263,40 @@ private nonisolated final class RunningTransfer: @unchecked Sendable {
             return self.observation
         }
         observation?.invalidate()
+    }
+}
+
+/// Stops a redirect off the site's file paths; a POST with the token also follows
+/// `CredentialPost`'s rules. TLS challenges go to the pinning delegate, as the session's would.
+nonisolated final class InlineImageRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+    let siteURL: URL
+    let posts: Bool
+
+    init(siteURL: URL, posts: Bool) {
+        self.siteURL = siteURL
+        self.posts = posts
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        guard let url = request.url, MoodleFileTransfer.isFileHop(url, siteURL: siteURL) else {
+            completionHandler(nil)
+            return
+        }
+        completionHandler(posts ? CredentialPost.request(following: response, proposed: request) : request)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        TLSPinningDelegate.shared.urlSession(session, didReceive: challenge, completionHandler: completionHandler)
     }
 }

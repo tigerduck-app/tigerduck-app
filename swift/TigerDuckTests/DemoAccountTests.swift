@@ -1,3 +1,4 @@
+import CoreGraphics
 import Defaults
 import Foundation
 import os
@@ -639,7 +640,7 @@ struct DemoAccountTests {
     @Test("a course page reads the file's Moodle, which needs no network")
     func moodleAnswersFromTheFile() async throws {
         let moodle = try #require(DemoFixture.bundled?.moodle?.courses(in: .en))
-        let api = MoodleCourseAPI.demo(moodle)
+        let api = moodle.api()
         let course = try #require(moodle.course(90501))
 
         let forums = try await api.forums([90501])
@@ -667,13 +668,32 @@ struct DemoAccountTests {
         await #expect(throws: URLError.self) { _ = try await api.download(file, { _ in }) }
     }
 
+    @Test("the demo course shows a section summary, a label and an image label whose image loads offline")
+    func demoPageText() async throws {
+        let moodle = try #require(DemoFixture.bundled?.moodle?.courses(in: .en))
+        let api = moodle.api()
+        let sections = try await api.materials(90501).sections
+
+        #expect(sections[1].summary?.text.hasPrefix("Read chapter 1") == true)
+        guard case .text(let note) = sections[1].materials.first?.content,
+              case .text(let schedule) = sections[2].materials.first?.content else {
+            Issue.record("the demo labels decode as text")
+            return
+        }
+        #expect(note.text.contains("9/25 23:59") && note.reportVersion == nil)
+        #expect(schedule.text.isEmpty && schedule.hasImage)
+        let markdown = MoodleHTMLText.markdown(fromHTML: schedule.html, style: .pageText)
+        let image = try #require(markdown.firstMatch(of: /!\[[^\]]*\]\(<([^>]+)>\)/).flatMap { URL(string: String($0.1)) })
+        #expect(try await api.inlineImage(image, 200, Self.demoSignIn()).width == 200)
+    }
+
     private nonisolated static var demoFiles: [MoodleFile] {
         (DemoMoodleCourses.bundled?.courses ?? []).flatMap { course in
             let materials = course.materials.sections.flatMap(\.materials).flatMap { material -> [MoodleFile] in
                 switch material.content {
                 case .file(let file): [file]
                 case .folder(let files): files
-                case .link: []
+                case .link, .text: []
                 }
             }
             let posts: [MoodleFile] = course.forums.flatMap { $0.posts.values.joined().flatMap(\.attachments) }
@@ -691,7 +711,7 @@ struct DemoAccountTests {
         let location = downloads.location(of: file, owner: .module(1), courseId: 90501, account: Self.studentId)
 
         let copy = await downloads.download(
-            file, to: location, fetch: MoodleCourseAPI.demo(moodle).download, for: Self.demoSignIn()
+            file, to: location, fetch: moodle.api().download, for: Self.demoSignIn()
         )
 
         #expect(copy?.lastPathComponent == file.name)

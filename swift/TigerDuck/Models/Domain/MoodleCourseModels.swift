@@ -52,9 +52,13 @@ nonisolated struct MoodleFile: Codable, Sendable, Hashable {
 
 nonisolated struct MoodleCourseMaterials: Codable, Sendable, Equatable {
     var sections: [MoodleMaterialSection]
+    /// Every section Moodle listed, those with nothing to show included, which section dates count.
+    var sectionNames: [MoodleSectionName]? = nil
 
     var count: Int {
-        sections.reduce(0) { total, section in section.materials.reduce(total) { $0 + $1.count } }
+        sections.reduce(0) { total, section in
+            section.materials.reduce(total + (section.summary == nil ? 0 : 1)) { $0 + $1.count }
+        }
     }
 }
 
@@ -64,6 +68,34 @@ nonisolated struct MoodleMaterialSection: Codable, Sendable, Hashable, Identifia
     let materials: [MoodleMaterial]
     /// Moodle's section number, 0 for the general section.
     var number: Int? = nil
+    var summary: MoodlePageText? = nil
+}
+
+nonisolated struct MoodleSectionName: Codable, Sendable, Hashable {
+    let id: Int
+    let number: Int?
+    let name: String
+}
+
+/// A label's or a section summary's HTML and text, with every Moodle credential removed before
+/// either is stored (`MoodleCredentialScrub`).
+nonisolated struct MoodlePageText: Codable, Sendable, Hashable {
+    let html: String
+    let text: String
+    /// A link, an image, an embed or a table.
+    let hasRichContent: Bool
+    /// Each kind once, in the order it first appears.
+    let media: [MoodlePageMedia]
+    /// Nil for a copy the backend does not store: hidden, not visible to the user, or restricted.
+    var reportVersion: String? = nil
+
+    var hasImage: Bool { media.contains(.image) }
+}
+
+nonisolated enum MoodlePageMedia: String, Codable, Sendable, Hashable {
+    case image
+    case video
+    case website
 }
 
 nonisolated struct MoodleMaterial: Codable, Sendable, Hashable, Identifiable {
@@ -71,6 +103,7 @@ nonisolated struct MoodleMaterial: Codable, Sendable, Hashable, Identifiable {
         case file(MoodleFile)
         case folder([MoodleFile])
         case link(URL)
+        case text(MoodlePageText)
     }
 
     let id: Int
@@ -83,6 +116,7 @@ nonisolated struct MoodleMaterial: Codable, Sendable, Hashable, Identifiable {
         switch content {
         case .file, .link: 1
         case .folder(let files): files.count
+        case .text: 1
         }
     }
 }

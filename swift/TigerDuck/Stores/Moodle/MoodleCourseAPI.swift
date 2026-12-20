@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 
 nonisolated struct MoodleCourseAPI: Sendable {
     var functions: @Sendable () async throws -> Set<String>
@@ -17,6 +18,9 @@ nonisolated struct MoodleCourseAPI: Sendable {
         MoodleMemberList(ownId: nil, members: [])
     }
     var picture: @Sendable (_ url: URL) async throws -> Data = { _ in Data() }
+    var inlineImage: @Sendable (_ url: URL, _ maxPixelSize: Int, _ signIn: SignIn) async throws -> CGImage = { _, _, _ in
+        throw CancellationError()
+    }
     var sharedCourses: @Sendable (_ userId: Int) async throws -> [MoodleEnrolledCourse] = { _ in [] }
     var updatePicture: @Sendable (_ jpeg: Data, _ signIn: SignIn) async throws -> Void = { _, _ in
         throw CancellationError()
@@ -58,8 +62,9 @@ nonisolated struct MoodleCourseAPI: Sendable {
             try await markDiscussionViewed(discussionId, for: signIn)
         },
         materials: { courseId in
-            try await MoodleWebserviceClient.withRenewingToken {
-                try await MoodleCourseContentsService.materials(courseId: courseId, token: $0)
+            try await MoodleWebserviceClient.withRenewingToken { token in
+                let key = try? await MoodleSiteInfoService.shared.privateAccessKey(token: token)
+                return try await MoodleCourseContentsService.materials(courseId: courseId, token: token, accessKey: key)
             }
         },
         markMaterialViewed: { material, signIn in
@@ -88,6 +93,9 @@ nonisolated struct MoodleCourseAPI: Sendable {
                 let key = try await MoodleSiteInfoService.shared.privateAccessKey(token: token)
                 return try await MoodleCourseMembersService.picture(url, accessKey: key, token: token)
             }
+        },
+        inlineImage: { url, maxPixelSize, signIn in
+            try await inlineImage(url, maxPixelSize: maxPixelSize, for: signIn)
         },
         sharedCourses: { userId in
             try await MoodleWebserviceClient.withRenewingToken { try await MoodleEnrolledCoursesService.courses(of: userId, token: $0) }
@@ -154,6 +162,24 @@ nonisolated struct MoodleCourseAPI: Sendable {
         try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
             try await MoodleProfilePictureService.update(
                 jpeg: jpeg, token: token, for: signIn, session: session, siteURL: siteURL
+            )
+        }
+    }
+
+    static func inlineImage(
+        _ url: URL,
+        maxPixelSize: Int,
+        for signIn: SignIn,
+        tokens: MoodleWebserviceClient.TokenSource = .keychain,
+        accessKey: @Sendable (String) async throws -> String? = { try await MoodleSiteInfoService.shared.privateAccessKey(token: $0) },
+        session: URLSession = MoodleWebserviceClient.session,
+        siteURL: URL = AppConstants.moodleBaseURL
+    ) async throws -> CGImage {
+        try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
+            let key = try await accessKey(token)
+            guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
+            return try await MoodleFileTransfer.inlineImage(
+                from: url, maxPixelSize: maxPixelSize, accessKey: key, token: token, session: session, siteURL: siteURL
             )
         }
     }

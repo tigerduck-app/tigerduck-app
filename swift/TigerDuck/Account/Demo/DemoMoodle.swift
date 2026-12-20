@@ -150,10 +150,12 @@ nonisolated struct DemoMoodle: Decodable, Sendable {
             let file: File?
             let files: [File]?
             let url: String?
+            let html: DemoText?
         }
 
         let id: Int
         let name: DemoText?
+        let summary: DemoText?
         let items: [Item]?
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Testing
 @testable import TigerDuck
 
@@ -181,6 +182,138 @@ struct MoodleFileTransferTests {
             ) { _ in }
         }
         #expect(Self.temporaryDownloads() == before)
+    }
+
+    private static let stubSite = URL(string: "https://moodle-stub.invalid")!
+
+    private static func stubSession() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [SettingsAPIStub.self]
+        return URLSession(configuration: config)
+    }
+
+    private static func png(width: Int, height: Int) throws -> Data {
+        let context = try #require(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        let image = try #require(context.makeImage())
+        let data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        #expect(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
+    @Test("an inline image loads through the access key's GET and leaves no temporary file")
+    func inlineImageWithKey() async throws {
+        let path = "/pluginfile.php/37/mod_label/intro/\(UUID().uuidString).png"
+        let source = try #require(URL(string: "https://moodle-stub.invalid\(path)?token=old"))
+        let served = try #require(URL(string: "https://moodle-stub.invalid/tokenpluginfile.php/\(Self.key)\(path.dropFirst("/pluginfile.php".count))"))
+        SettingsAPIStub.enqueue(
+            .init(statusCode: 200, body: try Self.png(width: 400, height: 200), headerFields: ["Content-Type": "image/png"]),
+            for: served
+        )
+        let before = Self.temporaryDownloads()
+
+        let image = try await MoodleFileTransfer.inlineImage(
+            from: source, maxPixelSize: 100, accessKey: Self.key, token: "t0k3n", session: Self.stubSession(), siteURL: Self.stubSite
+        )
+
+        #expect((image.width, image.height) == (100, 50))
+        #expect(SettingsAPIStub.requests(for: served).count == 1)
+        #expect(Self.temporaryDownloads() == before)
+    }
+
+    @Test("without a key an inline image is the web service POST, the token never in its URL")
+    func inlineImageWithoutKey() async throws {
+        let path = "/37/mod_label/intro/\(UUID().uuidString).png"
+        let source = try #require(URL(string: "https://moodle-stub.invalid/pluginfile.php\(path)"))
+        let served = try #require(URL(string: "https://moodle-stub.invalid/webservice/pluginfile.php\(path)"))
+        SettingsAPIStub.enqueue(
+            .init(statusCode: 200, body: try Self.png(width: 20, height: 20), headerFields: ["Content-Type": "image/png"]),
+            for: served
+        )
+
+        _ = try await MoodleFileTransfer.inlineImage(
+            from: source, maxPixelSize: 100, accessKey: nil, token: "t0k3n", session: Self.stubSession(), siteURL: Self.stubSite
+        )
+
+        let request = try #require(SettingsAPIStub.requests(for: served).first)
+        #expect(request.httpMethod == "POST")
+        #expect(request.url?.query == nil)
+        #expect(SettingsAPIStub.bodyData(from: request) == Data("token=t0k3n".utf8))
+    }
+
+    @Test("a source the transfer would not fetch sends nothing", arguments: [
+        "https://other.invalid/pluginfile.php/37/a.png",
+        "https://moodle-stub.invalid/mod/page/view.php?id=1",
+        "https://moodle-stub.invalid:8443/pluginfile.php/37/a.png",
+        "https://moodle-stub.invalid/pluginfile.php/../x",
+        "https://moodle-stub.invalid/pluginfile.php/37/%2e%2e/x.png",
+        "https://moodle-stub.invalid/pluginfile.php/37/%2E%2e/x.png",
+        "https://moodle-stub.invalid/pluginfile.php/37/./x.png",
+    ])
+    func inlineImageRefused(_ raw: String) async throws {
+        let source = try #require(URL(string: raw))
+
+        await #expect(throws: MoodleWebserviceError.self) {
+            try await MoodleFileTransfer.inlineImage(
+                from: source, maxPixelSize: 100, accessKey: Self.key, token: "t0k3n", session: Self.stubSession(), siteURL: Self.stubSite
+            )
+        }
+        #expect(MoodleFileTransfer.downloadRequest(for: source, accessKey: Self.key, token: "t0k3n", siteURL: Self.stubSite) == nil)
+    }
+
+    private static func redirect(to target: String, posts: Bool, status: Int = 302) async throws -> URLRequest? {
+        let delegate = InlineImageRedirects(siteURL: site, posts: posts)
+        let from = try #require(URL(string: "https://moodle2.ntust.edu.tw/webservice/pluginfile.php/37/a.png"))
+        let response = try #require(HTTPURLResponse(url: from, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Location": target]))
+        var next = URLRequest(url: try #require(URL(string: target)))
+        if posts {
+            next.httpMethod = "POST"
+            next.httpBody = Data("token=t0k3n".utf8)
+        }
+        let task = URLSession.shared.dataTask(with: from)
+        return await withCheckedContinuation { continuation in
+            delegate.urlSession(URLSession.shared, task: task, willPerformHTTPRedirection: response, newRequest: next) {
+                continuation.resume(returning: $0)
+            }
+        }
+    }
+
+    @Test("a redirect stays only on the site's origin under a file path, in either mode", arguments: [false, true])
+    func inlineImageRedirects(posts: Bool) async throws {
+        let followed = try await Self.redirect(to: "https://moodle2.ntust.edu.tw/pluginfile.php/37/b.png", posts: posts)
+        #expect(followed?.httpMethod == "GET")
+        #expect(followed?.httpBody == nil)
+        let resent = try await Self.redirect(to: "https://moodle2.ntust.edu.tw/pluginfile.php/37/b.png", posts: posts, status: 307)
+        #expect((resent == nil) == posts)
+        #expect(try await Self.redirect(to: "https://moodle2.ntust.edu.tw/login/index.php", posts: posts) == nil)
+        #expect(try await Self.redirect(to: "https://evil.example/pluginfile.php/37/b.png", posts: posts) == nil)
+        #expect(try await Self.redirect(to: "http://moodle2.ntust.edu.tw/pluginfile.php/37/b.png", posts: posts) == nil)
+        #expect(try await Self.redirect(to: "https://moodle2.ntust.edu.tw/pluginfile.php/37/%2e%2e/%2e%2e/login/", posts: posts) == nil)
+    }
+
+    @Test("an image past 10 MB stops while it arrives, and one past 4,096 px is refused")
+    func inlineImageLimits() async throws {
+        let large = try #require(URL(string: "https://moodle-stub.invalid/webservice/pluginfile.php/37/\(UUID().uuidString).png"))
+        SettingsAPIStub.enqueue(
+            .init(statusCode: 200, body: Data(count: MoodleFileTransfer.inlineImageByteLimit + 1), headerFields: ["Content-Type": "image/png"]),
+            for: large
+        )
+        await #expect(throws: MoodleWebserviceError.malformedResponse(detail: "too large")) {
+            try await MoodleFileTransfer.inlineImage(
+                from: large, maxPixelSize: 100, accessKey: nil, token: "t0k3n", session: Self.stubSession(), siteURL: Self.stubSite
+            )
+        }
+
+        let wide = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
+        try Self.png(width: MoodleFileTransfer.inlineImagePixelLimit + 1, height: 1).write(to: wide)
+        defer { try? FileManager.default.removeItem(at: wide) }
+        #expect(throws: MoodleWebserviceError.malformedResponse(detail: "image size")) {
+            try MoodleFileTransfer.decodedImage(at: wide, maxPixelSize: 100)
+        }
     }
 
     private static func temporaryDownloads() -> Set<String> {

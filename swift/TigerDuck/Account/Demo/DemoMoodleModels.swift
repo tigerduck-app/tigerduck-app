@@ -172,8 +172,15 @@ private nonisolated final class DemoMoodleReader {
 
     private func section(_ entry: DemoMoodle.Section) -> MoodleMaterialSection? {
         let materials = (entry.items ?? []).compactMap(material)
-        guard !materials.isEmpty else { return nil }
-        return MoodleMaterialSection(id: entry.id, name: text(entry.name), materials: materials)
+        let summary = pageText(entry.summary)
+        guard !materials.isEmpty || summary != nil else { return nil }
+        var section = MoodleMaterialSection(id: entry.id, name: text(entry.name), materials: materials)
+        section.summary = summary
+        return section
+    }
+
+    private func pageText(_ html: DemoText?) -> MoodlePageText? {
+        MoodlePageText.decoded(html: text(html), in: nil, visible: true, reportable: false)
     }
 
     private func material(_ item: DemoMoodle.Section.Item) -> MoodleMaterial? {
@@ -187,6 +194,9 @@ private nonisolated final class DemoMoodleReader {
             content = files.isEmpty ? nil : ("folder", MoodleMaterial.Content.folder(files))
         case "link":
             content = item.url.flatMap(URL.init(string:)).map { ("url", MoodleMaterial.Content.link($0)) }
+        case "label":
+            _ = item.file.map { file($0, area: "mod_label/intro/\(item.id)") }
+            content = pageText(item.html).map { ("label", MoodleMaterial.Content.text($0)) }
         default:
             content = nil
         }

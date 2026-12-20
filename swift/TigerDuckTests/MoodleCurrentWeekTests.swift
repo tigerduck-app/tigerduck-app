@@ -87,6 +87,76 @@ struct MoodleCurrentWeekTests {
         #expect(Self.current(early, now: Self.date(2027, 1, 12)) == 102)
     }
 
+    private struct SectionDates: Decodable {
+        struct Course: Decodable {
+            struct Section: Decodable {
+                let id: Int
+                let number: Int
+                let name: String
+                let start: String?
+                let end: String?
+            }
+
+            struct Current: Decodable {
+                let day: String
+                let section: Int?
+            }
+
+            let name: String
+            let format: String
+            let start_date: String?
+            let reference: String
+            let sections: [Section]
+            let current: [Current]
+        }
+
+        let courses: [Course]
+    }
+
+    private static func day(_ text: String) -> Date {
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        return date(parts[0], parts[1], parts[2], 0)
+    }
+
+    @Test("section dates match the file shared with the backend, every section dated before empty ones are dropped")
+    func sharedDates() throws {
+        let url = try #require(Bundle(for: SettingsAPIStub.self).url(forResource: "MoodleSectionDates", withExtension: "json"))
+        let fixture = try JSONDecoder().decode(SectionDates.self, from: Data(contentsOf: url))
+
+        for course in fixture.courses {
+            let names = course.sections.map { MoodleSectionName(id: $0.id, number: $0.number, name: MoodleSectionName.shown($0.name)) }
+            let start = course.start_date.map(Self.day)
+            let dates = MoodleCurrentWeek.dates(
+                of: names, format: course.format, startDate: start, reference: Self.day(course.reference), calendar: Self.calendar
+            )
+            for section in course.sections {
+                let expected = section.start.map(Self.day).flatMap { start in section.end.map { start..<Self.day($0) } }
+                #expect(dates[section.id] == expected, "\(course.name) \(section.id)")
+            }
+            for current in course.current {
+                let now = Self.day(current.day).addingTimeInterval(12 * 3600)
+                let found = MoodleCurrentWeek.current(in: names, format: course.format, startDate: start, now: now, calendar: Self.calendar)
+                #expect(found == current.section, "\(course.name) \(current.day)")
+            }
+        }
+    }
+
+    @Test("a week whose section has nothing to show has no current section, and an empty dated section still ends the one before")
+    func emptySections() {
+        let shown = MoodleMaterialSection(id: 101, name: "9/8 Intro", materials: [], number: 1)
+        let materials = MoodleCourseMaterials(sections: [shown], sectionNames: [
+            MoodleSectionName(id: 100, number: 0, name: "General"),
+            MoodleSectionName(id: 101, number: 1, name: "9/8 Intro"),
+            MoodleSectionName(id: 102, number: 2, name: "9/12 Lab"),
+        ])
+
+        let current = { (now: Date) in
+            MoodleCurrentWeek.sectionId(in: materials, format: "topics", startDate: nil, now: now, calendar: Self.calendar)
+        }
+        #expect(current(Self.date(2026, 9, 11)) == 101)
+        #expect(current(Self.date(2026, 9, 13)) == nil)
+    }
+
     @Test("names without dates, with dates that do not rise, or with no real date give no section")
     func noWeek() {
         #expect(Self.current(Self.weekly, now: Self.date(2026, 9, 16)) == nil)

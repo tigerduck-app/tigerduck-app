@@ -5,6 +5,10 @@ nonisolated enum MoodleText {
         MoodleHTMLText.markdown(fromHTML: html)
     }
 
+    static func pageMarkdown(fromHTML html: String) -> String {
+        MoodleHTMLText.markdown(fromHTML: html, style: .pageText)
+    }
+
     static func plainText(fromHTML html: String) -> String {
         MoodleHTMLText.plainText(fromHTML: html)
     }
