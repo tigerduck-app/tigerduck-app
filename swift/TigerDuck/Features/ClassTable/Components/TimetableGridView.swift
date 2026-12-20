@@ -77,7 +77,7 @@ struct TimetableGridView: View {
                     let role = viewModel.grid.cellRole(weekday: weekday, periodIndex: periodIndex, withClubs: withClubs)
                     let holiday = holidays.contains(weekday)
                     let changed = thisWeek ? changedMeeting(role, weekday: weekday, periodId: period.id, now: now) : nil
-                    let meeting = holiday && changed?.isCancelled == true ? nil : changed
+                    let meeting = holiday ? changed?.withoutCancellation : changed
                     let assessed = thisWeek
                         ? assessedConflictCourses(role, weekday: weekday, from: periodIndex, in: periods, now: now)
                         : []
@@ -245,8 +245,8 @@ struct TimetableHeaderRow: View {
     }
 
     private func style(of weekday: Int) -> AnyShapeStyle {
-        let fade = holidays.contains(weekday) ? TimetableFade.holiday : 1
-        return weekday == today ? AnyShapeStyle(.tint.opacity(fade)) : AnyShapeStyle(Color.textSecondary.opacity(fade))
+        if holidays.contains(weekday) { return AnyShapeStyle(Color.textSecondary.opacity(TimetableFade.holiday)) }
+        return weekday == today ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.textSecondary)
     }
 
     private func name(of weekday: Int) -> String {

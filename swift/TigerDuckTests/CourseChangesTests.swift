@@ -269,6 +269,21 @@ struct CourseChangesTests {
         #expect(!slots[0].isCancelled)
     }
 
+    @Test func aHolidayDropsTheCancellationAndKeepsTheNote() throws {
+        let changes = try Self.changes([
+            Self.row(1, "cancelled", periods: ["3"]),
+            Self.row(2, "note", periods: ["3"], values: ["note_zh": "帶筆電", "note_en": "Bring a laptop"]),
+        ])
+        let meeting = try #require(Self.slots(changes).first { $0.periods == ["3"] })
+        #expect(meeting.isCancelled)
+        let shown = try #require(meeting.withoutCancellation)
+        #expect(!shown.isCancelled)
+        #expect(shown.notes.map(\.noteEn) == ["Bring a laptop"])
+
+        let cancelledOnly = try Self.changes([Self.row(1, "cancelled", periods: ["3"])])
+        #expect(try #require(Self.slots(cancelledOnly).first { $0.periods == ["3"] }).withoutCancellation == nil)
+    }
+
     @Test func aCancelledSlotIdReadsAsSkipped() throws {
         let changes = try Self.changes([Self.row(1, "cancelled", periods: ["7", "8"])])
         let courses = [Self.course()]
