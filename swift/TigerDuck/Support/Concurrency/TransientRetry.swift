@@ -95,6 +95,12 @@ enum TransientRetry {
         }
     }
 
+    /// The device could not reach the server, as opposed to a server that answered no.
+    nonisolated static func isOffline(_ error: any Error) -> Bool {
+        guard let code = (error as? URLError)?.code else { return false }
+        return connectivityCodes.contains(code)
+    }
+
     nonisolated static let connectivityCodes: Set<URLError.Code> = [
         .timedOut, .cannotFindHost, .cannotConnectToHost, .networkConnectionLost, .dnsLookupFailed,
         .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff,

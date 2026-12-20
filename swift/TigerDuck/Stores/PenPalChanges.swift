@@ -62,7 +62,24 @@ final class PenPalSwitchesModel {
     private var sending: PenPalAPI.Allows?
     private(set) var isEnding = false
     var asksToEnd = false
-    var showsFailed = false
+    var failure: Failure?
+
+    enum Failure: Equatable {
+        case offline, change, end
+
+        var titleKey: LocalizedStringResource {
+            switch self {
+            case .offline: "error_network_unavailable"
+            case .change: "pen_pal_change_failed"
+            case .end: "pen_pal_end_failed"
+            }
+        }
+    }
+
+    var showsFailed: Bool {
+        get { failure != nil }
+        set { if !newValue { failure = nil } }
+    }
 
     init(changes: PenPalChanges? = nil) {
         self.changes = changes ?? PenPalChanges()
@@ -84,7 +101,7 @@ final class PenPalSwitchesModel {
             do {
                 try await changes.allow(shared, value, of: id, for: signIn)
             } catch {
-                showsFailed = true
+                failure = TransientRetry.isOffline(error) ? .offline : .change
             }
             sending = nil
         }
@@ -98,7 +115,7 @@ final class PenPalSwitchesModel {
             do {
                 try await changes.end(id, for: signIn)
             } catch {
-                showsFailed = true
+                failure = TransientRetry.isOffline(error) ? .offline : .end
             }
             isEnding = false
         }

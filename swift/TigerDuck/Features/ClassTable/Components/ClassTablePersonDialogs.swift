@@ -40,7 +40,7 @@ struct ClassTablePersonDialogs: ViewModifier {
             } message: {
                 Text(String(localized: "pen_pal_end_message"))
             }
-            .alert(String(localized: "error_network_unavailable"), isPresented: $penPal.showsFailed) {
+            .alert(String(localized: penPal.failure?.titleKey ?? "error_network_unavailable"), isPresented: $penPal.showsFailed) {
                 Button(String(localized: "action_confirm"), role: .cancel) {}
             }
             .alert(String(localized: "class_table_import_lookup_failed"), isPresented: $people.failures.showsLookupFailed) {

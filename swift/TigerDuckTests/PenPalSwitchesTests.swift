@@ -98,10 +98,24 @@ struct PenPalSwitchesTests {
 
         await world.model.set(.clubs, to: true, of: Self.ming, from: Self.off, for: testSignIn)?.value
 
-        #expect(world.model.showsFailed)
+        #expect(world.model.failure == .offline)
         #expect(!world.model.shown(Self.off).clubs)
         #expect(world.iAllow == Self.off)
         #expect((world.list.penPalsETag, world.reads.count) == ("\"v1\"", 0))
+    }
+
+    @Test("a refusal that is not about the network says the change or the ending failed")
+    func aRefusal() async throws {
+        let world = World()
+        world.answer(status: 400, #"{"error": "bad_request"}"#)
+        await world.model.set(.clubs, to: true, of: Self.ming, from: Self.off, for: testSignIn)?.value
+        #expect(world.model.failure == .change)
+
+        world.model.showsFailed = false
+        world.answer(status: 400, #"{"error": "bad_request"}"#)
+        await world.model.end(Self.ming, for: testSignIn)?.value
+        #expect(world.model.failure == .end)
+        #expect(world.list.people.map(\.nickname) == ["阿明", "Copy"])
     }
 
     @Test("a switch for a pairing the backend no longer knows takes the pen pal off the list")
@@ -153,7 +167,7 @@ struct PenPalSwitchesTests {
         let failed = World()
         SettingsAPIStub.enqueue(.noReply, for: failed.url)
         await failed.model.end(Self.ming, for: testSignIn)?.value
-        #expect(failed.model.showsFailed)
+        #expect(failed.model.failure == .offline)
         #expect(failed.list.people.map(\.nickname) == ["阿明", "Copy"])
 
         let ended = World()
