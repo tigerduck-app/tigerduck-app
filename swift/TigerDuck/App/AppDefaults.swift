@@ -52,6 +52,9 @@ nonisolated extension Defaults.Keys {
         default: .automatic
     )
     static let mailTextZoom = Key<Int>(AppConstants.UserDefaultsKeys.mailTextZoom, default: PageZoom.standard)
+    static let textFileWrapsLines = Key<Bool>(AppConstants.UserDefaultsKeys.textFileWrapsLines, default: true)
+    static let textFileShowsLineNumbers = Key<Bool>(AppConstants.UserDefaultsKeys.textFileShowsLineNumbers, default: true)
+    static let textFileDarkTheme = Key<Bool>(AppConstants.UserDefaultsKeys.textFileDarkTheme, default: true)
     static let moodleOpenTarget = Key<MoodleOpenTarget>(
         AppConstants.UserDefaultsKeys.moodleOpenTarget,
         default: .platformDefault

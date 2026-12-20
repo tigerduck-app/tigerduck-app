@@ -159,6 +159,20 @@ final class ScreenCheckTests: XCTestCase {
         shoot("course-image-label")
     }
 
+    @MainActor
+    func test220CourseCodeFile() {
+        openCodeFile()
+        shoot("course-code-file")
+    }
+
+    @MainActor
+    func test221CourseCodeFileMenu() {
+        openCodeFile()
+        driver.tap(app.buttons[driver.text("action_more_actions")].firstMatch)
+        XCTAssertTrue(app.buttons[driver.text("file_viewer_wrap_lines")].firstMatch.waitForExistence(timeout: 5))
+        shoot("course-code-file-menu")
+    }
+
     // MARK: - Mail
 
     @MainActor
@@ -294,6 +308,17 @@ final class ScreenCheckTests: XCTestCase {
     private func openClassTable() {
         driver.openTab("feature_class_table_short")
         XCTAssertTrue(driver.courseButton(DemoFixture.shared.moodleCourseName).waitForExistence(timeout: 15))
+    }
+
+    @MainActor
+    private func openCodeFile() {
+        driver.openMoodleCourseRow("course_detail_files_label")
+        let row = app.buttons.matching(labelStartingWith: "linked_list.cpp").firstMatch
+        let list = app.scrollViews.firstMatch
+        for _ in 0..<10 where !(row.exists && row.isHittable) { list.swipeDown(velocity: .slow) }
+        for _ in 0..<20 where !(row.exists && row.isHittable) { list.swipeUp(velocity: .slow) }
+        driver.tap(row)
+        XCTAssertTrue(app.navigationBars["linked_list.cpp"].waitForExistence(timeout: 15))
     }
 
     @MainActor
