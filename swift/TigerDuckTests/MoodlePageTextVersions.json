@@ -1,0 +1,159 @@
+{
+  "about": "Report versions of course page text. The same bytes live in tigerduck-app (swift/TigerDuckTests/MoodlePageTextVersions.json) and tigerduck-backend.",
+  "cases": [
+    {
+      "name": "plain",
+      "section_number": 1,
+      "section_name": "Week 1",
+      "visible": true,
+      "html": "<p>Bring your laptop.</p>",
+      "version": "1a666d534f219e26f09c6d940651064ccae149ce48c0ca8bd2ec4fa2a9a63b71"
+    },
+    {
+      "name": "token A",
+      "section_number": 2,
+      "section_name": "Week 2",
+      "visible": true,
+      "html": "<p><a href=\"https://moodle2.ntust.edu.tw/webservice/pluginfile.php/31/mod_label/intro/a.pdf?token=AAAA1111&amp;forcedownload=1\">a.pdf</a></p>",
+      "version": "0ed3e26e2d2b541721b3b1c0635675495240dd8100bb3abe99e899b12ee2f79f"
+    },
+    {
+      "name": "token B",
+      "section_number": 2,
+      "section_name": "Week 2",
+      "visible": true,
+      "html": "<p><a href=\"https://moodle2.ntust.edu.tw/webservice/pluginfile.php/31/mod_label/intro/a.pdf?token=BBBB2222&amp;forcedownload=1\">a.pdf</a></p>",
+      "version": "0ed3e26e2d2b541721b3b1c0635675495240dd8100bb3abe99e899b12ee2f79f"
+    },
+    {
+      "name": "token without the parameter",
+      "section_number": 2,
+      "section_name": "Week 2",
+      "visible": true,
+      "html": "<p><a href=\"https://moodle2.ntust.edu.tw/webservice/pluginfile.php/31/mod_label/intro/a.pdf?forcedownload=1\">a.pdf</a></p>",
+      "version": "0ed3e26e2d2b541721b3b1c0635675495240dd8100bb3abe99e899b12ee2f79f"
+    },
+    {
+      "name": "wstoken last",
+      "section_number": 2,
+      "section_name": "Week 2",
+      "visible": true,
+      "html": "<p><a href=\"https://moodle2.ntust.edu.tw/webservice/pluginfile.php/31/mod_label/intro/a.pdf?forcedownload=1&wstoken=CCCC3333\">a.pdf</a></p>",
+      "version": "0ed3e26e2d2b541721b3b1c0635675495240dd8100bb3abe99e899b12ee2f79f"
+    },
+    {
+      "name": "path key A",
+      "section_number": 3,
+      "section_name": "Week 3",
+      "visible": true,
+      "html": "<p><img src=\"https://moodle2.ntust.edu.tw/tokenpluginfile.php/KEYAAAA/31/mod_label/intro/a.png\" alt=\"map\"></p>",
+      "version": "f3b61d9087f746fa64fa0476bf0efd14a7b918c60c796449184d4fabfb6730a8"
+    },
+    {
+      "name": "path key B",
+      "section_number": 3,
+      "section_name": "Week 3",
+      "visible": true,
+      "html": "<p><img src=\"https://moodle2.ntust.edu.tw/tokenpluginfile.php/KEYBBBB/31/mod_label/intro/a.png\" alt=\"map\"></p>",
+      "version": "f3b61d9087f746fa64fa0476bf0efd14a7b918c60c796449184d4fabfb6730a8"
+    },
+    {
+      "name": "no path key",
+      "section_number": 3,
+      "section_name": "Week 3",
+      "visible": true,
+      "html": "<p><img src=\"https://moodle2.ntust.edu.tw/pluginfile.php/31/mod_label/intro/a.png\" alt=\"map\"></p>",
+      "version": "f3b61d9087f746fa64fa0476bf0efd14a7b918c60c796449184d4fabfb6730a8"
+    },
+    {
+      "name": "wstoken segment",
+      "section_number": 3,
+      "section_name": "Week 3",
+      "visible": true,
+      "html": "<p><img src=\"https://moodle2.ntust.edu.tw/pluginfile.php/wstoken/DDDD4444/31/mod_label/intro/a.png\" alt=\"map\"></p>",
+      "version": "f3b61d9087f746fa64fa0476bf0efd14a7b918c60c796449184d4fabfb6730a8"
+    },
+    {
+      "name": "CRLF",
+      "section_number": 4,
+      "section_name": "Week 4",
+      "visible": true,
+      "html": "<p>Line one</p>\r\n<p>Line two</p>",
+      "version": "fe84e586e48b8fab32c1b27e713be60cdf5d067b88c1084320992de70e228278"
+    },
+    {
+      "name": "LF",
+      "section_number": 4,
+      "section_name": "Week 4",
+      "visible": true,
+      "html": "<p>Line one</p>\n<p>Line two</p>",
+      "version": "fe84e586e48b8fab32c1b27e713be60cdf5d067b88c1084320992de70e228278"
+    },
+    {
+      "name": "line break added",
+      "section_number": 4,
+      "section_name": "Week 4",
+      "visible": true,
+      "html": "<p>Line one</p>\n\n<p>Line two</p>",
+      "version": "eba8a02cf148e973076190d55e636fe53fa4194f1e2a4fcd7e626edb35cb1c65"
+    },
+    {
+      "name": "non-ASCII",
+      "section_number": 5,
+      "section_name": "第 5 週 Week 5",
+      "visible": true,
+      "html": "<p>期中考改到 11/12（三）</p>",
+      "version": "51cc2873e99031dffc6845b30cb8e205342352869fe8412997c2a858dc436371"
+    },
+    {
+      "name": "slashes in the name",
+      "section_number": 6,
+      "section_name": "Week 6/7",
+      "visible": true,
+      "html": "<p>Lab 1/2 due Friday</p>",
+      "version": "7700266b56d7b6a4bbad9bdc22f4a4040c933d8c28cecf0a141771f005493c32"
+    },
+    {
+      "name": "empty name",
+      "section_number": 0,
+      "section_name": "",
+      "visible": true,
+      "html": "<p>Welcome</p>",
+      "version": "9cf6b6df4ea6ca01765eb99ed735b0e1154749dece3f564670ab680160eb87a7"
+    },
+    {
+      "name": "hidden",
+      "section_number": 1,
+      "section_name": "Week 1",
+      "visible": false,
+      "html": "<p>Bring your laptop.</p>",
+      "version": "c5de0844eafd37bfcc4844271e5ecb3886e063489118bbeaae6f207d23284b79"
+    },
+    {
+      "name": "entity-encoded name, missed",
+      "section_number": 2,
+      "section_name": "Week 2",
+      "visible": true,
+      "html": "<p><a href=\"https://moodle2.ntust.edu.tw/webservice/pluginfile.php/31/mod_label/intro/a.pdf?&#116;oken=AAAA1111\">a.pdf</a></p>",
+      "version": "d0fff332ad53346bc64d7834321a087fd6930e1340a835eee1cc8df6718eecdb"
+    }
+  ],
+  "same_version": [
+    [
+      "token A",
+      "token B",
+      "token without the parameter",
+      "wstoken last"
+    ],
+    [
+      "path key A",
+      "path key B",
+      "no path key",
+      "wstoken segment"
+    ],
+    [
+      "CRLF",
+      "LF"
+    ]
+  ]
+}

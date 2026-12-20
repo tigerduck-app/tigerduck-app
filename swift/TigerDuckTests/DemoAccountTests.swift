@@ -639,7 +639,7 @@ struct DemoAccountTests {
     @Test("a course page reads the file's Moodle, which needs no network")
     func moodleAnswersFromTheFile() async throws {
         let moodle = try #require(DemoFixture.bundled?.moodle?.courses(in: .en))
-        let api = MoodleCourseAPI.demo(moodle)
+        let api = moodle.api()
         let course = try #require(moodle.course(90501))
 
         let forums = try await api.forums([90501])
@@ -673,7 +673,7 @@ struct DemoAccountTests {
                 switch material.content {
                 case .file(let file): [file]
                 case .folder(let files): files
-                case .link: []
+                case .link, .text: []
                 }
             }
             let posts: [MoodleFile] = course.forums.flatMap { $0.posts.values.joined().flatMap(\.attachments) }
@@ -691,7 +691,7 @@ struct DemoAccountTests {
         let location = downloads.location(of: file, owner: .module(1), courseId: 90501, account: Self.studentId)
 
         let copy = await downloads.download(
-            file, to: location, fetch: MoodleCourseAPI.demo(moodle).download, for: Self.demoSignIn()
+            file, to: location, fetch: moodle.api().download, for: Self.demoSignIn()
         )
 
         #expect(copy?.lastPathComponent == file.name)

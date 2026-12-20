@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 
 nonisolated struct MoodleCourseAPI: Sendable {
     var functions: @Sendable () async throws -> Set<String>
@@ -17,6 +18,9 @@ nonisolated struct MoodleCourseAPI: Sendable {
         MoodleMemberList(ownId: nil, members: [])
     }
     var picture: @Sendable (_ url: URL) async throws -> Data = { _ in Data() }
+    var inlineImage: @Sendable (_ url: URL, _ maxPixelSize: Int) async throws -> CGImage = { _, _ in
+        throw CancellationError()
+    }
     var sharedCourses: @Sendable (_ userId: Int) async throws -> [MoodleEnrolledCourse] = { _ in [] }
     var updatePicture: @Sendable (_ jpeg: Data, _ signIn: SignIn) async throws -> Void = { _, _ in
         throw CancellationError()
@@ -87,6 +91,12 @@ nonisolated struct MoodleCourseAPI: Sendable {
             try await MoodleWebserviceClient.withRenewingToken { token in
                 let key = try await MoodleSiteInfoService.shared.privateAccessKey(token: token)
                 return try await MoodleCourseMembersService.picture(url, accessKey: key, token: token)
+            }
+        },
+        inlineImage: { url, maxPixelSize in
+            try await MoodleWebserviceClient.withRenewingToken { token in
+                let key = try await MoodleSiteInfoService.shared.privateAccessKey(token: token)
+                return try await MoodleFileTransfer.inlineImage(from: url, maxPixelSize: maxPixelSize, accessKey: key, token: token)
             }
         },
         sharedCourses: { userId in

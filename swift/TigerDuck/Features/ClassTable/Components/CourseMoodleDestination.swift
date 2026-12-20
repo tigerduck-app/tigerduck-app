@@ -18,7 +18,9 @@ struct CourseMoodleDestination: View {
         case .announcement(let discussion):
             MoodleAnnouncementView(store: store, discussion: discussion) { path.append($0) }
         case .materials:
-            MoodleMaterialsView(store: store, policy: app.preferences.visualStylePolicy)
+            MoodleMaterialsView(store: store, policy: app.preferences.visualStylePolicy) { path.append($0) }
+        case .pageText(let entry):
+            MoodlePageTextView(store: store, entry: entry)
         case .grades:
             MoodleGradesView(store: store, open: openAssignment)
         case .members:

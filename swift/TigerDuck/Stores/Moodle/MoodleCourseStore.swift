@@ -232,6 +232,12 @@ final class MoodleCourseStore {
 
     func loadPicture(of member: MoodleMember) async { await memberPictures.loadPicture(of: member) }
 
+    func inlineImage(_ url: URL, maxPixelSize: Int) async -> CGImage? {
+        guard context.signIn.isCurrent else { return nil }
+        let image = try? await api.inlineImage(url, maxPixelSize)
+        return context.signIn.isCurrent ? image : nil
+    }
+
     func picturePreview(of member: MoodleMember) async -> URL? { await memberPictures.picturePreview(of: member) }
 
     var shownSummary: MoodleCourseSummary? {

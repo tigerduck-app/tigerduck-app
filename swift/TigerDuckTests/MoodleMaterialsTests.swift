@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import os
 import Testing
 @testable import TigerDuck
@@ -205,6 +206,50 @@ struct MoodleMaterialsTests {
 
         #expect(store.materials.value == nil)
         #expect(folder.cache.moodle.loadMoodleData(MoodleCourseMaterials.self, name: "courses/20119/materials", account: "B11399001") == nil)
+    }
+
+    @Test("an inline image that arrives after a sign-out is not shown")
+    func inlineImageAfterSignOut() async throws {
+        let folder = Folder()
+        let signedIn = TestSignIn()
+        var api = Site().api()
+        api.inlineImage = { _, _ in
+            signedIn.signOut()
+            let context = CGContext(
+                data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+            guard let image = context?.makeImage() else { throw CancellationError() }
+            return image
+        }
+        let store = MoodleCourseStore(
+            courseId: Self.courseId, termCourseIds: [Self.courseId],
+            context: MoodleCacheContext(account: "B11399001", cache: folder.cache.moodle, signIn: signedIn.signIn),
+            api: api, downloads: folder.downloads
+        )
+        let url = try #require(URL(string: "https://moodle2.ntust.edu.tw/pluginfile.php/37/mod_label/intro/a.png"))
+
+        #expect(await store.inlineImage(url, maxPixelSize: 10) == nil)
+    }
+
+    private nonisolated static func pageText(_ text: String) -> MoodlePageText {
+        MoodlePageText(html: "<p>\(text)</p>", text: text, hasRichContent: false, media: [])
+    }
+
+    @Test("a search finds a section by text only a label holds, or only its summary holds, and keeps just that text")
+    func searchFindsPageText() {
+        let label = MoodleMaterial(id: 9701, instance: 901, module: "label", name: "Quiz", content: .text(Self.pageText("Quiz moves to Friday")))
+        var week = MoodleMaterialSection(id: 102, name: "Week 2", materials: [Self.syllabus, label], number: 2)
+        week.summary = Self.pageText("Bring a calculator")
+        let materials = MoodleCourseMaterials(sections: [week])
+
+        let byLabel = materials.sections(matching: "friday")
+        #expect(byLabel.map { $0.materials.map(\.id) } == [[9701]])
+        #expect(byLabel.first?.summary == nil)
+        let bySummary = materials.sections(matching: "calculator")
+        #expect(bySummary.map { $0.materials.map(\.id) } == [[]])
+        #expect(bySummary.first?.summary?.text == "Bring a calculator")
+        #expect(materials.sections(matching: "microscope").isEmpty)
     }
 
     @Test("signing out deletes the cached materials and every downloaded file")

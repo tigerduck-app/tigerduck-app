@@ -141,6 +141,23 @@ final class ScreenCheckTests: XCTestCase {
         shoot("course-forums")
     }
 
+    @MainActor
+    func test218CourseLabel() {
+        driver.openMoodleCourseRow("course_detail_files_label")
+        driver.tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "9/25 23:59")).firstMatch)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "9/25 23:59")).firstMatch
+            .waitForExistence(timeout: 15))
+        shoot("course-label")
+    }
+
+    @MainActor
+    func test219CourseImageLabel() {
+        driver.openMoodleCourseRow("course_detail_files_label")
+        driver.tap(app.buttons[driver.text("moodle_materials_image_label")].firstMatch)
+        XCTAssertTrue(app.images[driver.text("moodle_materials_image_label")].waitForExistence(timeout: 15))
+        shoot("course-image-label")
+    }
+
     // MARK: - Mail
 
     @MainActor

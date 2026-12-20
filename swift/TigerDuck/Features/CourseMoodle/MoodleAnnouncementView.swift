@@ -1,4 +1,3 @@
-import MarkdownUI
 import SwiftUI
 
 struct MoodleAnnouncementView: View {
@@ -8,44 +7,26 @@ struct MoodleAnnouncementView: View {
 
     @Environment(AppEnvironment.self) private var app
     @Environment(\.openURL) private var openURL
-    @Environment(\.openMoodleLink) private var openMoodleLink
     @State private var didOpen = false
     @State private var files = MoodleFileOpener()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.lg) {
-                authorRow
-                Text(discussion.title)
-                    .font(TigerDuckTheme.Typography.title)
-                    .foregroundStyle(Color.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityHeading(.h1)
-                Divider().background(Color.textSecondary)
-                Markdown(BulletinBodyRenderer.normalize(MoodleText.markdown(fromHTML: discussion.message)))
-                    .markdownTheme(.bulletin(accent: app.preferences.accentColor))
-                    .environment(\.openURL, OpenURLAction { url in
-                        files.forgetPendingOpen()
-                        openMoodleLink(url)
-                        return .handled
-                    })
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if !discussion.attachments.isEmpty {
-                    attachments
-                }
+        MoodleArticleView(
+            markdown: MoodleText.markdown(fromHTML: discussion.message),
+            page: .discussion(discussion.id),
+            files: files
+        ) {
+            authorRow
+            Text(discussion.title)
+                .font(TigerDuckTheme.Typography.title)
+                .foregroundStyle(Color.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHeading(.h1)
+        } footer: {
+            if !discussion.attachments.isEmpty {
+                attachments
             }
-            .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-            .padding(.top, TigerDuckTheme.Spacing.xxl)
-            .padding(.bottom, 120)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color.backgroundPrimary)
-        .overlay(alignment: .bottomTrailing) {
-            MoodleOpenCapsule(page: .discussion(discussion.id)) { files.forgetPendingOpen() }
-                .padding(.trailing, TigerDuckTheme.Spacing.lg)
-                .padding(.bottom, TigerDuckTheme.Spacing.xxl)
-        }
-        .moodleArticleChrome()
         .task {
             guard !didOpen else { return }
             didOpen = true
