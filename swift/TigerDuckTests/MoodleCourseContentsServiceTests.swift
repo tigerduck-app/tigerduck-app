@@ -484,6 +484,28 @@ struct MoodleCourseContentsServiceTests {
         #expect(asked.withLock { $0 } == 0)
     }
 
+    @Test("a Materials read stays in memory when its key lookup fails or answers an unusable key, and only then")
+    func materialsKeyStates() async throws {
+        let unusable = MoodleSiteInfoService.SiteInfo(userId: 1, functions: [], privateAccessKey: nil, hasUnusableKey: true)
+        let cases: [(MoodleSiteInfoService.SiteInfo?, Bool)] = [
+            (unusable, true),
+            (nil, true),
+            (.init(userId: 1, functions: [], privateAccessKey: nil), false),
+            (.init(userId: 1, functions: [], privateAccessKey: "0123456789abcdef"), false),
+        ]
+        for (info, staysInMemory) in cases {
+            let token = UUID().uuidString
+            Self.answer(#"[{"id": 1, "name": "Week 1", "section": 1, "summary": "", "modules": []}]"#,
+                        function: MoodleCourseContentsService.contentsFunction, token: token)
+            let materials = try await MoodleCourseAPI.materials(
+                courseId: 20121, token: token,
+                siteInfo: { _ in try info ?? { throw MoodleWebserviceError.malformedResponse(detail: "site info") }() },
+                session: Self.session(), siteURL: Self.site
+            )
+            #expect(materials.staysInMemory == staysInMemory)
+        }
+    }
+
     private actor HeldLookups {
         private(set) var calls = 0
         private var opened = false
