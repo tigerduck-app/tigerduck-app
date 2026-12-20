@@ -19,10 +19,13 @@ struct TimetableCellMetrics {
     }
 }
 
-/// How far a block fades when its class is cancelled or its club activity ignored.
+/// How far a block fades when its class is cancelled or its club activity ignored, and a holiday's
+/// day; a holiday's empty cells fade less, so the day still reads as part of the grid.
 enum TimetableFade {
     static let fill = 0.4
     static let text = 0.45
+    static let holiday = 0.45
+    static let holidayEmptyCell = 0.75
 }
 
 extension View {

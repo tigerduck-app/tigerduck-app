@@ -91,3 +91,18 @@ struct TimetableCell: View {
             }
     }
 }
+
+extension CourseTimeSlot {
+    var withoutCancellation: CourseTimeSlot? {
+        var slot = self
+        slot.changes.removeAll { $0.kind == .cancelled }
+        return slot.changes.isEmpty ? nil : slot
+    }
+}
+
+extension ClassTableGrid.CellRole {
+    var holidayOpacity: Double {
+        if case .empty = self { return TimetableFade.holidayEmptyCell }
+        return TimetableFade.holiday
+    }
+}

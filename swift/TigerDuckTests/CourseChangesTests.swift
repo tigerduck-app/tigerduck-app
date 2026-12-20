@@ -269,6 +269,21 @@ struct CourseChangesTests {
         #expect(!slots[0].isCancelled)
     }
 
+    @Test func aHolidayDropsTheCancellationAndKeepsTheNote() throws {
+        let changes = try Self.changes([
+            Self.row(1, "cancelled", periods: ["3"]),
+            Self.row(2, "note", periods: ["3"], values: ["note_zh": "帶筆電", "note_en": "Bring a laptop"]),
+        ])
+        let meeting = try #require(Self.slots(changes).first { $0.periods == ["3"] })
+        #expect(meeting.isCancelled)
+        let shown = try #require(meeting.withoutCancellation)
+        #expect(!shown.isCancelled)
+        #expect(shown.notes.map(\.noteEn) == ["Bring a laptop"])
+
+        let cancelledOnly = try Self.changes([Self.row(1, "cancelled", periods: ["3"])])
+        #expect(try #require(Self.slots(cancelledOnly).first { $0.periods == ["3"] }).withoutCancellation == nil)
+    }
+
     @Test func aCancelledSlotIdReadsAsSkipped() throws {
         let changes = try Self.changes([Self.row(1, "cancelled", periods: ["7", "8"])])
         let courses = [Self.course()]
@@ -683,5 +698,35 @@ struct CourseChangesTests {
         #expect(spokenCourse(course, isAssessment: true, room: online, hasAssignment: false, ignoresAssignments: false)
             == "Compilers, \(String(localized: "course_change_assessment")), \(online)")
         #expect(spokenCourse(course, room: "T4-501", hasAssignment: false, ignoresAssignments: false) == "Compilers, T4-501")
+    }
+
+    @Test("a holiday this week fades its weekday unless the user keeps its classes on their own table")
+    func holidayWeekdays() throws {
+        let day = { (key: String) in try #require(TaipeiTime.day(fromKey: key)) }
+        let calendar = AcademicCalendar(
+            revision: 1,
+            terms: [SemesterTerm(code: "1151", start: try day("2026-09-07"), end: try day("2027-01-15"))],
+            holidays: [Holiday(id: 9, nameZh: "校慶", nameEn: "Founding Day", start: try day("2026-12-17"), end: try day("2026-12-17"))]
+        )
+        let tuesday = try day("2026-12-15")
+        let weekdays = Array(1...5)
+        let own = SchoolCalendar.term("1151", ownTable: true, calendar: calendar, optedIn: [])
+        let kept = SchoolCalendar.term("1151", ownTable: true, calendar: calendar, optedIn: [9])
+        let theirs = SchoolCalendar.term("1151", ownTable: false, calendar: calendar, optedIn: [9])
+
+        #expect(ClassTableToday.holidayWeekdays(weekdays, today: tuesday, term: own) == [4])
+        #expect(ClassTableToday.holidayWeekdays(weekdays, today: tuesday, term: kept).isEmpty)
+        #expect(ClassTableToday.holidayWeekdays(weekdays, today: tuesday, term: theirs) == [4])
+        #expect(ClassTableToday.holidayWeekdays(weekdays, today: try day("2026-12-18"), term: own).isEmpty)
+        #expect(ClassTableToday.holidayWeekdays(weekdays, today: tuesday, term: nil).isEmpty)
+
+        let long = AcademicCalendar(
+            revision: 2,
+            terms: calendar.terms,
+            holidays: [Holiday(id: 10, nameZh: "連假", nameEn: "Long weekend", start: try day("2026-12-18"), end: try day("2026-12-21"))]
+        )
+        let weekend = SchoolCalendar.term("1151", ownTable: true, calendar: long, optedIn: [])
+        #expect(ClassTableToday.holidayWeekdays(Array(1...7), today: tuesday, term: weekend) == [5, 6, 7, 1])
+        #expect(ClassTableToday.holidayWeekdays(Array(1...7), today: try day("2026-12-19"), term: weekend) == [6, 7, 1])
     }
 }
