@@ -18,6 +18,11 @@ struct MoodleCacheContext {
     }
 }
 
+/// A value a feed shows but never writes to disk while `staysInMemory` is set.
+nonisolated protocol MoodleMemoryOnly {
+    var staysInMemory: Bool { get }
+}
+
 /// What a Moodle page's status dot shows: its own feed's refresh and outcome.
 struct MoodleLoad: Equatable {
     var isRefreshing = false
@@ -42,6 +47,7 @@ final class MoodleFeed<Value: Codable & Sendable> {
         let context: MoodleCacheContext
 
         func save(_ value: Value, fetchedAt: Date) {
+            guard (value as? any MoodleMemoryOnly)?.staysInMemory != true else { return }
             context.save(value, fetchedAt: fetchedAt, name: name)
         }
     }

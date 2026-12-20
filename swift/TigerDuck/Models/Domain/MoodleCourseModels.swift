@@ -50,30 +50,16 @@ nonisolated struct MoodleFile: Codable, Sendable, Hashable {
     var path: String? = nil
 }
 
-nonisolated struct MoodleCourseMaterials: Codable, Sendable, Equatable {
+nonisolated struct MoodleCourseMaterials: Codable, Sendable, Equatable, MoodleMemoryOnly {
     var sections: [MoodleMaterialSection]
     /// Every section Moodle listed, those with nothing to show included, which section dates count.
     var sectionNames: [MoodleSectionName]? = nil
-    /// Set when the private access key could not be read, so the value check ran without it: the
-    /// page text is shown from memory and never written to disk.
-    var pageTextIsUnchecked = false
+    /// Set when the private access key could not be read, so the credential check of every name
+    /// and text ran without it.
+    var staysInMemory = false
 
     private enum CodingKeys: String, CodingKey {
         case sections, sectionNames
-    }
-
-    func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(pageTextIsUnchecked ? sectionsWithoutPageText : sections, forKey: .sections)
-        try container.encodeIfPresent(sectionNames, forKey: .sectionNames)
-    }
-
-    private var sectionsWithoutPageText: [MoodleMaterialSection] {
-        sections.compactMap { section in
-            let materials = section.materials.filter { if case .text = $0.content { false } else { true } }
-            guard !materials.isEmpty else { return nil }
-            return MoodleMaterialSection(id: section.id, name: section.name, materials: materials, number: section.number)
-        }
     }
 
     var count: Int {

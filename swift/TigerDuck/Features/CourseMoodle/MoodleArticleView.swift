@@ -45,12 +45,7 @@ struct MoodleArticleView<Header: View, Footer: View>: View {
 }
 
 struct MoodleInlineImages {
-    var alts: [URL: String] = [:]
     let load: @MainActor (_ url: URL, _ maxPixelSize: Int) async -> CGImage?
-
-    func spokenName(of url: URL) -> String {
-        alts[url] ?? String(localized: "moodle_materials_image_label")
-    }
 }
 
 private struct MoodleInlineImageProvider: ImageProvider {
@@ -74,7 +69,8 @@ private nonisolated struct MoodleTextImageProvider: InlineImageProvider {
 
     func image(with url: URL, label: String) async throws -> Image {
         guard let images, let image = await images.load(url, Self.maxPixelSize) else { return Image(systemName: "photo") }
-        return Image(image, scale: Self.scale, label: Text(images.spokenName(of: url)))
+        let name = label.isEmpty ? String(localized: "moodle_materials_image_label") : label
+        return Image(image, scale: Self.scale, label: Text(name))
     }
 }
 
@@ -91,7 +87,7 @@ private struct MoodleInlineImage: View {
     var body: some View {
         Group {
             if let image {
-                Image(image, scale: scale, label: Text(images.spokenName(of: url)))
+                Image(image, scale: scale, label: Text(String(localized: "moodle_materials_image_label")))
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: CGFloat(image.width))

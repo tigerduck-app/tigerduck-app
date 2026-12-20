@@ -32,4 +32,26 @@ struct MoodleMaterialsCachePurgeMigrationTests {
         MoodleMaterialsCachePurgeMigration.runIfNeeded(root: root)
         #expect(FileManager.default.fileExists(atPath: course.appendingPathComponent("materials.json").path))
     }
+
+    @Test("a list that cannot be removed leaves the purge to the next launch")
+    func retriesAfterAFailure() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let course = root.appendingPathComponent("B11000000/courses/20119", isDirectory: true)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: course.path)
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults.standard.removeObject(forKey: doneKey)
+        }
+        try FileManager.default.createDirectory(at: course, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: course.appendingPathComponent("materials.json"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: course.path)
+
+        MoodleMaterialsCachePurgeMigration.runIfNeeded(root: root)
+        #expect(!UserDefaults.standard.bool(forKey: doneKey))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: course.path)
+        MoodleMaterialsCachePurgeMigration.runIfNeeded(root: root)
+        #expect(UserDefaults.standard.bool(forKey: doneKey))
+        #expect(!FileManager.default.fileExists(atPath: course.appendingPathComponent("materials.json").path))
+    }
 }

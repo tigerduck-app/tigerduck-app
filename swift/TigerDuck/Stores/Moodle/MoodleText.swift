@@ -9,10 +9,6 @@ nonisolated enum MoodleText {
         MoodleHTMLText.markdown(fromHTML: html, style: .pageText)
     }
 
-    static func imageAlts(inHTML html: String) -> [URL: String] {
-        MoodleHTMLText.imageAlts(inHTML: html)
-    }
-
     static func plainText(fromHTML html: String) -> String {
         MoodleHTMLText.plainText(fromHTML: html)
     }

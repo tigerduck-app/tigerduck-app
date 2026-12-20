@@ -71,7 +71,7 @@ nonisolated struct MoodleCourseAPI: Sendable {
                     keyUnreadable = true
                 }
                 var materials = try await MoodleCourseContentsService.materials(courseId: courseId, token: token, accessKey: key)
-                materials.pageTextIsUnchecked = keyUnreadable
+                materials.staysInMemory = keyUnreadable
                 return materials
             }
         },

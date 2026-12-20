@@ -7,14 +7,32 @@ enum MoodleMaterialsCachePurgeMigration {
 
     static func runIfNeeded(root: URL = MoodleFiles.shared.moodleDir) {
         guard !AppUserDefaults.standard.bool(forKey: doneKey) else { return }
-        let accounts = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        for account in accounts {
-            let courses = account.appendingPathComponent("courses", isDirectory: true)
-            let ids = (try? FileManager.default.contentsOfDirectory(at: courses, includingPropertiesForKeys: nil)) ?? []
-            for course in ids {
-                try? FileManager.default.removeItem(at: course.appendingPathComponent("materials.json"))
+        var failed = false
+        func attempt(_ work: () throws -> Void) {
+            do {
+                try work()
+            } catch {
+                let code = (error as? CocoaError)?.code
+                if code != .fileNoSuchFile, code != .fileReadNoSuchFile { failed = true }
             }
         }
-        AppUserDefaults.standard.set(true, forKey: doneKey)
+        var accounts: [URL] = []
+        attempt { accounts = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) }
+        for account in accounts {
+            var courses: [URL] = []
+            attempt {
+                courses = try FileManager.default.contentsOfDirectory(
+                    at: account.appendingPathComponent("courses", isDirectory: true), includingPropertiesForKeys: nil
+                )
+            }
+            for course in courses {
+                attempt { try FileManager.default.removeItem(at: course.appendingPathComponent("materials.json")) }
+            }
+        }
+        if failed {
+            AppLogger.breadcrumb("moodle materials cache purge failed, retrying next launch", category: "moodle")
+        } else {
+            AppUserDefaults.standard.set(true, forKey: doneKey)
+        }
     }
 }

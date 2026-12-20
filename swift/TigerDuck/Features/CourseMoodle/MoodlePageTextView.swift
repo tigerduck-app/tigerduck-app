@@ -31,7 +31,7 @@ struct MoodlePageTextView: View {
             markdown: MoodleText.pageMarkdown(fromHTML: entry.text.html),
             page: entry.page,
             files: files,
-            images: MoodleInlineImages(alts: MoodleText.imageAlts(inHTML: entry.text.html)) { [store] url, maxPixelSize in
+            images: MoodleInlineImages { [store] url, maxPixelSize in
                 await store.inlineImage(url, maxPixelSize: maxPixelSize)
             }
         ) {

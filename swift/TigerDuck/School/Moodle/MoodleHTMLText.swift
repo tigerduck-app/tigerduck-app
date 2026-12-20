@@ -20,16 +20,6 @@ nonisolated enum MoodleHTMLText {
         return MarkdownWriter(baseURL: baseURL, style: style).blocks(in: body, depth: 0).joined(separator: "\n\n")
     }
 
-    /// Each image's alt text by the URL its Markdown shows, for VoiceOver.
-    static func imageAlts(inHTML html: String, baseURL: URL = AppConstants.moodleBaseURL) -> [URL: String] {
-        guard let images = try? SwiftSoup.parseBodyFragment(html).body()?.select("img[src]").array() else { return [:] }
-        return images.reduce(into: [:]) { alts, element in
-            let alt = collapsedKeepingEdges((try? element.attr("alt")) ?? "").trimmingCharacters(in: .whitespaces)
-            guard !alt.isEmpty, let url = linkURL((try? element.attr("src")) ?? "", baseURL: baseURL) else { return }
-            alts[url] = alts[url] ?? alt
-        }
-    }
-
     static func linkURL(_ href: String, baseURL: URL) -> URL? {
         let trimmed = href.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let url = URL(string: trimmed, relativeTo: baseURL)?.absoluteURL,
@@ -288,7 +278,9 @@ private nonisolated struct MarkdownWriter {
         let written = URL(string: source.trimmingCharacters(in: .whitespacesAndNewlines))
         if style == .pageText, MoodleFileTransfer.isFileSource(url, siteURL: baseURL),
            written.map(MoodleFileTransfer.hasUnsafeSegment) == false {
-            return "![\(label)](<\(url.absoluteString)>)"
+            // MarkdownUI makes an image's text its VoiceOver label, so a file name never stands in.
+            let spoken = alt.isEmpty ? String(localized: "moodle_materials_image_label") : alt
+            return "![\(MoodleHTMLText.escaped(spoken))](<\(url.absoluteString)>)"
         }
         return "[\(label)](<\(url.absoluteString)>)"
     }

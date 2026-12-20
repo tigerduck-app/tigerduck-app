@@ -453,24 +453,28 @@ struct MoodleCourseContentsServiceTests {
         #expect(MoodleCredentialScrub.decodedForms(section.name).allSatisfy { !$0.lowercased().contains(token) })
     }
 
-    @Test("page text read without the private access key is shown but never written to disk")
-    func uncheckedPageTextNotCached() throws {
-        let text = try #require(MoodlePageText.decoded(html: "<p>Quiz on Friday</p>", in: nil, visible: true, reportable: false))
-        let link = MoodleMaterial(
-            id: 2, instance: 20, module: "url", name: "Slides", content: .link(try #require(URL(string: "https://example.com/s")))
+    @Test("materials read without the private access key are shown but never written to disk")
+    @MainActor
+    func uncheckedMaterialsStayInMemory() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cache = TestCache(
+            cacheDir: root.appendingPathComponent("cache", isDirectory: true),
+            persistentDir: root.appendingPathComponent("persistent", isDirectory: true)
+        ).moodle
+        let feed = MoodleFeed<MoodleCourseMaterials>(
+            cacheName: "courses/1/materials", ttl: 60,
+            context: MoodleCacheContext(account: "B11399001", cache: cache, signIn: testSignIn)
         )
-        let label = MoodleMaterial(id: 1, instance: 10, module: "label", name: "Quiz", content: .text(text))
-        var materials = MoodleCourseMaterials(sections: [
-            MoodleMaterialSection(id: 300, name: "Week 1", materials: [label, link], number: 1, summary: text),
-            MoodleMaterialSection(id: 301, name: "Week 2", materials: [label], number: 2),
-        ])
-        materials.pageTextIsUnchecked = true
+        var unchecked = MoodleCourseMaterials(sections: [MoodleMaterialSection(id: 300, name: "Week 1", materials: [], number: 1)])
+        unchecked.staysInMemory = true
 
-        let stored = try JSONDecoder().decode(MoodleCourseMaterials.self, from: JSONEncoder().encode(materials))
+        await feed.refresh { unchecked }
 
-        #expect(materials.sections.first?.summary != nil)
-        #expect(stored.sections.map(\.id) == [300])
-        #expect(stored.sections.first?.materials.map(\.id) == [2])
-        #expect(stored.sections.first?.summary == nil)
+        #expect(feed.value?.sections.map(\.id) == [300])
+        #expect(cache.loadMoodleData(MoodleCourseMaterials.self, name: "courses/1/materials", account: "B11399001") == nil)
+
+        await feed.refresh { MoodleCourseMaterials(sections: unchecked.sections) }
+        #expect(cache.loadMoodleData(MoodleCourseMaterials.self, name: "courses/1/materials", account: "B11399001") != nil)
     }
 }

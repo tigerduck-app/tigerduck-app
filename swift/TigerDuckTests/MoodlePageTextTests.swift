@@ -87,7 +87,7 @@ struct MoodlePageTextTests {
         #expect(markdown == "Exam  \nRoom B1 · 9:00  \n1\\. Bring ID")
     }
 
-    @Test("a label of audio alone reads as audio, and an image's alt text is what VoiceOver says")
+    @Test("a label of audio alone reads as audio, and an image's text is its alt or the word for image, never its file name")
     func audioAndAlts() throws {
         let audio = MoodlePageText.decoded(
             html: "<audio src=\"https://example.com/a.mp3\"></audio>", in: nil, visible: true, reportable: false
@@ -98,8 +98,10 @@ struct MoodlePageTextTests {
         <p><img src="\(Self.site.absoluteString)/pluginfile.php/37/a.png" alt="Campus map">
         <img src="\(Self.site.absoluteString)/pluginfile.php/37/b.png"></p>
         """
-        let alts = MoodleHTMLText.imageAlts(inHTML: html, baseURL: Self.site)
-        #expect(alts == [try #require(URL(string: "\(Self.site.absoluteString)/pluginfile.php/37/a.png")): "Campus map"])
+        let markdown = MoodleHTMLText.markdown(fromHTML: html, baseURL: Self.site, style: .pageText)
+        #expect(markdown.contains("![Campus map](<\(Self.site.absoluteString)/pluginfile.php/37/a.png>)"))
+        #expect(markdown.contains("![\(String(localized: "moodle_materials_image_label"))](<\(Self.site.absoluteString)/pluginfile.php/37/b.png>)"))
+        #expect(!markdown.contains("b.png]"))
     }
 
     @Test("a nested table stays in its cell, once, and deep nesting renders at once", .timeLimit(.minutes(1)))
