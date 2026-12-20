@@ -1,3 +1,4 @@
+import CoreGraphics
 import Defaults
 import Foundation
 import os
@@ -665,6 +666,25 @@ struct DemoAccountTests {
         #expect(try await !api.groups(90502).isEmpty)
         let file = MoodleFile(name: "notes.pdf", size: 1, url: "https://moodle.invalid/notes.pdf", mimeType: nil, modified: nil)
         await #expect(throws: URLError.self) { _ = try await api.download(file, { _ in }) }
+    }
+
+    @Test("the demo course shows a section summary, a label and an image label whose image loads offline")
+    func demoPageText() async throws {
+        let moodle = try #require(DemoFixture.bundled?.moodle?.courses(in: .en))
+        let api = moodle.api()
+        let sections = try await api.materials(90501).sections
+
+        #expect(sections[1].summary?.text.hasPrefix("Read chapter 1") == true)
+        guard case .text(let note) = sections[1].materials.first?.content,
+              case .text(let schedule) = sections[2].materials.first?.content else {
+            Issue.record("the demo labels decode as text")
+            return
+        }
+        #expect(note.text.contains("9/25 23:59") && note.reportVersion == nil)
+        #expect(schedule.text.isEmpty && schedule.hasImage)
+        let markdown = MoodleHTMLText.markdown(fromHTML: schedule.html, style: .pageText)
+        let image = try #require(markdown.firstMatch(of: /!\[[^\]]*\]\(<([^>]+)>\)/).flatMap { URL(string: String($0.1)) })
+        #expect(try await api.inlineImage(image, 200).width == 200)
     }
 
     private nonisolated static var demoFiles: [MoodleFile] {

@@ -1001,7 +1001,23 @@
               "zh": "第 1 週：陣列與串列",
               "en": "Week 1: arrays and lists"
             },
+            "summary": {
+              "zh": "<p>本週閱讀課本第 1 章，下週上課前有隨堂小考。</p>",
+              "en": "<p>Read chapter 1 this week; a short quiz opens before next week's class.</p>"
+            },
             "items": [
+              {
+                "id": 905198,
+                "type": "label",
+                "name": {
+                  "zh": "作業 1 提醒",
+                  "en": "Homework 1 note"
+                },
+                "html": {
+                  "zh": "<p>作業 1 的繳交期限延到 <strong>9/25 23:59</strong>。請以學號加作業編號命名檔案，例如 <code>B11308964_HW1.zip</code>，檔名不符的作業不予評分。</p>",
+                  "en": "<p>Homework 1 is now due <strong>9/25 23:59</strong>. Name your file with your student ID and the homework number, such as <code>B11308964_HW1.zip</code>; files named otherwise are not graded.</p>"
+                }
+              },
               {
                 "id": 905103,
                 "type": "file",
@@ -1057,6 +1073,19 @@
               "en": "Week 5: balanced binary trees"
             },
             "items": [
+              {
+                "id": 905199,
+                "type": "label",
+                "name": "",
+                "html": "<p><img src=\"https://moodle2.ntust.edu.tw/webservice/pluginfile.php/0/mod_label/intro/905199/schedule.png\" alt=\"\"></p>",
+                "file": {
+                  "name": "schedule.png",
+                  "size": 889,
+                  "mime": "image/png",
+                  "modified": "2026-10-12T08:00",
+                  "base64": "iVBORw0KGgoAAAANSUhEUgAAAtAAAAFoBAMAAACMCNEqAAAAElBMVEX3+Pri5uzmljygbr5aqnhSgsgxBzO8AAADIklEQVR42u3dzW3iUBSA0RuHAqADlAoipYEspuxZ0MBIVDCig1CAgdnMkizy/HOv7XOWkR7v5cvFUoyEIwAAAAAAAAAAAAAAAACArXp59sNDxK+mV+tP8bhGHAYc6P/67P0HrX+me/7jtt8zdp8j/f2z9x/f89C71pfbjXOq7P1nC90+GOOMVPb+c4XeJcxipf3nm2jmCf2Z8q6vs7+JXttEI7TQCC200AgtNEILLTRCC43QQguN0EIjtNBCI7TQCC200AgtNEILLTRCC43QQguN0EIjtNBCI7TQCC200AgtNEKXC30a8IKnEQ6Vvb+JXttE9+2v149xqOz955voU/I797S6K8c3ofvkgepXN9DfXaN/R+u33Y4je38AAIiWp1bEwKc+HFoXV3jqxNDzz3hTqfFXfdkXmb/xz9/N9z6ZdGH5808Tep+wsvj5u1IDUWSkpzi/G/+x4E9Y9klrK5/fRPvMUGiEFlpoCYQWGqGFFhqhhUZooYVGaKERWmihEVpohBZaaIQWGqGFFhqhhUZooYVGaKERWmihEVpohBZaaIQWGqGFFnpE16S1lc9vopc80Y+UpbXP3xV7711LjN8E5+9qjcSjxvt8gvNPdI3+av+q2xKWfn4AAGKZT63IXv/RtPh2HmX/Dd1Uauscr+/hfvSPgs2+cKOh3xNWbjH0a8pSH2WFzwzLXTmmu3aYaBMtNEILLbQEQguN0EILjdBCI7TQQiO00AgttNAILTRCCy00QguN0EILjdBCI7TQQiO00AgttNAILTRCCy00QguN0EILvSLnpLUm2kRP45aydIsTfY5qV46Vhr6VG+i1XqP/ROu37QIAQCz3qRVvTYvvlxJPzVjQPyxvjf9+HcNNpVlO1Qn9I8eElVsM3a3w3o0b/1sOfUxaa6JNNEILLTRCC43QQguN0EIjtNBCI7TQCC200AgtNEILLTRCC43QQguN0EIjtNBCI7TQCC200AgtNEILLTRCC43QQgvNRkJfktaaaBM9jXvK0i1O9GV1V46ioe+rG+iq1+i/0fptuwAAAAAAAAAAAAAAAAAAAAAwoX/aTHf1hBAIlAAAAABJRU5ErkJggg=="
+                }
+              },
               {
                 "id": 905105,
                 "type": "file",
