@@ -191,4 +191,17 @@ struct MoodleCourseMembersServiceTests {
         #expect(try await MoodleSiteInfoService.fetchSiteInfo(token: bare, session: Self.session(), siteURL: Self.site)
             .privateAccessKey == nil)
     }
+
+    @Test("a private access key with anything but letters and digits is no key")
+    func malformedPrivateAccessKey() async throws {
+        let token = UUID().uuidString
+        SettingsAPIStub.enqueue(
+            .init(statusCode: 200, body: Data(#"{"userid": 42, "userprivateaccesskey": "..\/x"}"#.utf8)),
+            for: URL(string: "https://moodle-stub.invalid/webservice/rest/server.php"
+                + "?moodlewsrestformat=json&wsfunction=core_webservice_get_site_info&wstoken=" + token)!
+        )
+
+        #expect(try await MoodleSiteInfoService.fetchSiteInfo(token: token, session: Self.session(), siteURL: Self.site)
+            .privateAccessKey == nil)
+    }
 }

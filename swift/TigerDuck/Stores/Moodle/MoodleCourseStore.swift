@@ -53,7 +53,7 @@ final class MoodleCourseStore {
         let forums = MoodleFeed<MoodleTermForums>(cacheName: "forums", ttl: MoodleRefreshInterval.forums, context: context)
         self.forums = forums
         materials = MoodleFeed(
-            cacheName: "courses/\(courseId)/materials", ttl: MoodleRefreshInterval.materials, context: context
+            cacheName: MoodleCourseMaterials.cacheName(courseId: courseId), ttl: MoodleRefreshInterval.materials, context: context
         )
         grades = MoodleFeed(cacheName: "courses/\(courseId)/grades", ttl: MoodleRefreshInterval.grades, context: context)
         let members = MoodleFeed<MoodleMemberList>(

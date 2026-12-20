@@ -121,6 +121,7 @@ private extension MoodlePageMedia {
         case .image: "moodle_materials_image_label"
         case .video: "moodle_materials_video_label"
         case .website: "moodle_materials_website_label"
+        case .audio: "moodle_materials_audio_label"
         }
     }
 }

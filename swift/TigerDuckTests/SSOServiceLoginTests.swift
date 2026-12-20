@@ -969,6 +969,23 @@ struct SSOServiceLoginTests {
         #expect(harvests == 0)
     }
 
+    @Test("a caller whose sign-in ended reads no token and starts no renewal for the account after it")
+    func endedCallerTouchesNoToken() async {
+        let log = HarvestLog()
+        let signIns = SignInSeries()
+        let stored = OSAllocatedUnfairLock<String?>(initialState: "next account's")
+        let service = tokenService(log: log, failure: nil, token: stored, signIns: signIns)
+        let ended = signIns.currentSignIn
+        signIns.end()
+
+        #expect(await service.currentToken(for: ended) == nil)
+        await #expect(throws: CancellationError.self) {
+            try await service.refreshTokenIfNeeded(replacing: "next account's", for: ended)
+        }
+        #expect(await log.calls == 0)
+        #expect(stored.withLock { $0 } == "next account's")
+    }
+
     @Test("a sign-in the user typed does not wait for an automatic post of the stored password", .timeLimit(.minutes(1)))
     func typedSignInsDoNotWaitForTheStoredPasswordsPosts() async {
         let service = Self.serviceURL()

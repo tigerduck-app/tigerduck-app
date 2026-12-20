@@ -16,7 +16,7 @@ nonisolated enum MoodleFileTransfer {
         let path = components.percentEncodedPath
         guard let script = fileScripts.first(where: { path.hasPrefix($0) }) else { return nil }
         let rest = path.dropFirst(script.count)
-        let items = (components.queryItems ?? []).filter { $0.name != "token" }
+        let items = (components.queryItems ?? []).filter { !MoodleCredentialScrub.isCredentialName($0.name) }
         let key = accessKey?.addingPercentEncoding(withAllowedCharacters: .alphanumerics).flatMap { $0.isEmpty ? nil : $0 }
         components.percentEncodedPath = key.map { "/tokenpluginfile.php/\($0)/\(rest)" } ?? "/webservice/pluginfile.php/\(rest)"
         components.queryItems = items.isEmpty ? nil : items
@@ -39,21 +39,24 @@ nonisolated enum MoodleFileTransfer {
 
     /// An image a teacher placed in course page text, at most `maxPixelSize` on its long side. Every
     /// redirect must stay on the site's origin under a file path, and the temporary file goes once
-    /// the image is decoded.
+    /// the image is decoded. Nothing is sent, and no redirect followed, once `isCurrent` is false.
     static func inlineImage(
         from source: URL,
         maxPixelSize: Int,
         accessKey: String?,
         token: String,
+        isCurrent: @escaping @Sendable () -> Bool = { true },
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws -> CGImage {
-        guard let request = downloadRequest(for: source, accessKey: accessKey, token: token, siteURL: siteURL) else {
+        guard !carriesCredential(source),
+              let request = downloadRequest(for: source, accessKey: accessKey, token: token, siteURL: siteURL) else {
             throw MoodleWebserviceError.malformedResponse(detail: "image URL")
         }
-        let delegate = InlineImageRedirects(siteURL: siteURL, posts: request.httpMethod == "POST")
+        let delegate = InlineImageRedirects(siteURL: siteURL, posts: request.httpMethod == "POST", isCurrent: isCurrent)
         let (location, response) = try await download(
-            request, expectedSize: 0, limit: inlineImageByteLimit, delegate: delegate, session: session, progress: { _ in }
+            request, expectedSize: 0, limit: inlineImageByteLimit, delegate: delegate, session: session,
+            isCurrent: isCurrent, progress: { _ in }
         )
         defer { try? FileManager.default.removeItem(at: location) }
         let size = (try? FileManager.default.attributesOfItem(atPath: location.path))?[.size] as? Int ?? 0
@@ -87,16 +90,31 @@ nonisolated enum MoodleFileTransfer {
     /// HTTPS on the site's host and port.
     static func isSiteOrigin(_ url: URL, siteURL: URL) -> Bool {
         url.scheme?.lowercased() == "https" && siteURL.scheme?.lowercased() == "https"
+            && url.host?.hasSuffix(".") == false
             && url.host.map(TLSPinMatcher.hostName) == siteURL.host.map(TLSPinMatcher.hostName)
             && (url.port ?? 443) == (siteURL.port ?? 443)
     }
 
-    /// A `.` or `..` segment, percent-decoded, which the server would resolve out of the file path.
-    static func hasDotSegment(_ url: URL) -> Bool {
+    /// A segment the server could resolve out of the file path or split, at any depth of
+    /// percent-decoding: `.`, `..`, a `..;` form, or one holding `/` or `\`.
+    static func hasUnsafeSegment(_ url: URL) -> Bool {
         guard let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath else { return true }
         return path.split(separator: "/", omittingEmptySubsequences: false).contains { segment in
-            let name = segment.removingPercentEncoding ?? String(segment)
-            return name == "." || name == ".."
+            MoodleCredentialScrub.decodedForms(String(segment)).contains { name in
+                name == "." || name == ".." || name.hasPrefix(".;") || name.hasPrefix("..;")
+                    || name.contains("/") || name.contains("\\")
+            }
+        }
+    }
+
+    static func carriesCredential(_ url: URL) -> Bool {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return true }
+        if components.percentEncodedUser != nil || components.percentEncodedPassword != nil { return true }
+        if (components.percentEncodedQueryItems ?? []).contains(where: { MoodleCredentialScrub.isCredentialName($0.name) }) {
+            return true
+        }
+        return components.percentEncodedPath.split(separator: "/").contains { segment in
+            MoodleCredentialScrub.decodedForms(String(segment)).contains { $0.lowercased() == "wstoken" }
         }
     }
 
@@ -104,15 +122,18 @@ nonisolated enum MoodleFileTransfer {
 
     /// A stored file of the site that `downloadRequest` can fetch.
     static func isFileSource(_ url: URL, siteURL: URL) -> Bool {
-        guard isSiteOrigin(url, siteURL: siteURL), !hasDotSegment(url),
+        guard isSiteOrigin(url, siteURL: siteURL), !hasUnsafeSegment(url), url.user == nil, url.password == nil,
               let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath else { return false }
         return fileScripts.contains { path.hasPrefix($0) }
     }
 
-    static func isFileHop(_ url: URL, siteURL: URL) -> Bool {
-        guard isSiteOrigin(url, siteURL: siteURL), !hasDotSegment(url),
+    /// A redirect target a file request may follow; the form mode, whose request carries the token,
+    /// does not go on to the private-key path.
+    static func isFileHop(_ url: URL, siteURL: URL, posts: Bool = false) -> Bool {
+        guard isSiteOrigin(url, siteURL: siteURL), !hasUnsafeSegment(url), !carriesCredential(url),
               let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath else { return false }
-        return ["/pluginfile.php/", "/webservice/pluginfile.php/", "/tokenpluginfile.php/"].contains { path.hasPrefix($0) }
+        let scripts = posts ? fileScripts : fileScripts + ["/tokenpluginfile.php/"]
+        return scripts.contains { path.hasPrefix($0) }
     }
 
     static func fetch(
@@ -123,7 +144,8 @@ nonisolated enum MoodleFileTransfer {
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> URL {
         let (location, response) = try await download(
-            request, expectedSize: expectedSize, limit: nil, delegate: redirectGuard(for: request), session: session, progress: progress
+            request, expectedSize: expectedSize, limit: nil, delegate: redirectGuard(for: request), session: session,
+            progress: progress
         )
         do {
             try check(response, at: location, mimeType: mimeType)
@@ -170,6 +192,7 @@ nonisolated enum MoodleFileTransfer {
         limit: Int?,
         delegate: (any URLSessionTaskDelegate)?,
         session: URLSession,
+        isCurrent: @Sendable () -> Bool = { true },
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> (URL, URLResponse) {
         let running = RunningTransfer()
@@ -208,6 +231,7 @@ nonisolated enum MoodleFileTransfer {
                     let total = transfer.totalUnitCount > 0 ? transfer.totalUnitCount : Int64(expectedSize)
                     progress(total > 0 ? min(1, Double(transfer.completedUnitCount) / Double(total)) : 0)
                 }
+                if !isCurrent() { running.cancel() }
                 running.start(task, observation)
             }
         } onCancel: {
@@ -245,8 +269,7 @@ private nonisolated final class RunningTransfer: @unchecked Sendable {
             self.observation = observation
             return isCancelled
         }
-        task.resume()
-        if cancelled { task.cancel() }
+        if cancelled { task.cancel() } else { task.resume() }
     }
 
     func cancel() {
@@ -266,15 +289,18 @@ private nonisolated final class RunningTransfer: @unchecked Sendable {
     }
 }
 
-/// Stops a redirect off the site's file paths; a POST with the token also follows
-/// `CredentialPost`'s rules. TLS challenges go to the pinning delegate, as the session's would.
+/// Stops a redirect off the site's file paths or after the sign-in ended; a POST with the token
+/// also follows `CredentialPost`'s rules. TLS challenges go to the pinning delegate, as the
+/// session's would.
 nonisolated final class InlineImageRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     let siteURL: URL
     let posts: Bool
+    let isCurrent: @Sendable () -> Bool
 
-    init(siteURL: URL, posts: Bool) {
+    init(siteURL: URL, posts: Bool, isCurrent: @escaping @Sendable () -> Bool = { true }) {
         self.siteURL = siteURL
         self.posts = posts
+        self.isCurrent = isCurrent
     }
 
     func urlSession(
@@ -284,7 +310,7 @@ nonisolated final class InlineImageRedirects: NSObject, URLSessionTaskDelegate, 
         newRequest request: URLRequest,
         completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
-        guard let url = request.url, MoodleFileTransfer.isFileHop(url, siteURL: siteURL) else {
+        guard isCurrent(), let url = request.url, MoodleFileTransfer.isFileHop(url, siteURL: siteURL, posts: posts) else {
             completionHandler(nil)
             return
         }
