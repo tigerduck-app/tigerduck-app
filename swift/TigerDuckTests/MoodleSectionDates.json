@@ -46,6 +46,24 @@
       ]
     },
     {
+      "name": "a makeup week listed last",
+      "format": "topics",
+      "start_date": null,
+      "reference": "2026-09-16",
+      "sections": [
+        {"id": 500, "number": 0, "name": "General", "start": null, "end": null},
+        {"id": 501, "number": 1, "name": "9/7 Intro", "start": "2026-09-07", "end": "2026-09-14"},
+        {"id": 502, "number": 2, "name": "9/14 Lab", "start": "2026-09-14", "end": "2026-09-21"},
+        {"id": 503, "number": 3, "name": "9/21 Lab", "start": "2026-09-21", "end": "2026-09-28"},
+        {"id": 504, "number": 4, "name": "9/10 makeup", "start": null, "end": null}
+      ],
+      "current": [
+        {"day": "2026-09-10", "section": 501},
+        {"day": "2026-09-16", "section": 502},
+        {"day": "2026-09-27", "section": 503}
+      ]
+    },
+    {
       "name": "a term across New Year",
       "format": "topics",
       "start_date": null,
