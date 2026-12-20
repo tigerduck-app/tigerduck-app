@@ -64,6 +64,40 @@
       ]
     },
     {
+      "name": "equal runs ending at different sections",
+      "format": "topics",
+      "start_date": null,
+      "reference": "2026-09-16",
+      "sections": [
+        {"id": 600, "number": 0, "name": "General", "start": null, "end": null},
+        {"id": 601, "number": 1, "name": "9/7 Intro", "start": "2026-09-07", "end": "2026-09-14"},
+        {"id": 602, "number": 2, "name": "9/14 Lab", "start": "2026-09-14", "end": "2026-09-21"},
+        {"id": 603, "number": 3, "name": "9/21 Lab", "start": "2026-09-21", "end": "2026-09-28"},
+        {"id": 604, "number": 4, "name": "9/15 extra", "start": null, "end": null}
+      ],
+      "current": [
+        {"day": "2026-09-16", "section": 602},
+        {"day": "2026-09-22", "section": 603}
+      ]
+    },
+    {
+      "name": "two earlier sections before one",
+      "format": "topics",
+      "start_date": null,
+      "reference": "2026-09-16",
+      "sections": [
+        {"id": 700, "number": 0, "name": "General", "start": null, "end": null},
+        {"id": 701, "number": 1, "name": "9/7 Intro", "start": "2026-09-07", "end": "2026-09-14"},
+        {"id": 702, "number": 2, "name": "9/14 Lab", "start": "2026-09-14", "end": "2026-09-21"},
+        {"id": 703, "number": 3, "name": "9/10 makeup", "start": null, "end": null},
+        {"id": 704, "number": 4, "name": "9/21 Lab", "start": "2026-09-21", "end": "2026-09-28"}
+      ],
+      "current": [
+        {"day": "2026-09-10", "section": 701},
+        {"day": "2026-09-16", "section": 702}
+      ]
+    },
+    {
       "name": "a term across New Year",
       "format": "topics",
       "start_date": null,
