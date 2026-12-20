@@ -1132,5 +1132,27 @@
         { "symbol": "building.columns", "title": "Information System", "body": "Fixes the list background" }
       ]
     }
+  },
+  "4.2.8": {
+    "zh-TW": {
+      "title": "4.2.8 更新內容",
+      "items": [
+        { "symbol": "doc.plaintext", "title": "教材", "body": "顯示老師寫的標籤與每週說明" },
+        { "symbol": "graduationcap", "title": "Moodle 成績", "body": "顯示作業成績與尚未公布的項目" },
+        { "symbol": "calendar", "title": "課表假日", "body": "假日整天以灰色顯示，勾選「還要上課？」則照常" },
+        { "symbol": "arrow.up.forward.app", "title": "在 Moodle 開啟", "body": "長按可選擇 Moodle App 或內建瀏覽器" },
+        { "symbol": "accessibility", "title": "無障礙", "body": "改善 VoiceOver 朗讀與文字對比" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.8",
+      "items": [
+        { "symbol": "doc.plaintext", "title": "Materials", "body": "Shows teachers' labels and weekly notes" },
+        { "symbol": "graduationcap", "title": "Moodle grades", "body": "Shows assignment grades and items not released yet" },
+        { "symbol": "calendar", "title": "Holidays in the class table", "body": "Holidays show in grey unless you choose to still have class" },
+        { "symbol": "arrow.up.forward.app", "title": "Open in Moodle", "body": "Long press to pick the Moodle app or the in-app browser" },
+        { "symbol": "accessibility", "title": "Accessibility", "body": "Better VoiceOver reading and text contrast" }
+      ]
+    }
   }
 }
