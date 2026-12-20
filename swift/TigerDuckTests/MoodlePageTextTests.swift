@@ -113,4 +113,21 @@ struct MoodlePageTextTests {
         let markdown = MoodleHTMLText.markdown(fromHTML: deep, baseURL: Self.site, style: .pageText)
         #expect(markdown.components(separatedBy: "x").count - 1 == 40)
     }
+
+    @Test("an exclamation mark before a link stays text and never makes the link an image")
+    func bangBeforeALink() {
+        let html = "<p>Look!<a href=\"\(Self.site.absoluteString)/pluginfile.php/37/a.png\">notes</a></p>"
+
+        let markdown = MoodleHTMLText.markdown(fromHTML: html, baseURL: Self.site, style: .pageText)
+
+        #expect(markdown.hasPrefix("Look\\![notes]"))
+    }
+
+    @Test("a section or module name keeps another site's link as written and loses user information")
+    func namesKeepOtherSites() {
+        let shown = MoodleSectionName.shown("Form https://forms.example/f?token=abc and https://user:pw@example.com/x")
+
+        #expect(shown.contains("https://forms.example/f?token=abc"))
+        #expect(!shown.contains("user:pw"))
+    }
 }

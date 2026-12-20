@@ -157,7 +157,7 @@ nonisolated extension MoodlePageText {
 nonisolated extension MoodleSectionName {
     /// A section name as Moodle sent it, entities decoded, whitespace collapsed and credentials removed.
     static func shown(_ raw: String) -> String {
-        MoodleCredentialScrub.strippedText(MoodleHTMLText.plainText(fromHTML: raw))
+        MoodleCredentialScrub.strippedTextKeepingOtherSites(MoodleHTMLText.plainText(fromHTML: raw))
     }
 }
 
@@ -235,7 +235,7 @@ private nonisolated struct RawModule: Decodable, Sendable {
         default:
             return nil
         }
-        let title = MoodleCredentialScrub.strippedText(MoodleHTMLText.plainText(fromHTML: name ?? ""))
+        let title = MoodleCredentialScrub.strippedTextKeepingOtherSites(MoodleHTMLText.plainText(fromHTML: name ?? ""))
         return MoodleMaterial(id: id, instance: instance, module: modname, name: title, content: content)
     }
 }

@@ -82,7 +82,7 @@ nonisolated enum MoodleHTMLText {
     fileprivate static func escaped(_ text: String) -> String {
         var result = ""
         for character in text {
-            if "\\`*_[]<>#|~&".contains(character) { result.append("\\") }
+            if "\\`*_[]<>#|~&!".contains(character) { result.append("\\") }
             result.append(character)
         }
         return result
