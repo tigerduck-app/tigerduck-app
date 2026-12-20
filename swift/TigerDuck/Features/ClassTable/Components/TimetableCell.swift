@@ -91,3 +91,10 @@ struct TimetableCell: View {
             }
     }
 }
+
+extension ClassTableGrid.CellRole {
+    var holidayOpacity: Double {
+        if case .empty = self { return TimetableFade.holidayEmptyCell }
+        return TimetableFade.holiday
+    }
+}

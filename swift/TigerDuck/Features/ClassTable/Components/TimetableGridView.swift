@@ -64,15 +64,20 @@ struct TimetableGridView: View {
         let thisWeek = showsThisWeek && viewModel.showsThisWeek
         let today = thisWeek ? now.scheduleWeekday : nil
         let week = showsThisWeek ? viewModel.week(on: now) : nil
+        let holidays = thisWeek ? viewModel.today.holidayWeekdays(weekdays, now: now, ownTable: viewModel.shownPerson == nil) : []
         return VStack(spacing: rowSpacing) {
-            TimetableHeaderRow(weekdays: weekdays, today: today, week: week, drawsPeriodTiles: drawsPeriodTiles)
+            TimetableHeaderRow(
+                weekdays: weekdays, today: today, holidays: holidays, week: week, drawsPeriodTiles: drawsPeriodTiles
+            )
 
             ForEach(Array(periods.enumerated()), id: \.element.id) { periodIndex, period in
                 Self.columns(weekdays, periodWidth: periodWidth) {
                     periodLabel(period)
                 } cell: { weekday in
                     let role = viewModel.grid.cellRole(weekday: weekday, periodIndex: periodIndex, withClubs: withClubs)
-                    let meeting = thisWeek ? changedMeeting(role, weekday: weekday, periodId: period.id, now: now) : nil
+                    let holiday = holidays.contains(weekday)
+                    let changed = thisWeek ? changedMeeting(role, weekday: weekday, periodId: period.id, now: now) : nil
+                    let meeting = holiday && changed?.isCancelled == true ? nil : changed
                     let assessed = thisWeek
                         ? assessedConflictCourses(role, weekday: weekday, from: periodIndex, in: periods, now: now)
                         : []
@@ -87,6 +92,8 @@ struct TimetableGridView: View {
                         metrics: metrics, withClubs: withClubs
                     )
                         .frame(height: cellHeight)
+                        .grayscale(holiday ? 1 : 0)
+                        .opacity(holiday ? role.holidayOpacity : 1)
                         .animation(.linear(duration: 0.25), value: key)
                 }
             }
@@ -217,6 +224,7 @@ struct TimetableHeaderRow: View {
 
     let weekdays: [Int]
     let today: Int?
+    var holidays: Set<Int> = []
     let week: Int?
     let drawsPeriodTiles: Bool
     private let periodColumn = TimetablePeriodColumn()
@@ -230,10 +238,15 @@ struct TimetableHeaderRow: View {
                 Text("")
             }
             ForEach(weekdays, id: \.self) { weekday in
-                label(name(of: weekday), style: weekday == today ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.textSecondary))
+                label(name(of: weekday), style: style(of: weekday))
             }
         }
         .frame(height: Self.height)
+    }
+
+    private func style(of weekday: Int) -> AnyShapeStyle {
+        let fade = holidays.contains(weekday) ? TimetableFade.holiday : 1
+        return weekday == today ? AnyShapeStyle(.tint.opacity(fade)) : AnyShapeStyle(Color.textSecondary.opacity(fade))
     }
 
     private func name(of weekday: Int) -> String {

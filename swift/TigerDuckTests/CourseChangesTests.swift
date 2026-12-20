@@ -684,4 +684,34 @@ struct CourseChangesTests {
             == "Compilers, \(String(localized: "course_change_assessment")), \(online)")
         #expect(spokenCourse(course, room: "T4-501", hasAssignment: false, ignoresAssignments: false) == "Compilers, T4-501")
     }
+
+    @Test("a holiday this week fades its weekday unless the user keeps its classes on their own table")
+    func holidayWeekdays() throws {
+        let day = { (key: String) in try #require(TaipeiTime.day(fromKey: key)) }
+        let calendar = AcademicCalendar(
+            revision: 1,
+            terms: [SemesterTerm(code: "1151", start: try day("2026-09-07"), end: try day("2027-01-15"))],
+            holidays: [Holiday(id: 9, nameZh: "校慶", nameEn: "Founding Day", start: try day("2026-12-17"), end: try day("2026-12-17"))]
+        )
+        let tuesday = try day("2026-12-15")
+        let weekdays = Array(1...5)
+        let own = SchoolCalendar.term("1151", ownTable: true, calendar: calendar, optedIn: [])
+        let kept = SchoolCalendar.term("1151", ownTable: true, calendar: calendar, optedIn: [9])
+        let theirs = SchoolCalendar.term("1151", ownTable: false, calendar: calendar, optedIn: [9])
+
+        #expect(ClassTableToday.holidayWeekdays(weekdays, today: tuesday, term: own) == [4])
+        #expect(ClassTableToday.holidayWeekdays(weekdays, today: tuesday, term: kept).isEmpty)
+        #expect(ClassTableToday.holidayWeekdays(weekdays, today: tuesday, term: theirs) == [4])
+        #expect(ClassTableToday.holidayWeekdays(weekdays, today: try day("2026-12-18"), term: own).isEmpty)
+        #expect(ClassTableToday.holidayWeekdays(weekdays, today: tuesday, term: nil).isEmpty)
+
+        let long = AcademicCalendar(
+            revision: 2,
+            terms: calendar.terms,
+            holidays: [Holiday(id: 10, nameZh: "連假", nameEn: "Long weekend", start: try day("2026-12-18"), end: try day("2026-12-21"))]
+        )
+        let weekend = SchoolCalendar.term("1151", ownTable: true, calendar: long, optedIn: [])
+        #expect(ClassTableToday.holidayWeekdays(Array(1...7), today: tuesday, term: weekend) == [5, 6, 7, 1])
+        #expect(ClassTableToday.holidayWeekdays(Array(1...7), today: try day("2026-12-19"), term: weekend) == [6, 7, 1])
+    }
 }
