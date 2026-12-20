@@ -60,8 +60,8 @@ nonisolated enum MoodleCredentialScrub {
         ])
     }
 
-    /// `html` with every credential removed: `stripped` on the URL attributes, `strippedText` on
-    /// every other attribute and every text node. Nil when it cannot be parsed.
+    /// `html` with every Moodle credential removed from its attributes and text, or nil when it
+    /// cannot be parsed.
     static func strippedHTML(_ html: String) -> String? {
         guard let document = try? SwiftSoup.parseBodyFragment(html), let body = document.body(),
               let elements = try? body.getAllElements() else { return nil }

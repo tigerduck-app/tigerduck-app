@@ -217,6 +217,8 @@ private nonisolated struct MarkdownWriter {
             return image(element)
         case "code", "kbd", "samp", "tt":
             return Self.codeSpan(element)
+        case _ where style == .pageText && Self.embedTags.contains(tag):
+            return embed(element) ?? ""
         default:
             break
         }

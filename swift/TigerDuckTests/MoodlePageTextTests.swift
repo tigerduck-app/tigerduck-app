@@ -51,4 +51,16 @@ struct MoodlePageTextTests {
 
         #expect(markdown == "[Lecture 1](<https://www.youtube.com/embed/abc>)\n\nWeek · Topic  \n1 · Intro")
     }
+
+    @Test("an embed inside a table cell or a span is a link too")
+    func nestedEmbeds() {
+        let html = """
+        <table><tr><td>Week 1</td><td><iframe src="https://www.youtube.com/embed/abc" title="Lecture 1"></iframe></td></tr></table>
+        <p>Form: <span><iframe src="https://forms.example/f"></iframe></span></p>
+        """
+
+        let markdown = MoodleHTMLText.markdown(fromHTML: html, baseURL: Self.site, style: .pageText)
+
+        #expect(markdown == "Week 1 · [Lecture 1](<https://www.youtube.com/embed/abc>)\n\nForm: [https://forms.example/f](<https://forms.example/f>)")
+    }
 }

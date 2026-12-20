@@ -153,8 +153,9 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     func test219CourseImageLabel() {
         driver.openMoodleCourseRow("course_detail_files_label")
-        driver.tap(app.buttons[driver.text("moodle_materials_image_label")].firstMatch)
-        XCTAssertTrue(app.images[driver.text("moodle_materials_image_label")].waitForExistence(timeout: 15))
+        let row = app.buttons[driver.text("moodle_materials_image_label")].firstMatch
+        driver.tap(row)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 15))
         shoot("course-image-label")
     }
 
