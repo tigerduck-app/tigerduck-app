@@ -451,6 +451,49 @@ struct MoodleCourseContentsServiceTests {
         #expect(renewals.withLock { $0 } == 0)
     }
 
+    @Test("an image source that carries a credential or is no site file asks for no token or key")
+    func inlineImageRefusedSource() async throws {
+        let current = TestSignIn()
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        let tokens = MoodleWebserviceClient.TokenSource(
+            stored: {
+                asked.withLock { $0 += 1 }
+                return nil
+            },
+            renew: { _ in
+                asked.withLock { $0 += 1 }
+                return UUID().uuidString
+            }
+        )
+        for source in [
+            "https://moodle-stub.invalid/pluginfile.php/37/mod_label/intro/a.png?token=abc",
+            "https://moodle-stub.invalid/webservice/rest/server.php?wsfunction=x",
+            "https://elsewhere.invalid/pluginfile.php/37/a.png",
+        ] {
+            let url = try #require(URL(string: source))
+            await #expect(throws: MoodleWebserviceError.self) {
+                try await MoodleCourseAPI.inlineImage(
+                    url, maxPixelSize: 10, for: current.signIn, tokens: tokens, accessKey: { _ in
+                        asked.withLock { $0 += 1 }
+                        return nil
+                    },
+                    session: Self.session(), siteURL: Self.site
+                )
+            }
+        }
+        #expect(asked.withLock { $0 } == 0)
+    }
+
+    @Test("a site information lookup for an ended sign-in sends nothing")
+    func siteInfoAfterSignOut() async throws {
+        let current = TestSignIn()
+        current.signOut()
+
+        await #expect(throws: CancellationError.self) {
+            try await MoodleSiteInfoService.shared.privateAccessKey(token: UUID().uuidString, for: current.signIn)
+        }
+    }
+
     @Test("the value check reads any case, text with a stray percent sign and an encoded section name")
     func credentialForms() async throws {
         let token = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()

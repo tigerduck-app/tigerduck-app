@@ -22,17 +22,18 @@ actor MoodleSiteInfoService {
         try await siteInfo(token: token).functions
     }
 
-    func privateAccessKey(token: String) async throws -> String? {
-        try await siteInfo(token: token).privateAccessKey
+    func privateAccessKey(token: String, for signIn: SignIn? = nil) async throws -> String? {
+        try await siteInfo(token: token, for: signIn).privateAccessKey
     }
 
-    private func siteInfo(token: String) async throws -> SiteInfo {
+    private func siteInfo(token: String, for signIn: SignIn? = nil) async throws -> SiteInfo {
         if let cached, cached.token == token {
             return cached.info
         }
         if let inFlight, inFlight.token == token {
             return try await inFlight.task.value
         }
+        if let signIn, !signIn.isCurrent { throw CancellationError() }
         let task = Task { try await Self.fetchSiteInfo(token: token) }
         inFlight = (token, task)
         defer { if inFlight?.task == task { inFlight = nil } }

@@ -178,12 +178,17 @@ nonisolated struct MoodleCourseAPI: Sendable {
         _ url: URL,
         maxPixelSize: Int,
         for signIn: SignIn,
-        tokens: MoodleWebserviceClient.TokenSource = .keychain,
-        accessKey: @Sendable (String) async throws -> String? = { try await MoodleSiteInfoService.shared.privateAccessKey(token: $0) },
+        tokens: MoodleWebserviceClient.TokenSource? = nil,
+        accessKey: (@Sendable (String) async throws -> String?)? = nil,
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws -> CGImage {
-        try await MoodleWebserviceClient.withRenewingToken(tokens.bound(to: signIn)) { token in
+        guard MoodleFileTransfer.isFileSource(url, siteURL: siteURL), !MoodleFileTransfer.carriesCredential(url) else {
+            throw MoodleWebserviceError.malformedResponse(detail: "image URL")
+        }
+        let tokens = tokens ?? .keychain(for: signIn)
+        let accessKey = accessKey ?? { try await MoodleSiteInfoService.shared.privateAccessKey(token: $0, for: signIn) }
+        return try await MoodleWebserviceClient.withRenewingToken(tokens.bound(to: signIn)) { token in
             guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
             let key = try await accessKey(token)
             guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
@@ -197,11 +202,11 @@ nonisolated struct MoodleCourseAPI: Sendable {
     static func logMaterialView(
         _ material: MoodleMaterial,
         for signIn: SignIn,
-        tokens: MoodleWebserviceClient.TokenSource = .keychain,
+        tokens: MoodleWebserviceClient.TokenSource? = nil,
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws {
-        try await MoodleWebserviceClient.withRenewingToken(tokens.bound(to: signIn)) { token in
+        try await MoodleWebserviceClient.withRenewingToken((tokens ?? .keychain(for: signIn)).bound(to: signIn)) { token in
             guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
             try await MoodleCourseContentsService.markViewed(material, token: token, session: session, siteURL: siteURL)
         }

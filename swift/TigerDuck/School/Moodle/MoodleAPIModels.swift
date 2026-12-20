@@ -27,6 +27,13 @@ nonisolated enum MoodleWebserviceClient {
             renew: { try await MoodleTokenService.shared.refreshTokenIfNeeded(replacing: $0) }
         )
 
+        static func keychain(for signIn: SignIn) -> TokenSource {
+            TokenSource(
+                stored: { await MoodleTokenService.shared.currentToken(for: signIn) },
+                renew: { try await MoodleTokenService.shared.refreshTokenIfNeeded(replacing: $0, for: signIn) }
+            )
+        }
+
         /// Renewal signs in whichever account is current, so a caller whose sign-in ended stops
         /// before reading or renewing a token.
         func bound(to signIn: SignIn) -> TokenSource {
