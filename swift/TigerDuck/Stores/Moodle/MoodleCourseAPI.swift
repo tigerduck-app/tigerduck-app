@@ -63,8 +63,16 @@ nonisolated struct MoodleCourseAPI: Sendable {
         },
         materials: { courseId in
             try await MoodleWebserviceClient.withRenewingToken { token in
-                let key = try? await MoodleSiteInfoService.shared.privateAccessKey(token: token)
-                return try await MoodleCourseContentsService.materials(courseId: courseId, token: token, accessKey: key)
+                var key: String?
+                var keyUnreadable = false
+                do {
+                    key = try await MoodleSiteInfoService.shared.privateAccessKey(token: token)
+                } catch {
+                    keyUnreadable = true
+                }
+                var materials = try await MoodleCourseContentsService.materials(courseId: courseId, token: token, accessKey: key)
+                materials.pageTextIsUnchecked = keyUnreadable
+                return materials
             }
         },
         markMaterialViewed: { material, signIn in
@@ -176,10 +184,12 @@ nonisolated struct MoodleCourseAPI: Sendable {
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws -> CGImage {
         try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
+            guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
             let key = try await accessKey(token)
             guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
             return try await MoodleFileTransfer.inlineImage(
-                from: url, maxPixelSize: maxPixelSize, accessKey: key, token: token, session: session, siteURL: siteURL
+                from: url, maxPixelSize: maxPixelSize, accessKey: key, token: token, isCurrent: { signIn.isCurrent },
+                session: session, siteURL: siteURL
             )
         }
     }

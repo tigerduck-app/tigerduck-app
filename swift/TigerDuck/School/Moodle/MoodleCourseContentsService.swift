@@ -56,7 +56,7 @@ nonisolated extension MoodlePageText {
               let html = MoodleCredentialScrub.strippedHTML(raw),
               let body = try? SwiftSoup.parseBodyFragment(html).body() else { return nil }
         let text = MoodleHTMLText.plainText(fromHTML: html)
-        let elements = (try? body.select("img[src], video, iframe, object, embed").array()) ?? []
+        let elements = (try? body.select("img[src], video, audio, iframe, object, embed").array()) ?? []
         let media = elements.compactMap(media(of:)).reduce(into: [MoodlePageMedia]()) { kinds, kind in
             if !kinds.contains(kind) { kinds.append(kind) }
         }
@@ -74,6 +74,7 @@ nonisolated extension MoodlePageText {
         switch element.tagName().lowercased() {
         case "img": return .image
         case "video": return .video
+        case "audio": return .audio
         case "iframe", "object", "embed":
             let source = (try? element.attr(element.tagName().lowercased() == "object" ? "data" : "src")) ?? ""
             let host = URL(string: source.trimmingCharacters(in: .whitespacesAndNewlines))?.host.map(TLSPinMatcher.hostName)
@@ -98,18 +99,30 @@ nonisolated extension MoodlePageText {
 }
 
 nonisolated extension MoodleCourseMaterials {
-    /// The scrub removes the credential forms it knows; this compares the values themselves. A label
-    /// or summary that still holds one, as written or percent-decoded, is left out, and any other
-    /// name loses it.
+    /// The scrub removes the credential forms it knows; this compares the values themselves, in any
+    /// case, as written and percent-decoded, in the HTML, its decoded attributes and its text. A
+    /// label or summary that still holds one is left out, and any other name loses it.
     func withoutPageText(holding credentials: [String]) -> MoodleCourseMaterials {
         let credentials = credentials.filter { !$0.isEmpty }
         guard !credentials.isEmpty else { return self }
         let holds = { (value: String) in
-            let decoded = value.removingPercentEncoding ?? value
-            return credentials.contains { value.contains($0) || decoded.contains($0) }
+            MoodleCredentialScrub.decodedForms(value).contains { form in
+                credentials.contains { form.range(of: $0, options: .caseInsensitive) != nil }
+            }
         }
-        let masked = { (name: String) in credentials.reduce(name) { $0.replacingOccurrences(of: $1, with: "") } }
-        let safe = { (text: MoodlePageText?) in text.flatMap { holds($0.html) || holds($0.text) ? nil : $0 } }
+        let masked = { (name: String) in
+            let shown = holds(name) ? MoodleCredentialScrub.decodedForms(name).last ?? name : name
+            var result = shown
+            while let credential = credentials.first(where: { result.range(of: $0, options: .caseInsensitive) != nil }) {
+                result = result.replacingOccurrences(of: credential, with: "", options: .caseInsensitive)
+            }
+            return result
+        }
+        let safe = { (text: MoodlePageText?) in
+            text.flatMap { text in
+                ([text.html, text.text] + MoodlePageText.attributeValues(ofHTML: text.html)).contains(where: holds) ? nil : text
+            }
+        }
         let kept: [MoodleMaterialSection] = sections.compactMap { section in
             let materials: [MoodleMaterial] = section.materials.compactMap { material in
                 if case .text(let text) = material.content {
@@ -130,6 +143,14 @@ nonisolated extension MoodleCourseMaterials {
             sections: kept,
             sectionNames: sectionNames?.map { MoodleSectionName(id: $0.id, number: $0.number, name: masked($0.name)) }
         )
+    }
+}
+
+nonisolated extension MoodlePageText {
+    /// Every attribute value of `html` with its entities decoded, which the raw HTML hides.
+    static func attributeValues(ofHTML html: String) -> [String] {
+        guard let elements = try? SwiftSoup.parseBodyFragment(html).body()?.getAllElements() else { return [] }
+        return elements.array().flatMap { element in (element.getAttributes()?.asList() ?? []).map { $0.getValue() } }
     }
 }
 

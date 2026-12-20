@@ -31,7 +31,7 @@ struct MoodlePageTextView: View {
             markdown: MoodleText.pageMarkdown(fromHTML: entry.text.html),
             page: entry.page,
             files: files,
-            images: MoodleInlineImages { [store] url, maxPixelSize in
+            images: MoodleInlineImages(alts: MoodleText.imageAlts(inHTML: entry.text.html)) { [store] url, maxPixelSize in
                 await store.inlineImage(url, maxPixelSize: maxPixelSize)
             }
         ) {
@@ -121,6 +121,7 @@ private extension MoodlePageMedia {
         case .image: "moodle_materials_image_label"
         case .video: "moodle_materials_video_label"
         case .website: "moodle_materials_website_label"
+        case .audio: "moodle_materials_audio_label"
         }
     }
 }

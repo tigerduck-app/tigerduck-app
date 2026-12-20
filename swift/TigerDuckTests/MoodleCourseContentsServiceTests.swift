@@ -213,9 +213,8 @@ struct MoodleCourseContentsServiceTests {
         #expect(text.hasRichContent)
     }
 
-    @Test("a label of audio alone, or of nothing to show, is not listed")
+    @Test("a label of nothing to show is not listed")
     func nothingToShow() {
-        #expect(MoodlePageText.decoded(html: #"<audio src="https://a.example/a.mp3"></audio>"#, in: nil, visible: true, reportable: false) == nil)
         #expect(MoodlePageText.decoded(html: "<p>&nbsp;</p>", in: nil, visible: true, reportable: false) == nil)
     }
 
@@ -427,5 +426,51 @@ struct MoodleCourseContentsServiceTests {
 
         await #expect(throws: CancellationError.self) { try await image.value }
         #expect(SettingsAPIStub.requests(for: sent).isEmpty)
+    }
+
+    @Test("the value check reads any case, text with a stray percent sign and an encoded section name")
+    func credentialForms() async throws {
+        let token = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        let encoded = token.map { String(format: "%%%02X", $0.asciiValue ?? 0) }.joined()
+        let json = #"""
+        [{"id": 300, "name": "Week ENCODED", "visible": 1, "section": 1, "uservisible": true, "modules": [
+           {"id": 9701, "name": "Upper", "instance": 901, "visible": 1, "uservisible": true, "modname": "label",
+            "description": "<p>UPPER</p>"},
+           {"id": 9702, "name": "Stray", "instance": 902, "visible": 1, "uservisible": true, "modname": "label",
+            "description": "<p>95% done ENCODED</p>"},
+           {"id": 9703, "name": "Kept", "instance": 903, "visible": 1, "uservisible": true, "modname": "label",
+            "description": "<p>Week notes</p>"}
+         ]}]
+        """#.replacingOccurrences(of: "UPPER", with: token.uppercased()).replacingOccurrences(of: "ENCODED", with: encoded)
+        Self.answer(json, function: MoodleCourseContentsService.contentsFunction, token: token)
+
+        let materials = try await MoodleCourseContentsService.materials(
+            courseId: 20120, token: token, accessKey: "KEYVALUE9", session: Self.session(), siteURL: Self.site
+        )
+
+        let section = try #require(materials.sections.first)
+        #expect(section.materials.map(\.id) == [9703])
+        #expect(MoodleCredentialScrub.decodedForms(section.name).allSatisfy { !$0.lowercased().contains(token) })
+    }
+
+    @Test("page text read without the private access key is shown but never written to disk")
+    func uncheckedPageTextNotCached() throws {
+        let text = try #require(MoodlePageText.decoded(html: "<p>Quiz on Friday</p>", in: nil, visible: true, reportable: false))
+        let link = MoodleMaterial(
+            id: 2, instance: 20, module: "url", name: "Slides", content: .link(try #require(URL(string: "https://example.com/s")))
+        )
+        let label = MoodleMaterial(id: 1, instance: 10, module: "label", name: "Quiz", content: .text(text))
+        var materials = MoodleCourseMaterials(sections: [
+            MoodleMaterialSection(id: 300, name: "Week 1", materials: [label, link], number: 1, summary: text),
+            MoodleMaterialSection(id: 301, name: "Week 2", materials: [label], number: 2),
+        ])
+        materials.pageTextIsUnchecked = true
+
+        let stored = try JSONDecoder().decode(MoodleCourseMaterials.self, from: JSONEncoder().encode(materials))
+
+        #expect(materials.sections.first?.summary != nil)
+        #expect(stored.sections.map(\.id) == [300])
+        #expect(stored.sections.first?.materials.map(\.id) == [2])
+        #expect(stored.sections.first?.summary == nil)
     }
 }

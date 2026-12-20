@@ -265,8 +265,10 @@ struct MoodleFileTransferTests {
         #expect(MoodleFileTransfer.downloadRequest(for: source, accessKey: Self.key, token: "t0k3n", siteURL: Self.stubSite) == nil)
     }
 
-    private static func redirect(to target: String, posts: Bool, status: Int = 302) async throws -> URLRequest? {
-        let delegate = InlineImageRedirects(siteURL: site, posts: posts)
+    private static func redirect(
+        to target: String, posts: Bool, status: Int = 302, isCurrent: @escaping @Sendable () -> Bool = { true }
+    ) async throws -> URLRequest? {
+        let delegate = InlineImageRedirects(siteURL: site, posts: posts, isCurrent: isCurrent)
         let from = try #require(URL(string: "https://moodle2.ntust.edu.tw/webservice/pluginfile.php/37/a.png"))
         let response = try #require(HTTPURLResponse(url: from, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Location": target]))
         var next = URLRequest(url: try #require(URL(string: target)))
@@ -314,6 +316,41 @@ struct MoodleFileTransferTests {
         #expect(throws: MoodleWebserviceError.malformedResponse(detail: "image size")) {
             try MoodleFileTransfer.decodedImage(at: wide, maxPixelSize: 100)
         }
+    }
+
+    @Test("a redirect carrying a credential, a split or dot segment, or a trailing-dot host is not followed", arguments: [false, true])
+    func inlineImageRedirectRefusals(posts: Bool) async throws {
+        for target in [
+            "https://moodle2.ntust.edu.tw/pluginfile.php/37/b.png?WSToken=abc",
+            "https://moodle2.ntust.edu.tw/pluginfile.php/37/b.png?%74oken=abc",
+            "https://moodle2.ntust.edu.tw/webservice/pluginfile.php/wstoken/abc/37/b.png",
+            "https://user:pw@moodle2.ntust.edu.tw/pluginfile.php/37/b.png",
+            "https://moodle2.ntust.edu.tw/pluginfile.php/37/%2e%2e%2f/b.png",
+            "https://moodle2.ntust.edu.tw/pluginfile.php/37/%252e%252e/b.png",
+            "https://moodle2.ntust.edu.tw/pluginfile.php/37/..;/b.png",
+            "https://moodle2.ntust.edu.tw/pluginfile.php/37/a%5Cb.png",
+            "https://moodle2.ntust.edu.tw./pluginfile.php/37/b.png",
+        ] {
+            #expect(try await Self.redirect(to: target, posts: posts) == nil, "\(target)")
+        }
+        let keyed = try await Self.redirect(to: "https://moodle2.ntust.edu.tw/tokenpluginfile.php/KEY/37/b.png", posts: posts)
+        #expect((keyed == nil) == posts)
+    }
+
+    @Test("an image load sends nothing once its sign-in has ended and follows no redirect after", .timeLimit(.minutes(1)))
+    func inlineImageSignInEnded() async throws {
+        let path = "/pluginfile.php/37/mod_label/intro/\(UUID().uuidString).png"
+        let source = try #require(URL(string: "https://moodle-stub.invalid\(path)"))
+        let served = try #require(URL(string: "https://moodle-stub.invalid/tokenpluginfile.php/\(Self.key)\(path.dropFirst("/pluginfile.php".count))"))
+
+        await #expect(throws: CancellationError.self) {
+            try await MoodleFileTransfer.inlineImage(
+                from: source, maxPixelSize: 100, accessKey: Self.key, token: "t0k3n", isCurrent: { false },
+                session: Self.stubSession(), siteURL: Self.stubSite
+            )
+        }
+        #expect(SettingsAPIStub.requests(for: served).isEmpty)
+        #expect(try await Self.redirect(to: "https://moodle2.ntust.edu.tw/pluginfile.php/37/b.png", posts: false, isCurrent: { false }) == nil)
     }
 
     private static func temporaryDownloads() -> Set<String> {

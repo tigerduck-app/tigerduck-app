@@ -69,4 +69,23 @@ struct MoodleCredentialScrubTests {
         #expect(AppLogger.scrubSensitive("GET /x?a=1 wstoken=abc /tokenpluginfile.php/KEY/1")
             == "GET /x?a=1 wstoken=*** /tokenpluginfile.php/***/1")
     }
+
+    @Test("percent escapes decode one by one, past a stray percent sign and a second layer")
+    func decodedForms() {
+        #expect(MoodleCredentialScrub.decodedForms("95% done %2574oken").contains("95% done token"))
+        #expect(MoodleCredentialScrub.isCredentialName("WSTOKEN"))
+        #expect(MoodleCredentialScrub.isCredentialName("%74oken"))
+        #expect(!MoodleCredentialScrub.isCredentialName("tokens"))
+    }
+
+    @Test("text keeps another site's link as written and loses the site's credentials")
+    func textKeepsOtherSites() {
+        let text = "Form https://forms.example/f?token=abc, https://zh.wikipedia.org/wiki/臺灣 and \(Self.site)/pluginfile.php/1/a.pdf?token=SECRET9"
+
+        let scrubbed = MoodleCredentialScrub.strippedTextKeepingOtherSites(text)
+
+        #expect(scrubbed.contains("https://forms.example/f?token=abc,"))
+        #expect(scrubbed.contains("https://zh.wikipedia.org/wiki/臺灣"))
+        #expect(!scrubbed.contains("SECRET9"))
+    }
 }
