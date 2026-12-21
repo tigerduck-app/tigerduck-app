@@ -41,6 +41,8 @@ extension Color {
 
     /// The light page is the system's grouped background, so grouped rows and cards stand out on it.
     static let backgroundPrimary = adaptive(light: Color(hex: 0xF2F2F7), dark: .black)
+    /// Xcode's default editor backgrounds, which the code viewer's highlight colors are made for.
+    static let codeBackground = adaptive(light: .white, dark: Color(hex: 0x1F1F24))
     static let cardSurface = adaptive(light: Color(hex: 0xFFFFFF, alpha: 0.8), dark: Color(hex: 0x1E1E1E, alpha: 0.8))
     static let textPrimary = adaptive(light: .black, dark: .white)
     static let emptyCellFill = adaptive(light: Color.black.opacity(0.05), dark: Color.white.opacity(0.1))
