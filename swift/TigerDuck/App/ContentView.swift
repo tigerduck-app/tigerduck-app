@@ -241,7 +241,7 @@ struct MainTabView: View {
                 quickActions: tabBarQuickActions
             )
         )
-        .snowfall(onHome: selectedTab == .home)
+        .snowfall(onHome: selectedTab == .home, onMore: selectedTab == .more)
         .alert(
             String(localized: "app_non_taipei_timezone_hint"),
             isPresented: $showTimezoneAlert

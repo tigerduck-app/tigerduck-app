@@ -37,7 +37,7 @@ struct HomeView: View {
     private var content: some View {
         let _ = AppClockState.shared.version
         return page
-        .homeSnowBank(embedded: embedded)
+        .homeSnowBank()
         .background(Color.backgroundPrimary)
         .pageHeading(String(localized: "feature_home")) { HomeGreetingText() }
         .pageMenu(.home)

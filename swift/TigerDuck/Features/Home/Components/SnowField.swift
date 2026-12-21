@@ -6,8 +6,7 @@ import Foundation
 /// Positions are in points from the screen's top left.
 nonisolated struct SnowField {
     struct Depth {
-        /// Flakes a second across 393 points of spawn width.
-        let rate: Double
+        let flakesPerPhoneWidthPerSecond: Double
         let pointsPerSecond: CGFloat
     }
 
@@ -16,32 +15,29 @@ nonisolated struct SnowField {
         var velocity: CGVector
         let depth: Int
         let pointsPerSecond: CGFloat
-        /// This flake's own heading off gravity, in radians.
-        let heading: CGFloat
+        let headingOffGravity: CGFloat
         let swayPointsPerSecond: CGFloat
         let swayHertz: CGFloat
         let swayPhase: CGFloat
-        /// Against its depth's flake size.
         let sizeFactor: CGFloat
-        /// Added to its depth's opacity.
         let alphaOffset: CGFloat
     }
 
     static let depths = [
-        Depth(rate: 12, pointsPerSecond: 26),
-        Depth(rate: 8, pointsPerSecond: 44),
-        Depth(rate: 2.5, pointsPerSecond: 78),
+        Depth(flakesPerPhoneWidthPerSecond: 12, pointsPerSecond: 26),
+        Depth(flakesPerPhoneWidthPerSecond: 8, pointsPerSecond: 44),
+        Depth(flakesPerPhoneWidthPerSecond: 2.5, pointsPerSecond: 78),
     ]
     static let dragSeconds: CGFloat = 0.9
     static let gravityTurnSeconds: CGFloat = 0.25
     static let steepest: CGFloat = 0.7
+    static let phoneWidth: CGFloat = 393
     static let mostPhoneWidths: CGFloat = 2.2
     static let margin: CGFloat = 24
     static let longestStep: TimeInterval = 0.1
 
     var size: CGSize
     var emitting = false
-    /// 1 for the full fall, 0.5 in Low Power Mode.
     var density: Double = 1
     private(set) var flakes: [Flake] = []
     /// Gravity's direction from the screen's down, in radians toward the right.
@@ -89,16 +85,14 @@ nonisolated struct SnowField {
         return gone
     }
 
-    /// Below the screen, past a side and heading away from it, or too far out to the side to return.
     private func hasLeft(_ flake: Flake, reach: CGFloat) -> Bool {
         let x = flake.position.x
         return flake.position.y > size.height + Self.margin || x < -reach || x > size.width + reach
             || (x < -Self.margin && flake.velocity.dx < 0) || (x > size.width + Self.margin && flake.velocity.dx > 0)
     }
 
-    /// Where the flake's velocity settles under the current gravity, swaying across it.
     func terminalVelocity(of flake: Flake) -> CGVector {
-        let angle = gravityAngle + flake.heading
+        let angle = gravityAngle + flake.headingOffGravity
         let sway = flake.swayPointsPerSecond * sin(2 * .pi * flake.swayHertz * seconds + flake.swayPhase)
         return CGVector(
             dx: sin(angle) * flake.pointsPerSecond + cos(angle) * sway,
@@ -106,8 +100,7 @@ nonisolated struct SnowField {
         )
     }
 
-    /// The span above the screen that flakes start from: wide enough upwind that a leaning fall
-    /// still reaches the whole screen.
+    /// Widened upwind so that a leaning fall still reaches the whole screen.
     var spawnSpan: ClosedRange<CGFloat> {
         let lean = size.height * tan(gravityAngle)
         return (min(0, -lean) - Self.margin)...(max(size.width, size.width - lean) + Self.margin)
@@ -115,9 +108,9 @@ nonisolated struct SnowField {
 
     private mutating func spawn(over dt: CGFloat, using random: inout some RandomNumberGenerator) {
         let span = spawnSpan
-        let screens = Double(min(size.width / 393, Self.mostPhoneWidths) * (span.upperBound - span.lowerBound) / size.width)
+        let screens = Double(min(size.width / Self.phoneWidth, Self.mostPhoneWidths) * (span.upperBound - span.lowerBound) / size.width)
         for (depthIndex, depth) in Self.depths.enumerated() {
-            owed[depthIndex] += depth.rate * density * screens * Double(dt)
+            owed[depthIndex] += depth.flakesPerPhoneWidthPerSecond * density * screens * Double(dt)
             while owed[depthIndex] >= 1 {
                 owed[depthIndex] -= 1
                 var flake = Flake(
@@ -125,7 +118,7 @@ nonisolated struct SnowField {
                     velocity: .zero,
                     depth: depthIndex,
                     pointsPerSecond: depth.pointsPerSecond * .random(in: 0.65...1.35, using: &random),
-                    heading: .random(in: -CGFloat.pi / 18...CGFloat.pi / 18, using: &random),
+                    headingOffGravity: .random(in: -CGFloat.pi / 18...CGFloat.pi / 18, using: &random),
                     swayPointsPerSecond: depth.pointsPerSecond * .random(in: 0.08...0.25, using: &random),
                     swayHertz: .random(in: 0.15...0.45, using: &random),
                     swayPhase: .random(in: 0...(2 * .pi), using: &random),
