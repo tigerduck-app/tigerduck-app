@@ -156,6 +156,7 @@ final class ScreenCheckTests: XCTestCase {
         let row = app.buttons[driver.text("moodle_materials_image_label")].firstMatch
         driver.tap(row)
         XCTAssertTrue(row.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.images[driver.text("moodle_materials_image_label")].firstMatch.waitForExistence(timeout: 15))
         shoot("course-image-label")
     }
 

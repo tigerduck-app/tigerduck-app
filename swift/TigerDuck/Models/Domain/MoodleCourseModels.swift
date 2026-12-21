@@ -50,10 +50,21 @@ nonisolated struct MoodleFile: Codable, Sendable, Hashable {
     var path: String? = nil
 }
 
-nonisolated struct MoodleCourseMaterials: Codable, Sendable, Equatable {
+nonisolated struct MoodleCourseMaterials: Codable, Sendable, Equatable, MoodleMemoryOnly {
+    static func cacheName(courseId: Int) -> String {
+        "courses/\(courseId)/materials-v2"
+    }
+
     var sections: [MoodleMaterialSection]
     /// Every section Moodle listed, those with nothing to show included, which section dates count.
     var sectionNames: [MoodleSectionName]? = nil
+    /// Set when the private access key could not be read, so the credential check of every name
+    /// and text ran without it.
+    var staysInMemory = false
+
+    private enum CodingKeys: String, CodingKey {
+        case sections, sectionNames
+    }
 
     var count: Int {
         sections.reduce(0) { total, section in
@@ -96,6 +107,7 @@ nonisolated enum MoodlePageMedia: String, Codable, Sendable, Hashable {
     case image
     case video
     case website
+    case audio
 }
 
 nonisolated struct MoodleMaterial: Codable, Sendable, Hashable, Identifiable {
