@@ -42,9 +42,7 @@ private struct HomeSnow: ViewModifier {
     }
 }
 
-/// Three depths of soft flakes from one `CAEmitterLayer`, which the render server animates, so the
-/// app spends no time per flake. The field leans with the wind and turns with the phone, so the snow
-/// falls toward the ground as the phone tilts.
+/// One `CAEmitterLayer`, which the render server animates, so the app spends no time per flake.
 private struct Snowfall: UIViewRepresentable {
     let dark: Bool
 
@@ -280,7 +278,6 @@ private struct SnowBank: View {
     ])
 
     var body: some View {
-        // Lit at the crest and shaded below it, as snow under light from above.
         let back: [Gradient.Stop] = dark
             ? [.init(color: Color(hex: 0x8EA0C4), location: 0), .init(color: Color(hex: 0x586688), location: 0.25),
                .init(color: Color(hex: 0x262E44), location: 1)]
