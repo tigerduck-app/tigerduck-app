@@ -75,4 +75,59 @@ struct MoodlePageTextTests {
 
         #expect(markdown == "[Download notes](<https://example.com/notes.pdf>)\n\n[Slides](<https://example.com/a.pdf>)")
     }
+
+    @Test("a table's caption is its first line, a cell's paragraphs stay apart and a row is never a list")
+    func tableLines() {
+        let html = """
+        <table><caption>Exam</caption><tr><td><p>Room</p><p>B1</p></td><td>9:00</td></tr><tr><td>1. Bring ID</td></tr></table>
+        """
+
+        let markdown = MoodleHTMLText.markdown(fromHTML: html, baseURL: Self.site, style: .pageText)
+
+        #expect(markdown == "Exam  \nRoom B1 · 9:00  \n1\\. Bring ID")
+    }
+
+    @Test("a label of audio alone reads as audio, and an image's text is its alt or the word for image, never its file name")
+    func audioAndAlts() throws {
+        let audio = MoodlePageText.decoded(
+            html: "<audio src=\"https://example.com/a.mp3\"></audio>", in: nil, visible: true, reportable: false
+        )
+        #expect(audio?.media == [.audio])
+
+        let html = """
+        <p><img src="\(Self.site.absoluteString)/pluginfile.php/37/a.png" alt="Campus map">
+        <img src="\(Self.site.absoluteString)/pluginfile.php/37/b.png"></p>
+        """
+        let markdown = MoodleHTMLText.markdown(fromHTML: html, baseURL: Self.site, style: .pageText)
+        #expect(markdown.contains("![Campus map](<\(Self.site.absoluteString)/pluginfile.php/37/a.png>)"))
+        #expect(markdown.contains("![\(String(localized: "moodle_materials_image_label"))](<\(Self.site.absoluteString)/pluginfile.php/37/b.png>)"))
+        #expect(!markdown.contains("b.png]"))
+    }
+
+    @Test("a nested table stays in its cell, once, and deep nesting renders at once", .timeLimit(.minutes(1)))
+    func nestedTables() {
+        let nested = "<table><tr><td>a</td><td><table><tr><td>b</td></tr></table></td></tr></table>"
+        #expect(MoodleHTMLText.markdown(fromHTML: nested, baseURL: Self.site, style: .pageText) == "a · b")
+
+        let deep = String(repeating: "<table><tr><td>x</td><td>", count: 40) + String(repeating: "</td></tr></table>", count: 40)
+        let markdown = MoodleHTMLText.markdown(fromHTML: deep, baseURL: Self.site, style: .pageText)
+        #expect(markdown.components(separatedBy: "x").count - 1 == 40)
+    }
+
+    @Test("an exclamation mark before a link stays text and never makes the link an image")
+    func bangBeforeALink() {
+        let html = "<p>Look!<a href=\"\(Self.site.absoluteString)/pluginfile.php/37/a.png\">notes</a></p>"
+
+        let markdown = MoodleHTMLText.markdown(fromHTML: html, baseURL: Self.site, style: .pageText)
+
+        #expect(markdown.hasPrefix("Look\\![notes]"))
+    }
+
+    @Test("a section or module name keeps another site's link as written and loses user information")
+    func namesKeepOtherSites() {
+        let shown = MoodleSectionName.shown("Form https://forms.example/f?token=abc and https://user:pw@example.com/x")
+
+        #expect(shown.contains("https://forms.example/f?token=abc"))
+        #expect(!shown.contains("user:pw"))
+    }
 }

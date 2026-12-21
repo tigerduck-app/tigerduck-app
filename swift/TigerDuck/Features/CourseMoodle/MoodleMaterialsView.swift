@@ -52,7 +52,7 @@ struct MoodleMaterialsView: View {
             #if os(iOS)
             .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !query.isEmpty)
             #endif
-            .onChange(of: isLaidOut && !store.summary.isRefreshing ? currentWeek : nil, initial: true) { _, section in
+            .onChange(of: isLaidOut && summaryIsSettled ? currentWeek : nil, initial: true) { _, section in
                 guard let section, !hasScrolledToWeek else { return }
                 hasScrolledToWeek = true
                 proxy.scrollTo(section, anchor: .top)
@@ -85,6 +85,11 @@ struct MoodleMaterialsView: View {
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                 .padding(.vertical, TigerDuckTheme.Spacing.xs)
         }
+    }
+
+    /// A cached course read before its summary could date the sections by another format.
+    private var summaryIsSettled: Bool {
+        !store.summary.isRefreshing && (store.summary.value != nil || store.summary.failure != nil)
     }
 
     /// The course's details come from the summary call, which the course page keeps fresh.

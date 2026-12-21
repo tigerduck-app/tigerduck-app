@@ -156,7 +156,35 @@ final class ScreenCheckTests: XCTestCase {
         let row = app.buttons[driver.text("moodle_materials_image_label")].firstMatch
         driver.tap(row)
         XCTAssertTrue(row.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.images[driver.text("moodle_materials_image_label")].firstMatch.waitForExistence(timeout: 15))
         shoot("course-image-label")
+    }
+
+    @MainActor
+    func test220CourseCodeFile() {
+        openCodeFile()
+        shoot("course-code-file", followsAppearance: false)
+    }
+
+    @MainActor
+    func test221CourseCodeFileMenu() {
+        openCodeFile()
+        driver.tap(app.buttons[driver.text("action_more_actions")].firstMatch)
+        XCTAssertTrue(app.buttons[driver.text("file_viewer_wrap_lines")].firstMatch.waitForExistence(timeout: 5))
+        shoot("course-code-file-menu")
+    }
+
+    @MainActor
+    func test222CourseCodeFileLightTheme() {
+        openCodeFile()
+        driver.tap(app.buttons[driver.text("action_more_actions")].firstMatch)
+        let darkTheme = app.buttons[driver.text("file_viewer_dark_theme")].firstMatch
+        driver.tap(darkTheme)
+        XCTAssertTrue(darkTheme.waitForNonExistence(timeout: 5))
+        shoot("course-code-file-light-theme", followsAppearance: false)
+        driver.tap(app.buttons[driver.text("action_more_actions")].firstMatch)
+        driver.tap(darkTheme)
+        XCTAssertTrue(darkTheme.waitForNonExistence(timeout: 5))
     }
 
     // MARK: - Mail
@@ -297,6 +325,17 @@ final class ScreenCheckTests: XCTestCase {
     }
 
     @MainActor
+    private func openCodeFile() {
+        driver.openMoodleCourseRow("course_detail_files_label")
+        let row = app.buttons.matching(labelStartingWith: "linked_list.cpp").firstMatch
+        let list = app.scrollViews.firstMatch
+        for _ in 0..<10 where !(row.exists && row.isHittable) { list.swipeDown(velocity: .slow) }
+        for _ in 0..<20 where !(row.exists && row.isHittable) { list.swipeUp(velocity: .slow) }
+        driver.tap(row)
+        XCTAssertTrue(app.navigationBars["linked_list.cpp"].waitForExistence(timeout: 15))
+    }
+
+    @MainActor
     private func openClassTableMenu() {
         openClassTable()
         driver.tap(app.buttons[driver.text("class_table_more_actions")].firstMatch)
@@ -339,11 +378,12 @@ final class ScreenCheckTests: XCTestCase {
     }
 
     /// Light, then dark, once the page has settled. `<name>.test` names the test, so the script can
-    /// shoot a page again.
+    /// shoot a page again. A page drawn in its own theme, such as the file viewer's, looks the same in both.
     @MainActor
-    private func shoot(_ name: String) {
+    private func shoot(_ name: String, followsAppearance: Bool = true) {
         for (appearance, look) in [(XCUIDevice.Appearance.light, "light"), (.dark, "dark")] {
-            let before = XCUIDevice.shared.appearance == appearance ? nil : XCUIScreen.main.screenshot().pngRepresentation
+            let before = !followsAppearance || XCUIDevice.shared.appearance == appearance
+                ? nil : XCUIScreen.main.screenshot().pngRepresentation
             XCUIDevice.shared.appearance = appearance
             let png = settledScreen(unlike: before)
             XCTAssertNoThrow(try png.write(to: Self.output.appending(path: "\(name)-\(look).png")))

@@ -147,6 +147,13 @@ LICENSE_OVERRIDES = {
     "libarchive": "BSD-2-Clause AND CC0-1.0",
     # liblzma's LICENSE is XZ Utils' COPYING.0BSD.
     "xz": "0BSD",
+    # HighlightSwift is MIT; the highlight.js it ships is BSD-3-Clause.
+    "highlightswift": "MIT AND BSD-3-Clause",
+}
+
+# Licence and notice files of code a package bundles below its root.
+NESTED_TEXTS = {
+    "highlightswift": ["Sources/HighlightSwift/HighlightJS/LICENSE.md", "Sources/HighlightSwift/HighlightJS/NOTICE.txt"],
 }
 
 LICENSE_FILE = re.compile(r"^(licen[cs]e|copying)(\.(md|txt))?$", re.IGNORECASE)
@@ -268,7 +275,11 @@ def package_entry(
     files = sorted(p for p in checkout.iterdir() if p.is_file())
     licenses = [p for p in files if LICENSE_FILE.match(p.name)]
     notices = [p for p in files if NOTICE_FILE.match(p.name)]
-    escaping = [p for p in licenses + notices if not within(p, checkout)]
+    nested = [checkout / path for path in NESTED_TEXTS.get(identity, [])]
+    missing = [p for p in nested if not p.is_file()]
+    if missing:
+        raise SystemExit(f"error: {name} no longer ships {', '.join(str(p.relative_to(checkout)) for p in missing)}")
+    escaping = [p for p in licenses + notices + nested if not within(p, checkout)]
     if escaping:
         raise SystemExit(
             f"error: {name}'s {', '.join(p.name for p in escaping)} resolves outside "
@@ -277,6 +288,7 @@ def package_entry(
     if not licenses:
         raise SystemExit(f"error: {name} has no LICENSE or COPYING file in {checkout}")
     texts = [{"file": p.name, "text": license_text(p, name).strip() + "\n"} for p in licenses + notices]
+    texts += [{"file": str(p.relative_to(checkout)), "text": license_text(p, name).strip() + "\n"} for p in nested]
     main = texts[0]["text"]
     return {
         "identity": identity,

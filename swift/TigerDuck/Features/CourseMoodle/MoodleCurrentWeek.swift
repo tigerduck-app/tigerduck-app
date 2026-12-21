@@ -71,16 +71,19 @@ nonisolated enum MoodleCurrentWeek {
     }
 
     /// A name often gives only its week's first day, so a section lasts at least a week. Dates
-    /// that do not rise are likelier other numbers, such as "Quiz 1/2", than a schedule.
+    /// that do not rise are likelier other numbers, such as "Quiz 1/2", than a schedule, unless at
+    /// least three rise and make up three quarters of them: then the rest, such as a makeup week
+    /// listed last, are the exceptions and lose only their own dates.
     private static func datesByNames(_ sections: [MoodleSectionName], reference: Date, calendar: Calendar) -> [Int: Range<Date>] {
-        let dated = sections.filter { $0.number != 0 }.compactMap { section -> DatedSection? in
+        let named = sections.filter { $0.number != 0 }.compactMap { section -> DatedSection? in
             let days = monthDays(in: section.name).compactMap { date($0, near: reference, calendar: calendar) }
             guard let first = days.first, let last = days.last,
                   let week = calendar.date(byAdding: .day, value: 7, to: first),
                   let after = calendar.date(byAdding: .day, value: 1, to: last) else { return nil }
             return DatedSection(id: section.id, start: first, end: max(week, after))
         }
-        guard zip(dated, dated.dropFirst()).allSatisfy({ $0.start <= $1.start }) else { return [:] }
+        let dated = longestRise(of: named)
+        guard dated.count == named.count || dated.count * 4 >= named.count * 3 else { return [:] }
         var dates: [Int: Range<Date>] = [:]
         for (index, section) in dated.enumerated() {
             let next = dated.indices.contains(index + 1) ? dated[index + 1].start : section.end
@@ -89,7 +92,27 @@ nonisolated enum MoodleCurrentWeek {
         return dates
     }
 
-    private static let monthDay = try! NSRegularExpression(pattern: #"(?<!\d)(\d{1,2})(?:[/／]|\s*月\s*)(\d{1,2})(?!\d)"#)
+    /// The longest run of sections, in listed order, whose starts never fall. Of equal runs, the
+    /// one ending first, and within it the earlier listed section, wins.
+    private static func longestRise(of sections: [DatedSection]) -> [DatedSection] {
+        var length = [Int](repeating: 1, count: sections.count)
+        var previous = [Int?](repeating: nil, count: sections.count)
+        for index in sections.indices {
+            for earlier in 0..<index where sections[earlier].start <= sections[index].start && length[earlier] + 1 > length[index] {
+                length[index] = length[earlier] + 1
+                previous[index] = earlier
+            }
+        }
+        guard let longest = length.max(), var index = length.firstIndex(of: longest) else { return [] }
+        var run = [sections[index]]
+        while let earlier = previous[index] {
+            run.insert(sections[earlier], at: 0)
+            index = earlier
+        }
+        return run
+    }
+
+    private static let monthDay = try! NSRegularExpression(pattern: #"(?<![0-9])([0-9]{1,2})(?:[/／]|\s*月\s*)([0-9]{1,2})(?![0-9])"#)
 
     private static func monthDays(in name: String) -> [(month: Int, day: Int)] {
         monthDay.matches(in: name, range: NSRange(name.startIndex..., in: name)).compactMap { match in

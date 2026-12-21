@@ -199,6 +199,7 @@ final class AppEnvironment {
         LibraryPasswordLatchRetryMigration.runIfNeeded()
         DepartingSessionListMigration.runIfNeeded()
         CourseChangesDeviceCopyPurgeMigration.runIfNeeded()
+        MoodleMaterialsCachePurgeMigration.runIfNeeded()
         if CustomAccentContrastMigration.runIfNeeded() {
             preferences.accentColorHex = Defaults[.accentColorHex]
         }
@@ -213,8 +214,7 @@ final class AppEnvironment {
         LiveActivitySnapshotPurgeMigration.runIfNeeded()
         MailDiagnosticsPurgeMigration.runIfNeeded()
         NotificationSettingsSyncedSeedMigration.runIfNeeded(
-            current: .init(from: liveActivity.preferences),
-            signedIn: authService.hasStoredCredentials
+            current: .init(from: liveActivity.preferences), signedIn: authService.hasStoredCredentials
         )
         if FlipToLibraryDefaultOffMigration.runIfNeeded() {
             preferences.flipToLibraryEnabled = Defaults[.flipToLibraryEnabled]

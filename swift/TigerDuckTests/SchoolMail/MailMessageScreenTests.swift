@@ -12,9 +12,9 @@ import WebKit
 struct MailMessageScreenTests {
     static let width: CGFloat = 375
     static let menuLabel = String(localized: "school_mail_message_actions")
-    static let smaller = String(localized: "school_mail_text_smaller")
-    static let reset = String(localized: "school_mail_text_size_reset")
-    static let larger = String(localized: "school_mail_text_larger")
+    static let smaller = String(localized: "text_size_smaller")
+    static let reset = String(localized: "text_size_reset")
+    static let larger = String(localized: "text_size_larger")
     static let copied = String(localized: "school_mail_source_copied")
     static let copyAll = String(localized: "school_mail_copy_all")
 

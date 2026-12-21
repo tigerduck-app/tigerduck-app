@@ -79,6 +79,10 @@ nonisolated enum AppConstants {
         static let browserAppearance = "browserAppearance"
         static let browserZoom = "browserZoom"
         static let mailTextZoom = "mailTextZoom"
+        static let textFileWrapsLines = "textFileWrapsLines"
+        static let textFileShowsLineNumbers = "textFileShowsLineNumbers"
+        static let textFileDarkTheme = "textFileDarkTheme"
+        static let textFileTextZoom = "textFileTextZoom"
         static let browserDesktopSites = "browserDesktopSites"
         // Keep this storage key stable so existing Mac preferences remain readable.
         static let moodleOpenTarget = "macMoodleOpenTarget"

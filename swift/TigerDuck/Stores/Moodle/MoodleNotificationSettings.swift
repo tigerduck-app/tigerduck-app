@@ -20,7 +20,7 @@ nonisolated struct MoodleNotificationAPI: Sendable {
                 }
             },
             save: { preference, signIn in
-                try await MoodleWebserviceClient.withRenewingToken(tokens) {
+                try await MoodleWebserviceClient.withRenewingToken(tokens.bound(to: signIn)) {
                     try await MoodleNotificationPreferencesService.save(
                         preference, chinese: chinese, token: $0, for: signIn, session: session, siteURL: siteURL
                     )

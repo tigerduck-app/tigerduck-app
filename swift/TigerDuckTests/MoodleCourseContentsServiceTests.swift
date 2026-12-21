@@ -213,9 +213,8 @@ struct MoodleCourseContentsServiceTests {
         #expect(text.hasRichContent)
     }
 
-    @Test("a label of audio alone, or of nothing to show, is not listed")
+    @Test("a label of nothing to show is not listed")
     func nothingToShow() {
-        #expect(MoodlePageText.decoded(html: #"<audio src="https://a.example/a.mp3"></audio>"#, in: nil, visible: true, reportable: false) == nil)
         #expect(MoodlePageText.decoded(html: "<p>&nbsp;</p>", in: nil, visible: true, reportable: false) == nil)
     }
 
@@ -427,5 +426,192 @@ struct MoodleCourseContentsServiceTests {
 
         await #expect(throws: CancellationError.self) { try await image.value }
         #expect(SettingsAPIStub.requests(for: sent).isEmpty)
+    }
+
+    @Test("an image whose sign-in ended neither reads nor renews a token")
+    func inlineImageNoRenewalAfterSignOut() async throws {
+        let current = TestSignIn()
+        let renewals = OSAllocatedUnfairLock(initialState: 0)
+        let tokens = MoodleWebserviceClient.TokenSource(
+            stored: { nil },
+            renew: { _ in
+                renewals.withLock { $0 += 1 }
+                return UUID().uuidString
+            }
+        )
+        current.signOut()
+        let source = try #require(URL(string: "https://moodle-stub.invalid/pluginfile.php/37/mod_label/intro/a.png"))
+
+        await #expect(throws: CancellationError.self) {
+            try await MoodleCourseAPI.inlineImage(
+                source, maxPixelSize: 10, for: current.signIn, tokens: tokens, accessKey: { _ in nil },
+                session: Self.session(), siteURL: Self.site
+            )
+        }
+        #expect(renewals.withLock { $0 } == 0)
+    }
+
+    @Test("an image source that carries a credential or is no site file asks for no token or key")
+    func inlineImageRefusedSource() async throws {
+        let current = TestSignIn()
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        let tokens = MoodleWebserviceClient.TokenSource(
+            stored: {
+                asked.withLock { $0 += 1 }
+                return nil
+            },
+            renew: { _ in
+                asked.withLock { $0 += 1 }
+                return UUID().uuidString
+            }
+        )
+        for source in [
+            "https://moodle-stub.invalid/pluginfile.php/37/mod_label/intro/a.png?token=abc",
+            "https://moodle-stub.invalid/webservice/rest/server.php?wsfunction=x",
+            "https://elsewhere.invalid/pluginfile.php/37/a.png",
+        ] {
+            let url = try #require(URL(string: source))
+            await #expect(throws: MoodleWebserviceError.self) {
+                try await MoodleCourseAPI.inlineImage(
+                    url, maxPixelSize: 10, for: current.signIn, tokens: tokens, accessKey: { _ in
+                        asked.withLock { $0 += 1 }
+                        return nil
+                    },
+                    session: Self.session(), siteURL: Self.site
+                )
+            }
+        }
+        #expect(asked.withLock { $0 } == 0)
+    }
+
+    @Test("a Materials read stays in memory when its key lookup fails or answers an unusable key, and only then")
+    func materialsKeyStates() async throws {
+        let unusable = MoodleSiteInfoService.SiteInfo(userId: 1, functions: [], privateAccessKey: nil, hasUnusableKey: true)
+        let cases: [(MoodleSiteInfoService.SiteInfo?, Bool)] = [
+            (unusable, true),
+            (nil, true),
+            (.init(userId: 1, functions: [], privateAccessKey: nil), false),
+            (.init(userId: 1, functions: [], privateAccessKey: "0123456789abcdef"), false),
+        ]
+        for (info, staysInMemory) in cases {
+            let token = UUID().uuidString
+            Self.answer(#"[{"id": 1, "name": "Week 1", "section": 1, "summary": "", "modules": []}]"#,
+                        function: MoodleCourseContentsService.contentsFunction, token: token)
+            let materials = try await MoodleCourseAPI.materials(
+                courseId: 20121, token: token,
+                siteInfo: { _ in try info ?? { throw MoodleWebserviceError.malformedResponse(detail: "site info") }() },
+                session: Self.session(), siteURL: Self.site
+            )
+            #expect(materials.staysInMemory == staysInMemory)
+        }
+    }
+
+    private actor HeldLookups {
+        private(set) var calls = 0
+        private var opened = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        func arrive() async {
+            calls += 1
+            if !opened { await withCheckedContinuation { waiting.append($0) } }
+        }
+
+        func open() {
+            opened = true
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
+    }
+
+    @Test("a site information lookup sends nothing for an ended sign-in and caches nothing once its sign-in ends", .timeLimit(.minutes(1)))
+    func siteInfoAfterSignOut() async throws {
+        let held = HeldLookups()
+        let service = MoodleSiteInfoService { _ in
+            await held.arrive()
+            return .init(userId: 1, functions: [], privateAccessKey: "k3y")
+        }
+        let token = UUID().uuidString
+
+        await #expect(throws: CancellationError.self) { try await service.privateAccessKey(token: token, for: endedTestSignIn) }
+        #expect(await held.calls == 0)
+
+        let current = TestSignIn()
+        let pending = Task { try await service.privateAccessKey(token: token, for: current.signIn) }
+        while await held.calls == 0 { await Task.yield() }
+        current.signOut()
+        await held.open()
+        await #expect(throws: CancellationError.self) { try await pending.value }
+
+        #expect(try await service.privateAccessKey(token: token, for: testSignIn) == "k3y")
+        #expect(await held.calls == 2)
+    }
+
+    @Test("an answer that arrives after the cache was cleared is not cached", .timeLimit(.minutes(1)))
+    func siteInfoAfterInvalidation() async throws {
+        let held = HeldLookups()
+        let service = MoodleSiteInfoService { _ in
+            await held.arrive()
+            return .init(userId: 7, functions: [], privateAccessKey: nil)
+        }
+        let token = UUID().uuidString
+
+        let pending = Task { try await service.userId(token: token) }
+        while await held.calls == 0 { await Task.yield() }
+        await service.invalidateCache()
+        await held.open()
+        #expect(try await pending.value == 7)
+
+        #expect(try await service.userId(token: token) == 7)
+        #expect(await held.calls == 2)
+    }
+
+    @Test("the value check reads any case, text with a stray percent sign and an encoded section name")
+    func credentialForms() async throws {
+        let token = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        let encoded = token.map { String(format: "%%%02X", $0.asciiValue ?? 0) }.joined()
+        let json = #"""
+        [{"id": 300, "name": "Week ENCODED", "visible": 1, "section": 1, "uservisible": true, "modules": [
+           {"id": 9701, "name": "Upper", "instance": 901, "visible": 1, "uservisible": true, "modname": "label",
+            "description": "<p>UPPER</p>"},
+           {"id": 9702, "name": "Stray", "instance": 902, "visible": 1, "uservisible": true, "modname": "label",
+            "description": "<p>95% done ENCODED</p>"},
+           {"id": 9703, "name": "Kept", "instance": 903, "visible": 1, "uservisible": true, "modname": "label",
+            "description": "<p>Week notes</p>"}
+         ]}]
+        """#.replacingOccurrences(of: "UPPER", with: token.uppercased()).replacingOccurrences(of: "ENCODED", with: encoded)
+        Self.answer(json, function: MoodleCourseContentsService.contentsFunction, token: token)
+
+        let materials = try await MoodleCourseContentsService.materials(
+            courseId: 20120, token: token, accessKey: "KEYVALUE9", session: Self.session(), siteURL: Self.site
+        )
+
+        let section = try #require(materials.sections.first)
+        #expect(section.materials.map(\.id) == [9703])
+        #expect(MoodleCredentialScrub.decodedForms(section.name).allSatisfy { !$0.lowercased().contains(token) })
+    }
+
+    @Test("materials read without the private access key are shown but never written to disk")
+    @MainActor
+    func uncheckedMaterialsStayInMemory() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cache = TestCache(
+            cacheDir: root.appendingPathComponent("cache", isDirectory: true),
+            persistentDir: root.appendingPathComponent("persistent", isDirectory: true)
+        ).moodle
+        let feed = MoodleFeed<MoodleCourseMaterials>(
+            cacheName: "courses/1/materials", ttl: 60,
+            context: MoodleCacheContext(account: "B11399001", cache: cache, signIn: testSignIn)
+        )
+        var unchecked = MoodleCourseMaterials(sections: [MoodleMaterialSection(id: 300, name: "Week 1", materials: [], number: 1)])
+        unchecked.staysInMemory = true
+
+        await feed.refresh { unchecked }
+
+        #expect(feed.value?.sections.map(\.id) == [300])
+        #expect(cache.loadMoodleData(MoodleCourseMaterials.self, name: "courses/1/materials", account: "B11399001") == nil)
+
+        await feed.refresh { MoodleCourseMaterials(sections: unchecked.sections) }
+        #expect(cache.loadMoodleData(MoodleCourseMaterials.self, name: "courses/1/materials", account: "B11399001") != nil)
     }
 }

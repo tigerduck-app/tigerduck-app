@@ -213,12 +213,14 @@ struct MainTabView: View {
             ForEach(visibleTabs) { feature in
                 Tab(feature.tabBarDisplayName, systemImage: feature.iconName, value: feature) {
                     viewForFeature(feature)
+                        .homeSnowBankFading(feature != .home)
                 }
                 .badge(badge(on: feature))
             }
 
             Tab(value: .more) {
                 MoreView()
+                    .homeSnowBankFading(true)
             } label: {
                 if let image = dottedImage(for: .more) {
                     Label { Text(AppFeature.more.tabBarDisplayName) } icon: { Image(uiImage: image) }
@@ -239,6 +241,7 @@ struct MainTabView: View {
                 quickActions: tabBarQuickActions
             )
         )
+        .snowfall(onHome: selectedTab == .home, onMore: selectedTab == .more)
         .alert(
             String(localized: "app_non_taipei_timezone_hint"),
             isPresented: $showTimezoneAlert

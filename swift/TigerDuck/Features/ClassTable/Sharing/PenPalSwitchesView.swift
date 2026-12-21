@@ -71,7 +71,7 @@ struct PenPalSwitchesView: View {
         }
         .navigationTitle(person?.nickname ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .alert(String(localized: "error_network_unavailable"), isPresented: $model.showsFailed) {
+        .alert(String(localized: model.failure.titleKey), isPresented: $model.showsFailed) {
             Button(String(localized: "action_confirm"), role: .cancel) {}
         }
         .onChange(of: person == nil) { _, isGone in

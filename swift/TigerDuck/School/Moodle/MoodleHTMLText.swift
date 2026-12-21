@@ -20,6 +20,13 @@ nonisolated enum MoodleHTMLText {
         return MarkdownWriter(baseURL: baseURL, style: style).blocks(in: body, depth: 0).joined(separator: "\n\n")
     }
 
+    static func linkURL(_ href: String, baseURL: URL) -> URL? {
+        let trimmed = href.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let url = URL(string: trimmed, relativeTo: baseURL)?.absoluteURL,
+              let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) else { return nil }
+        return scheme == "mailto" ? url : MoodleCredentialScrub.stripped(url)
+    }
+
     static func resolvingPluginFiles(in html: String, files: [MoodleFile]) -> String {
         let placeholder = "@@PLUGINFILE@@"
         guard html.contains(placeholder), let document = try? SwiftSoup.parseBodyFragment(html), let body = document.body(),
@@ -75,7 +82,7 @@ nonisolated enum MoodleHTMLText {
     fileprivate static func escaped(_ text: String) -> String {
         var result = ""
         for character in text {
-            if "\\`*_[]<>#|~&".contains(character) { result.append("\\") }
+            if "\\`*_[]<>#|~&!".contains(character) { result.append("\\") }
             result.append(character)
         }
         return result
@@ -254,20 +261,26 @@ private nonisolated struct MarkdownWriter {
     }
 
     private func link(_ content: String, href: String) -> String {
-        guard let url = Self.linkURL(href, baseURL: baseURL) else { return content }
+        guard let url = MoodleHTMLText.linkURL(href, baseURL: baseURL) else { return content }
         let text = content.trimmingCharacters(in: .whitespaces)
         let label = text.isEmpty ? MoodleHTMLText.escaped(url.absoluteString) : text
         return "[\(label)](<\(url.absoluteString)>)"
     }
 
     private func image(_ element: Element) -> String {
-        guard let url = Self.linkURL((try? element.attr("src")) ?? "", baseURL: baseURL),
+        let source = (try? element.attr("src")) ?? ""
+        guard let url = MoodleHTMLText.linkURL(source, baseURL: baseURL),
               url.scheme != "mailto" else { return "" }
         let alt = MoodleHTMLText.collapsedKeepingEdges((try? element.attr("alt")) ?? "").trimmingCharacters(in: .whitespaces)
         let name = alt.isEmpty ? (url.lastPathComponent.removingPercentEncoding ?? url.lastPathComponent) : alt
         let label = MoodleHTMLText.escaped(name.isEmpty ? url.absoluteString : name)
-        if style == .pageText, MoodleFileTransfer.isFileSource(url, siteURL: baseURL) {
-            return "![\(label)](<\(url.absoluteString)>)"
+        // Resolving drops `..` segments, so the source is checked as written too.
+        let written = URL(string: source.trimmingCharacters(in: .whitespacesAndNewlines))
+        if style == .pageText, MoodleFileTransfer.isFileSource(url, siteURL: baseURL),
+           written.map(MoodleFileTransfer.hasUnsafeSegment) == false {
+            // MarkdownUI makes an image's text its VoiceOver label, so a file name never stands in.
+            let spoken = alt.isEmpty ? String(localized: "moodle_materials_image_label") : alt
+            return "![\(MoodleHTMLText.escaped(spoken))](<\(url.absoluteString)>)"
         }
         return "[\(label)](<\(url.absoluteString)>)"
     }
@@ -277,19 +290,28 @@ private nonisolated struct MarkdownWriter {
     private func embed(_ element: Element) -> String? {
         let source = ["src", "data"].lazy.compactMap { try? element.attr($0) }.first { !$0.isEmpty }
             ?? ((try? element.select("source[src]").first()?.attr("src")) ?? "")
-        guard let url = Self.linkURL(source, baseURL: baseURL) else { return nil }
+        guard let url = MoodleHTMLText.linkURL(source, baseURL: baseURL) else { return nil }
         let title = MoodleHTMLText.collapsedKeepingEdges((try? element.attr("title")) ?? "").trimmingCharacters(in: .whitespaces)
         return "[\(MoodleHTMLText.escaped(title.isEmpty ? url.absoluteString : title))](<\(url.absoluteString)>)"
     }
 
     private func tableRows(_ table: Element, depth: Int) -> [String] {
-        let rows = (try? table.select("tr").array()) ?? []
-        return rows.compactMap { row in
+        let caption = table.children().array().first { $0.tagName().lowercased() == "caption" }
+            .map { blocks(in: $0, depth: depth + 1).joined(separator: " ") }
+        let ownRows = ((try? table.select("tr").array()) ?? []).filter { row in
+            row.parents().array().first { $0.tagName().lowercased() == "table" } === table
+        }
+        let rows = ownRows.compactMap { row -> String? in
             let cells = row.children().array()
                 .filter { ["td", "th"].contains($0.tagName().lowercased()) }
-                .map { inline(of: $0, depth: depth + 1).trimmingCharacters(in: .whitespacesAndNewlines) }
+                .map { blocks(in: $0, depth: depth + 1).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
             return cells.isEmpty ? nil : cells.joined(separator: " · ")
+        }
+        return ([caption].compactMap { $0 }.filter { !$0.isEmpty } + rows).map { row in
+            row.split(separator: "\n", omittingEmptySubsequences: false)
+                .map { MoodleHTMLText.escapedLineStart(String($0)) }
+                .joined(separator: "\n")
         }
     }
 
@@ -321,12 +343,5 @@ private nonisolated struct MarkdownWriter {
     private static func headingLevel(_ tag: String) -> Int? {
         guard tag.count == 2, tag.hasPrefix("h"), let level = Int(tag.dropFirst()), (1...6).contains(level) else { return nil }
         return level
-    }
-
-    static func linkURL(_ href: String, baseURL: URL) -> URL? {
-        let trimmed = href.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let url = URL(string: trimmed, relativeTo: baseURL)?.absoluteURL,
-              let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) else { return nil }
-        return scheme == "mailto" ? url : MoodleCredentialScrub.stripped(url)
     }
 }

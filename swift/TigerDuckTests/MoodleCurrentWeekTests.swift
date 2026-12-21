@@ -162,6 +162,7 @@ struct MoodleCurrentWeekTests {
         #expect(Self.current(Self.weekly, now: Self.date(2026, 9, 16)) == nil)
         let falling = Self.sections(["General", "Part 3/4", "Part 1/2", "Part 2/2"])
         #expect(Self.current(falling, now: Self.date(2026, 3, 5)) == nil)
+        #expect(Self.current(falling, now: Self.date(2026, 1, 5)) == nil)
         let impossible = Self.sections(["General", "2/30 Intro", "13/1 Lab"])
         #expect(Self.current(impossible, now: Self.date(2026, 3, 1)) == nil)
         #expect(Self.current([], format: "weeks", start: Self.weeklyStart, now: Self.date(2026, 9, 8)) == nil)

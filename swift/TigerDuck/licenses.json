@@ -43,6 +43,33 @@
       ]
     },
     {
+      "identity": "highlightswift",
+      "name": "HighlightSwift",
+      "version": "1.2.0",
+      "revision": "af38c32bf2625e96e10c2dd5fbc105984e61a2e5",
+      "url": "https://github.com/appstefan/HighlightSwift",
+      "license": "MIT AND BSD-3-Clause",
+      "copyright": [
+        "Copyright (c) 2023 Stefan Britton"
+      ],
+      "note": null,
+      "firstParty": false,
+      "texts": [
+        {
+          "file": "LICENSE.md",
+          "text": "MIT License\n\nCopyright (c) 2023 Stefan Britton\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+        },
+        {
+          "file": "Sources/HighlightSwift/HighlightJS/LICENSE.md",
+          "text": "BSD 3-Clause License\n\nCopyright (c) 2006, Ivan Sagalaev.\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n* Redistributions of source code must retain the above copyright notice, this\n  list of conditions and the following disclaimer.\n\n* Redistributions in binary form must reproduce the above copyright notice,\n  this list of conditions and the following disclaimer in the documentation\n  and/or other materials provided with the distribution.\n\n* Neither the name of the copyright holder nor the names of its\n  contributors may be used to endorse or promote products derived from\n  this software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n"
+        },
+        {
+          "file": "Sources/HighlightSwift/HighlightJS/NOTICE.txt",
+          "text": "This project includes material Copyright (c) 2025, Oracle and/or its affiliates.\n"
+        }
+      ]
+    },
+    {
       "identity": "libarchive",
       "name": "libarchive",
       "version": null,
@@ -142,8 +169,8 @@
     {
       "identity": "swift-collections",
       "name": "swift-collections",
-      "version": "1.7.7",
-      "revision": "1fafba0208bc3daf47ecd707fc41d2f40c4337e7",
+      "version": "1.7.8",
+      "revision": "c423e344e9d88520855da70b8e51c38624895e8b",
       "url": "https://github.com/apple/swift-collections",
       "license": "Apache-2.0",
       "copyright": [],
@@ -199,8 +226,8 @@
     {
       "identity": "swift-nio",
       "name": "swift-nio",
-      "version": "2.106.0",
-      "revision": "7934ad32eaff7925ae07ec4eb1b06e7cfaabd0c8",
+      "version": "2.106.1",
+      "revision": "ba59188d8fe2b3ae302e70d8836c62a0d50fc38d",
       "url": "https://github.com/apple/swift-nio",
       "license": "Apache-2.0",
       "copyright": [],
@@ -241,8 +268,8 @@
     {
       "identity": "swift-nio-ssl",
       "name": "swift-nio-ssl",
-      "version": "2.38.1",
-      "revision": "ed3f2e75492a4a9349119cfab0a9d3d8121b18f2",
+      "version": "2.39.1",
+      "revision": "9a4d939cb1e6870fcf16a0d447e243b0aaf9aa60",
       "url": "https://github.com/apple/swift-nio-ssl",
       "license": "Apache-2.0",
       "copyright": [],

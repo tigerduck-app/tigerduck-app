@@ -113,7 +113,10 @@ actor MoodleTokenService {
         return try await task.value
     }
 
-    func refreshTokenIfNeeded(replacing rejected: String? = nil) async throws -> String {
+    /// With `expected`, nothing is read or sent once that sign-in has ended: renewal otherwise
+    /// signs in whichever account is current.
+    func refreshTokenIfNeeded(replacing rejected: String? = nil, for expected: SignIn? = nil) async throws -> String {
+        if let expected, !expected.isCurrent { throw CancellationError() }
         if let existing = inFlightRefreshTask {
             return try await existing.value
         }
@@ -128,7 +131,7 @@ actor MoodleTokenService {
            case let age = now().timeIntervalSince(failure.at), age >= 0, age < Self.harvestPause {
             throw failure.error
         }
-        let signIn = signIns.currentSignIn
+        let signIn = expected ?? signIns.currentSignIn
         let task = Task<String, Error> {
             let triple = try await SchoolPasswordPosts.postingStoredPassword {
                 try await harvestWithStoredCredentials(for: signIn)
@@ -199,8 +202,9 @@ actor MoodleTokenService {
         await MoodleSiteInfoService.shared.invalidateCache()
     }
 
-    func currentToken() async -> String? {
-        tokens.load()
+    func currentToken(for expected: SignIn? = nil) async -> String? {
+        if let expected, !expected.isCurrent { return nil }
+        return tokens.load()
     }
 
     struct TokenTriple: Sendable {
