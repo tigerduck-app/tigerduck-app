@@ -3,14 +3,29 @@ import Foundation
 import os
 
 /// The Home settings the portal sets for this app and version (`GET /v4/app-home`): the greeting
-/// rules and the order the Default icon follows.
+/// rules, the order the Default icon follows, and whether it snows.
 nonisolated struct AppHomeAnswer: Codable, Equatable, Sendable {
     let greetings: [GreetingRule]
     let iconOrder: [String]
+    let snow: Bool
 
     enum CodingKeys: String, CodingKey {
-        case greetings
+        case greetings, snow
         case iconOrder = "icon_order"
+    }
+
+    init(greetings: [GreetingRule], iconOrder: [String], snow: Bool = false) {
+        self.greetings = greetings
+        self.iconOrder = iconOrder
+        self.snow = snow
+    }
+
+    /// A backend before `snow`, and a copy stored before it, have no snow.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        greetings = try container.decode([GreetingRule].self, forKey: .greetings)
+        iconOrder = try container.decode([String].self, forKey: .iconOrder)
+        snow = (try? container.decodeIfPresent(Bool.self, forKey: .snow)) ?? false
     }
 }
 

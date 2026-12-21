@@ -192,7 +192,7 @@ struct MoodleCourseMembersServiceTests {
             .privateAccessKey == nil)
     }
 
-    @Test("a private access key with anything but letters and digits is no key")
+    @Test("a private access key with anything but letters and digits is never used, and is marked unusable")
     func malformedPrivateAccessKey() async throws {
         let token = UUID().uuidString
         SettingsAPIStub.enqueue(
@@ -201,7 +201,8 @@ struct MoodleCourseMembersServiceTests {
                 + "?moodlewsrestformat=json&wsfunction=core_webservice_get_site_info&wstoken=" + token)!
         )
 
-        #expect(try await MoodleSiteInfoService.fetchSiteInfo(token: token, session: Self.session(), siteURL: Self.site)
-            .privateAccessKey == nil)
+        let info = try await MoodleSiteInfoService.fetchSiteInfo(token: token, session: Self.session(), siteURL: Self.site)
+        #expect(info.privateAccessKey == nil && info.hasUnusableKey)
+        #expect(try await MoodleSiteInfoService { _ in info }.privateAccessKey(token: token) == nil)
     }
 }

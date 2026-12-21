@@ -484,14 +484,85 @@ struct MoodleCourseContentsServiceTests {
         #expect(asked.withLock { $0 } == 0)
     }
 
-    @Test("a site information lookup for an ended sign-in sends nothing")
-    func siteInfoAfterSignOut() async throws {
-        let current = TestSignIn()
-        current.signOut()
-
-        await #expect(throws: CancellationError.self) {
-            try await MoodleSiteInfoService.shared.privateAccessKey(token: UUID().uuidString, for: current.signIn)
+    @Test("a Materials read stays in memory when its key lookup fails or answers an unusable key, and only then")
+    func materialsKeyStates() async throws {
+        let unusable = MoodleSiteInfoService.SiteInfo(userId: 1, functions: [], privateAccessKey: nil, hasUnusableKey: true)
+        let cases: [(MoodleSiteInfoService.SiteInfo?, Bool)] = [
+            (unusable, true),
+            (nil, true),
+            (.init(userId: 1, functions: [], privateAccessKey: nil), false),
+            (.init(userId: 1, functions: [], privateAccessKey: "0123456789abcdef"), false),
+        ]
+        for (info, staysInMemory) in cases {
+            let token = UUID().uuidString
+            Self.answer(#"[{"id": 1, "name": "Week 1", "section": 1, "summary": "", "modules": []}]"#,
+                        function: MoodleCourseContentsService.contentsFunction, token: token)
+            let materials = try await MoodleCourseAPI.materials(
+                courseId: 20121, token: token,
+                siteInfo: { _ in try info ?? { throw MoodleWebserviceError.malformedResponse(detail: "site info") }() },
+                session: Self.session(), siteURL: Self.site
+            )
+            #expect(materials.staysInMemory == staysInMemory)
         }
+    }
+
+    private actor HeldLookups {
+        private(set) var calls = 0
+        private var opened = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        func arrive() async {
+            calls += 1
+            if !opened { await withCheckedContinuation { waiting.append($0) } }
+        }
+
+        func open() {
+            opened = true
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
+    }
+
+    @Test("a site information lookup sends nothing for an ended sign-in and caches nothing once its sign-in ends", .timeLimit(.minutes(1)))
+    func siteInfoAfterSignOut() async throws {
+        let held = HeldLookups()
+        let service = MoodleSiteInfoService { _ in
+            await held.arrive()
+            return .init(userId: 1, functions: [], privateAccessKey: "k3y")
+        }
+        let token = UUID().uuidString
+
+        await #expect(throws: CancellationError.self) { try await service.privateAccessKey(token: token, for: endedTestSignIn) }
+        #expect(await held.calls == 0)
+
+        let current = TestSignIn()
+        let pending = Task { try await service.privateAccessKey(token: token, for: current.signIn) }
+        while await held.calls == 0 { await Task.yield() }
+        current.signOut()
+        await held.open()
+        await #expect(throws: CancellationError.self) { try await pending.value }
+
+        #expect(try await service.privateAccessKey(token: token, for: testSignIn) == "k3y")
+        #expect(await held.calls == 2)
+    }
+
+    @Test("an answer that arrives after the cache was cleared is not cached", .timeLimit(.minutes(1)))
+    func siteInfoAfterInvalidation() async throws {
+        let held = HeldLookups()
+        let service = MoodleSiteInfoService { _ in
+            await held.arrive()
+            return .init(userId: 7, functions: [], privateAccessKey: nil)
+        }
+        let token = UUID().uuidString
+
+        let pending = Task { try await service.userId(token: token) }
+        while await held.calls == 0 { await Task.yield() }
+        await service.invalidateCache()
+        await held.open()
+        #expect(try await pending.value == 7)
+
+        #expect(try await service.userId(token: token) == 7)
+        #expect(await held.calls == 2)
     }
 
     @Test("the value check reads any case, text with a stray percent sign and an encoded section name")

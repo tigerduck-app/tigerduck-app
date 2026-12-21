@@ -105,7 +105,7 @@ struct MailMessageContentView: View {
     @Default(.mailTextZoom) private var storedZoom
     @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17
 
-    private var textZoom: Int { PageZoom.mail.clamped(storedZoom) }
+    private var textZoom: Int { PageZoom.textSize.clamped(storedZoom) }
 
     var body: some View {
         content.loadingReveal()
