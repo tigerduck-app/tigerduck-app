@@ -1,108 +1,256 @@
 import CoreMotion
 import Defaults
+import SpriteKit
 import SwiftUI
 import UIKit
 
 extension View {
-    /// Snow over Home while the portal turns it on (`snow` in `GET /v4/app-home`) and the stored
-    /// answer is fresh: falling snow over the content, which Reduce Motion stops, and a bank behind it.
-    func homeSnow() -> some View { modifier(HomeSnow()) }
+    /// Snow falling over the app while Home shows and the portal turns snow on (`snow` in
+    /// `GET /v4/app-home`, while the stored answer is fresh). It starts at the top; once Home is
+    /// left or snow turns off, no new flake starts and the rest fall out of sight. Reduce Motion
+    /// shows none.
+    func snowfall(onHome: Bool) -> some View { modifier(SnowfallOverlay(onHome: onHome)) }
+
+    /// The snow bank along Home's bottom, behind its content and the tab bar, fading in and out.
+    func homeSnowBank() -> some View { modifier(HomeSnowBank()) }
+
+    /// On a page other than Home, Home's snow bank fading out after the app leaves Home.
+    func homeSnowBankFading(_ fades: Bool) -> some View { modifier(HomeSnowBankFading(fades: fades)) }
 }
 
-private struct HomeSnow: ViewModifier {
+extension EnvironmentValues {
+    @Entry fileprivate var homeSnowBankFade = HomeSnowBankFade()
+}
+
+private struct HomeSnowBankFade: Equatable {
+    var snowing = false
+    /// Raised each time the app leaves Home while it snows.
+    var leftHome = 0
+}
+
+private struct HomeSnowSwitch: DynamicProperty {
     @Default(.appHome) private var home
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @State private var ticker = MinuteTicker(interval: 60)
 
-    func body(content: Content) -> some View {
+    var isOn: Bool {
         let _ = ticker.tick
         let _ = AppClockState.shared.version
-        let snowing = home.map { $0.answer.snow && AppHomeCopy.shown.isFresh(storedAt: $0.fetchedAt, now: AppClock.now()) }
-            ?? false
-        let dark = colorScheme == .dark
+        guard let home else { return false }
+        return home.answer.snow && AppHomeCopy.shown.isFresh(storedAt: home.fetchedAt, now: AppClock.now())
+    }
+}
+
+private struct SnowfallOverlay: ViewModifier {
+    let onHome: Bool
+    private let snow = HomeSnowSwitch()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var falling = false
+    @State private var leftHome = 0
+
+    func body(content: Content) -> some View {
+        let emitting = onHome && snow.isOn && !reduceMotion
         content
+            .environment(\.homeSnowBankFade, HomeSnowBankFade(snowing: snow.isOn, leftHome: leftHome))
             .overlay {
-                if snowing, !reduceMotion {
-                    Snowfall(dark: dark)
+                if falling, !reduceMotion {
+                    Snowfall(emitting: emitting, dark: colorScheme == .dark) { falling = false }
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             }
-            .background {
-                if snowing {
-                    SnowBank(dark: dark)
-                        .frame(height: SnowBank.height)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .ignoresSafeArea()
-                        .accessibilityHidden(true)
-                }
+            .onChange(of: emitting, initial: true) { _, emitting in
+                if emitting { falling = true }
+            }
+            .onChange(of: onHome) { wasHome, isHome in
+                if wasHome, !isHome, snow.isOn { leftHome += 1 }
             }
     }
 }
 
-/// One `CAEmitterLayer`, which the render server animates, so the app spends no time per flake.
+private struct HomeSnowBankFading: ViewModifier {
+    let fades: Bool
+    @Environment(\.homeSnowBankFade) private var fade
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if fades, fade.snowing || fade.leftHome > 0 {
+                SnowBank(dark: colorScheme == .dark)
+                    .frame(height: SnowBank.height)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .keyframeAnimator(initialValue: 0.0, trigger: fade.leftHome) { bank, opacity in
+                        bank.opacity(opacity)
+                    } keyframes: { _ in
+                        MoveKeyframe(1.0)
+                        CubicKeyframe(0.0, duration: 1)
+                    }
+            }
+        }
+    }
+}
+
+private struct HomeSnowBank: ViewModifier {
+    private let snow = HomeSnowSwitch()
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var appeared = false
+
+    func body(content: Content) -> some View {
+        let shown = appeared && snow.isOn
+        content
+            .background {
+                ZStack {
+                    if shown {
+                        SnowBank(dark: colorScheme == .dark)
+                            .frame(height: SnowBank.height)
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.easeInOut(duration: 1), value: shown)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+            }
+            .onAppear { appeared = true }
+            .onDisappear { appeared = false }
+    }
+}
+
 private struct Snowfall: UIViewRepresentable {
+    let emitting: Bool
     let dark: Bool
+    let onEmpty: () -> Void
 
     func makeUIView(context: Context) -> SnowfallView { SnowfallView() }
 
-    func updateUIView(_ view: SnowfallView, context: Context) { view.dark = dark }
+    func updateUIView(_ view: SnowfallView, context: Context) {
+        view.snow.dark = dark
+        view.snow.onEmpty = onEmpty
+        view.emitting = emitting
+    }
 }
 
-private final class SnowfallView: UIView {
-    var dark = true {
-        didSet { if dark != oldValue { configure() } }
+/// SpriteKit draws every flake in one batch; `SnowField` moves them.
+private final class SnowfallView: SKView {
+    let snow = SnowScene()
+    var emitting = false {
+        didSet {
+            snow.field.emitting = emitting
+            if emitting { resume() }
+        }
     }
 
-    private var emitter: CAEmitterLayer?
-    private var configuredSize = CGSize.zero
-    private var ticker: CADisplayLink?
-    private var resizedAt: CFTimeInterval?
-    private var lean: CGFloat = SnowfallView.wind
-    private var watchesMotion = false {
-        didSet { if watchesMotion != oldValue { Self.watchMotion(watchesMotion) } }
-    }
-
-    /// Shared by every snowfall view; read by polling, at most 30 times a second.
-    private static let motion = CMMotionManager()
-    private static var motionWatchers = 0
+    private let motion = CMMotionManager()
     /// The fall's lean from straight down with the phone upright, in radians toward the right.
     private static let wind: CGFloat = 0.14
-    private static let steepest: CGFloat = 0.38
-    private static let mostPhoneWidths: CGFloat = 2.2
 
-    private struct Depth {
-        let name: String
-        let birthRate: Float
-        let pointsPerSecond: CGFloat
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        allowsTransparency = true
+        backgroundColor = .clear
+        isUserInteractionEnabled = false
+        ignoresSiblingOrder = true
+        snow.scaleMode = .resizeFill
+        snow.backgroundColor = .clear
+        snow.gravity = { [weak self] seconds in
+            Self.wind + 0.05 * sin(seconds * 2 * .pi / 9) + (self?.tilt() ?? 0)
+        }
+        snow.finished = { [weak self] in self?.rest() }
+        presentScene(snow)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        NotificationCenter.default.removeObserver(self)
+        guard let scene = window?.windowScene else { return rest() }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(resume), name: UIScene.didActivateNotification, object: scene
+        )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(rest), name: UIScene.willDeactivateNotification, object: scene
+        )
+        resume()
+    }
+
+    @objc private func resume() {
+        guard window != nil, emitting || !snow.field.isEmpty else { return }
+        preferredFramesPerSecond = ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : 60
+        snow.field.density = ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.5 : 1
+        isPaused = false
+        if !motion.isDeviceMotionActive, motion.isDeviceMotionAvailable {
+            motion.deviceMotionUpdateInterval = 1.0 / 30
+            motion.startDeviceMotionUpdates()
+        }
+    }
+
+    @objc private func rest() {
+        isPaused = true
+        motion.stopDeviceMotionUpdates()
+    }
+
+    /// The ground's direction from the screen's down, in radians toward the right; near zero lying flat.
+    private func tilt() -> CGFloat {
+        guard let gravity = motion.deviceMotion?.gravity else { return 0 }
+        let (right, down): (Double, Double) = switch window?.windowScene?.effectiveGeometry.interfaceOrientation {
+        case .portraitUpsideDown: (-gravity.x, gravity.y)
+        case .landscapeLeft: (gravity.y, gravity.x)
+        case .landscapeRight: (-gravity.y, -gravity.x)
+        default: (gravity.x, -gravity.y)
+        }
+        return CGFloat(atan2(right, abs(down) + 0.35))
+    }
+}
+
+private final class SnowScene: SKScene {
+    var field = SnowField(size: .zero)
+    var dark = true {
+        didSet { if dark != oldValue { restyle() } }
+    }
+    var gravity: (CGFloat) -> CGFloat = { _ in 0 }
+    var onEmpty: () -> Void = {}
+    var finished: () -> Void = {}
+
+    private var sprites: [SKSpriteNode] = []
+    private var lastUpdate: TimeInterval?
+    private var random = SystemRandomNumberGenerator()
+
+    private struct Look {
         let scale: CGFloat
-        let alpha: Float
+        let alpha: CGFloat
     }
 
     /// Over a light page the flakes are fainter and the nearest smaller, since they cross dark text.
-    private static func depths(dark: Bool) -> [Depth] {
+    private static func looks(dark: Bool) -> [Look] {
         [
-            Depth(name: "far", birthRate: 12, pointsPerSecond: 26, scale: 0.08, alpha: dark ? 0.35 : 0.5),
-            Depth(name: "middle", birthRate: 8, pointsPerSecond: 44, scale: 0.15, alpha: dark ? 0.6 : 0.7),
-            Depth(name: "near", birthRate: 2.5, pointsPerSecond: 78, scale: dark ? 0.28 : 0.22, alpha: dark ? 0.9 : 0.8),
+            Look(scale: 0.08, alpha: dark ? 0.35 : 0.5),
+            Look(scale: 0.15, alpha: dark ? 0.6 : 0.7),
+            Look(scale: dark ? 0.28 : 0.22, alpha: dark ? 0.9 : 0.8),
         ]
     }
 
-    private static func flake(_ stops: [(gray: CGColor, at: CGFloat)]) -> CGImage? {
-        let side = 48
+    private static let flakeSide: CGFloat = 48
+
+    private static func flake(_ stops: [(color: CGColor, at: CGFloat)]) -> SKTexture {
+        let side = Int(flakeSide)
         let space = CGColorSpaceCreateDeviceRGB()
         guard let context = CGContext(
             data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ), let gradient = CGGradient(
-            colorsSpace: space, colors: stops.map(\.gray) as CFArray, locations: stops.map(\.at)
-        ) else { return nil }
+            colorsSpace: space, colors: stops.map(\.color) as CFArray, locations: stops.map(\.at)
+        ) else { return SKTexture() }
         let center = CGPoint(x: side / 2, y: side / 2)
         context.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center,
-                                   endRadius: CGFloat(side) / 2, options: [])
-        return context.makeImage()
+                                   endRadius: flakeSide / 2, options: [])
+        guard let image = context.makeImage() else { return SKTexture() }
+        return SKTexture(cgImage: image)
     }
 
     private static func rgb(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat, _ alpha: CGFloat) -> CGColor {
@@ -119,142 +267,47 @@ private final class SnowfallView: UIView {
         (rgb(194, 205, 222, 0), 1),
     ])
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isUserInteractionEnabled = false
-        clipsToBounds = true
+    override func didChangeSize(_ oldSize: CGSize) {
+        super.didChangeSize(oldSize)
+        field.size = size
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        guard bounds.size != configuredSize else { return }
-        guard let emitter else { return configure() }
-        // A live resize lays out many sizes in a row; `turn` rebuilds once it settles.
-        emitter.position = CGPoint(x: bounds.midX, y: bounds.midY)
-        resizedAt = CACurrentMediaTime()
-    }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        NotificationCenter.default.removeObserver(self)
-        if window == nil {
-            ticker?.invalidate()
-            ticker = nil
-            watchesMotion = false
-        } else {
-            if ticker == nil {
-                let ticker = CADisplayLink(target: self, selector: #selector(turn))
-                ticker.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30)
-                ticker.add(to: .main, forMode: .common)
-                self.ticker = ticker
-            }
-            watchesMotion = true
-            let scene = window?.windowScene
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(sceneActivated), name: UIScene.didActivateNotification, object: scene
-            )
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(sceneDeactivated), name: UIScene.willDeactivateNotification, object: scene
-            )
+    override func update(_ currentTime: TimeInterval) {
+        let interval = lastUpdate.map { currentTime - $0 } ?? 0
+        lastUpdate = currentTime
+        let gone = field.step(by: interval, toward: gravity(CGFloat(currentTime)), using: &random)
+        for index in gone { sprites[index].removeFromParent() }
+        sprites.remove(atOffsets: gone)
+        let looks = Self.looks(dark: dark)
+        while sprites.count < field.flakes.count {
+            let sprite = SKSpriteNode(texture: dark ? Self.darkFlake : Self.lightFlake)
+            style(sprite, as: field.flakes[sprites.count], looks: looks)
+            addChild(sprite)
+            sprites.append(sprite)
+        }
+        for (sprite, flake) in zip(sprites, field.flakes) {
+            sprite.position = CGPoint(x: flake.position.x, y: size.height - flake.position.y)
+        }
+        if !field.emitting, field.isEmpty {
+            lastUpdate = nil
+            finished()
+            onEmpty()
         }
     }
 
-    /// Motion runs while any snowfall view is in an active window, so one leaving does not stop another's.
-    private static func watchMotion(_ watching: Bool) {
-        motionWatchers += watching ? 1 : -1
-        if watching, motionWatchers == 1, motion.isDeviceMotionAvailable {
-            motion.deviceMotionUpdateInterval = 1.0 / 30
-            motion.startDeviceMotionUpdates()
-        } else if !watching, motionWatchers == 0 {
-            motion.stopDeviceMotionUpdates()
+    private func restyle() {
+        let looks = Self.looks(dark: dark)
+        for (sprite, flake) in zip(sprites, field.flakes) {
+            sprite.texture = dark ? Self.darkFlake : Self.lightFlake
+            style(sprite, as: flake, looks: looks)
         }
     }
 
-    /// An emitter can come back from the background empty, so a return starts a fresh, already full fall.
-    @objc private func sceneActivated() {
-        ticker?.isPaused = false
-        watchesMotion = window != nil
-        configure()
-    }
-
-    @objc private func sceneDeactivated() {
-        ticker?.isPaused = true
-        watchesMotion = false
-    }
-
-    @objc private func turn() {
-        if let resizedAt, CACurrentMediaTime() - resizedAt > 0.3 { configure() }
-        let gust = 0.05 * sin(CACurrentMediaTime() * 2 * .pi / 9)
-        let target = min(max(Self.wind + gust + tilt() * 0.6, -Self.steepest), Self.steepest)
-        lean += (target - lean) * 0.08
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        emitter?.setAffineTransform(CGAffineTransform(rotationAngle: -lean))
-        CATransaction.commit()
-    }
-
-    /// The ground's direction from the screen's down, in radians toward the right; near zero lying flat.
-    private func tilt() -> CGFloat {
-        guard let gravity = Self.motion.deviceMotion?.gravity else { return 0 }
-        let (right, down): (Double, Double) = switch window?.windowScene?.effectiveGeometry.interfaceOrientation {
-        case .portraitUpsideDown: (-gravity.x, gravity.y)
-        case .landscapeLeft: (gravity.y, gravity.x)
-        case .landscapeRight: (-gravity.y, -gravity.x)
-        default: (gravity.x, -gravity.y)
-        }
-        return CGFloat(atan2(right, abs(down) + 0.35))
-    }
-
-    private func configure() {
-        let size = bounds.size
-        guard size.width > 0, size.height > 0 else { return }
-        configuredSize = size
-        resizedAt = nil
-        let field = CGSize(
-            width: size.width * cos(Self.steepest) + size.height * sin(Self.steepest),
-            height: size.width * sin(Self.steepest) + size.height * cos(Self.steepest)
-        )
-        let emitter = CAEmitterLayer()
-        emitter.bounds = CGRect(origin: .zero, size: field)
-        emitter.position = CGPoint(x: size.width / 2, y: size.height / 2)
-        emitter.setAffineTransform(CGAffineTransform(rotationAngle: -lean))
-        emitter.emitterShape = .line
-        emitter.emitterPosition = CGPoint(x: field.width / 2, y: -16)
-        emitter.emitterSize = CGSize(width: field.width * 1.1, height: 1)
-        let thinning: Float = ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.5 : 1
-        let widthShare = Float(min(field.width / 393, Self.mostPhoneWidths))
-        let image = dark ? Self.darkFlake : Self.lightFlake
-        var longest: Float = 0
-        emitter.emitterCells = Self.depths(dark: dark).map { depth in
-            let cell = CAEmitterCell()
-            cell.name = depth.name
-            cell.contents = image
-            cell.color = UIColor(white: 1, alpha: CGFloat(depth.alpha)).cgColor
-            cell.alphaRange = 0.2
-            cell.birthRate = depth.birthRate * widthShare * thinning
-            cell.velocity = depth.pointsPerSecond
-            cell.velocityRange = depth.pointsPerSecond * 0.35
-            cell.lifetime = Float((field.height + 48) / (depth.pointsPerSecond * 0.65))
-            // An emitter cell's longitude of pi points down the layer.
-            cell.emissionLongitude = .pi
-            cell.emissionRange = .pi / 9
-            cell.scale = depth.scale
-            cell.scaleRange = depth.scale * 0.8
-            longest = max(longest, cell.lifetime)
-            return cell
-        }
-        // Set before the layer joins the tree, so the render server starts it a full fall earlier
-        // and the screen is already snowing when Home appears.
-        emitter.beginTime = CACurrentMediaTime() - CFTimeInterval(longest)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        self.emitter?.removeFromSuperlayer()
-        layer.addSublayer(emitter)
-        CATransaction.commit()
-        self.emitter = emitter
+    private func style(_ sprite: SKSpriteNode, as flake: SnowField.Flake, looks: [Look]) {
+        let look = looks[flake.depth]
+        let side = Self.flakeSide * look.scale * flake.sizeFactor
+        sprite.size = CGSize(width: side, height: side)
+        sprite.alpha = min(max(look.alpha + flake.alphaOffset, 0.05), 1)
     }
 }
 
