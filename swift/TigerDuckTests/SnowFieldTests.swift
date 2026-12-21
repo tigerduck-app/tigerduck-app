@@ -1,3 +1,4 @@
+#if os(iOS)
 import CoreGraphics
 import Foundation
 import Testing
@@ -118,3 +119,4 @@ struct SnowFieldTests {
         #expect((0.4...0.6).contains(ratio))
     }
 }
+#endif

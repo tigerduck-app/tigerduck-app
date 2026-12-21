@@ -12,7 +12,8 @@ extension View {
     func snowfall(onHome: Bool) -> some View { modifier(SnowfallOverlay(onHome: onHome)) }
 
     /// The snow bank along Home's bottom, behind its content and the tab bar, fading in and out.
-    func homeSnowBank() -> some View { modifier(HomeSnowBank()) }
+    /// Home opened from More, `embedded`, also starts the fall while it shows.
+    func homeSnowBank(embedded: Bool) -> some View { modifier(HomeSnowBank(embedded: embedded)) }
 
     /// On a page other than Home, Home's snow bank fading out after the app leaves Home.
     func homeSnowBankFading(_ fades: Bool) -> some View { modifier(HomeSnowBankFading(fades: fades)) }
@@ -20,12 +21,12 @@ extension View {
 
 extension EnvironmentValues {
     @Entry fileprivate var homeSnowBankFade = HomeSnowBankFade()
+    @Entry fileprivate var embeddedHomeShown: Binding<Bool> = .constant(false)
 }
 
 private struct HomeSnowBankFade: Equatable {
     var snowing = false
-    /// Raised each time the app leaves Home while it snows.
-    var leftHome = 0
+    var timesLeftHome = 0
 }
 
 private struct HomeSnowSwitch: DynamicProperty {
@@ -46,12 +47,15 @@ private struct SnowfallOverlay: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @State private var falling = false
-    @State private var leftHome = 0
+    @State private var timesLeftHome = 0
+    @State private var embeddedHomeShown = false
 
     func body(content: Content) -> some View {
-        let emitting = onHome && snow.isOn && !reduceMotion
+        let home = onHome || embeddedHomeShown
+        let emitting = home && snow.isOn && !reduceMotion
         content
-            .environment(\.homeSnowBankFade, HomeSnowBankFade(snowing: snow.isOn, leftHome: leftHome))
+            .environment(\.homeSnowBankFade, HomeSnowBankFade(snowing: snow.isOn, timesLeftHome: timesLeftHome))
+            .environment(\.embeddedHomeShown, $embeddedHomeShown)
             .overlay {
                 if falling, !reduceMotion {
                     Snowfall(emitting: emitting, dark: colorScheme == .dark) { falling = false }
@@ -63,8 +67,8 @@ private struct SnowfallOverlay: ViewModifier {
             .onChange(of: emitting, initial: true) { _, emitting in
                 if emitting { falling = true }
             }
-            .onChange(of: onHome) { wasHome, isHome in
-                if wasHome, !isHome, snow.isOn { leftHome += 1 }
+            .onChange(of: home) { wasHome, isHome in
+                if wasHome, !isHome, snow.isOn { timesLeftHome += 1 }
             }
     }
 }
@@ -76,14 +80,14 @@ private struct HomeSnowBankFading: ViewModifier {
 
     func body(content: Content) -> some View {
         content.overlay {
-            if fades, fade.snowing || fade.leftHome > 0 {
+            if fades, fade.snowing || fade.timesLeftHome > 0 {
                 SnowBank(dark: colorScheme == .dark)
                     .frame(height: SnowBank.height)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                    .keyframeAnimator(initialValue: 0.0, trigger: fade.leftHome) { bank, opacity in
+                    .keyframeAnimator(initialValue: 0.0, trigger: fade.timesLeftHome) { bank, opacity in
                         bank.opacity(opacity)
                     } keyframes: { _ in
                         MoveKeyframe(1.0)
@@ -95,8 +99,10 @@ private struct HomeSnowBankFading: ViewModifier {
 }
 
 private struct HomeSnowBank: ViewModifier {
+    let embedded: Bool
     private let snow = HomeSnowSwitch()
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.embeddedHomeShown) private var embeddedHomeShown
     @State private var appeared = false
 
     func body(content: Content) -> some View {
@@ -115,8 +121,14 @@ private struct HomeSnowBank: ViewModifier {
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
             }
-            .onAppear { appeared = true }
-            .onDisappear { appeared = false }
+            .onAppear {
+                appeared = true
+                if embedded { embeddedHomeShown.wrappedValue = true }
+            }
+            .onDisappear {
+                appeared = false
+                if embedded { embeddedHomeShown.wrappedValue = false }
+            }
     }
 }
 
