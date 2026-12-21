@@ -31,6 +31,25 @@ struct CourseSelectionServiceTests {
         #expect(CourseSelectionService.isCourseNo(text[...]) == isCourseNo)
     }
 
+    @Test("the menu names the next term's list by its term")
+    func nextTermInMenu() {
+        let menu = """
+        <li> <a Style="font-size:18px;" href="/ChooseList/D01/D01">選課清單</a></li>
+        <li> <a Style="font-size:18px;" href="/ChooseList/D03/D03">選課清單(1152)</a></li>
+        <li> <a Style="font-size:18px;" href="/ChooseList/D02/D02">暑期選課清單</a></li>
+        """
+        #expect(CourseSelectionService.nextTerm(inListPage: menu) == "1152")
+        #expect(CourseSelectionService.nextTerm(inListPage: #"<a href="/ChooseList/D01/D01">選課清單</a>"#) == nil)
+    }
+
+    @Test("the next term reads its own list, the term before it the first one, and another term neither")
+    func listPageOfTerm() {
+        #expect(CourseSelectionService.page(for: "1152", nextTerm: "1152") == .nextTerm)
+        #expect(CourseSelectionService.page(for: "1151", nextTerm: "1152") == .termInSession)
+        #expect(CourseSelectionService.page(for: "1152", nextTerm: nil) == .termInSession)
+        #expect(CourseSelectionService.page(for: "1142", nextTerm: "1152") == nil)
+    }
+
     @Test("an answer from the day-long cache is no live answer and keeps when the school gave it")
     func cachedAnswerIsNotLive() async throws {
         try await withExclusiveRealDefaults {

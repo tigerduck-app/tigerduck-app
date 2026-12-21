@@ -200,6 +200,7 @@ final class AppEnvironment {
         DepartingSessionListMigration.runIfNeeded()
         CourseChangesDeviceCopyPurgeMigration.runIfNeeded()
         MoodleMaterialsCachePurgeMigration.runIfNeeded()
+        SelectionNextTermCacheMigration.runIfNeeded()
         if CustomAccentContrastMigration.runIfNeeded() {
             preferences.accentColorHex = Defaults[.accentColorHex]
         }
@@ -227,9 +228,7 @@ final class AppEnvironment {
             NotificationSettingsSeedMigration.runIfNeeded { onSettled in
                 self.notificationSettings.reconcile(onSettled: onSettled)
             }
-            await MoodleDownloadProtectMigration.runIfNeeded(
-                isProtectedDataAvailable: UIApplication.shared.isProtectedDataAvailable
-            )
+            await MoodleDownloadProtectMigration.runIfNeeded(isProtectedDataAvailable: UIApplication.shared.isProtectedDataAvailable)
             #endif
         }
     }
