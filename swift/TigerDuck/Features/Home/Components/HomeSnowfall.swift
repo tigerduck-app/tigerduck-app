@@ -3,43 +3,42 @@ import Defaults
 import SwiftUI
 import UIKit
 
-/// Falling snow over Home's content while the portal turns snow on (`snow` in `GET /v4/app-home`).
-/// Reduce Motion stops the fall; the bank behind the content stays.
-struct HomeSnowfall: View {
+extension View {
+    /// Snow over Home while the portal turns it on (`snow` in `GET /v4/app-home`) and the stored
+    /// answer is fresh: falling snow over the content, which Reduce Motion stops, and a bank behind it.
+    func homeSnow() -> some View { modifier(HomeSnow()) }
+}
+
+private struct HomeSnow: ViewModifier {
     @Default(.appHome) private var home
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    @State private var ticker = MinuteTicker(interval: 60)
 
-    var body: some View {
-        if HomeSnowBank.isSnowing(home), !reduceMotion {
-            Snowfall(dark: colorScheme == .dark)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
-/// A snow bank along the bottom of Home, behind its content and the tab bar, while it snows.
-struct HomeSnowBank: View {
-    @Default(.appHome) private var home
-    @Environment(\.colorScheme) private var colorScheme
-
-    static let height: CGFloat = 112
-
-    static func isSnowing(_ home: AppHomeCopy?) -> Bool {
-        guard let home, home.answer.snow else { return false }
-        return AppHomeCopy.shown.isFresh(storedAt: home.fetchedAt, now: AppClock.now())
-    }
-
-    var body: some View {
-        if Self.isSnowing(home) {
-            SnowBank(dark: colorScheme == .dark)
-                .frame(height: Self.height)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-        }
+    func body(content: Content) -> some View {
+        let _ = ticker.tick
+        let _ = AppClockState.shared.version
+        let snowing = home.map { $0.answer.snow && AppHomeCopy.shown.isFresh(storedAt: $0.fetchedAt, now: AppClock.now()) }
+            ?? false
+        let dark = colorScheme == .dark
+        content
+            .overlay {
+                if snowing, !reduceMotion {
+                    Snowfall(dark: dark)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .background {
+                if snowing {
+                    SnowBank(dark: dark)
+                        .frame(height: SnowBank.height)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .ignoresSafeArea()
+                        .accessibilityHidden(true)
+                }
+            }
     }
 }
 
@@ -62,8 +61,11 @@ private final class SnowfallView: UIView {
     private var emitter: CAEmitterLayer?
     private var configuredSize = CGSize.zero
     private var ticker: CADisplayLink?
-    private var pendingRebuild: Task<Void, Never>?
+    private var resizedAt: CFTimeInterval?
     private var lean: CGFloat = SnowfallView.wind
+    private var watchesMotion = false {
+        didSet { if watchesMotion != oldValue { Self.watchMotion(watchesMotion) } }
+    }
 
     /// Shared by every snowfall view; read by polling, at most 30 times a second.
     private static let motion = CMMotionManager()
@@ -71,12 +73,12 @@ private final class SnowfallView: UIView {
     /// The fall's lean from straight down with the phone upright, in radians toward the right.
     private static let wind: CGFloat = 0.14
     private static let steepest: CGFloat = 0.38
+    private static let mostPhoneWidths: CGFloat = 2.2
 
-    /// A depth of the fall: points a second, the flake's size against the flake image, and its opacity.
     private struct Depth {
         let name: String
         let birthRate: Float
-        let speed: CGFloat
+        let pointsPerSecond: CGFloat
         let scale: CGFloat
         let alpha: Float
     }
@@ -84,13 +86,12 @@ private final class SnowfallView: UIView {
     /// Over a light page the flakes are fainter and the nearest smaller, since they cross dark text.
     private static func depths(dark: Bool) -> [Depth] {
         [
-            Depth(name: "far", birthRate: 12, speed: 26, scale: 0.08, alpha: dark ? 0.35 : 0.5),
-            Depth(name: "middle", birthRate: 8, speed: 44, scale: 0.15, alpha: dark ? 0.6 : 0.7),
-            Depth(name: "near", birthRate: 2.5, speed: 78, scale: dark ? 0.28 : 0.22, alpha: dark ? 0.9 : 0.8),
+            Depth(name: "far", birthRate: 12, pointsPerSecond: 26, scale: 0.08, alpha: dark ? 0.35 : 0.5),
+            Depth(name: "middle", birthRate: 8, pointsPerSecond: 44, scale: 0.15, alpha: dark ? 0.6 : 0.7),
+            Depth(name: "near", birthRate: 2.5, pointsPerSecond: 78, scale: dark ? 0.28 : 0.22, alpha: dark ? 0.9 : 0.8),
         ]
     }
 
-    /// A soft round flake, opaque at the center and fading out.
     private static func flake(_ stops: [(gray: CGColor, at: CGFloat)]) -> CGImage? {
         let side = 48
         let space = CGColorSpaceCreateDeviceRGB()
@@ -133,33 +134,26 @@ private final class SnowfallView: UIView {
         super.layoutSubviews()
         guard bounds.size != configuredSize else { return }
         guard let emitter else { return configure() }
-        // A live resize lays out many sizes in a row; rebuild once it settles.
+        // A live resize lays out many sizes in a row; `turn` rebuilds once it settles.
         emitter.position = CGPoint(x: bounds.midX, y: bounds.midY)
-        pendingRebuild?.cancel()
-        pendingRebuild = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else { return }
-            self?.configure()
-        }
+        resizedAt = CACurrentMediaTime()
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
         NotificationCenter.default.removeObserver(self)
         if window == nil {
-            if let ticker {
-                ticker.invalidate()
-                self.ticker = nil
-                Self.watchMotion(false)
-            }
+            ticker?.invalidate()
+            ticker = nil
+            watchesMotion = false
         } else {
             if ticker == nil {
                 let ticker = CADisplayLink(target: self, selector: #selector(turn))
                 ticker.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30)
                 ticker.add(to: .main, forMode: .common)
                 self.ticker = ticker
-                Self.watchMotion(true)
             }
+            watchesMotion = true
             let scene = window?.windowScene
             NotificationCenter.default.addObserver(
                 self, selector: #selector(sceneActivated), name: UIScene.didActivateNotification, object: scene
@@ -170,7 +164,7 @@ private final class SnowfallView: UIView {
         }
     }
 
-    /// Motion runs while any snowfall view is in a window, so one leaving does not stop another's.
+    /// Motion runs while any snowfall view is in an active window, so one leaving does not stop another's.
     private static func watchMotion(_ watching: Bool) {
         motionWatchers += watching ? 1 : -1
         if watching, motionWatchers == 1, motion.isDeviceMotionAvailable {
@@ -184,15 +178,17 @@ private final class SnowfallView: UIView {
     /// An emitter can come back from the background empty, so a return starts a fresh, already full fall.
     @objc private func sceneActivated() {
         ticker?.isPaused = false
+        watchesMotion = window != nil
         configure()
     }
 
     @objc private func sceneDeactivated() {
         ticker?.isPaused = true
+        watchesMotion = false
     }
 
-    /// Eases the field toward the wind's lean, a slow gust and the phone's tilt.
     @objc private func turn() {
+        if let resizedAt, CACurrentMediaTime() - resizedAt > 0.3 { configure() }
         let gust = 0.05 * sin(CACurrentMediaTime() * 2 * .pi / 9)
         let target = min(max(Self.wind + gust + tilt() * 0.6, -Self.steepest), Self.steepest)
         lean += (target - lean) * 0.08
@@ -218,8 +214,7 @@ private final class SnowfallView: UIView {
         let size = bounds.size
         guard size.width > 0, size.height > 0 else { return }
         configuredSize = size
-        pendingRebuild?.cancel()
-        // Large enough to cover the screen at the steepest lean.
+        resizedAt = nil
         let field = CGSize(
             width: size.width * cos(Self.steepest) + size.height * sin(Self.steepest),
             height: size.width * sin(Self.steepest) + size.height * cos(Self.steepest)
@@ -232,8 +227,7 @@ private final class SnowfallView: UIView {
         emitter.emitterPosition = CGPoint(x: field.width / 2, y: -16)
         emitter.emitterSize = CGSize(width: field.width * 1.1, height: 1)
         let thinning: Float = ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.5 : 1
-        // Past a large phone's field the flakes thin out, bounding what an iPad draws.
-        let widthShare = Float(min(field.width / 393, 2.2))
+        let widthShare = Float(min(field.width / 393, Self.mostPhoneWidths))
         let image = dark ? Self.darkFlake : Self.lightFlake
         var longest: Float = 0
         emitter.emitterCells = Self.depths(dark: dark).map { depth in
@@ -243,9 +237,9 @@ private final class SnowfallView: UIView {
             cell.color = UIColor(white: 1, alpha: CGFloat(depth.alpha)).cgColor
             cell.alphaRange = 0.2
             cell.birthRate = depth.birthRate * widthShare * thinning
-            cell.velocity = depth.speed
-            cell.velocityRange = depth.speed * 0.35
-            cell.lifetime = Float((field.height + 48) / (depth.speed * 0.65))
+            cell.velocity = depth.pointsPerSecond
+            cell.velocityRange = depth.pointsPerSecond * 0.35
+            cell.lifetime = Float((field.height + 48) / (depth.pointsPerSecond * 0.65))
             // An emitter cell's longitude of pi points down the layer.
             cell.emissionLongitude = .pi
             cell.emissionRange = .pi / 9
@@ -266,14 +260,14 @@ private final class SnowfallView: UIView {
     }
 }
 
-/// Two rows of drifts with uneven crests that never move: a back ridge in shade that rises above the
-/// tab bar, and front mounds lit from above.
 private struct SnowBank: View {
     let dark: Bool
 
-    /// Crest heights in points above the bottom, against `HomeSnowBank.height`.
+    static let height: CGFloat = 112
+
+    /// Crest heights in points above the bottom, against `height`.
     private static func crests(_ points: [(x: CGFloat, height: CGFloat)]) -> [CGPoint] {
-        points.map { CGPoint(x: $0.x, y: $0.height / HomeSnowBank.height) }
+        points.map { CGPoint(x: $0.x, y: $0.height / height) }
     }
 
     private static let back = crests([
@@ -298,7 +292,7 @@ private struct SnowBank: View {
             : [.init(color: .white, location: 0), .init(color: Color(hex: 0xF7F9FD), location: 0.4),
                .init(color: Color(hex: 0xE2E9F5), location: 1)]
         ZStack {
-            Drift(crests: Self.back)
+            Drift(crestShares: Self.back)
                 .fill(LinearGradient(
                     stops: back, startPoint: UnitPoint(x: 0.5, y: 0.06), endPoint: UnitPoint(x: 0.5, y: dark ? 0.55 : 0.75)
                 ))
@@ -306,7 +300,7 @@ private struct SnowBank: View {
                     color: dark ? Color(hex: 0x96AFDC, alpha: 0.28) : Color(hex: 0x788CAF, alpha: 0.25),
                     radius: dark ? 5 : 3, y: -1
                 )
-            Drift(crests: Self.front)
+            Drift(crestShares: Self.front)
                 .fill(LinearGradient(stops: front, startPoint: UnitPoint(x: 0.5, y: 0.2), endPoint: .bottom))
                 .shadow(
                     color: dark ? .black.opacity(0.45) : Color(hex: 0x60769C, alpha: 0.22),
@@ -318,12 +312,11 @@ private struct SnowBank: View {
     }
 }
 
-/// A drift whose crests are `(x, height)` shares of the frame, joined by curves through their midpoints.
 private struct Drift: Shape {
-    let crests: [CGPoint]
+    let crestShares: [CGPoint]
 
     func path(in rect: CGRect) -> Path {
-        let points = crests.map { CGPoint(x: rect.minX + $0.x * rect.width, y: rect.maxY - $0.y * rect.height) }
+        let points = crestShares.map { CGPoint(x: rect.minX + $0.x * rect.width, y: rect.maxY - $0.y * rect.height) }
         var path = Path()
         guard let first = points.first, let last = points.last else { return path }
         path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
