@@ -157,6 +157,8 @@ AddSectionSheet.swift
 HomeEditPage.swift
 HomeScrollAnchor.swift
 HomeSnowfall.swift
+SnowField.swift
+Snowfall.swift
 ReorderDropSupport.swift
 CourseTimeCard.swift
 FluidGlassTrackView.swift

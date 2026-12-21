@@ -9,11 +9,14 @@ struct MoreView: View {
             MoreHome(navigationPath: $navigationPath, tabs: app.preferences.configuredTabs, showTab: { app.router.pendingTab = $0 }) {
                 SettingsView()
             }
+                .moreSnowPage(isHome: false)
                 .navigationDestination(for: AppFeature.self) { feature in
                     if feature == .settings {
                         SettingsView()
+                            .moreSnowPage(isHome: false)
                     } else {
                         MoreFeatureDestination { moreDestination(for: feature) }
+                            .moreSnowPage(isHome: feature == .home)
                     }
                 }
         }

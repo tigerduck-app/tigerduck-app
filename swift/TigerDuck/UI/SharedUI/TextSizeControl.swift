@@ -1,7 +1,7 @@
 import Defaults
 import SwiftUI
 
-/// The menu stays open on a tap, so the reader sees the text change size behind it.
+/// On iOS the menu stays open on a tap, so the reader sees the text change size behind it.
 struct TextSizeControl: View {
     @Default private var storedZoom: Int
 
@@ -26,6 +26,8 @@ struct TextSizeControl: View {
             }
             .disabled(PageZoom.textSize.larger(than: zoom) == nil)
         }
+        #if os(iOS)
         .menuActionDismissBehavior(.disabled)
+        #endif
     }
 }
