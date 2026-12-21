@@ -149,7 +149,16 @@ struct AppHomeTests {
         let stored = #"{"answer":{"greetings":[],"icon_order":["Naihu"]},"etag":"\"v1\"","fetchedAt":0,"appVersion":"4.1.1"}"#
         let copy = try JSONDecoder().decode(AppHomeCopy.self, from: Data(stored.utf8))
         #expect(copy.answer.iconOrder == ["Naihu"])
+        #expect(copy.answer.snow == false)
         #expect(copy.etag == "\"v1\"")
+    }
+
+    @Test("snow from the backend survives storing the copy")
+    func snowIsKept() throws {
+        let answer = #"{"greetings":[],"icon_order":[],"snow":true}"#
+        let decoded = try JSONDecoder().decode(AppHomeAnswer.self, from: Data(answer.utf8))
+        let stored = try JSONDecoder().decode(AppHomeAnswer.self, from: JSONEncoder().encode(decoded))
+        #expect(decoded.snow && stored.snow)
     }
 
     @Test("a new endpoint drops the copy, a late answer from the old one is not kept, and the next refresh fetches")
