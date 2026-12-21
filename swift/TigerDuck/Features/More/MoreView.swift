@@ -13,6 +13,7 @@ struct MoreView: View {
                 .navigationDestination(for: AppFeature.self) { feature in
                     if feature == .settings {
                         SettingsView()
+                            .moreSnowPage(isHome: false)
                     } else {
                         MoreFeatureDestination { moreDestination(for: feature) }
                             .moreSnowPage(isHome: feature == .home)
