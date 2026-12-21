@@ -18,6 +18,10 @@ updates:
     groups:
       swift-packages:
         update-types: [minor, patch]
+    ignore:
+      # 2.15 drops the text of HTML nested deeper than AppConstants.maximumHTMLDepth (#1150, #1242).
+      - dependency-name: github.com/scinfu/swiftsoup
+        versions: ["2.15.x"]
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev

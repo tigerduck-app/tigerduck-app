@@ -169,8 +169,8 @@
     {
       "identity": "swift-collections",
       "name": "swift-collections",
-      "version": "1.7.7",
-      "revision": "1fafba0208bc3daf47ecd707fc41d2f40c4337e7",
+      "version": "1.7.8",
+      "revision": "c423e344e9d88520855da70b8e51c38624895e8b",
       "url": "https://github.com/apple/swift-collections",
       "license": "Apache-2.0",
       "copyright": [],
@@ -226,8 +226,8 @@
     {
       "identity": "swift-nio",
       "name": "swift-nio",
-      "version": "2.106.0",
-      "revision": "7934ad32eaff7925ae07ec4eb1b06e7cfaabd0c8",
+      "version": "2.106.1",
+      "revision": "ba59188d8fe2b3ae302e70d8836c62a0d50fc38d",
       "url": "https://github.com/apple/swift-nio",
       "license": "Apache-2.0",
       "copyright": [],
@@ -268,8 +268,8 @@
     {
       "identity": "swift-nio-ssl",
       "name": "swift-nio-ssl",
-      "version": "2.38.1",
-      "revision": "ed3f2e75492a4a9349119cfab0a9d3d8121b18f2",
+      "version": "2.39.1",
+      "revision": "9a4d939cb1e6870fcf16a0d447e243b0aaf9aa60",
       "url": "https://github.com/apple/swift-nio-ssl",
       "license": "Apache-2.0",
       "copyright": [],
