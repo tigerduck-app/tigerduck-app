@@ -242,7 +242,7 @@ final class EmptyClassroomViewModel {
             case .failure(let error):
                 guard !(error is CancellationError) else { return }
                 guard content == .loading else { return }
-                content = .failed(offline: Self.isOffline(error))
+                content = .failed(offline: TransientRetry.isOffline(error))
             }
         })
     }
@@ -256,11 +256,6 @@ final class EmptyClassroomViewModel {
         case .weekend, .outOfTerm: .noData
         case .holiday(let holiday): .holiday(name: holiday.name())
         }
-    }
-
-    private static func isOffline(_ error: any Error) -> Bool {
-        guard let code = (error as? URLError)?.code else { return false }
-        return TransientRetry.connectivityCodes.contains(code)
     }
 
     func dayLabel(_ day: Date) -> String {
