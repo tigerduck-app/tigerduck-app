@@ -1,7 +1,7 @@
 import Foundation
 
-/// Course-selection lists and the courses fetched from them before the next term's list was read
-/// from D03 may hold the term in session's courses under the next term.
+/// The school's list rows carry no term, so cached course-selection answers and the courses fetched
+/// from them may hold another term's courses than the one they are saved under.
 enum SelectionNextTermCacheMigration {
     private static let doneKey = "SelectionNextTermCacheMigration.v1.done"
 
