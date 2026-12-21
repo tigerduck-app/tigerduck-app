@@ -1154,5 +1154,25 @@
         { "symbol": "accessibility", "title": "Accessibility", "body": "Better VoiceOver reading and text contrast" }
       ]
     }
+  },
+  "4.2.9": {
+    "zh-TW": {
+      "title": "4.2.9 更新內容",
+      "items": [
+        { "symbol": "snowflake", "title": "聖誕節快樂", "body": "🎄 🎉 🎁" },
+        { "symbol": "chevron.left.forwardslash.chevron.right", "title": "預覽", "body": "程式碼語法高亮；可開啟純文字檔" },
+        { "symbol": "person.2", "title": "筆友", "body": "修正錯誤提示" },
+        { "symbol": "doc.plaintext", "title": "教材", "body": "修正部分課程的日期" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.9",
+      "items": [
+        { "symbol": "snowflake", "title": "Merry Christmas", "body": "🎄 🎉 🎁" },
+        { "symbol": "chevron.left.forwardslash.chevron.right", "title": "Preview", "body": "Syntax highlighting for code; opens plain text files" },
+        { "symbol": "person.2", "title": "Pen pals", "body": "Fixes error messages" },
+        { "symbol": "doc.plaintext", "title": "Materials", "body": "Fixes dates in some courses" }
+      ]
+    }
   }
 }
