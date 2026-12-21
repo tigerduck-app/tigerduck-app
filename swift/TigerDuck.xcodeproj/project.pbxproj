@@ -3357,7 +3357,7 @@
 			repositoryURL = "https://github.com/scinfu/SwiftSoup";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.14.5;
+				minimumVersion = 2.15.0;
 			};
 		};
 		60A0A10430AA000100000001 /* XCRemoteSwiftPackageReference "Defaults" */ = {
