@@ -46,6 +46,106 @@
       ]
     },
     {
+      "name": "a makeup week listed last",
+      "format": "topics",
+      "start_date": null,
+      "reference": "2026-09-16",
+      "sections": [
+        {"id": 500, "number": 0, "name": "General", "start": null, "end": null},
+        {"id": 501, "number": 1, "name": "9/7 Intro", "start": "2026-09-07", "end": "2026-09-14"},
+        {"id": 502, "number": 2, "name": "9/14 Lab", "start": "2026-09-14", "end": "2026-09-21"},
+        {"id": 503, "number": 3, "name": "9/21 Lab", "start": "2026-09-21", "end": "2026-09-28"},
+        {"id": 504, "number": 4, "name": "9/10 makeup", "start": null, "end": null}
+      ],
+      "current": [
+        {"day": "2026-09-10", "section": 501},
+        {"day": "2026-09-16", "section": 502},
+        {"day": "2026-09-27", "section": 503}
+      ]
+    },
+    {
+      "name": "equal runs ending at different sections",
+      "format": "topics",
+      "start_date": null,
+      "reference": "2026-09-16",
+      "sections": [
+        {"id": 600, "number": 0, "name": "General", "start": null, "end": null},
+        {"id": 601, "number": 1, "name": "9/7 Intro", "start": "2026-09-07", "end": "2026-09-14"},
+        {"id": 602, "number": 2, "name": "9/14 Lab", "start": "2026-09-14", "end": "2026-09-21"},
+        {"id": 603, "number": 3, "name": "9/21 Lab", "start": "2026-09-21", "end": "2026-09-28"},
+        {"id": 604, "number": 4, "name": "9/15 extra", "start": null, "end": null}
+      ],
+      "current": [
+        {"day": "2026-09-16", "section": 602},
+        {"day": "2026-09-22", "section": 603}
+      ]
+    },
+    {
+      "name": "two earlier sections before one",
+      "format": "topics",
+      "start_date": null,
+      "reference": "2026-09-16",
+      "sections": [
+        {"id": 700, "number": 0, "name": "General", "start": null, "end": null},
+        {"id": 701, "number": 1, "name": "9/7 Intro", "start": "2026-09-07", "end": "2026-09-14"},
+        {"id": 702, "number": 2, "name": "9/14 Lab", "start": "2026-09-14", "end": "2026-09-21"},
+        {"id": 703, "number": 3, "name": "9/10 makeup", "start": null, "end": null},
+        {"id": 704, "number": 4, "name": "9/21 Lab", "start": "2026-09-21", "end": "2026-09-28"}
+      ],
+      "current": [
+        {"day": "2026-09-10", "section": 701},
+        {"day": "2026-09-16", "section": 702}
+      ]
+    },
+    {
+      "name": "four of five rising",
+      "format": "topics",
+      "start_date": null,
+      "reference": "2026-09-16",
+      "sections": [
+        {"id": 800, "number": 0, "name": "General", "start": null, "end": null},
+        {"id": 801, "number": 1, "name": "9/7 Intro", "start": "2026-09-07", "end": "2026-09-14"},
+        {"id": 802, "number": 2, "name": "9/14 Lab", "start": "2026-09-14", "end": "2026-09-21"},
+        {"id": 803, "number": 3, "name": "9/10 makeup", "start": null, "end": null},
+        {"id": 804, "number": 4, "name": "9/21 Lab", "start": "2026-09-21", "end": "2026-09-28"},
+        {"id": 805, "number": 5, "name": "9/28 Lab", "start": "2026-09-28", "end": "2026-10-05"}
+      ],
+      "current": [
+        {"day": "2026-09-16", "section": 802}
+      ]
+    },
+    {
+      "name": "three of five rising",
+      "format": "topics",
+      "start_date": null,
+      "reference": "2026-09-16",
+      "sections": [
+        {"id": 900, "number": 0, "name": "General", "start": null, "end": null},
+        {"id": 901, "number": 1, "name": "9/7 Intro", "start": null, "end": null},
+        {"id": 902, "number": 2, "name": "9/14 Lab", "start": null, "end": null},
+        {"id": 903, "number": 3, "name": "9/21 Lab", "start": null, "end": null},
+        {"id": 904, "number": 4, "name": "9/1 Quiz", "start": null, "end": null},
+        {"id": 905, "number": 5, "name": "9/2 Quiz", "start": null, "end": null}
+      ],
+      "current": [
+        {"day": "2026-09-16", "section": null}
+      ]
+    },
+    {
+      "name": "fullwidth digits",
+      "format": "topics",
+      "start_date": null,
+      "reference": "2026-09-16",
+      "sections": [
+        {"id": 1000, "number": 0, "name": "General", "start": null, "end": null},
+        {"id": 1001, "number": 1, "name": "第１週 ９/７", "start": null, "end": null},
+        {"id": 1002, "number": 2, "name": "第２週 ９/１４", "start": null, "end": null}
+      ],
+      "current": [
+        {"day": "2026-09-16", "section": null}
+      ]
+    },
+    {
       "name": "a term across New Year",
       "format": "topics",
       "start_date": null,
