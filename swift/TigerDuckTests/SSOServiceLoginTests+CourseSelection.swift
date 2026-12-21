@@ -1,0 +1,66 @@
+import Foundation
+import Testing
+@testable import TigerDuck
+
+// In this suite because `SSOServerStub` is shared and the suite's tests reset it; serialized with
+// them, the queued answers stay.
+extension SSOServiceLoginTests {
+    private static let termInSessionList = URL.knownGood("https://courseselection.ntust.edu.tw/ChooseList/D01/D01")
+    private static let nextTermList = URL.knownGood("https://courseselection.ntust.edu.tw/ChooseList/D03/D03")
+
+    private static func listPage(nextTerm: String, courseNo: String) -> String {
+        """
+        <html><body>
+        <a href="/ChooseList/D01/D01">選課清單</a>
+        <a href="/ChooseList/D03/D03">選課清單\(nextTerm.isEmpty ? "" : "(\(nextTerm))")</a>
+        <table><tr><td>\(courseNo)</td><td>課程</td></tr></table>
+        </body></html>
+        """
+    }
+
+    @Test("the open term's courses come from its own list once the first list keeps the term in session")
+    func nextTermCoursesComeFromItsList() async throws {
+        try await withExclusiveRealDefaults {
+            let studentId = "T\(UUID().uuidString.prefix(8))"
+            defer { CourseSelectionService.invalidateEnrolledCoursesCache(for: studentId) }
+            let semester = SemesterCatalog.selectionSemesterCode()
+            SSOServerStub.reset()
+            SSOServerStub.enqueue(.redirect(to: "/Home/Index"), for: Self.probeURL)
+            SSOServerStub.enqueue(.page(Self.listPage(nextTerm: semester, courseNo: "CS3009301")), for: Self.termInSessionList)
+            SSOServerStub.enqueue(.page(Self.listPage(nextTerm: semester, courseNo: "CS3010301")), for: Self.nextTermList)
+
+            let answer = try await CourseSelectionService.fetchEnrolledCourseNos(
+                session: SSOServerStub.session(), studentId: studentId, password: "unused", forceRefresh: true,
+                for: testSignIn
+            )
+
+            #expect(answer.courseNos == ["CS3010301"])
+            #expect(answer.live)
+            #expect(posts.isEmpty)
+        }
+    }
+
+    @Test("a second list whose term the menu leaves out gives no answer, and a term neither list serves no courses",
+          arguments: [("", false), ("0992", true)])
+    func unreadOrUnservedTermReadsNoList(nextTerm: String, answers: Bool) async throws {
+        try await withExclusiveRealDefaults {
+            let studentId = "T\(UUID().uuidString.prefix(8))"
+            defer { CourseSelectionService.invalidateEnrolledCoursesCache(for: studentId) }
+            SSOServerStub.reset()
+            SSOServerStub.enqueue(.redirect(to: "/Home/Index"), for: Self.probeURL)
+            SSOServerStub.enqueue(.page(Self.listPage(nextTerm: nextTerm, courseNo: "CS3009301")), for: Self.termInSessionList)
+
+            let answer = try? await CourseSelectionService.fetchEnrolledCourseNos(
+                session: SSOServerStub.session(), studentId: studentId, password: "unused", forceRefresh: true,
+                for: testSignIn
+            )
+
+            if answers {
+                #expect(answer?.courseNos == [] && answer?.live == false)
+            } else {
+                #expect(answer == nil)
+            }
+            #expect(!SSOServerStub.requests.contains { $0.url == Self.nextTermList })
+        }
+    }
+}

@@ -87,8 +87,8 @@ enum CourseFetch {
     ) async -> [SDCourse] {
         guard !signIn.isDemo else { return CourseStore.shared.loadCourses(semester: semester) }
         await SemesterCatalog.refreshIfStale()
-        // The course-selection system serves one term and its list has no term
-        // marker, so its numbers belong to the term the catalogue reports open.
+        // Course selection is read for the term the catalogue reports open; its list rows carry no
+        // term, so `CourseSelectionService` picks the list page that serves it.
         let servesSelectionSemester = semester == SemesterCatalog.selectionSemesterCode()
         let display = CourseStore.shared.currentDisplay()
         let courseApiLanguage = display.language

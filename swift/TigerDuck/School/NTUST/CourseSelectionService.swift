@@ -23,6 +23,7 @@ enum CourseSelectionService {
 
     static let courseSelectionRoot = URL.knownGood("https://courseselection.ntust.edu.tw/")
     private static let courseListURL = URL.knownGood("https://courseselection.ntust.edu.tw/ChooseList/D01/D01")
+    private static let nextTermListURL = URL.knownGood("https://courseselection.ntust.edu.tw/ChooseList/D03/D03")
 
     static func fetchEnrolledCourseNos(
         session: URLSession,
@@ -31,14 +32,12 @@ enum CourseSelectionService {
         forceRefresh: Bool = false,
         for signIn: SignIn
     ) async throws -> (courseNos: [String], live: Bool) {
-        // The D01 page returns whichever term course selection is open for, which runs ahead
-        // of the term in session, so cache under that term, not the month heuristic's guess.
         let semester = SemesterCatalog.selectionSemesterCode()
         if !forceRefresh, let cached = loadEnrolledCoursesCache(studentId: studentId, semester: semester) {
             return (cached, false)
         }
 
-        if !(await NTUSTSessionManager.shared.probeCookiesValid(for: signIn)) {
+        if !(await NTUSTSessionManager.shared.probeCookiesValid(using: session, for: signIn)) {
             let loggedIn = try await SSOLoginService.ensureServiceLogin(
                 session: session,
                 serviceURL: courseSelectionRoot,
@@ -49,56 +48,90 @@ enum CourseSelectionService {
             guard loggedIn else { throw CourseServiceError.notAuthenticated }
         }
 
-        let (data, response) = try await session.data(from: courseListURL)
-        guard let html = String(data: data, encoding: .utf8) else {
-            throw CourseServiceError.noCourseData
-        }
-
-        // Re-auth silently when the list came from another host (ssoam2, or the campus portal a
-        // lapsed course-selection session is sent to) or as an SSO login body served inline
-        // with HTTP 200. Either way the regex would fall through to "no courses".
-        let landedElsewhere = (response as? HTTPURLResponse)?.url?.host != courseListURL.host
-        let bodyIsSSO = HTMLParser.looksLikeSSOLoginBody(html)
-        if landedElsewhere || bodyIsSSO {
-            let landedHost = AppLogger.landedHost(response.url, service: courseListURL)
-            var outcome = AppLogger.BounceOutcome.failed
-            defer {
-                AppLogger.serviceBounce(service: "courseList", landedHost: landedHost, ssoBody: bodyIsSSO, outcome: outcome)
-            }
-            NTUSTSessionManager.shared.dropServiceCookies(for: courseListURL)
-            let loggedIn = try await SSOLoginService.ensureServiceLogin(
-                session: session,
-                serviceURL: courseSelectionRoot,
-                studentId: studentId,
-                password: password,
-                for: signIn
+        let html = try await listPage(courseListURL, session: session, studentId: studentId, password: password, for: signIn)
+        let listedNextTerm = Self.nextTerm(inListPage: html)
+        // Without its term the second list may hold either term, and so may the first.
+        if listedNextTerm == nil, html.contains(Self.nextTermLink) { throw CourseServiceError.noCourseData }
+        let courseNos: [String]
+        switch page(for: semester, nextTerm: listedNextTerm) {
+        case .termInSession:
+            courseNos = Self.courseNos(inListPage: html)
+        case .nextTerm:
+            let nextTermHTML = try await listPage(
+                nextTermListURL, session: session, studentId: studentId, password: password, for: signIn
             )
-            guard loggedIn else { throw CourseServiceError.notAuthenticated }
-
-            let (retryData, retryResponse) = try await session.data(from: courseListURL)
-            guard let retryHTML = String(data: retryData, encoding: .utf8) else {
-                throw CourseServiceError.noCourseData
-            }
-            let retryHost = (retryResponse as? HTTPURLResponse)?.url?.host
-            if retryHost != courseListURL.host || HTMLParser.looksLikeSSOLoginBody(retryHTML) {
-                outcome = .bouncedAgain
-                throw CourseServiceError.redirectedToSSO(
-                    landedHost: AppLogger.landedHost(retryResponse.url, service: courseListURL)
-                )
-            }
-            outcome = .recovered
-            let retryCourseNos = courseNos(inListPage: retryHTML)
-            if signIn.isCurrent {
-                saveEnrolledCoursesCache(studentId: studentId, semester: semester, courseNos: retryCourseNos)
-            }
-            return (retryCourseNos, true)
+            courseNos = Self.courseNos(inListPage: nextTermHTML)
+        case nil:
+            return ([], false)
         }
-
-        let courseNos = courseNos(inListPage: html)
         if signIn.isCurrent {
             saveEnrolledCoursesCache(studentId: studentId, semester: semester, courseNos: courseNos)
         }
         return (courseNos, true)
+    }
+
+    /// The list at `url`, signing in again when it came from another host (ssoam2, or the campus
+    /// portal a lapsed course-selection session is sent to) or as an SSO login body served inline
+    /// with HTTP 200. Either way the regex would fall through to "no courses".
+    private static func listPage(
+        _ url: URL, session: URLSession, studentId: String, password: String, for signIn: SignIn
+    ) async throws -> String {
+        let (data, response) = try await session.data(from: url)
+        guard let html = String(data: data, encoding: .utf8) else {
+            throw CourseServiceError.noCourseData
+        }
+        let landedElsewhere = (response as? HTTPURLResponse)?.url?.host != url.host
+        let bodyIsSSO = HTMLParser.looksLikeSSOLoginBody(html)
+        guard landedElsewhere || bodyIsSSO else { return html }
+
+        let landedHost = AppLogger.landedHost(response.url, service: url)
+        var outcome = AppLogger.BounceOutcome.failed
+        defer {
+            AppLogger.serviceBounce(service: "courseList", landedHost: landedHost, ssoBody: bodyIsSSO, outcome: outcome)
+        }
+        NTUSTSessionManager.shared.dropServiceCookies(for: url)
+        let loggedIn = try await SSOLoginService.ensureServiceLogin(
+            session: session,
+            serviceURL: courseSelectionRoot,
+            studentId: studentId,
+            password: password,
+            for: signIn
+        )
+        guard loggedIn else { throw CourseServiceError.notAuthenticated }
+
+        let (retryData, retryResponse) = try await session.data(from: url)
+        guard let retryHTML = String(data: retryData, encoding: .utf8) else {
+            throw CourseServiceError.noCourseData
+        }
+        let retryHost = (retryResponse as? HTTPURLResponse)?.url?.host
+        if retryHost != url.host || HTMLParser.looksLikeSSOLoginBody(retryHTML) {
+            outcome = .bouncedAgain
+            throw CourseServiceError.redirectedToSSO(landedHost: AppLogger.landedHost(retryResponse.url, service: url))
+        }
+        outcome = .recovered
+        return retryHTML
+    }
+
+    /// The school's list pages: D01, and D03, which appears once the next term's selection opens and
+    /// which the menu labels with that term in parentheses.
+    nonisolated enum ListPage: Equatable {
+        case termInSession
+        case nextTerm
+    }
+
+    private static let nextTermLink = #"href="/ChooseList/D03/D03""#
+
+    /// The term the list pages' menu gives the next term's list (D03), or nil while there is none.
+    nonisolated static func nextTerm(inListPage html: String) -> String? {
+        html.firstMatch(of: /href="\/ChooseList\/D03\/D03"[^>]*>[^<(]*\((\d{3}[12H])\)/).map { String($0.1) }
+    }
+
+    /// Which list holds `semester`. D01 serves the open term until the next term's list appears,
+    /// then keeps the term before it, so a term neither list serves gets none.
+    nonisolated static func page(for semester: String, nextTerm: String?) -> ListPage? {
+        guard let nextTerm else { return .termInSession }
+        if semester == nextTerm { return .nextTerm }
+        return semester == AcademicTerm.previousRegularCode(nextTerm) ? .termInSession : nil
     }
 
     /// NTUST's course-number shape: a head, then six or seven letters or digits. The head is `3` and

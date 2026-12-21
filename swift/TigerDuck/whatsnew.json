@@ -1174,5 +1174,19 @@
         { "symbol": "doc.plaintext", "title": "Materials", "body": "Fixes dates in some courses" }
       ]
     }
+  },
+  "4.2.10": {
+    "zh-TW": {
+      "title": "4.2.10 更新內容",
+      "items": [
+        { "symbol": "calendar", "title": "下學期課表", "body": "修正誤列本學期課程" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.10",
+      "items": [
+        { "symbol": "calendar", "title": "Next term's timetable", "body": "Fixes this term's courses showing up" }
+      ]
+    }
   }
 }
