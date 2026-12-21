@@ -7,12 +7,18 @@ actor MoodleSiteInfoService {
         let userId: Int
         let functions: Set<String>
         let privateAccessKey: String?
+        /// The answer's key has characters other than ASCII letters and digits, so it cannot go into a
+        /// file URL's path; `privateAccessKey` is then nil.
+        var hasUnusableKey = false
     }
 
+    private let fetch: @Sendable (String) async throws -> SiteInfo
     private var cached: (token: String, info: SiteInfo)?
     private var inFlight: (token: String, task: Task<SiteInfo, Error>)?
 
-    private init() {}
+    init(fetch: @escaping @Sendable (String) async throws -> SiteInfo = { try await MoodleSiteInfoService.fetchSiteInfo(token: $0) }) {
+        self.fetch = fetch
+    }
 
     func userId(token: String) async throws -> Int {
         try await siteInfo(token: token).userId
@@ -26,19 +32,27 @@ actor MoodleSiteInfoService {
         try await siteInfo(token: token, for: signIn).privateAccessKey
     }
 
-    private func siteInfo(token: String, for signIn: SignIn? = nil) async throws -> SiteInfo {
+    func siteInfo(token: String, for signIn: SignIn? = nil) async throws -> SiteInfo {
+        let checkSignIn: @Sendable () throws -> Void = { if let signIn, !signIn.isCurrent { throw CancellationError() } }
+        try checkSignIn()
         if let cached, cached.token == token {
             return cached.info
         }
         if let inFlight, inFlight.token == token {
-            return try await inFlight.task.value
+            let info = try await inFlight.task.value
+            try checkSignIn()
+            return info
         }
-        if let signIn, !signIn.isCurrent { throw CancellationError() }
-        let task = Task { try await Self.fetchSiteInfo(token: token) }
+        let fetch = fetch
+        let task = Task {
+            try checkSignIn()
+            return try await fetch(token)
+        }
         inFlight = (token, task)
         defer { if inFlight?.task == task { inFlight = nil } }
         let info = try await task.value
-        cached = (token, info)
+        try checkSignIn()
+        if inFlight?.task == task { cached = (token, info) }
         return info
     }
 
@@ -58,11 +72,13 @@ actor MoodleSiteInfoService {
         return SiteInfo(
             userId: answer.userid,
             functions: Set((answer.functions ?? []).map(\.name)),
-            // The key goes into a URL path, so anything but letters and digits is no key.
-            privateAccessKey: answer.userprivateaccesskey.flatMap { key in
-                key.isEmpty || !key.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) ? nil : key
-            }
+            privateAccessKey: answer.userprivateaccesskey.flatMap { key in key.isEmpty || !usable(key) ? nil : key },
+            hasUnusableKey: answer.userprivateaccesskey.map { !$0.isEmpty && !usable($0) } ?? false
         )
+    }
+
+    private nonisolated static func usable(_ key: String) -> Bool {
+        key.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
     }
 
     private nonisolated struct RawSiteInfo: Decodable, Sendable {

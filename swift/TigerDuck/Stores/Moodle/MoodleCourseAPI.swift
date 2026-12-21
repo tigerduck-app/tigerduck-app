@@ -62,18 +62,7 @@ nonisolated struct MoodleCourseAPI: Sendable {
             try await markDiscussionViewed(discussionId, for: signIn)
         },
         materials: { courseId in
-            try await MoodleWebserviceClient.withRenewingToken { token in
-                var key: String?
-                var keyUnreadable = false
-                do {
-                    key = try await MoodleSiteInfoService.shared.privateAccessKey(token: token)
-                } catch {
-                    keyUnreadable = true
-                }
-                var materials = try await MoodleCourseContentsService.materials(courseId: courseId, token: token, accessKey: key)
-                materials.staysInMemory = keyUnreadable
-                return materials
-            }
+            try await MoodleWebserviceClient.withRenewingToken { try await materials(courseId: courseId, token: $0) }
         },
         markMaterialViewed: { material, signIn in
             try await logMaterialView(material, for: signIn)
@@ -172,6 +161,22 @@ nonisolated struct MoodleCourseAPI: Sendable {
                 jpeg: jpeg, token: token, for: signIn, session: session, siteURL: siteURL
             )
         }
+    }
+
+    /// A list read without a usable key may hold that key's value, so it stays in memory.
+    static func materials(
+        courseId: Int,
+        token: String,
+        siteInfo: (String) async throws -> MoodleSiteInfoService.SiteInfo = { try await MoodleSiteInfoService.shared.siteInfo(token: $0) },
+        session: URLSession = MoodleWebserviceClient.session,
+        siteURL: URL = AppConstants.moodleBaseURL
+    ) async throws -> MoodleCourseMaterials {
+        let info = try? await siteInfo(token)
+        var materials = try await MoodleCourseContentsService.materials(
+            courseId: courseId, token: token, accessKey: info?.privateAccessKey, session: session, siteURL: siteURL
+        )
+        materials.staysInMemory = info?.hasUnusableKey ?? true
+        return materials
     }
 
     static func inlineImage(
