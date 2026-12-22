@@ -27,7 +27,7 @@ final class BackendSignIn {
         guard !signIn.isDemo, let auth else { return false }
         guard let authTokenManager = auth.authTokenManager else { return false }
         await departingUnregister?.value
-        let moodleToken = harvesting ? await moodleToken() : await auth.deps.moodleTokens.currentToken()
+        let moodleToken = harvesting ? await moodleToken(for: signIn) : await auth.deps.moodleTokens.currentToken(for: signIn)
         guard let moodleToken, !moodleToken.isEmpty, signIn.isCurrent else { return false }
         do {
             _ = try await authTokenManager.login(
@@ -53,7 +53,7 @@ final class BackendSignIn {
         guard let authTokenManager = auth.authTokenManager,
               Self.isDue(lastFailure: failedAt, now: Date()),
               let studentId = auth.storedStudentId else { return false }
-        guard let moodleToken = await moodleToken(), signIn.isCurrent else {
+        guard let moodleToken = await moodleToken(for: signIn), signIn.isCurrent else {
             AppLogger.sync.info("auto-relogin skipped: no Moodle token")
             noteFailure(of: signIn)
             return false
@@ -128,10 +128,10 @@ final class BackendSignIn {
         failedAt = Date()
     }
 
-    private func moodleToken() async -> String? {
+    private func moodleToken(for signIn: SignIn) async -> String? {
         guard let auth else { return nil }
         do {
-            let token = try await auth.deps.moodleTokens.refreshTokenIfNeeded()
+            let token = try await auth.deps.moodleTokens.refreshTokenIfNeeded(for: signIn)
             return token.isEmpty ? nil : token
         } catch {
             let line = AppLogger.errorLine(error, context: [:])
@@ -214,7 +214,7 @@ final class StoredPasswordRetry {
     }
 
     private func forgetRefusalsOnceMoodleAccepts(_ signIn: SignIn) async -> Bool {
-        guard let auth, (try? await auth.deps.moodleTokens.refreshTokenIfNeeded()) != nil, signIn.isCurrent else {
+        guard let auth, (try? await auth.deps.moodleTokens.refreshTokenIfNeeded(for: signIn)) != nil, signIn.isCurrent else {
             return false
         }
         SchoolPasswordPosts.forgetStoredPasswordRefusals(for: signIn)

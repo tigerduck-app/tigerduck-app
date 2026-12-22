@@ -78,7 +78,7 @@ struct MoodleMaterialsWeekPageTests {
                 forums: { _ in [] },
                 discussions: { _, _ in [] },
                 markViewed: { _, _ in },
-                materials: { _ in
+                materials: { _, _ in
                     await materialsGate?.wait()
                     return materials
                 },

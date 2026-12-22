@@ -67,7 +67,7 @@ struct MoodleCourseSearchPageTests {
                     return page < pages.count ? pages[page] : []
                 },
                 markViewed: { _, _ in },
-                materials: { _ in materials }
+                materials: { _, _ in materials }
             ),
             downloads: MoodleFileDownloads(root: cache.moodleFilesDir)
         )

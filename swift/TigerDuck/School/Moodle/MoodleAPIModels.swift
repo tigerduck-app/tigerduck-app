@@ -18,19 +18,20 @@ nonisolated enum MoodleWebserviceClient {
         return SchoolSessions.pinned(config)
     }()
 
+    /// The sign-in whose token the running request body holds, set by `withRenewingToken`. `call`
+    /// sends nothing once it has ended.
+    @TaskLocal static var signIn: SignIn?
+
     struct TokenSource: Sendable {
         let stored: @Sendable () async -> String?
         let renew: @Sendable (_ rejected: String?) async throws -> String
-
-        static let keychain = TokenSource(
-            stored: { await MoodleTokenService.shared.currentToken() },
-            renew: { try await MoodleTokenService.shared.refreshTokenIfNeeded(replacing: $0) }
-        )
+        var signIn: SignIn? = nil
 
         static func keychain(for signIn: SignIn) -> TokenSource {
             TokenSource(
                 stored: { await MoodleTokenService.shared.currentToken(for: signIn) },
-                renew: { try await MoodleTokenService.shared.refreshTokenIfNeeded(replacing: $0, for: signIn) }
+                renew: { try await MoodleTokenService.shared.refreshTokenIfNeeded(replacing: $0, for: signIn) },
+                signIn: signIn
             )
         }
 
@@ -42,7 +43,8 @@ nonisolated enum MoodleWebserviceClient {
                 renew: { rejected in
                     guard signIn.isCurrent else { throw CancellationError() }
                     return try await renew(rejected)
-                }
+                },
+                signIn: signIn
             )
         }
     }
@@ -51,7 +53,14 @@ nonisolated enum MoodleWebserviceClient {
     /// with `accessexception` once and deletes it, then answers `invalidtoken`. A function the
     /// site does not allow fails the same way twice and starts no renewal.
     static func withRenewingToken<T>(
-        _ tokens: TokenSource = .keychain,
+        _ tokens: TokenSource,
+        _ body: (String) async throws -> T
+    ) async throws -> T {
+        try await $signIn.withValue(tokens.signIn) { try await renewingToken(tokens, body) }
+    }
+
+    private static func renewingToken<T>(
+        _ tokens: TokenSource,
         _ body: (String) async throws -> T
     ) async throws -> T {
         let token = if let stored = await tokens.stored() { stored } else { try await tokens.renew(nil) }
@@ -95,6 +104,7 @@ nonisolated enum MoodleWebserviceClient {
 
         let data: Data
         let response: URLResponse
+        if let signIn, !signIn.isCurrent { throw CancellationError() }
         do {
             (data, response) = try await session.data(for: request, delegate: CredentialPostDelegate())
         } catch let urlError as URLError {

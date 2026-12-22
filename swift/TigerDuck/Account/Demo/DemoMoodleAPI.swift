@@ -3,7 +3,9 @@ import os
 
 nonisolated extension MoodleNotificationAPI {
     static func serving(_ signIn: SignIn, chinese: Bool) -> MoodleNotificationAPI {
-        guard signIn.isDemo, let demo = DemoFixture.bundled?.moodle?.notifications else { return .live(chinese: chinese) }
+        guard signIn.isDemo, let demo = DemoFixture.bundled?.moodle?.notifications else {
+            return .live(chinese: chinese, tokens: .keychain(for: signIn))
+        }
         return .demo(demo.matrix(in: chinese ? .zh : .en))
     }
 
@@ -32,7 +34,7 @@ nonisolated extension MoodleNotificationAPI {
 
 nonisolated extension MoodleCourseAPI {
     static func serving(_ signIn: SignIn) -> MoodleCourseAPI {
-        guard signIn.isDemo, let demo = bundledDemo else { return .live }
+        guard signIn.isDemo, let demo = bundledDemo else { return .live(for: signIn) }
         return demo
     }
 
@@ -74,7 +76,7 @@ nonisolated extension DemoMoodleCourses {
                 guard signIn.isCurrent else { return }
                 _ = read.withLock { $0.insert(discussionId) }
             },
-            materials: { moodle.course($0)?.materials ?? MoodleCourseMaterials(sections: []) },
+            materials: { courseId, _ in moodle.course(courseId)?.materials ?? MoodleCourseMaterials(sections: []) },
             download: { file, _ in
                 guard let content = moodle.files[file.url] else { throw URLError(.notConnectedToInternet) }
                 let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("MoodleDownload-\(UUID().uuidString)")
@@ -113,7 +115,7 @@ nonisolated extension DemoMoodleCourses {
                 }
                 return Dictionary(named, uniquingKeysWith: { first, _ in first })
             },
-            submissionFetched: MoodleCourseAPI.live.submissionFetched
+            submissionFetched: MoodleCourseAPI.recordSubmission
         )
     }
 }

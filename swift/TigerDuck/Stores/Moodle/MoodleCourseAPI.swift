@@ -7,7 +7,7 @@ nonisolated struct MoodleCourseAPI: Sendable {
     var discussions: @Sendable (_ forumId: Int, _ page: Int) async throws -> [MoodleDiscussion]
     var posts: @Sendable (_ discussionId: Int) async throws -> [MoodlePost] = { _ in [] }
     var markViewed: @Sendable (_ discussionId: Int, _ signIn: SignIn) async throws -> Void
-    var materials: @Sendable (_ courseId: Int) async throws -> MoodleCourseMaterials = { _ in
+    var materials: @Sendable (_ courseId: Int, _ shown: MoodleCourseMaterials?) async throws -> MoodleCourseMaterials = { _, _ in
         MoodleCourseMaterials(sections: [])
     }
     var markMaterialViewed: @Sendable (_ material: MoodleMaterial, _ signIn: SignIn) async throws -> Void = { _, _ in }
@@ -41,98 +41,101 @@ nonisolated struct MoodleCourseAPI: Sendable {
         return try await call()
     }
 
-    static let live = MoodleCourseAPI(
-        functions: {
-            try await MoodleWebserviceClient.withRenewingToken { try await MoodleSiteInfoService.shared.functions(token: $0) }
-        },
-        forums: { courseIds in
-            try await MoodleWebserviceClient.withRenewingToken { try await MoodleForumService.forums(courseIds: courseIds, token: $0) }
-        },
-        discussions: { forumId, page in
-            try await MoodleWebserviceClient.withRenewingToken {
-                try await MoodleForumService.discussions(forumId: forumId, page: page, token: $0)
-            }
-        },
-        posts: { discussionId in
-            try await MoodleWebserviceClient.withRenewingToken {
-                try await MoodleForumService.posts(discussionId: discussionId, token: $0)
-            }
-        },
-        markViewed: { discussionId, signIn in
-            try await markDiscussionViewed(discussionId, for: signIn)
-        },
-        materials: { courseId in
-            try await MoodleWebserviceClient.withRenewingToken { try await materials(courseId: courseId, token: $0) }
-        },
-        markMaterialViewed: { material, signIn in
-            try await logMaterialView(material, for: signIn)
-        },
-        download: { file, progress in
-            try await MoodleWebserviceClient.withRenewingToken { token in
-                let key = try await MoodleSiteInfoService.shared.privateAccessKey(token: token)
-                guard let source = URL(string: file.url),
-                      let request = MoodleFileTransfer.downloadRequest(for: source, accessKey: key, token: token) else {
-                    throw MoodleWebserviceError.malformedResponse(detail: "file URL")
+    static func live(for signIn: SignIn) -> MoodleCourseAPI {
+        let tokens = MoodleWebserviceClient.TokenSource.keychain(for: signIn)
+        let siteInfo = MoodleSiteInfoService.shared
+        return MoodleCourseAPI(
+            functions: {
+                try await MoodleWebserviceClient.withRenewingToken(tokens) { try await siteInfo.functions(token: $0, for: signIn) }
+            },
+            forums: { courseIds in
+                try await MoodleWebserviceClient.withRenewingToken(tokens) {
+                    try await MoodleForumService.forums(courseIds: courseIds, token: $0)
                 }
-                return try await MoodleFileTransfer.fetch(request, mimeType: file.mimeType, expectedSize: file.size, progress: progress)
-            }
-        },
-        members: { courseId in
-            try await MoodleWebserviceClient.withRenewingToken { token in
-                MoodleMemberList(
-                    ownId: try await MoodleSiteInfoService.shared.userId(token: token),
-                    members: try await MoodleCourseMembersService.members(courseId: courseId, token: token)
-                )
-            }
-        },
-        picture: { url in
-            try await MoodleWebserviceClient.withRenewingToken { token in
-                let key = try await MoodleSiteInfoService.shared.privateAccessKey(token: token)
-                return try await MoodleCourseMembersService.picture(url, accessKey: key, token: token)
-            }
-        },
-        inlineImage: { url, maxPixelSize, signIn in
-            try await inlineImage(url, maxPixelSize: maxPixelSize, for: signIn)
-        },
-        sharedCourses: { userId in
-            try await MoodleWebserviceClient.withRenewingToken { try await MoodleEnrolledCoursesService.courses(of: userId, token: $0) }
-        },
-        updatePicture: { jpeg, signIn in
-            try await updatePicture(jpeg, for: signIn)
-        },
-        gradeItems: { courseId in
-            try await MoodleWebserviceClient.withRenewingToken { token in
-                let userId = try await MoodleSiteInfoService.shared.userId(token: token)
-                return try await MoodleGradeService.gradeItems(courseId: courseId, userId: userId, token: token)
-            }
-        },
-        summary: { courseId in
-            try await MoodleWebserviceClient.withRenewingToken {
-                try await MoodleCourseSummaryService.summary(courseId: courseId, token: $0)
-            }
-        },
-        submission: { assignId in
-            try await MoodleAssignmentService.submission(assignId: assignId)
-        },
-        comments: { cmid, submissionId in
-            try await MoodleWebserviceClient.withRenewingToken {
-                try await MoodleAssignmentService.comments(cmid: cmid, submissionId: submissionId, token: $0)
-            }
-        },
-        groups: { courseId in
-            try await MoodleWebserviceClient.withRenewingToken { token in
-                let userId = try await MoodleSiteInfoService.shared.userId(token: token)
-                return try await MoodleAssignmentService.groups(courseId: courseId, userId: userId, token: token)
-            }
-        },
-        submissionFetched: { status, askedAt, context in
-            Task {
-                await AssignmentFetch.takeSubmissionStatus(
-                    status, askedAt: askedAt, assignments: context.assignments, for: context.signIn
-                )
-            }
+            },
+            discussions: { forumId, page in
+                try await MoodleWebserviceClient.withRenewingToken(tokens) {
+                    try await MoodleForumService.discussions(forumId: forumId, page: page, token: $0)
+                }
+            },
+            posts: { discussionId in
+                try await MoodleWebserviceClient.withRenewingToken(tokens) {
+                    try await MoodleForumService.posts(discussionId: discussionId, token: $0)
+                }
+            },
+            markViewed: { discussionId, signIn in
+                try await markDiscussionViewed(discussionId, for: signIn)
+            },
+            materials: { courseId, shown in
+                try await materials(courseId: courseId, shown: shown, for: signIn)
+            },
+            markMaterialViewed: { material, signIn in
+                try await logMaterialView(material, for: signIn)
+            },
+            download: { file, progress in
+                try await MoodleFileRequests.download(file, for: signIn, progress: progress)
+            },
+            members: { courseId in
+                try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
+                    MoodleMemberList(
+                        ownId: try await siteInfo.userId(token: token, for: signIn),
+                        members: try await MoodleCourseMembersService.members(courseId: courseId, token: token)
+                    )
+                }
+            },
+            picture: { url in
+                try await MoodleFileRequests.picture(url, for: signIn)
+            },
+            inlineImage: { url, maxPixelSize, signIn in
+                try await MoodleFileRequests.inlineImage(url, maxPixelSize: maxPixelSize, for: signIn)
+            },
+            sharedCourses: { userId in
+                try await MoodleWebserviceClient.withRenewingToken(tokens) {
+                    try await MoodleEnrolledCoursesService.courses(of: userId, token: $0)
+                }
+            },
+            updatePicture: { jpeg, signIn in
+                try await updatePicture(jpeg, for: signIn)
+            },
+            gradeItems: { courseId in
+                try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
+                    let userId = try await siteInfo.userId(token: token, for: signIn)
+                    return try await MoodleGradeService.gradeItems(courseId: courseId, userId: userId, token: token)
+                }
+            },
+            summary: { courseId in
+                try await MoodleWebserviceClient.withRenewingToken(tokens) {
+                    try await MoodleCourseSummaryService.summary(courseId: courseId, token: $0)
+                }
+            },
+            submission: { assignId in
+                try await MoodleAssignmentService.submission(assignId: assignId, for: signIn)
+            },
+            comments: { cmid, submissionId in
+                try await MoodleWebserviceClient.withRenewingToken(tokens) {
+                    try await MoodleAssignmentService.comments(cmid: cmid, submissionId: submissionId, token: $0)
+                }
+            },
+            groups: { courseId in
+                try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
+                    let userId = try await siteInfo.userId(token: token, for: signIn)
+                    return try await MoodleAssignmentService.groups(courseId: courseId, userId: userId, token: token)
+                }
+            },
+            submissionFetched: recordSubmission
+        )
+    }
+
+    @MainActor
+    static func recordSubmission(
+        _ status: MoodleSubmissionStatus, askedAt: ContinuousClock.Instant, in context: MoodleCacheContext
+    ) {
+        Task {
+            await AssignmentFetch.takeSubmissionStatus(
+                status, askedAt: askedAt, assignments: context.assignments, for: context.signIn
+            )
         }
-    )
+    }
 
     static func markDiscussionViewed(
         _ discussionId: Int,
@@ -163,44 +166,31 @@ nonisolated struct MoodleCourseAPI: Sendable {
         }
     }
 
-    /// A list read without a usable key may hold that key's value, so it stays in memory.
+    /// Moodle can change the private access key while the token stays, so a list that differs from
+    /// `shown` is also checked with the key of a lookup sent once it had arrived.
     static func materials(
         courseId: Int,
-        token: String,
-        siteInfo: (String) async throws -> MoodleSiteInfoService.SiteInfo = { try await MoodleSiteInfoService.shared.siteInfo(token: $0) },
+        shown: MoodleCourseMaterials?,
+        for signIn: SignIn,
+        tokens: MoodleWebserviceClient.TokenSource? = nil,
+        siteInfo: MoodleSiteInfoService = .shared,
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws -> MoodleCourseMaterials {
-        let info = try? await siteInfo(token)
-        var materials = try await MoodleCourseContentsService.materials(
-            courseId: courseId, token: token, accessKey: info?.privateAccessKey, session: session, siteURL: siteURL
-        )
-        materials.staysInMemory = info?.hasUnusableKey ?? true
-        return materials
-    }
-
-    static func inlineImage(
-        _ url: URL,
-        maxPixelSize: Int,
-        for signIn: SignIn,
-        tokens: MoodleWebserviceClient.TokenSource? = nil,
-        accessKey: (@Sendable (String) async throws -> String?)? = nil,
-        session: URLSession = MoodleWebserviceClient.session,
-        siteURL: URL = AppConstants.moodleBaseURL
-    ) async throws -> CGImage {
-        guard MoodleFileTransfer.isFileSource(url, siteURL: siteURL), !MoodleFileTransfer.carriesCredential(url) else {
-            throw MoodleWebserviceError.malformedResponse(detail: "image URL")
-        }
-        let tokens = tokens ?? .keychain(for: signIn)
-        let accessKey = accessKey ?? { try await MoodleSiteInfoService.shared.privateAccessKey(token: $0, for: signIn) }
-        return try await MoodleWebserviceClient.withRenewingToken(tokens.bound(to: signIn)) { token in
-            guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
-            let key = try await accessKey(token)
-            guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
-            return try await MoodleFileTransfer.inlineImage(
-                from: url, maxPixelSize: maxPixelSize, accessKey: key, token: token, isCurrent: { signIn.isCurrent },
-                session: session, siteURL: siteURL
+        try await MoodleWebserviceClient.withRenewingToken((tokens ?? .keychain(for: signIn)).bound(to: signIn)) { token in
+            let known = try await siteInfo.siteInfo(token: token, for: signIn)
+            let contents = try await MoodleCourseContentsService.contents(
+                courseId: courseId, token: token, session: session, siteURL: siteURL
             )
+            let arrived = ContinuousClock.now
+            func checked(with infos: [MoodleSiteInfoService.SiteInfo]) -> MoodleCourseMaterials {
+                var materials = contents.checked(against: [token] + infos.flatMap(\.keys))
+                materials.staysInMemory = infos.contains { $0.unusableKey != nil }
+                return materials
+            }
+            let unchanged = checked(with: [known])
+            guard unchanged != shown else { return unchanged }
+            return checked(with: [known, try await siteInfo.siteInfo(token: token, for: signIn, sentAfter: arrived)])
         }
     }
 

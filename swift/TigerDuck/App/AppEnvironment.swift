@@ -199,7 +199,7 @@ final class AppEnvironment {
         LibraryPasswordLatchRetryMigration.runIfNeeded()
         DepartingSessionListMigration.runIfNeeded()
         CourseChangesDeviceCopyPurgeMigration.runIfNeeded()
-        MoodleMaterialsCachePurgeMigration.runIfNeeded()
+        MoodleUncheckedCopiesPurgeMigration.runIfNeeded()
         SelectionNextTermCacheMigration.runIfNeeded()
         if CustomAccentContrastMigration.runIfNeeded() {
             preferences.accentColorHex = Defaults[.accentColorHex]

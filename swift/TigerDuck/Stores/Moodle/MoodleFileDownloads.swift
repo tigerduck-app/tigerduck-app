@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import Observation
 
@@ -48,13 +47,12 @@ final class MoodleFileDownloads {
 
     nonisolated func location(of file: MoodleFile, owner: MoodleFileOwner, courseId: Int, account: String) -> URL {
         let accountFolder = String(account.unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init))
-        let digest = SHA256.hash(data: Data(((file.path ?? "/") + file.name).utf8))
-            .prefix(8).map { String(format: "%02x", $0) }.joined()
         return root
             .appendingPathComponent(accountFolder.isEmpty ? "_" : accountFolder, isDirectory: true)
+            .appendingPathComponent(Self.filesFolder, isDirectory: true)
             .appendingPathComponent(String(courseId), isDirectory: true)
             .appendingPathComponent(owner.folderName, isDirectory: true)
-            .appendingPathComponent(digest, isDirectory: true)
+            .appendingPathComponent(file.downloadDigest, isDirectory: true)
             .appendingPathComponent(Self.safeName(file.name))
     }
 
@@ -101,6 +99,7 @@ final class MoodleFileDownloads {
         revision += 1
     }
 
+    nonisolated static let filesFolder = "files"
     nonisolated static let picturesFolder = "pictures"
 
     nonisolated func measure() async -> Int {

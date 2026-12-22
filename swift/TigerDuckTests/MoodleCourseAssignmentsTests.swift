@@ -87,7 +87,7 @@ struct MoodleCourseAssignmentsTests {
                 forums: { _ in [] },
                 discussions: { _, _ in [] },
                 markViewed: { _, _ in },
-                materials: { _ in
+                materials: { _, _ in
                     MoodleCourseMaterials(sections: [MoodleMaterialSection(id: 100, name: "Week 1", materials: [
                         MoodleMaterial(id: 9301, instance: 301, module: "resource", name: "Slides",
                                        content: .file(MoodleCourseAssignmentsTests.file)),
