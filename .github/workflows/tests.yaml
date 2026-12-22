@@ -184,7 +184,7 @@ jobs:
           fi
           export LOCAL_PASSES
           git -c core.quotePath=false diff --no-renames --name-only "$base" HEAD \
-            | python3 tools/ci_plan.py | tee -a "$GITHUB_OUTPUT"
+            | tools/run_python.sh tools/ci_plan.py| tee -a "$GITHUB_OUTPUT"
 
   unit-tests:
     # The newest the runner image has: Xcode 27.1, an iPhone 18 Pro on iOS 27.0 and an Apple Watch
