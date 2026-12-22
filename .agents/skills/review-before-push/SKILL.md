@@ -129,8 +129,8 @@ a parser of outside input:
 
 ## 7. Rules, comments, docs and UI
 
-- The nearest `AGENTS.md` files, for example: no new responsibility on `AppState`; upgrade code
-  only in `Migrations/`; raw `UserDefaults` only through `AppUserDefaults`, DEBUG code included.
+- The nearest `AGENTS.md` files, for example: upgrade code only in `Migrations/`; raw
+  `UserDefaults` only through `AppUserDefaults`, DEBUG code included.
 - A height measured from web content counts text that overflows a fixed-size box, and still
   shrinks when the content gets shorter.
 - Comments: run `python3 tools/check_comments.py check --base origin/dev`, then reread each new
