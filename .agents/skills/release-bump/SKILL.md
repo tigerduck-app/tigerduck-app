@@ -70,7 +70,8 @@ real user-facing bug, data loss, a privacy or security problem, or a likely cras
 - Fix each Critical and High finding in its own pull request to `dev`, with a test that fails
   without the fix. A fix that touches security, data loss, an account switch or a migration is
   reviewed again; repeat until that review finds nothing High or above.
-- Each Minor finding becomes an issue; it does not hold the release.
+- A Minor finding becomes an issue only when a user could notice it, it risks data or security, or
+  it takes over an hour. Fix the rest in place or drop them. None of them holds the release.
 - The release pull request lists the review's fixes and closes their issues.
 
 ### 2. Bump pbxproj — marketing version *and* build number (skip if already staged)
