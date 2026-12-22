@@ -41,7 +41,8 @@ problem, or a likely crash.
   confidence, and skips what an open issue tracks.
 - Each Critical and High finding is fixed in its own pull request to `dev`, with a test that failed
   before. A fix that touches security, data loss, an account switch or a migration is reviewed again.
-- A Minor finding becomes an issue and does not hold the release.
+- A Minor finding never holds the release. It becomes an issue when a user could notice it, it risks
+  data or security, or it takes over an hour; the rest are fixed in passing or dropped.
 - The release pull request lists the review's fixes and closes their issues.
 
 ## 3. Edit
