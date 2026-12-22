@@ -19,7 +19,7 @@ enum SchoolRefresh {
     /// `DemoRequestRefusal` refuses its every request, the reachability probe's too.
     static func showOffline(for signIn: SignIn, on indicator: any LoadingIndicator = NTUSTSessionManager.shared) {
         guard signIn.isCurrent else { return }
-        indicator.loadingState = signIn.isDemo ? .loaded : .error(String(localized: "error_network_unavailable"))
+        indicator.loadingState = signIn.isDemo ? .loaded : .offline
     }
 
     static func end() {

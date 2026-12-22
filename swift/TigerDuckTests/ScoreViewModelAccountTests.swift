@@ -332,6 +332,20 @@ struct ScoreViewModelAccountTests {
         #expect(indicator.loadingState == offlineState)
     }
 
+    @Test func onlyARefreshWithoutANetworkCountsAsOffline() async {
+        let model = ScoreViewModel()
+        let student = Self.testStudentId()
+        let signIn = Account()
+        let school = School()
+        school.isOnline = false
+        await Self.refresh(model, for: student, signIn: signIn, school: school)
+        #expect(model.failedOffline)
+
+        school.isOnline = true
+        await Self.refresh(model, for: student, signIn: signIn, school: school)
+        #expect(!model.failedOffline)
+    }
+
     @Test func aSecondRefreshForTheSameSignInSharesTheFirst() async throws {
         let model = ScoreViewModel()
         let student = Self.testStudentId()

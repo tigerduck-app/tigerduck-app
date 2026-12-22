@@ -7,6 +7,7 @@ final class SceneActivation {
     private var refreshTask: Task<Void, Never>?
     private var returnTask: Task<Void, Never>?
     private var courseChangeList: StoreObservation?
+    private lazy var offlineRetry = OfflineRetry { [weak self] in self?.refresh() }
 
     init(app: AppEnvironment) {
         self.app = app
@@ -44,6 +45,7 @@ final class SceneActivation {
     }
 
     func becameActive() {
+        offlineRetry.isInFront = true
         Task { await CrashReportUploads.send() }
         #if os(iOS)
         Task { await AppIconSwitch.reconcile() }
@@ -55,8 +57,11 @@ final class SceneActivation {
             #endif
             return
         }
-        SchoolRefresh.backendFeeds(for: app.authService.session.currentSignIn)
-        refreshAppHome()
+        let refreshesFully = app.hasCompletedOnboarding && offlineRetry.isDue
+        if !refreshesFully {
+            SchoolRefresh.backendFeeds(for: app.authService.session.currentSignIn)
+            refreshAppHome()
+        }
         returnTask = Task { [app] in
             #if os(iOS)
             await app.liveActivity.refresh()
@@ -65,7 +70,7 @@ final class SceneActivation {
             app.pushSchedule.requestSync()
             await app.authService.session.withSignIn { await app.pushSchedule.refreshMoodleCredentials(for: $0) }
         }
-        refreshOnReturn()
+        if refreshesFully { refresh() } else { refreshOnReturn() }
         #if os(iOS)
         Task { await LibraryService.signInIfCredentialed() }
         #endif
@@ -74,6 +79,7 @@ final class SceneActivation {
     }
 
     func enteredBackground() {
+        offlineRetry.isInFront = false
         app.feed.stopPolling()
     }
 
