@@ -290,6 +290,8 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     func test601Settings() {
         openSettings()
+        let notice = app.buttons[driver.text("settings_notifications_disabled_warning")]
+        _ = notice.waitForExistence(timeout: 15)
         shoot("settings")
     }
 
