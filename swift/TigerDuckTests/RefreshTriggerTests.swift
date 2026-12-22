@@ -4,8 +4,14 @@ import Testing
 
 @MainActor
 struct RefreshTriggerTests {
+    /// Signed in as the demo account, whose refresh asks the school nothing.
     private static func auth() -> AuthService {
-        AuthService(keychainHasCredentials: { false }, notificationCenter: NotificationCenter())
+        let signIns = SignInSeries()
+        signIns.startDemo()
+        return AuthService(
+            session: AccountSession(signIns: signIns), keychainHasCredentials: { false },
+            notificationCenter: NotificationCenter()
+        )
     }
 
     @Test("a pull during Home's running refresh waits for it rather than ending at once")
