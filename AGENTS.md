@@ -34,8 +34,8 @@ with the new version in the install line.
 ## Commands
 
 ```bash
-xcodebuild test -project swift/TigerDuck.xcodeproj -scheme TigerDuck -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.0' -only-testing:TigerDuckTests
-xcodebuild test -project swift/TigerDuck.xcodeproj -scheme 'TigerDuckWatch Watch App' -destination 'platform=watchOS Simulator,name=Apple Watch Series 12 (46mm),OS=27.0'
+xcodebuild test -project swift/TigerDuck.xcodeproj -scheme TigerDuck -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.3' -only-testing:TigerDuckTests
+xcodebuild test -project swift/TigerDuck.xcodeproj -scheme 'TigerDuckWatch Watch App' -destination 'platform=watchOS Simulator,name=Apple Watch Series 12 (46mm),OS=27.3'
 xcodebuild build -project swift/TigerDuck.xcodeproj -scheme TigerDuck -destination 'platform=macOS'
 (cd swift/Packages/SwiftMail && swift test)
 (cd swift/Packages/TigerDuckCore && swift test)
