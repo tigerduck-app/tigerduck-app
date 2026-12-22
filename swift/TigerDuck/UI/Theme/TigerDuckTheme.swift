@@ -113,11 +113,6 @@ enum TigerDuckTheme {
         store.hex(for: courseNo, palette: coursePaletteHexes)
     }
 
-    static func paletteIndex(for courseNo: String) -> Int? {
-        let hex = assignedHex(for: courseNo)
-        return coursePaletteHexes.firstIndex(of: hex)
-    }
-
     @discardableResult
     static func setColor(hex: UInt32, for courseNo: String, signIn: SignIn) -> [String: UInt32] {
         store.pick(hex & 0xFFFFFF, courseNo: courseNo, palette: coursePaletteHexes, for: signIn)
