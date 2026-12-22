@@ -78,6 +78,17 @@ final class MoodleUncheckedCopiesPurgeMigrationTests {
         #expect(UserDefaults.standard.bool(forKey: doneKey))
     }
 
+    @Test("a folder that cannot be looked into leaves the purge to the next launch")
+    func retriesAfterAnUnreadableFolder() throws {
+        let list = try write("records/B11000000/courses/20119/materials-v2.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: root.path)
+
+        migrate()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+        #expect(exists(list))
+        #expect(!UserDefaults.standard.bool(forKey: doneKey))
+    }
+
     @Test("a loose file beside the folders does not hold the purge back")
     func looseFiles() throws {
         let loose = try [write("records/.DS_Store"), write("downloads/.DS_Store"), write("downloads/B11000000/.DS_Store")]

@@ -304,7 +304,7 @@ struct MoodleKeyCheckTests {
         #expect(files[0].name == files[1].name && files[0].path == files[1].path)
     }
 
-    @Test("two files whose names become equal keep their own copies, after a relaunch too")
+    @Test("two files whose names become equal keep their own rows and copies, after a relaunch too")
     @MainActor
     func equalNamesStayApart() async throws {
         let token = UUID().uuidString.replacingOccurrences(of: "-", with: "")
@@ -326,6 +326,10 @@ struct MoodleKeyCheckTests {
         let refs = try #require(page.store.materials.value?.fileRefs)
         try #require(refs.count == 2)
         #expect(refs[0].file.name == refs[1].file.name)
+        let rows = try #require(page.store.materials.value?.sections.first).materials.flatMap { material in
+            MoodleMaterialRow.rows(of: MoodleMaterialSection(id: 100, name: "", materials: [material]))
+        }
+        #expect(Set(rows.map(\.id)).count == rows.count)
         let downloads = MoodleFileDownloads(root: root.appendingPathComponent("files", isDirectory: true))
         for (ref, text) in zip(refs, ["first", "second"]) {
             _ = await downloads.download(ref.file, to: page.store.location(of: ref.file, in: ref.owner), fetch: { _, _ in

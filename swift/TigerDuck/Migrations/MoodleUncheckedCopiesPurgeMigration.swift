@@ -1,8 +1,8 @@
 import Foundation
 
 /// Materials lists stored as `materials.json` or `materials-v2.json`, and the names of course files
-/// downloaded with them, may hold a private access key they were never checked for. Nothing reads
-/// either any more, so this only frees them. Member pictures stay.
+/// downloaded with them, may hold a private access key they were never checked for. Member
+/// pictures stay.
 enum MoodleUncheckedCopiesPurgeMigration {
     private static let doneKey = "MoodleUncheckedCopiesPurgeMigration.v1.done"
     private static let listNames: Set<String> = ["materials.json", "materials-v2.json"]
@@ -21,9 +21,11 @@ enum MoodleUncheckedCopiesPurgeMigration {
             }
         }
         func entries(of folder: URL) -> [URL] {
-            guard (try? folder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { return [] }
             var found: [URL] = []
-            attempt { found = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) }
+            attempt {
+                guard try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { return }
+                found = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            }
             return found
         }
         let courses = entries(of: records).flatMap { entries(of: $0.appendingPathComponent("courses", isDirectory: true)) }
