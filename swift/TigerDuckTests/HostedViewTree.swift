@@ -15,6 +15,12 @@ extension UIWindow {
         isHidden = true
     }
 
+    /// Closes an open menu as a person does, by tapping beside it. The tap lands on the screen's
+    /// leading edge halfway down: iOS 27.3 no longer takes one in the rounded corner.
+    func tapBesideMenu() async throws {
+        try await fingerTap(at: CGPoint(x: 8, y: screen.bounds.midY), in: self)
+    }
+
     func closeMenus() {
         for view in [self] + descendants(ofType: UIView.self) {
             for case let menu as UIContextMenuInteraction in view.interactions { menu.dismissMenu() }

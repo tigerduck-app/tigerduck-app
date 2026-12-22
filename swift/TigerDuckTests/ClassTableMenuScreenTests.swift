@@ -85,7 +85,7 @@ struct ClassTableMenuScreenTests {
             try await Task.sleep(for: .milliseconds(500))
             window.saveSnapshot(as: "class-table-menu-course-\(look.testDescription)")
 
-            try await fingerTap(at: CGPoint(x: 8, y: 8), in: window)
+            try await window.tapBesideMenu()
             try await waitUntil(timeout: .seconds(5)) { Set(exposedAccessibilityLabels(in: window)).isDisjoint(with: rows) }
         }
     }
@@ -106,7 +106,7 @@ struct ClassTableMenuScreenTests {
 
             let shown = exposedAccessibilityLabels(in: window)
             #expect(Set(shown).isSuperset(of: ["Algebra", "Botany", Self.pickColor]), "\(shown)")
-            try await fingerTap(at: CGPoint(x: 8, y: 8), in: window)
+            try await window.tapBesideMenu()
             try await waitUntil(timeout: .seconds(5)) { !exposedAccessibilityLabels(in: window).contains(Self.pickColor) }
         }
     }

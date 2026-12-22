@@ -24,7 +24,7 @@ struct ClassTableClubMenuTests {
     }
 
     private static func dismissMenu(in window: UIWindow) async throws {
-        try await fingerTap(at: CGPoint(x: 8, y: 8), in: window)
+        try await window.tapBesideMenu()
         try await waitUntil(timeout: .seconds(5)) {
             let shown = exposedAccessibilityLabels(in: window)
             return !shown.contains(rename) && !shown.contains(clubColor)
