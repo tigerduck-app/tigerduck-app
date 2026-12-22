@@ -4,7 +4,7 @@
 Claude Code loads only CLAUDE.md files when one exists and skips every AGENTS.md, so AGENTS.md
 files are the only rule files.
 
-Run manually:  python3 tools/check_agent_files.py
+Run manually:  tools/run_python.sh tools/check_agent_files.py
 """
 
 import subprocess

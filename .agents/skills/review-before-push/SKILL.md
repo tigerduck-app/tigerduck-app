@@ -134,7 +134,7 @@ a parser of outside input:
   `UserDefaults` only through `AppUserDefaults`, DEBUG code included.
 - A height measured from web content counts text that overflows a fixed-size box, and still
   shrinks when the content gets shorter.
-- Comments: run `python3 tools/check_comments.py check --base origin/dev`, then reread each new
+- Comments: run `tools/run_python.sh tools/check_comments.py check --base origin/dev`, then reread each new
   comment. It keeps a reason the code cannot state. Delete a comment that repeats the code,
   tells the history, names an earlier build or cites a path a reader cannot open.
   List them all, tests included, with `git diff origin/dev...HEAD -U0 | grep -E '^\+\s*//'`;

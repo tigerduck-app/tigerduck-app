@@ -6,8 +6,8 @@ Default choice shows the first icon of the portal's order this build ships
 (GET /v4/app-home, swift/TigerDuck/App/AppIconSwitch.swift), so the two must name the same
 document in swift/AppIcons/.
 
-    python3 tools/check_app_icon.py            # fails when they differ
-    python3 tools/check_app_icon.py --write    # sets the primary icon to the portal's Default
+    tools/run_python.sh tools/check_app_icon.py            # fails when they differ
+    tools/run_python.sh tools/check_app_icon.py --write    # sets the primary icon to the portal's Default
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ def check(pbxproj: str, shipped: set[str], order: list[str]) -> list[str]:
         return []
     return [
         f"the primary icon is {primary}, but the portal's iOS icon order {order} makes {default} Default: "
-        "run python3 tools/check_app_icon.py --write, or change the order on the portal"
+        "run tools/run_python.sh tools/check_app_icon.py --write, or change the order on the portal"
     ]
 
 

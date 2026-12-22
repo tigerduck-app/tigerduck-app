@@ -23,8 +23,8 @@ again if a watch-only dependency is ever added.
 
 Regenerate after adding, removing or updating a package:
 
-    python3 tools/generate_licenses.py                  # resolves packages into a temp dir first
-    python3 tools/generate_licenses.py --checkouts DIR  # reuse DerivedData/*/SourcePackages/checkouts
+    tools/run_python.sh tools/generate_licenses.py                  # resolves packages into a temp dir first
+    tools/run_python.sh tools/generate_licenses.py --checkouts DIR  # reuse DerivedData/*/SourcePackages/checkouts
 
 The first form shells out to `xcodebuild -resolvePackageDependencies`, which
 writes back to the project's own Package.resolved — the tracked file, not a
@@ -35,7 +35,7 @@ revert that separately from the list.
 Check that licenses.json still matches Package.resolved and LICENSE, offline
 (what CI runs):
 
-    python3 tools/generate_licenses.py --check
+    tools/run_python.sh tools/generate_licenses.py --check
 """
 
 from __future__ import annotations
@@ -477,7 +477,7 @@ def check() -> int:
     if problems:
         print("error: licenses.json is out of date:", file=sys.stderr)
         print("\n".join(problems), file=sys.stderr)
-        print("Run: python3 tools/generate_licenses.py", file=sys.stderr)
+        print("Run: tools/run_python.sh tools/generate_licenses.py", file=sys.stderr)
         return 1
     print(
         f"OK {len(listed)} packages listed, {len(BUILD_ONLY)} build-only left out; "

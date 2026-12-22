@@ -17,7 +17,7 @@ list by a decision rather than by being forgotten in one configuration.
 Xcode matches the entries by file name, so two app-target Swift files with
 one base name cannot be told apart there, and that fails too.
 
-Run manually:  python3 tools/check_macos_sources.py [--write]
+Run manually:  tools/run_python.sh tools/check_macos_sources.py [--write]
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ ALLOWLIST_RE = re.compile(
     re.S,
 )
 
-WRITE_HINT = "run `python3 tools/check_macos_sources.py --write`"
+WRITE_HINT = "run `tools/run_python.sh tools/check_macos_sources.py --write`"
 
 
 def parse_allowlists(text: str) -> list[list[str]]:

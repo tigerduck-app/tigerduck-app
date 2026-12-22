@@ -13,7 +13,7 @@ Keychain key of an account must also be in the fresh-install wipe,
 error too, and so is an `AccountScoped` store that no account's list in
 `Account/SignOutPlan.swift` names.
 
-Run manually:  python3 tools/check_account_state.py
+Run manually:  tools/run_python.sh tools/check_account_state.py
 """
 
 from __future__ import annotations
