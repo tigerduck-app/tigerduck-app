@@ -9,6 +9,8 @@ enum LoadingState: Equatable {
     case loading
     case loaded
     case error(String)
+
+    static var offline: LoadingState { .error(String(localized: "error_network_unavailable")) }
 }
 
 protocol LoadingIndicator: AnyObject {

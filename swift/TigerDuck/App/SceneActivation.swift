@@ -7,6 +7,7 @@ final class SceneActivation {
     private var refreshTask: Task<Void, Never>?
     private var returnTask: Task<Void, Never>?
     private var courseChangeList: StoreObservation?
+    private lazy var offlineRetry = OfflineRetry { [weak self] in self?.refresh() }
 
     init(app: AppEnvironment) {
         self.app = app
@@ -44,6 +45,7 @@ final class SceneActivation {
     }
 
     func becameActive() {
+        offlineRetry.isInFront = true
         Task { await CrashReportUploads.send() }
         #if os(iOS)
         Task { await AppIconSwitch.reconcile() }
@@ -74,6 +76,7 @@ final class SceneActivation {
     }
 
     func enteredBackground() {
+        offlineRetry.isInFront = false
         app.feed.stopPolling()
     }
 
@@ -131,6 +134,7 @@ final class SceneActivation {
             app.feed.startPolling()
             return
         }
+        guard !offlineRetry.isDue else { return refresh() }
         let signIn = app.authService.session.currentSignIn
         Task { [app] in
             await RefreshOrder.run(

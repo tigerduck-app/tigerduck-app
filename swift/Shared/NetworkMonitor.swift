@@ -8,13 +8,17 @@ import os
 final class NetworkMonitor {
     static let shared = NetworkMonitor()
 
+    enum ProbeAnswer: Sendable {
+        case reached, blocked, unanswered
+    }
+
     private(set) var isConnected = false
     /// Low Data Mode, which background downloads such as School Mail's search index pause for.
     private(set) var isConstrained = false
 
     private let monitor = NWPathMonitor()
-    private let queue = DispatchQueue(label: "dev.tigerduck.NetworkMonitor")
-    private let logger = Logger(
+    private let probe: @Sendable () async -> ProbeAnswer
+    private static let logger = Logger(
         subsystem: "org.ntust.app.TigerDuck",
         category: "Network.Monitor"
     )
@@ -24,7 +28,6 @@ final class NetworkMonitor {
     private static let captiveProbeURL = URL(string: "https://captive.apple.com/hotspot-detect.html")!
     private static let captiveProbeSuccessToken = "Success"
     private static let captiveProbeTimeout: TimeInterval = 3
-    private static let captiveCacheTTL: TimeInterval = 30
 
     /// User-Agent matching Apple's own CaptiveNetworkSupport probe.
     /// Some captive portals filter the probe response by UA (whitelist
@@ -33,8 +36,10 @@ final class NetworkMonitor {
     /// 'no internet' verdict.
     private static let captiveProbeUserAgent = "CaptiveNetworkSupport/1.0 wispr"
 
-    private var cachedProbeResult: (value: Bool, at: Date)?
-    private var inFlightProbe: (epoch: UInt64, task: Task<Bool, Never>)?
+    private var pathIsSatisfied = false
+    private var foundReachableAt: Date?
+    private let reachableLifetime: TimeInterval
+    private var inFlightProbe: Task<Bool, Never>?
 
     private var probeEpoch: UInt64 = 0
 
@@ -42,58 +47,56 @@ final class NetworkMonitor {
 
     private static let firstPathUpdateTimeout: Duration = .milliseconds(500)
 
-    nonisolated private init() {
+    nonisolated init(
+        followsSystemPath: Bool = true, reachableLifetime: TimeInterval = 30,
+        probe: @escaping @Sendable () async -> ProbeAnswer = { await NetworkMonitor.askCaptiveProbe() }
+    ) {
+        self.probe = probe
+        self.reachableLifetime = reachableLifetime
+        guard followsSystemPath else { return }
         monitor.pathUpdateHandler = { [weak self] path in
             let satisfied = path.status == .satisfied
             let constrained = path.isConstrained
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.probeEpoch &+= 1
-                self.cachedProbeResult = nil
-                self.inFlightProbe?.task.cancel()
-                self.inFlightProbe = nil
-                self.pathUpdated.value = true
-                if self.isConnected != satisfied {
-                    self.isConnected = satisfied
-                }
-                if self.isConstrained != constrained {
-                    self.isConstrained = constrained
-                }
-            }
+            Task { @MainActor [weak self] in self?.pathChanged(satisfied: satisfied, constrained: constrained) }
         }
-        monitor.start(queue: queue)
+        monitor.start(queue: DispatchQueue(label: "dev.tigerduck.NetworkMonitor"))
     }
 
+    func pathChanged(satisfied: Bool, constrained: Bool = false) {
+        probeEpoch &+= 1
+        foundReachableAt = nil
+        inFlightProbe?.cancel()
+        inFlightProbe = nil
+        pathUpdated.value = true
+        pathIsSatisfied = satisfied
+        if isConnected != satisfied { isConnected = satisfied }
+        if isConstrained != constrained { isConstrained = constrained }
+    }
+
+    /// The system's path alone never makes the device offline: it can stay unsatisfied while
+    /// requests get through. Then a probe that got through counts, and one left unanswered does not.
     func isReachable() async -> Bool {
         await pathUpdated.wait(until: { $0 }, deadline: ContinuousClock.now + Self.firstPathUpdateTimeout)
-        guard isConnected else { return false }
 
-        if let cached = cachedProbeResult,
-           Date().timeIntervalSince(cached.at) < Self.captiveCacheTTL {
-            return cached.value
-        }
+        if let foundReachableAt, Date().timeIntervalSince(foundReachableAt) < reachableLifetime { return true }
 
-        if let existing = inFlightProbe, existing.epoch == probeEpoch {
-            return await existing.task.value
-        }
-
-        let myEpoch = probeEpoch
-        let task = Task { @MainActor [weak self] in
-            let result = await Self.runProbe(logger: self?.logger)
-            guard let self, self.probeEpoch == myEpoch else { return result }
-            self.cachedProbeResult = (result, Date())
+        let epoch = probeEpoch
+        let task = inFlightProbe ?? Task { @MainActor [weak self, probe] in
+            let answer = await probe()
+            guard let self, self.probeEpoch == epoch else { return false }
             self.inFlightProbe = nil
-            return result
+            let reachable = answer == .reached || (answer == .unanswered && self.pathIsSatisfied)
+            let connected = self.pathIsSatisfied || reachable
+            if self.isConnected != connected { self.isConnected = connected }
+            self.foundReachableAt = reachable ? Date() : nil
+            return reachable
         }
-        inFlightProbe = (myEpoch, task)
-        let result = await task.value
-        if probeEpoch != myEpoch {
-            return await isReachable()
-        }
-        return result
+        inFlightProbe = task
+        let reachable = await task.value
+        return probeEpoch == epoch ? reachable : await isReachable()
     }
 
-    private static func runProbe(logger: Logger?) async -> Bool {
+    private static func askCaptiveProbe() async -> ProbeAnswer {
         var request = URLRequest(url: captiveProbeURL)
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         request.timeoutInterval = captiveProbeTimeout
@@ -106,25 +109,25 @@ final class NetworkMonitor {
                 delegate: NoRedirectProbeDelegate(),
             )
             guard let http = response as? HTTPURLResponse else {
-                logger?.info("captive probe: non-HTTP response")
-                return false
+                logger.info("captive probe: non-HTTP response")
+                return .blocked
             }
             guard http.statusCode == 200 else {
-                logger?.info("captive probe: unexpected status \(http.statusCode, privacy: .public)")
-                return false
+                logger.info("captive probe: unexpected status \(http.statusCode, privacy: .public)")
+                return .blocked
             }
             guard let body = String(data: data, encoding: .utf8),
                   body.contains(captiveProbeSuccessToken) else {
-                logger?.info("captive probe: body missing success token — captive portal likely")
-                return false
+                logger.info("captive probe: body missing success token, captive portal likely")
+                return .blocked
             }
-            return true
+            return .reached
         } catch let urlError as URLError where Self.isTLSError(urlError.code) {
-            logger?.info("captive probe: TLS error \(urlError.code.rawValue, privacy: .public) — captive portal likely")
-            return false
+            logger.info("captive probe: TLS error \(urlError.code.rawValue, privacy: .public), captive portal likely")
+            return .blocked
         } catch {
-            logger?.info("captive probe inconclusive (\(error.localizedDescription, privacy: .private)) — failing open")
-            return true
+            logger.info("captive probe unanswered (\(error.localizedDescription, privacy: .private))")
+            return .unanswered
         }
     }
 

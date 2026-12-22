@@ -35,7 +35,9 @@ final class ChangeFeedPull {
 
     private func pollRevision(for signIn: SignIn) async -> RevisionPollOutcome {
         guard Defaults[.cloudSyncEnabled] else { return .unchanged }
-        guard NetworkMonitor.shared.isConnected else { return .offline }
+        if !NetworkMonitor.shared.isConnected {
+            guard await NetworkMonitor.shared.isReachable(), signIn.isCurrent else { return .offline }
+        }
         await app.authService.ensureBackendSignedIn()
         guard await app.authTokenManager.isLoggedIn else { return .unchanged }
         do {

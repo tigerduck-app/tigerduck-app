@@ -155,7 +155,7 @@ final class ScoreViewModel {
         guard reachable else {
             let message = String(localized: "error_network_unavailable")
             errorMessage = message
-            manager.loadingState = .error(message)
+            manager.loadingState = .offline
             return
         }
 
