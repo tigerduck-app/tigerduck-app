@@ -117,7 +117,7 @@ nonisolated final class SSOServerStub: URLProtocol {
 
     override func stopLoading() {}
 
-    private static func proposal(after status: Int, of request: URLRequest, body: Data?, to target: URL) -> URLRequest {
+    static func proposal(after status: Int, of request: URLRequest, body: Data?, to target: URL) -> URLRequest {
         guard [307, 308].contains(status) else { return URLRequest(url: target) }
         var resent = request
         resent.url = target
@@ -125,7 +125,7 @@ nonisolated final class SSOServerStub: URLProtocol {
         return resent
     }
 
-    private enum RedirectDecision {
+    enum RedirectDecision {
         case follow(URLRequest)
         case refuse
         case undecided
@@ -136,7 +136,7 @@ nonisolated final class SSOServerStub: URLProtocol {
     /// answers with a refused redirect itself, as a server does. Only a decision made before the
     /// delegate's call returns counts: waiting would hold up the one thread that runs every
     /// `URLProtocol` in the process, and with it every suite's requests.
-    private static func decision(
+    static func decision(
         on response: HTTPURLResponse, proposing proposed: URLRequest, in task: URLSessionTask?
     ) -> RedirectDecision {
         let decides = #selector(
@@ -150,7 +150,7 @@ nonisolated final class SSOServerStub: URLProtocol {
         return decision.current
     }
 
-    private static let undecidedRedirect = URLError(.unknown, userInfo: [
+    static let undecidedRedirect = URLError(.unknown, userInfo: [
         NSLocalizedDescriptionKey:
             "SSOServerStub: the task's delegate returned without deciding the redirect; the stub takes only a decision made during the call",
     ])

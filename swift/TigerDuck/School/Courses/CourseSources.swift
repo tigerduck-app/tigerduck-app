@@ -4,7 +4,7 @@ enum CourseSources {
     static func moodleCourses(for signIn: SignIn) async -> [MoodleEnrolledCourse]? {
         do {
             let courses = try await TransientRetry.run(for: .moodle) {
-                try await MoodleEnrolledCoursesService.fetchEnrolled()
+                try await MoodleEnrolledCoursesService.fetchEnrolled(for: signIn)
             }
             CourseFetch.record(.ok, for: .moodle, round: signIn)
             return courses

@@ -445,8 +445,8 @@ struct SharedAssignmentRoundTests {
         let id = Self.newId()
         round(of: id, askedAt: .now - .seconds(60), in: folder.cache)
 
-        MoodleCourseAPI.live.submissionFetched(
-            Self.handedIn(id), .now, MoodleCacheContext(
+        MoodleCourseAPI.recordSubmission(
+            Self.handedIn(id), askedAt: .now, in: MoodleCacheContext(
                 account: "B11399001", cache: folder.cache.moodle, assignments: folder.cache.assignments, signIn: testSignIn
             )
         )

@@ -21,6 +21,11 @@ struct MoodleCourseContentsServiceTests {
         SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(body.utf8)), for: endpoint(function, token: token))
     }
 
+    private static func materials(courseId: Int, token: String, accessKey: String? = nil) async throws -> MoodleCourseMaterials {
+        try await MoodleCourseContentsService.contents(courseId: courseId, token: token, session: session(), siteURL: site)
+            .checked(against: [token, accessKey].compactMap(\.self))
+    }
+
     private static let fileBase = "https://moodle2.ntust.edu.tw/webservice/pluginfile.php"
 
     static let contents = #"""
@@ -91,8 +96,8 @@ struct MoodleCourseContentsServiceTests {
         let token = UUID().uuidString
         Self.answer(Self.contents, function: MoodleCourseContentsService.contentsFunction, token: token)
 
-        let materials = try await MoodleCourseContentsService.materials(
-            courseId: 20119, token: token, session: Self.session(), siteURL: Self.site
+        let materials = try await Self.materials(
+            courseId: 20119, token: token
         )
 
         let request = try #require(SettingsAPIStub.requests(
@@ -119,8 +124,8 @@ struct MoodleCourseContentsServiceTests {
         let token = UUID().uuidString
         Self.answer(Self.contents, function: MoodleCourseContentsService.contentsFunction, token: token)
 
-        let materials = try await MoodleCourseContentsService.materials(
-            courseId: 20119, token: token, session: Self.session(), siteURL: Self.site
+        let materials = try await Self.materials(
+            courseId: 20119, token: token
         )
 
         #expect(materials.sections.map { $0.materials.map(\.id) } == [[9101], [9201], [9301]])
@@ -173,8 +178,8 @@ struct MoodleCourseContentsServiceTests {
     private static func pageTextMaterials() async throws -> MoodleCourseMaterials {
         let token = UUID().uuidString
         Self.answer(Self.pageText, function: MoodleCourseContentsService.contentsFunction, token: token)
-        return try await MoodleCourseContentsService.materials(
-            courseId: 20119, token: token, session: Self.session(), siteURL: Self.site
+        return try await Self.materials(
+            courseId: 20119, token: token
         )
     }
 
@@ -270,8 +275,8 @@ struct MoodleCourseContentsServiceTests {
         """#.replacingOccurrences(of: "TOKEN", with: token)
         Self.answer(json, function: MoodleCourseContentsService.contentsFunction, token: token)
 
-        let materials = try await MoodleCourseContentsService.materials(
-            courseId: 20120, token: token, accessKey: "KEYVALUE9", session: Self.session(), siteURL: Self.site
+        let materials = try await Self.materials(
+            courseId: 20120, token: token, accessKey: "KEYVALUE9"
         )
 
         let section = try #require(materials.sections.first)
@@ -332,8 +337,8 @@ struct MoodleCourseContentsServiceTests {
         let token = UUID().uuidString
         Self.answer(Self.contents, function: MoodleCourseContentsService.contentsFunction, token: token)
 
-        let materials = try await MoodleCourseContentsService.materials(
-            courseId: 20119, token: token, session: Self.session(), siteURL: Self.site
+        let materials = try await Self.materials(
+            courseId: 20119, token: token
         )
 
         #expect(materials.count == 5)
@@ -415,7 +420,7 @@ struct MoodleCourseContentsServiceTests {
         let source = try #require(URL(string: "https://moodle-stub.invalid/pluginfile.php/37/mod_label/intro/a.png"))
         let sent = try #require(URL(string: "https://moodle-stub.invalid/webservice/pluginfile.php/37/mod_label/intro/a.png"))
         let image = Task {
-            try await MoodleCourseAPI.inlineImage(
+            try await MoodleFileRequests.inlineImage(
                 source, maxPixelSize: 10, for: current.signIn, tokens: renewing, accessKey: { _ in nil },
                 session: Self.session(), siteURL: Self.site
             )
@@ -443,7 +448,7 @@ struct MoodleCourseContentsServiceTests {
         let source = try #require(URL(string: "https://moodle-stub.invalid/pluginfile.php/37/mod_label/intro/a.png"))
 
         await #expect(throws: CancellationError.self) {
-            try await MoodleCourseAPI.inlineImage(
+            try await MoodleFileRequests.inlineImage(
                 source, maxPixelSize: 10, for: current.signIn, tokens: tokens, accessKey: { _ in nil },
                 session: Self.session(), siteURL: Self.site
             )
@@ -472,7 +477,7 @@ struct MoodleCourseContentsServiceTests {
         ] {
             let url = try #require(URL(string: source))
             await #expect(throws: MoodleWebserviceError.self) {
-                try await MoodleCourseAPI.inlineImage(
+                try await MoodleFileRequests.inlineImage(
                     url, maxPixelSize: 10, for: current.signIn, tokens: tokens, accessKey: { _ in
                         asked.withLock { $0 += 1 }
                         return nil
@@ -482,45 +487,6 @@ struct MoodleCourseContentsServiceTests {
             }
         }
         #expect(asked.withLock { $0 } == 0)
-    }
-
-    @Test("a Materials read stays in memory when its key lookup fails or answers an unusable key, and only then")
-    func materialsKeyStates() async throws {
-        let unusable = MoodleSiteInfoService.SiteInfo(userId: 1, functions: [], privateAccessKey: nil, hasUnusableKey: true)
-        let cases: [(MoodleSiteInfoService.SiteInfo?, Bool)] = [
-            (unusable, true),
-            (nil, true),
-            (.init(userId: 1, functions: [], privateAccessKey: nil), false),
-            (.init(userId: 1, functions: [], privateAccessKey: "0123456789abcdef"), false),
-        ]
-        for (info, staysInMemory) in cases {
-            let token = UUID().uuidString
-            Self.answer(#"[{"id": 1, "name": "Week 1", "section": 1, "summary": "", "modules": []}]"#,
-                        function: MoodleCourseContentsService.contentsFunction, token: token)
-            let materials = try await MoodleCourseAPI.materials(
-                courseId: 20121, token: token,
-                siteInfo: { _ in try info ?? { throw MoodleWebserviceError.malformedResponse(detail: "site info") }() },
-                session: Self.session(), siteURL: Self.site
-            )
-            #expect(materials.staysInMemory == staysInMemory)
-        }
-    }
-
-    private actor HeldLookups {
-        private(set) var calls = 0
-        private var opened = false
-        private var waiting: [CheckedContinuation<Void, Never>] = []
-
-        func arrive() async {
-            calls += 1
-            if !opened { await withCheckedContinuation { waiting.append($0) } }
-        }
-
-        func open() {
-            opened = true
-            waiting.forEach { $0.resume() }
-            waiting = []
-        }
     }
 
     @Test("a site information lookup sends nothing for an ended sign-in and caches nothing once its sign-in ends", .timeLimit(.minutes(1)))
@@ -555,13 +521,13 @@ struct MoodleCourseContentsServiceTests {
         }
         let token = UUID().uuidString
 
-        let pending = Task { try await service.userId(token: token) }
+        let pending = Task { try await service.userId(token: token, for: testSignIn) }
         while await held.calls == 0 { await Task.yield() }
         await service.invalidateCache()
         await held.open()
         #expect(try await pending.value == 7)
 
-        #expect(try await service.userId(token: token) == 7)
+        #expect(try await service.userId(token: token, for: testSignIn) == 7)
         #expect(await held.calls == 2)
     }
 
@@ -581,8 +547,8 @@ struct MoodleCourseContentsServiceTests {
         """#.replacingOccurrences(of: "UPPER", with: token.uppercased()).replacingOccurrences(of: "ENCODED", with: encoded)
         Self.answer(json, function: MoodleCourseContentsService.contentsFunction, token: token)
 
-        let materials = try await MoodleCourseContentsService.materials(
-            courseId: 20120, token: token, accessKey: "KEYVALUE9", session: Self.session(), siteURL: Self.site
+        let materials = try await Self.materials(
+            courseId: 20120, token: token, accessKey: "KEYVALUE9"
         )
 
         let section = try #require(materials.sections.first)

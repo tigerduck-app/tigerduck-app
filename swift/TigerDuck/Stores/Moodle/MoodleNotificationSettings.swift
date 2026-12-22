@@ -7,7 +7,7 @@ nonisolated struct MoodleNotificationAPI: Sendable {
 
     static func live(
         chinese: Bool,
-        tokens: MoodleWebserviceClient.TokenSource = .keychain,
+        tokens: MoodleWebserviceClient.TokenSource,
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) -> MoodleNotificationAPI {

@@ -15,6 +15,14 @@ nonisolated final class SettingsAPIStub: URLProtocol {
         var url: URL?
         /// Holds the body past its first `sniffedBytes`, after the status and headers, until it opens.
         var bodyGate: ReplyGate?
+        /// Where a redirect answer sends the client, unless the task's delegate refuses it.
+        var followTo: URL?
+
+        static func redirect(_ status: Int = 302, to url: URL, gate: ReplyGate? = nil) -> StubResponse {
+            StubResponse(
+                statusCode: status, body: Data(), headerFields: ["Location": url.absoluteString], gate: gate, followTo: url
+            )
+        }
 
         static var noReply: StubResponse {
             StubResponse(statusCode: 0, body: Data(), failure: .networkConnectionLost)
@@ -167,6 +175,19 @@ nonisolated final class SettingsAPIStub: URLProtocol {
             url: next.url ?? url, statusCode: next.statusCode, httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"].merging(next.headerFields) { $1 }
         )!
+        if let target = next.followTo {
+            let proposed = SSOServerStub.proposal(after: next.statusCode, of: request, body: Self.bodyData(from: request), to: target)
+            switch SSOServerStub.decision(on: response, proposing: proposed, in: task) {
+            case .follow(let hop):
+                client?.urlProtocol(self, wasRedirectedTo: hop, redirectResponse: response)
+                return
+            case .undecided:
+                client?.urlProtocol(self, didFailWithError: SSOServerStub.undecidedRedirect)
+                return
+            case .refuse:
+                break
+            }
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         guard let bodyGate = next.bodyGate else { return sendBody(next.body) }
         client?.urlProtocol(self, didLoad: next.body.prefix(Self.sniffedBytes))

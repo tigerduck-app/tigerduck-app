@@ -110,9 +110,9 @@ final class MoodleCourseStore {
     var materialsFetchedAt: Date? { materials.fetchedAt }
 
     func refreshMaterials() async {
-        await materials.refresh { [api, courseId] in
+        await materials.refresh { [api, courseId, shown = materials.value] in
             try await api.ifAllowed(MoodleCourseContentsService.contentsFunction, else: MoodleCourseMaterials(sections: [])) {
-                try await api.materials(courseId)
+                try await api.materials(courseId, shown)
             }
         }
         guard materials.status == .ok, let fresh = materials.value else { return }
