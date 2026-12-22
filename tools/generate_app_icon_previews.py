@@ -9,11 +9,11 @@ digest of each document as it was rendered.
 After adding, changing or deleting a document in swift/AppIcons/ (needs Xcode 26 or later, from
 `xcode-select -p` or DEVELOPER_DIR):
 
-    python3 tools/generate_app_icon_previews.py
+    tools/run_python.sh tools/generate_app_icon_previews.py
 
 Check that every document has current previews, offline and without Xcode (what CI runs):
 
-    python3 tools/generate_app_icon_previews.py --check
+    tools/run_python.sh tools/generate_app_icon_previews.py --check
 """
 
 from __future__ import annotations
@@ -141,7 +141,7 @@ def main() -> int:
         generate()
     found = problems()
     for problem in found:
-        print(f"error: {problem}; run `python3 tools/generate_app_icon_previews.py`", file=sys.stderr)
+        print(f"error: {problem}; run `tools/run_python.sh tools/generate_app_icon_previews.py`", file=sys.stderr)
     return 1 if found else 0
 
 

@@ -21,7 +21,7 @@ Remote packages are not scanned, since CI does not resolve them. Defaults, swift
 and swift-nio-ssl ship their own manifests; Valet, SwiftSoup, swift-markdown-ui and the rest call
 none of these APIs. Check a new or updated remote package by hand.
 
-Run manually:  python3 tools/check_privacy_manifests.py
+Run manually:  tools/run_python.sh tools/check_privacy_manifests.py
 """
 
 from __future__ import annotations

@@ -3,7 +3,7 @@
 # The INCLUDED_SOURCE_FILE_NAMES[sdk=macosx*] arrays in project.pbxproj (Debug
 # and Release) are every app-target Swift file minus this list. After editing
 # it, or adding, moving or deleting an app-target Swift file, run
-#   python3 tools/check_macos_sources.py --write
+#   tools/run_python.sh tools/check_macos_sources.py --write
 # to regenerate them; CI fails while they differ.
 #
 # A file goes here only when macOS must not compile it.

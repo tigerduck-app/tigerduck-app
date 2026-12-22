@@ -6,7 +6,7 @@ any other branch needs every pin on the upstream branch's history and not behind
 branch it merges into, so a feature branch need not chase the tip.
 
 Run in a checkout of the pull request head with its submodules:
-    python3 tools/check_submodule_pins.py --base-ref dev
+    tools/run_python.sh tools/check_submodule_pins.py --base-ref dev
 Exit status: 0 when every pin is acceptable, 1 when one is not, 2 on a git error.
 """
 

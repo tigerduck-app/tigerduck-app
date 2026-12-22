@@ -39,20 +39,16 @@ xcodebuild test -project swift/TigerDuck.xcodeproj -scheme 'TigerDuckWatch Watch
 xcodebuild build -project swift/TigerDuck.xcodeproj -scheme TigerDuck -destination 'platform=macOS'
 (cd swift/Packages/SwiftMail && swift test)
 (cd swift/Packages/TigerDuckCore && swift test)
-python3 tools/check_architecture.py
-python3 tools/check_account_state.py
-python3 tools/check_comments.py check --base origin/dev
-python3 tools/check_macos_sources.py
-python3 tools/check_privacy_manifests.py
-python3 tools/localization/check_keys.py
-python3 tools/generate_licenses.py --check
-python3 tools/generate_app_icon_previews.py --check
-python3 tools/check_app_icon.py
-python3 -m unittest discover -s tools -p 'test_*.py'
+tools/check_all.sh                           # the repository checks and the tools' own tests
+tools/run_python.sh tools/check_app_icon.py  # the primary icon against the portal's Default
 ```
 
-`python3 tools/app_store_screenshots.py` takes the App Store screenshots from the demo account in
-simulators (about 45 minutes). It runs only on a developer Mac: GitHub's runners never finished it.
+`tools/run_python.sh tools/app_store_screenshots.py` takes the App Store screenshots from the demo
+account in simulators (about 45 minutes). It runs only on a developer Mac: GitHub's runners never
+finished it.
+
+Run a script in `tools/` with `tools/run_python.sh`, which uses uv where it is installed and `python3`
+otherwise. `tools/screen_check.py` needs Pillow: run it with `uv run`.
 
 Without `OS=`, xcodebuild picks the newest installed runtime, which may not have that device
 (`xcrun simctl list devices available`). Run one `xcodebuild` at a time; two at once compete for
@@ -86,13 +82,14 @@ the same build folder.
   alternate. A document's PascalCase name is its asset name and the alternate icon name devices
   store, so a released one is never renamed; its layer images are snake_case with a two-digit
   back-to-front index (`00_background.png`). A new one also takes an `AppIcon` case, an
-  `app_icon_name_*` key and `python3 tools/generate_app_icon_previews.py`.
+  `app_icon_name_*` key and `tools/run_python.sh tools/generate_app_icon_previews.py`.
 - The primary icon, the one the App Store shows, is the icon the portal's iOS icon order makes
-  Default: its first one the build ships. A release bump runs `python3 tools/check_app_icon.py --write`,
-  which sets `ASSETCATALOG_COMPILER_APPICON_NAME` to it, and the check fails a pull request to
-  `main` that differs.
+  Default: its first one the build ships. A release bump runs
+  `tools/run_python.sh tools/check_app_icon.py --write`, which sets
+  `ASSETCATALOG_COMPILER_APPICON_NAME` to it, and the check fails a pull request to `main` that
+  differs.
 - After adding, moving or deleting an app-target Swift file, run
-  `python3 tools/check_macos_sources.py --write`, listing the file in
+  `tools/run_python.sh tools/check_macos_sources.py --write`, listing the file in
   `tools/macos-excluded-sources.txt` first if macOS must not compile it. The script owns the
   `INCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]` arrays in `project.pbxproj`.
 
