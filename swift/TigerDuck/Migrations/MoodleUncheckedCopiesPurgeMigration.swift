@@ -20,19 +20,16 @@ enum MoodleUncheckedCopiesPurgeMigration {
                 if code != .fileNoSuchFile, code != .fileReadNoSuchFile { failed = true }
             }
         }
-        func entries(of folder: URL) -> [URL] {
+        func folders(in folder: URL) -> [URL] {
             var found: [URL] = []
-            attempt {
-                guard try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { return }
-                found = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-            }
-            return found
+            attempt { found = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) }
+            return found.filter(\.hasDirectoryPath)
         }
-        let courses = entries(of: records).flatMap { entries(of: $0.appendingPathComponent("courses", isDirectory: true)) }
+        let courses = folders(in: records).flatMap { folders(in: $0.appendingPathComponent("courses", isDirectory: true)) }
         for list in courses.flatMap({ course in listNames.map { course.appendingPathComponent($0) } }) {
             attempt { try FileManager.default.removeItem(at: list) }
         }
-        for course in entries(of: downloads).flatMap(entries) where Int(course.lastPathComponent) != nil {
+        for course in folders(in: downloads).flatMap(folders) where Int(course.lastPathComponent) != nil {
             attempt { try FileManager.default.removeItem(at: course) }
         }
         if failed {
