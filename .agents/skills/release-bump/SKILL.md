@@ -20,7 +20,7 @@ One commit carries the whole bump. Ask only for what the repository cannot answe
 ```bash
 git status
 git log --oneline "$(git log -1 --format=%h --grep='^chore(release): bump marketing version')"..HEAD
-for ref in HEAD origin/main; do git show "$ref:swift/TigerDuck.xcodeproj/project.pbxproj" | grep -oE '(MARKETING_VERSION|CURRENT_PROJECT_VERSION) = [^;]*;' | sort | uniq -c; done
+for ref in HEAD origin/main; do git show "${ref}:swift/TigerDuck.xcodeproj/project.pbxproj" | grep -oE '(MARKETING_VERSION|CURRENT_PROJECT_VERSION) = [^;]*;' | sort | uniq -c; done
 ```
 
 Not `git describe`: the tags sit on main's merge commits, which dev often does not contain.
