@@ -91,7 +91,7 @@ sed -i '' -e 's|MARKETING_VERSION = <PREV>;|MARKETING_VERSION = <NEW>;|g' \
 The `= 1.0;` placeholders are untouched because they don't match `<PREV>`.
 Re-run the `uniq -c` grep: **10** × `<NEW>` and **18** × `<NEW_BUILD>`.
 
-Then `python3 tools/check_app_icon.py --write`: it sets `ASSETCATALOG_COMPILER_APPICON_NAME` to
+Then `tools/run_python.sh tools/check_app_icon.py --write`: it sets `ASSETCATALOG_COMPILER_APPICON_NAME` to
 the icon the portal's iOS order makes Default today, so the App Store shows what Default shows in
 the app. A change goes into the bump commit as one more pbxproj bullet.
 
@@ -155,18 +155,18 @@ layout:
   }
 ```
 
-- 3–5 rows, **user-facing outcomes only** — no internal refactors, no bug-fix
+- 1–5 rows, **user-facing outcomes only** — no internal refactors, no bug-fix
   plumbing the user never saw. This is App Store copy, not a changelog.
 - For a fix-only release, the rows are the fixes a user would notice.
-- `title` is a few words naming the feature; `body` is one sentence ending in
-  `。` / `.`, same voice as the neighbouring entries.
+- `title` is a few words naming the feature; `body` is one short line without
+  a closing `。` / `.`, same voice as the newest entries.
 - `symbol` is an SF Symbol name that exists on the deployment target (check it
   in the SF Symbols app); use the same symbol in both locales.
 - The zh and en lists are translations of each other: same count, same order.
 - Older entries carry `highlights: ["..."]` instead of `items` and still
   render, as bulleted sentences. Write new entries with `items`.
 - Append the block at the end, keep 2-space indent, and re-validate:
-  `python3 -c "import json;json.load(open('swift/TigerDuck/whatsnew.json'))"`
+  `jq -e 'has("<NEW>")' swift/TigerDuck/whatsnew.json`
 - Reuse the step 3 highlights as the source, then trim them to what a user
   would actually notice.
 
@@ -289,7 +289,7 @@ git show origin/main:swift/TigerDuck.xcodeproj/project.pbxproj | grep -oE '(MARK
 - [ ] The local review of `origin/main...origin/dev` (step 1a) ended with nothing High or above
 - [ ] `grep -c "MARKETING_VERSION = <NEW>;" swift/TigerDuck.xcodeproj/project.pbxproj` → exactly **10**
 - [ ] `grep -c "CURRENT_PROJECT_VERSION = <NEW_BUILD>;" swift/TigerDuck.xcodeproj/project.pbxproj` → exactly **18**
-- [ ] `python3 tools/check_app_icon.py` passes: the primary icon is the portal's iOS Default
+- [ ] `tools/run_python.sh tools/check_app_icon.py` passes: the primary icon is the portal's iOS Default
 - [ ] `whatsnew.json` has a `<NEW>` key with both `zh-TW` and `en`, and still parses
 - [ ] Both READMEs have the new badge URL and link target
 - [ ] Commit body is in English, no `Co-Authored-By`
