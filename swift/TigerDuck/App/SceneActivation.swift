@@ -57,8 +57,11 @@ final class SceneActivation {
             #endif
             return
         }
-        SchoolRefresh.backendFeeds(for: app.authService.session.currentSignIn)
-        refreshAppHome()
+        let refreshesFully = app.hasCompletedOnboarding && offlineRetry.isDue
+        if !refreshesFully {
+            SchoolRefresh.backendFeeds(for: app.authService.session.currentSignIn)
+            refreshAppHome()
+        }
         returnTask = Task { [app] in
             #if os(iOS)
             await app.liveActivity.refresh()
@@ -67,7 +70,7 @@ final class SceneActivation {
             app.pushSchedule.requestSync()
             await app.authService.session.withSignIn { await app.pushSchedule.refreshMoodleCredentials(for: $0) }
         }
-        refreshOnReturn()
+        if refreshesFully { refresh() } else { refreshOnReturn() }
         #if os(iOS)
         Task { await LibraryService.signInIfCredentialed() }
         #endif
@@ -134,7 +137,6 @@ final class SceneActivation {
             app.feed.startPolling()
             return
         }
-        guard !offlineRetry.isDue else { return refresh() }
         let signIn = app.authService.session.currentSignIn
         Task { [app] in
             await RefreshOrder.run(

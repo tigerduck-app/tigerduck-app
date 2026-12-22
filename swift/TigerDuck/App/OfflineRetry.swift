@@ -1,5 +1,5 @@
 /// Refreshes again after a refresh that found no network, once the network is back while the app is
-/// in front. A return to the app asks `isDue` itself.
+/// in front. Returning to the app may not produce a network change.
 @MainActor
 final class OfflineRetry {
     var isInFront = false

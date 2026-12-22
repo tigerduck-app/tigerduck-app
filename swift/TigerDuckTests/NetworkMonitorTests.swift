@@ -101,6 +101,7 @@ struct NetworkMonitorTests {
 
         indicator.loadingState = .offline
         await returnOfTheNetwork()
+        await refreshes.wait(until: { $0 == 1 }, deadline: ContinuousClock.now + .seconds(10))
         await returnOfTheNetwork()
         #expect(refreshes.value == 1)
     }

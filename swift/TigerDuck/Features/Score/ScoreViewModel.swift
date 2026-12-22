@@ -107,6 +107,9 @@ final class ScoreViewModel {
         }
     }
 
+    var failedOffline: Bool { errorMessage == Self.offlineMessage }
+    private static var offlineMessage: String { String(localized: "error_network_unavailable") }
+
     func refresh(authService: AuthService, force: Bool = true, for signIn: SignIn) async {
         guard let studentId = authService.storedStudentId,
               let password = authService.storedPassword else {
@@ -153,8 +156,7 @@ final class ScoreViewModel {
             return
         }
         guard reachable else {
-            let message = String(localized: "error_network_unavailable")
-            errorMessage = message
+            errorMessage = Self.offlineMessage
             manager.loadingState = .offline
             return
         }
@@ -209,5 +211,15 @@ final class ScoreViewModel {
             return
         }
         collapsedTerms = terms.filter { $0 != latest }
+    }
+}
+
+extension View {
+    /// Scores are fetched by their page alone, so the app's own refresh once the network is back
+    /// leaves them as they were.
+    func refreshesScoresOnceOnline(_ viewModel: ScoreViewModel, authService: AuthService) -> some View {
+        onChange(of: NetworkMonitor.shared.isConnected) { _, isConnected in
+            if isConnected, viewModel.failedOffline { viewModel.triggerRefresh(authService: authService, force: false) }
+        }
     }
 }
