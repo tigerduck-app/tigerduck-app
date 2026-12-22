@@ -16,6 +16,7 @@ final class WatchLibraryCredentialBroadcaster {
 
     private enum DefaultsKey {
         static let epoch = "watchLibraryCredEpoch"
+        static let wiped = "watchLibraryCredWiped"
     }
 
     init(
@@ -27,25 +28,37 @@ final class WatchLibraryCredentialBroadcaster {
     }
 
     func broadcastSet(username: String, password: String) {
-        send(credential(username: username, password: password, epoch: nextEpoch()))
+        send(credential(username: username, password: password, epoch: nextEpoch(wiped: false)))
     }
 
     func broadcastWipe() {
-        let epoch = nextEpoch()
-        let payload = WatchLibraryCredentialPayload(
+        send(newWipe())
+    }
+
+    func newWipe() -> WatchLibraryCredentialPayload {
+        wipe(epoch: nextEpoch(wiped: true))
+    }
+
+    func republish() {
+        send(republished(username: LibraryService.storedUsername, password: LibraryService.storedPasswordIfAvailable()))
+    }
+
+    /// The stored credential, or without one the last wipe, for a watch that could not apply it, such
+    /// as a locked one. A watch that did drops the repeat by its epoch.
+    func republished(username: String?, password: String?) -> WatchLibraryCredentialPayload? {
+        if let username, let password {
+            return credential(username: username, password: password, epoch: republishEpoch())
+        }
+        guard defaults.bool(forKey: DefaultsKey.wiped) else { return nil }
+        return wipe(epoch: defaults.integer(forKey: DefaultsKey.epoch))
+    }
+
+    private func wipe(epoch: Int) -> WatchLibraryCredentialPayload {
+        WatchLibraryCredentialPayload(
             kind: .wipe,
             credEpoch: epoch,
             issuedAtMs: Int64(Date().timeIntervalSince1970 * 1000)
         )
-        send(payload)
-    }
-
-    func republishIfCredentialed() {
-        guard let username = LibraryService.storedUsername,
-              let password = LibraryService.storedPasswordIfAvailable() else {
-            return
-        }
-        send(credential(username: username, password: password, epoch: republishEpoch()))
     }
 
     /// The demo account's credential goes with its code, which the watch shows without signing in;
@@ -64,9 +77,10 @@ final class WatchLibraryCredentialBroadcaster {
         )
     }
 
-    private func nextEpoch() -> Int {
+    func nextEpoch(wiped: Bool) -> Int {
         let next = defaults.integer(forKey: DefaultsKey.epoch) + 1
         defaults.set(next, forKey: DefaultsKey.epoch)
+        defaults.set(wiped, forKey: DefaultsKey.wiped)
         return next
     }
 
