@@ -1,30 +1,29 @@
 # ci-test-gate Specification
 
 ## Purpose
-Keep the pull-request test gate fast and trustworthy: skip the work a change cannot affect, keep
-every required check reporting, and make test timing independent of the machine.
+Keep the pull-request test gate fast and trustworthy: take a macOS runner only for work a change
+can affect, and make test timing independent of the machine.
 
 ## Requirements
 
 ### Requirement: Documentation-only changes skip the Xcode legs
 A pull request or a push to `dev` or `main` whose changed paths all match `*.md`, `docs/**`,
 `openspec/**`, `api-poc/**`, `.claude/**`, `.agents/**`, `.greptile/**`,
-`.github/ISSUE_TEMPLATE/**` or `LICENSE*` SHALL get a passing `unit-tests (phone)`,
-`unit-tests (watch)` and `macOS build` without compiling or running tests. Each skipped leg SHALL
-log that it skipped and why. A push SHALL be compared with the commit it replaced, not only its
-last commit.
+`.github/ISSUE_TEMPLATE/**` or `LICENSE*` SHALL start no job on a macOS runner. The `plan` job
+(`tools/ci_plan.py`) decides on a Linux runner, and its log lists the changed paths and the jobs it
+named. A push SHALL be compared with the commit it replaced, not only its last commit.
 
 #### Scenario: Documentation only
 - **WHEN** a pull request changes only `AGENTS.md` and files under `openspec/`
-- **THEN** every unit-test leg passes without running xcodebuild, and the log says the leg skipped for a documentation-only change
+- **THEN** `plan` passes and every macOS job is skipped without waiting for a runner
 
 #### Scenario: Mixed change
 - **WHEN** a pull request changes a Markdown file and a Swift file
-- **THEN** the phone and watch legs build and test, and the screens legs pass without building, as on every pull request
+- **THEN** the phone and watch legs build and test, and the screens legs do not start, as on every pull request
 
 #### Scenario: Workflow change
-- **WHEN** a pull request changes anything under `.github/workflows/`
-- **THEN** the phone and watch legs build and test, and the screens legs pass without building, as on every pull request
+- **WHEN** a pull request changes `.github/workflows/tests.yaml`
+- **THEN** every job but the screens legs runs
 
 #### Scenario: Documentation commit after a code commit
 - **WHEN** one push to `dev` carries a Swift change and then a Markdown change
@@ -33,7 +32,7 @@ last commit.
 ### Requirement: Pushes build without testing
 A push to `dev` or `main` SHALL build the phone and watch legs, the Xcode 26 build and the macOS
 app, to save the caches pull requests start from, and SHALL NOT run the tests the pull request already ran. The
-screens legs, which save no cache, SHALL skip their build and tests on a push.
+screens legs, which save no cache, SHALL NOT start on a push.
 
 #### Scenario: A pull request merges into dev
 - **WHEN** a pull request that changed Swift code merges into `dev`
@@ -43,8 +42,7 @@ screens legs, which save no cache, SHALL skip their build and tests on a push.
 `unit-tests (phone)` SHALL skip the tests listed in the workflow's `on_screen_tests`. They SHALL
 run only when someone starts the Tests workflow by hand on a branch, one at a time, the list's
 odd entries in `unit-tests (screens-1)` and its even entries in `unit-tests (screens-2)`, and
-such a run SHALL run nothing else. On a pull request or a push both screens legs SHALL pass
-without building, and log why.
+such a run SHALL run nothing else. On a pull request or a push neither screens leg SHALL start.
 
 #### Scenario: A suite joins the list
 - **WHEN** a pull request adds a suite to `on_screen_tests`
@@ -54,13 +52,28 @@ without building, and log why.
 - **WHEN** a reviewer starts the Tests workflow by hand on a pull request's branch
 - **THEN** only the two screens legs build and test, and the other jobs are skipped
 
-### Requirement: Required checks never wait on skipped work
-Skipping SHALL happen inside the jobs, so every check name a branch rule may require reports a
-result on every pull request instead of staying pending.
+### Requirement: Required checks run on Linux
+A branch rule SHALL require only checks that always report and take no macOS runner, such as
+`comments` or `plan`: a job `plan` leaves out reports as skipped, or, for a leg of `unit-tests`, not
+at all.
 
-#### Scenario: Branch rule requires the phone leg
+#### Scenario: Documentation-only pull request
 - **WHEN** a documentation-only pull request is opened against `dev`
-- **THEN** `unit-tests (phone)` reports success and the pull request can merge
+- **THEN** every required check reports and the pull request can merge
+
+### Requirement: A maintainer's own pass stands in for a job on dev
+On a pull request to `dev` from this repository, `plan` SHALL leave out a suite whose commit status
+`local/<suite>` is a success on the head, posted after the whole suite passed on that source tree, and
+only while merging adds nothing to the tree. A pull request to `main` SHALL run every job its changes
+need whatever the statuses say.
+
+#### Scenario: Tested on the build host
+- **WHEN** a pull request to `dev` carries `local/phone` and is up to date with `dev`
+- **THEN** `unit-tests (phone)` does not start
+
+#### Scenario: dev moved on
+- **WHEN** the same pull request falls behind `dev` and is pushed again
+- **THEN** `unit-tests (phone)` runs
 
 ### Requirement: SwiftMail tests run only when they can fail differently
 On a pull request, the vendored SwiftMail job SHALL run `swift test` only when the pull request
@@ -69,7 +82,7 @@ changes `swift/Packages/SwiftMail/**` or `.github/workflows/tests.yaml`. Pushes 
 
 #### Scenario: App-only pull request
 - **WHEN** a pull request changes only app sources
-- **THEN** the SwiftMail job passes without running `swift test` and logs why
+- **THEN** the SwiftMail job does not start
 
 #### Scenario: Package change
 - **WHEN** a pull request changes a file under `swift/Packages/SwiftMail/`
@@ -121,7 +134,7 @@ when it changes `swift/Packages/TigerDuckCore/**` or `.github/workflows/tests.ya
 
 #### Scenario: App-only pull request
 - **WHEN** a pull request changes only app sources
-- **THEN** the TigerDuckCore job passes without running `swift test` and logs why
+- **THEN** the TigerDuckCore job does not start
 
 ### Requirement: The macOS source lists follow one source
 The macOS source lists in `project.pbxproj` SHALL equal every app-target Swift file minus
