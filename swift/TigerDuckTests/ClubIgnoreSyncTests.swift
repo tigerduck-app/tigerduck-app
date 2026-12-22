@@ -93,7 +93,7 @@ struct ClubIgnoreSyncTests {
         held.ignored[1] = .init(value: .init(isIgnored: true, day: "2020-01-06"), at: Self.at(0))
         SettingsAPIStub.enqueue(try Fixtures.found(try ClubSubscriptionsSyncTests.object(held), revision: 3), for: url)
 
-        let synced = try await ClubSubscriptionsSync.sync(
+        let synced = try await StampedDocumentSync.sync(
             local: ClubSubscriptionsSyncTests.subscribed([33]), client: SettingsAPIStub.makeClient(baseURL: baseURL), stored: nil,
             now: Self.now, mayWrite: { true }
         )
@@ -125,7 +125,7 @@ struct ClubIgnoreSyncTests {
         var local = held
         local.setIgnored(true, activity: 3, day: Self.today, at: Self.at(5))
 
-        let synced = try await ClubSubscriptionsSync.sync(
+        let synced = try await StampedDocumentSync.sync(
             local: local, client: SettingsAPIStub.makeClient(baseURL: baseURL), stored: nil, now: Self.now, mayWrite: { true }
         )
 
@@ -154,7 +154,7 @@ struct ClubIgnoreSyncTests {
         var local = ClubSubscriptionsSyncTests.subscribed([33])
         local.setIgnored(true, activity: 3, day: Self.today, at: Self.at(5))
 
-        let synced = try await ClubSubscriptionsSync.sync(
+        let synced = try await StampedDocumentSync.sync(
             local: local, client: SettingsAPIStub.makeClient(baseURL: baseURL), stored: nil, now: Self.now, mayWrite: { true }
         )
 
@@ -175,7 +175,7 @@ struct ClubIgnoreSyncTests {
         var local = ClubSubscriptionsSyncTests.subscribed([33])
         local.subscribe(93, defaultColor: 0xD35400, at: Self.at(5))
 
-        _ = try await ClubSubscriptionsSync.sync(
+        _ = try await StampedDocumentSync.sync(
             local: local, client: SettingsAPIStub.makeClient(baseURL: baseURL), stored: nil, now: Self.now, mayWrite: { true }
         )
 
@@ -197,8 +197,8 @@ struct ClubIgnoreSyncTests {
         SettingsAPIStub.enqueue(try Fixtures.found(try ClubSubscriptionsSyncTests.object(behind), revision: 4), for: url)
         let client = SettingsAPIStub.makeClient(baseURL: baseURL)
 
-        _ = try await ClubSubscriptionsSync.sync(local: behind, client: client, stored: nil, now: Self.now, mayWrite: { true })
-        let ahead = try await ClubSubscriptionsSync.sync(
+        _ = try await StampedDocumentSync.sync(local: behind, client: client, stored: nil, now: Self.now, mayWrite: { true })
+        let ahead = try await StampedDocumentSync.sync(
             local: server, client: client, stored: nil, now: Self.now.addingTimeInterval(3 * 86_400), mayWrite: { true }
         )
 

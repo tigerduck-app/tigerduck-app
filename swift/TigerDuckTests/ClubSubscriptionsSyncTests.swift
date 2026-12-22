@@ -36,7 +36,7 @@ struct ClubSubscriptionsSyncTests {
         SettingsAPIStub.enqueue(try Fixtures.written(revision: 1), for: url)
         let local = Self.subscribed([93])
 
-        let synced = try await ClubSubscriptionsSync.sync(
+        let synced = try await StampedDocumentSync.sync(
             local: local, client: SettingsAPIStub.makeClient(baseURL: baseURL), stored: nil, mayWrite: { true }
         )
 
@@ -63,7 +63,7 @@ struct ClubSubscriptionsSyncTests {
         var local = Self.subscribed([33])
         local.subscribe(93, defaultColor: 0xD35400, at: ClubSubscriptionsDocumentTests.at(5))
 
-        _ = try await ClubSubscriptionsSync.sync(
+        _ = try await StampedDocumentSync.sync(
             local: local, client: SettingsAPIStub.makeClient(baseURL: baseURL), stored: nil, mayWrite: { true }
         )
 
@@ -82,7 +82,7 @@ struct ClubSubscriptionsSyncTests {
         let server = Self.subscribed([41, 93], from: 10)
         SettingsAPIStub.enqueue(try Fixtures.found(try Self.object(server), revision: 7), for: url)
 
-        let synced = try await ClubSubscriptionsSync.sync(
+        let synced = try await StampedDocumentSync.sync(
             local: Self.subscribed([93]), client: SettingsAPIStub.makeClient(baseURL: baseURL), stored: nil, mayWrite: { true }
         )
 
@@ -99,7 +99,7 @@ struct ClubSubscriptionsSyncTests {
         SettingsAPIStub.enqueue(try Fixtures.written(revision: 5), for: url)
         let client = SettingsAPIStub.makeClient(baseURL: baseURL)
 
-        let synced = try await ClubSubscriptionsSync.sync(local: Self.subscribed([93]), client: client, stored: nil, mayWrite: { true })
+        let synced = try await StampedDocumentSync.sync(local: Self.subscribed([93]), client: client, stored: nil, mayWrite: { true })
 
         let puts = SettingsAPIStub.requests(for: url).filter { $0.httpMethod == "PUT" }
         try #require(puts.count == 2)
@@ -110,8 +110,8 @@ struct ClubSubscriptionsSyncTests {
         let again = SettingsAPIStub.uniqueBaseURL()
         SettingsAPIStub.enqueue(try Fixtures.conflict([:], revision: 1), for: Self.documentURL(again))
         SettingsAPIStub.enqueue(try Fixtures.conflict([:], revision: 2), for: Self.documentURL(again))
-        await #expect(throws: ClubSubscriptionsSync.SyncError.conflictNotResolved) {
-            try await ClubSubscriptionsSync.sync(
+        await #expect(throws: StampedDocumentSync.SyncError.conflictNotResolved) {
+            try await StampedDocumentSync.sync(
                 local: Self.subscribed([93]), client: SettingsAPIStub.makeClient(baseURL: again),
                 stored: .neverWritten, mayWrite: { true }
             )
@@ -124,7 +124,7 @@ struct ClubSubscriptionsSyncTests {
         let url = Self.documentURL(baseURL)
         let client = SettingsAPIStub.makeClient(baseURL: baseURL)
 
-        let held = try await ClubSubscriptionsSync.sync(local: Self.subscribed([93]), client: client, stored: .neverWritten, mayWrite: { false })
+        let held = try await StampedDocumentSync.sync(local: Self.subscribed([93]), client: client, stored: .neverWritten, mayWrite: { false })
 
         #expect(held == nil)
         #expect(SettingsAPIStub.requests(for: url).isEmpty)

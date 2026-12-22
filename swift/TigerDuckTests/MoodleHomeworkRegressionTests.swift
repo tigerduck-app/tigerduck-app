@@ -555,16 +555,6 @@ struct MoodleHomeworkRegressionTests {
         #expect(!AssignmentStatus.locallyCompleted.usesEmphasis)
     }
 
-    @Test func assignmentStatus_onlyMoodleSubmittedRowsAreNonSwipeable() {
-        #expect(AssignmentStatus.pending.isSwipeActionEligible)
-        #expect(!AssignmentStatus.submitted.isSwipeActionEligible)
-        #expect(!AssignmentStatus.submittedLate.isSwipeActionEligible)
-        #expect(AssignmentStatus.overdueAcceptable.isSwipeActionEligible)
-        #expect(AssignmentStatus.overdueRejected.isSwipeActionEligible)
-        #expect(AssignmentStatus.archived.isSwipeActionEligible)
-        #expect(AssignmentStatus.locallyCompleted.isSwipeActionEligible)
-    }
-
     @Test func arrayUpcomingSorted_excludesCompletedAndOrdersByDueDateAscending() {
         let now = Date()
         let pastIncomplete = SDAssignment(

@@ -68,7 +68,6 @@ final class AppPreferences {
         get { toggles.invertSliderDirection }
         set { toggles.invertSliderDirection = newValue }
     }
-    var alwaysShowAllPeriods: Bool { ScheduleDisplay.shared.isOn(.allPeriods) }
     var showClassroomInClassTable: Bool { ScheduleDisplay.shared.isOn(.room) }
     var flipToLibraryEnabled: Bool {
         get { toggles.flipToLibraryEnabled }

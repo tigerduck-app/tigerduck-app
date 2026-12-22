@@ -37,11 +37,4 @@ extension AssignmentStatus {
     var usesEmphasis: Bool {
         self == .overdueRejected
     }
-
-    var isSwipeActionEligible: Bool {
-        switch self {
-        case .submitted, .submittedLate: return false
-        default: return true
-        }
-    }
 }
