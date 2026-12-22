@@ -132,11 +132,67 @@ env:
     TigerDuckTests/QueuedSheetTests
 
 jobs:
+  # Decides on a Linux runner which jobs below have work, so none takes a macOS runner to skip its
+  # steps. A maintainer's full run of a suite, posted as the commit status `local/<suite>`, stands
+  # in for its job on a pull request to dev (tools/ci_plan.py has the rules).
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: read
+    outputs:
+      legs: ${{ steps.plan.outputs.legs }}
+      mac: ${{ steps.plan.outputs.mac }}
+      xcode26: ${{ steps.plan.outputs.xcode26 }}
+      swiftmail: ${{ steps.plan.outputs.swiftmail }}
+      core: ${{ steps.plan.outputs.core }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # Two commits, the merge and its first parent, for the changed paths.
+          fetch-depth: 2
+
+      # A push compares against the commit it replaced, so a code commit followed by a documentation
+      # commit still builds. The diff lists both sides of a rename, and non-ASCII paths unquoted.
+      # A maintainer's own pass counts on a pull request to dev, and only while merging adds nothing to
+      # the tree that was tested. Its status comes seconds after the push that starts this run.
+      - name: Plan
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base=HEAD^1
+          if [ "$EVENT" = push ] && [ -n "${BEFORE//0/}" ] && git fetch -q --depth=1 origin "$BEFORE"; then
+            base=$BEFORE
+          fi
+          LOCAL_PASSES=""
+          if [ "$EVENT" = pull_request ] && [ "$BASE_REF" = dev ] && [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ] \
+            && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'HEAD^2^{tree}')" ]; then
+            for _ in 1 2 3 4 5; do
+              LOCAL_PASSES=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/status?per_page=100" \
+                --jq '.statuses[] | select(.state == "success" and (.context | startswith("local/"))) | .context') || true
+              if [ -n "$LOCAL_PASSES" ]; then break; fi
+              sleep 10
+            done
+          fi
+          export LOCAL_PASSES
+          git -c core.quotePath=false diff --no-renames --name-only "$base" HEAD \
+            | tee /dev/stderr | tools/run_python.sh tools/ci_plan.py | tee -a "$GITHUB_OUTPUT"
+
   unit-tests:
-    # The Xcode and simulators the maintainers test on before pushing: Xcode 27.1, an iPhone 18 Pro
-    # on iOS 27.0 and an Apple Watch Series 12 (46mm) on watchOS 27.0. The xcode-27 image is still
-    # a preview (https://github.com/actions/runner-images/issues/14404).
+    # The newest the runner image has: Xcode 27.1, an iPhone 18 Pro on iOS 27.0 and an Apple Watch
+    # Series 12 (46mm) on watchOS 27.0. The xcode-27 image is still a preview
+    # (https://github.com/actions/runner-images/issues/14404).
     name: unit-tests (${{ matrix.leg }})
+    needs: plan
+    if: needs.plan.outputs.legs != '[]'
     runs-on: xcode-27
     timeout-minutes: 60
     # `actions: write` lets a push run delete the cache it started from once
@@ -150,41 +206,7 @@ jobs:
       # and hide whatever it would have found.
       fail-fast: false
       matrix:
-        include:
-          - leg: phone
-            scheme: TigerDuck
-            runtime: iOS
-            device: iPhone 18 Pro
-            only_testing: TigerDuckTests
-            build: phone
-            screens: ""
-          # One at a time the on-screen tests take over twenty minutes on the runner, so two legs
-          # share them. Each builds from the phone leg's cache and saves none, and runs only on a
-          # run started by hand.
-          - leg: screens-1
-            scheme: TigerDuck
-            runtime: iOS
-            device: iPhone 18 Pro
-            only_testing: TigerDuckTests
-            build: phone
-            screens: "1"
-          - leg: screens-2
-            scheme: TigerDuck
-            runtime: iOS
-            device: iPhone 18 Pro
-            only_testing: TigerDuckTests
-            build: phone
-            screens: "2"
-          # The watch app is a companion app with its own scheme and destination; Xcode pairs the
-          # watch simulator with a phone one. The scheme builds the phone app for running only:
-          # built for testing on a watch destination it compiled twice the phone leg's code.
-          - leg: watch
-            scheme: TigerDuckWatch Watch App
-            runtime: watchOS
-            device: Apple Watch Series 12 (46mm)
-            only_testing: ""
-            build: watch
-            screens: ""
+        include: ${{ fromJSON(needs.plan.outputs.legs) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -192,58 +214,11 @@ jobs:
           # Without the submodule the build fails there rather than on anything this workflow is
           # meant to catch.
           submodules: true
-          # Two commits, the merge and its first parent, for the path check below.
-          fetch-depth: 2
-
-      # A documentation-only change skips the steps below rather than the job: a skipped matrix
-      # job never reports `unit-tests (phone)` to a required check. `test` is false on a push,
-      # which only builds. A push compares against the commit it replaced, so a code commit
-      # followed by a documentation commit still builds. The diff lists both sides of a rename,
-      # and non-ASCII paths unquoted, as every path check in this file does. A run started by
-      # hand runs the screens legs whatever changed, and only them.
-      - name: Changed paths
-        id: changes
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-          SCREENS: ${{ matrix.screens }}
-        run: |
-          if [ "$EVENT" = workflow_dispatch ]; then
-            run=false
-            [ -n "$SCREENS" ] && run=true
-            [ "$run" = true ] || echo "A run started by hand tests only the on-screen tests."
-            echo "run=$run" >> "$GITHUB_OUTPUT"
-            echo "test=$run" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          run=true
-          base=HEAD^1
-          if [ "$EVENT" = push ] && [ -n "${BEFORE//0/}" ] && git fetch -q --depth=1 origin "$BEFORE"; then
-            base=$BEFORE
-          fi
-          files=$(git -c core.quotePath=false diff --no-renames --name-only "$base" HEAD)
-          if [ -n "$files" ] && ! printf '%s\n' "$files" \
-              | grep -qvE '\.md$|^(docs|openspec|api-poc|\.claude|\.agents|\.greptile|\.github/ISSUE_TEMPLATE)/|^LICENSE'; then
-            run=false
-            echo "Documentation-only change: skipping the build and tests."
-          fi
-          test=$run
-          if [ "$EVENT" != pull_request ]; then
-            test=false
-          fi
-          if [ -n "$SCREENS" ]; then
-            run=false
-            test=false
-            echo "The on-screen tests run only when this workflow is started by hand."
-          fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-          echo "test=$test" >> "$GITHUB_OUTPUT"
 
       # The core count is what the test timings below have to be read
       # against: Swift Testing runs tests side by side, so a suite a dev Mac
       # finishes in seconds can take minutes on a runner a quarter its size.
       - name: Xcode version
-        if: steps.changes.outputs.run == 'true'
         run: |
           xcodebuild -version
           sysctl -n machdep.cpu.brand_string hw.ncpu
@@ -251,7 +226,6 @@ jobs:
       # The newest runtime that has the named device wins: `OS=latest` can resolve to a runtime the
       # device does not exist on, and the image's iOS 27.1 runtime has only iPhone Duo.
       - name: Pick a simulator
-        if: steps.changes.outputs.run == 'true'
         id: sim
         env:
           RUNTIME: ${{ matrix.runtime }}
@@ -279,7 +253,6 @@ jobs:
       # every file a new mtime, so the action also puts back the old mtime of each unchanged
       # file. A stale cache (a package bump, a new Xcode) means a 12 to 15 minute build.
       - name: Restore the last build
-        if: steps.changes.outputs.run == 'true'
         uses: irgaly/xcode-cache@4141f139f00e335c6e1031fb93e667181f86146f  # v1.9.2
         with:
           key: xcode27-${{ matrix.build }}-${{ github.sha }}
@@ -305,7 +278,6 @@ jobs:
       # The next steps split `xcodebuild test` into resolve, build, boot and run, so the job view
       # times each part.
       - name: Resolve packages
-        if: steps.changes.outputs.run == 'true'
         env:
           SCHEME: ${{ matrix.scheme }}
         run: >
@@ -319,7 +291,6 @@ jobs:
       # The log goes to a file with arrival times; the step prints where the time went, compiles
       # per target (a warm build compiles little) and xcodebuild's timing summary.
       - name: Build for testing
-        if: steps.changes.outputs.run == 'true'
         env:
           SCHEME: ${{ matrix.scheme }}
           UDID: ${{ steps.sim.outputs.udid }}
@@ -370,7 +341,7 @@ jobs:
       # download from about 70 MB/s to 4, and during the build it cost xcodebuild 68 to 171 s of
       # start-up and 33 to 96 s of package graph. bootstatus prints a line a second.
       - name: Boot the simulator
-        if: steps.changes.outputs.test == 'true'
+        if: github.event_name != 'push'
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -384,7 +355,7 @@ jobs:
       # lists the tests that started and did not end, samples the test host, keeps both with the
       # simulator's log in hang/ and fails.
       - name: Unit tests (${{ matrix.leg }})
-        if: steps.changes.outputs.test == 'true' && matrix.screens == ''
+        if: github.event_name != 'push' && matrix.screens == ''
         id: tests
         env:
           UDID: ${{ steps.sim.outputs.udid }}
@@ -451,7 +422,7 @@ jobs:
       # that made it. Leg 1 takes the list's odd entries and leg 2 its even ones. Not quiet: the
       # log shows each test and any slow launch.
       - name: On-screen tests
-        if: steps.changes.outputs.test == 'true' && matrix.screens != ''
+        if: github.event_name != 'push' && matrix.screens != ''
         # Fails a hung run while the job still has time to upload its results.
         timeout-minutes: 40
         env:
@@ -488,7 +459,7 @@ jobs:
       # count and the failure messages. "Ran for" is a bundle's own run; its test step minus it is
       # install, launch and teardown. Tests queue for the main actor, so per-test times mislead.
       - name: Test summary
-        if: always() && steps.changes.outputs.test == 'true'
+        if: always() && github.event_name != 'push'
         # `set +e`: the job's verdict is the test step's, not this step's. It
         # reads a JSON shape Apple reshuffles between Xcode releases, and a
         # green run must not turn red because jq could not find a key.
@@ -548,7 +519,8 @@ jobs:
   # of their simulator and test steps. It runs nothing, so it builds unsigned.
   mac-build:
     name: macOS build
-    if: github.event_name != 'workflow_dispatch'
+    needs: plan
+    if: needs.plan.outputs.mac == 'true'
     runs-on: xcode-27
     timeout-minutes: 60
     # As in `unit-tests`: a push run deletes the cache it started from once it saved a newer one.
@@ -560,38 +532,14 @@ jobs:
         with:
           # app-translation's generator writes the localizations the build copies into each bundle.
           submodules: true
-          fetch-depth: 2
-
-      # Skips the steps, not the job, for the documentation-only changes `unit-tests` skips,
-      # comparing a push the same way.
-      - name: Changed paths
-        id: changes
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          run=true
-          base=HEAD^1
-          if [ "$EVENT" = push ] && [ -n "${BEFORE//0/}" ] && git fetch -q --depth=1 origin "$BEFORE"; then
-            base=$BEFORE
-          fi
-          files=$(git -c core.quotePath=false diff --no-renames --name-only "$base" HEAD)
-          if [ -n "$files" ] && ! printf '%s\n' "$files" \
-              | grep -qvE '\.md$|^(docs|openspec|api-poc|\.claude|\.agents|\.greptile|\.github/ISSUE_TEMPLATE)/|^LICENSE'; then
-            run=false
-            echo "Documentation-only change: skipping the build."
-          fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
 
       - name: Xcode version
-        if: steps.changes.outputs.run == 'true'
         run: |
           xcodebuild -version
           sysctl -n machdep.cpu.brand_string hw.ncpu
 
       # The same cache action and rules as `unit-tests`, under its own `mac` key.
       - name: Restore the last build
-        if: steps.changes.outputs.run == 'true'
         uses: irgaly/xcode-cache@4141f139f00e335c6e1031fb93e667181f86146f  # v1.9.2
         with:
           key: xcode27-mac-${{ github.sha }}
@@ -607,7 +555,6 @@ jobs:
           delete-used-deriveddata-cache: ${{ github.event_name == 'push' }}
 
       - name: Build
-        if: steps.changes.outputs.run == 'true'
         run: |
           log="$RUNNER_TEMP/build.log"
           if ! xcodebuild build \
@@ -631,33 +578,18 @@ jobs:
   # and no timezone: they run against a loopback IMAP and SMTP server.
   vendored-package:
     name: vendored SwiftMail
-    if: github.event_name == 'pull_request'
+    needs: plan
+    if: needs.plan.outputs.swiftmail == 'true'
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         # No submodules: this package does not read app-translation.
-        with:
-          fetch-depth: 2
-
-      # The package tests run only for a change to the package or to this file.
-      - name: Changed paths
-        id: changes
-        run: |
-          run=true
-          files=$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)
-          if ! printf '%s\n' "$files" | grep -qE '^swift/Packages/SwiftMail/|^\.github/workflows/tests\.yaml$'; then
-            run=false
-            echo "No change under swift/Packages/SwiftMail/ or to tests.yaml: skipping the package tests."
-          fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
 
       - name: Xcode version
-        if: steps.changes.outputs.run == 'true'
         run: xcodebuild -version
 
       - name: Package tests
-        if: steps.changes.outputs.run == 'true'
         working-directory: swift/Packages/SwiftMail
         run: swift test
 
@@ -665,33 +597,18 @@ jobs:
   # are in no Xcode scheme, so only this job runs them.
   core-package:
     name: TigerDuckCore
-    if: github.event_name == 'pull_request'
+    needs: plan
+    if: needs.plan.outputs.core == 'true'
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         # No submodules: this package does not read app-translation.
-        with:
-          fetch-depth: 2
-
-      # The package tests run only for a change to the package or to this file.
-      - name: Changed paths
-        id: changes
-        run: |
-          run=true
-          files=$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)
-          if ! printf '%s\n' "$files" | grep -qE '^swift/Packages/TigerDuckCore/|^\.github/workflows/tests\.yaml$'; then
-            run=false
-            echo "No change under swift/Packages/TigerDuckCore/ or to tests.yaml: skipping the package tests."
-          fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
 
       - name: Xcode version
-        if: steps.changes.outputs.run == 'true'
         run: xcodebuild -version
 
       - name: Package tests
-        if: steps.changes.outputs.run == 'true'
         working-directory: swift/Packages/TigerDuckCore
         run: swift test
 
@@ -703,7 +620,8 @@ jobs:
   # requests start from: a cold build took 11 to 17 minutes.
   xcode26:
     name: Xcode 26 build
-    if: github.event_name != 'workflow_dispatch'
+    needs: plan
+    if: needs.plan.outputs.xcode26 == 'true'
     runs-on: macos-26
     timeout-minutes: 40
     # As in `unit-tests`: a push run deletes the cache it started from once it saved a newer one.
@@ -714,30 +632,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           submodules: true
-          fetch-depth: 2
-
-      # Builds unless the change is documentation only, as `unit-tests` decides it.
-      - name: Changed paths
-        id: changes
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          run=true
-          base=HEAD^1
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "${BEFORE//0/}" ] && git fetch -q --depth=1 origin "$BEFORE"; then
-            base=$BEFORE
-          fi
-          files=$(git -c core.quotePath=false diff --no-renames --name-only "$base" HEAD)
-          if [ -n "$files" ] && ! printf '%s\n' "$files" \
-              | grep -qvE '\.md$|^(docs|openspec|api-poc|\.claude|\.agents|\.greptile|\.github/ISSUE_TEMPLATE)/|^LICENSE'; then
-            run=false
-            echo "Documentation-only change: skipping the build."
-          fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
 
       # As in `unit-tests`, with a key of its own.
       - name: Restore the last build
-        if: steps.changes.outputs.run == 'true'
         uses: irgaly/xcode-cache@4141f139f00e335c6e1031fb93e667181f86146f  # v1.9.2
         with:
           key: xcode26-build-${{ github.sha }}
@@ -755,7 +652,6 @@ jobs:
       # Signing stays on, as in `unit-tests`. The errors print in the order the compiler hit them.
       # No simulator: a generic destination compiles every architecture, so the build names one.
       - name: Build for testing
-        if: steps.changes.outputs.run == 'true'
         run: |
           xcodebuild -version
           log="$RUNNER_TEMP/build.log"
