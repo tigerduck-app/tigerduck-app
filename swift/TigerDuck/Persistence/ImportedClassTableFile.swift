@@ -3,9 +3,12 @@ import Foundation
 struct ImportedClassTableFile {
     struct Contents: Codable {
         let owner: String?
-        let people: [Person]
+        var people: [Person]
         /// The ETag of the pen pal list the people's pen pals were last read from.
         var penPalsETag: String?
+        /// The build that wrote the file, none in a file from before the key. The pen pals are kept
+        /// decoded, so what only a later build reads of the backend's answers is missing from them.
+        var writtenBy: String?
     }
 
     struct Person: Codable {
@@ -46,7 +49,12 @@ struct ImportedClassTableFile {
             return .unreadable
         }
         do {
-            return .contents(try JSONDecoder().decode(Contents.self, from: data))
+            var contents = try JSONDecoder().decode(Contents.self, from: data)
+            if contents.writtenBy != AppVersion.bundleVersionAndBuild {
+                contents.penPalsETag = nil
+                for index in contents.people.indices { contents.people[index].penPal?.applied = .init() }
+            }
+            return .contents(contents)
         } catch {
             AppLogger.captureError(error, context: ["phase": "importedClassTables.decode"])
             return .unreadable
@@ -54,6 +62,8 @@ struct ImportedClassTableFile {
     }
 
     func save(_ contents: Contents) -> Bool {
+        var contents = contents
+        contents.writtenBy = AppVersion.bundleVersionAndBuild
         do {
             let manager = FileManager.default
             try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

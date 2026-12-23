@@ -70,19 +70,30 @@ enum CourseSelectionService {
         return (courseNos, true)
     }
 
-    /// The list at `url`, signing in again when it came from another host (ssoam2, or the campus
-    /// portal a lapsed course-selection session is sent to) or as an SSO login body served inline
-    /// with HTTP 200. Either way the regex would fall through to "no courses".
+    /// The list at `url`. The rows carry no term, so only the page they came from says whose they
+    /// are: another of the site's lists in its place is no answer.
     private static func listPage(
         _ url: URL, session: URLSession, studentId: String, password: String, for signIn: SignIn
     ) async throws -> String {
+        let (html, landed) = try await signedInPage(url, session: session, studentId: studentId, password: password, for: signIn)
+        let path = landed?.path.lowercased() ?? ""
+        guard !path.hasPrefix("/chooselist/") || path == url.path.lowercased() else { throw CourseServiceError.noCourseData }
+        return html
+    }
+
+    /// The page `url` ends on, signing in again when it came from another host (ssoam2, or the campus
+    /// portal a lapsed course-selection session is sent to) or as an SSO login body served inline
+    /// with HTTP 200. Either way the regex would fall through to "no courses".
+    private static func signedInPage(
+        _ url: URL, session: URLSession, studentId: String, password: String, for signIn: SignIn
+    ) async throws -> (html: String, landed: URL?) {
         let (data, response) = try await session.data(from: url)
         guard let html = String(data: data, encoding: .utf8) else {
             throw CourseServiceError.noCourseData
         }
         let landedElsewhere = (response as? HTTPURLResponse)?.url?.host != url.host
         let bodyIsSSO = HTMLParser.looksLikeSSOLoginBody(html)
-        guard landedElsewhere || bodyIsSSO else { return html }
+        guard landedElsewhere || bodyIsSSO else { return (html, response.url) }
 
         let landedHost = AppLogger.landedHost(response.url, service: url)
         var outcome = AppLogger.BounceOutcome.failed
@@ -109,7 +120,7 @@ enum CourseSelectionService {
             throw CourseServiceError.redirectedToSSO(landedHost: AppLogger.landedHost(retryResponse.url, service: url))
         }
         outcome = .recovered
-        return retryHTML
+        return (retryHTML, retryResponse.url)
     }
 
     /// The school's list pages: D01, and D03, which appears once the next term's selection opens and

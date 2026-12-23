@@ -2,12 +2,11 @@
 import Foundation
 
 nonisolated enum MailAttachmentRisk {
-    static let dangerousExtensions: Set<String> = [
+    static let dangerousExtensions: Set<String> = ScriptedPreview.extensions.union([
         "apk", "apks", "xapk", "aab", "exe", "msi", "msix", "appx", "bat", "cmd", "com", "scr", "pif", "cpl",
         "vbs", "vbe", "js", "jse", "wsf", "wsh", "ps1", "psm1", "jar", "lnk", "hta", "chm", "reg", "sh",
-        "command", "app", "ipa", "iso", "img", "vhd", "vhdx", "dmg", "pkg", "html", "htm", "shtml", "xhtml",
-        "mht", "mhtml", "svg", "docm", "xlsm", "pptm",
-    ]
+        "command", "app", "ipa", "iso", "img", "vhd", "vhdx", "dmg", "pkg", "docm", "xlsm", "pptm",
+    ])
     static let decoyExtensions: Set<String> = [
         "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "jpg", "jpeg", "png", "gif", "txt", "zip",
     ]

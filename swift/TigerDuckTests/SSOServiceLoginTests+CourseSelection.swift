@@ -40,6 +40,32 @@ extension SSOServiceLoginTests {
         }
     }
 
+    @Test("a list the site answers with the other list gives no answer", arguments: [termInSessionList, nextTermList])
+    func aListAnsweredWithTheOther(asked: URL) async throws {
+        try await withExclusiveRealDefaults {
+            let studentId = "T\(UUID().uuidString.prefix(8))"
+            defer { CourseSelectionService.invalidateEnrolledCoursesCache(for: studentId) }
+            let semester = SemesterCatalog.selectionSemesterCode()
+            let other = asked == Self.nextTermList ? Self.termInSessionList : Self.nextTermList
+            SSOServerStub.reset()
+            SSOServerStub.enqueue(.redirect(to: "/Home/Index"), for: Self.probeURL)
+            for _ in 0..<2 {
+                SSOServerStub.enqueue(.page(Self.listPage(nextTerm: semester, courseNo: "CS3009301")), for: other)
+            }
+            SSOServerStub.enqueue(.follow(to: other), for: asked)
+
+            await #expect(throws: CourseServiceError.self) {
+                _ = try await CourseSelectionService.fetchEnrolledCourseNos(
+                    session: SSOServerStub.session(), studentId: studentId, password: "unused", forceRefresh: true,
+                    for: testSignIn
+                )
+            }
+
+            #expect(CourseSelectionService.lastAnswer(studentId: studentId, semester: semester) == nil)
+            #expect(posts.isEmpty)
+        }
+    }
+
     @Test("a second list whose term the menu leaves out gives no answer, and a term neither list serves no courses",
           arguments: [("", false), ("0992", true)])
     func unreadOrUnservedTermReadsNoList(nextTerm: String, answers: Bool) async throws {

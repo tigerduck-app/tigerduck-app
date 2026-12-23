@@ -191,7 +191,7 @@ final class PenPalRefresh: AccountScoped {
         case .classTable:
             break
         case .clubs:
-            guard record(id)?.applied.clubs != nil else { return }
+            guard let penPal = record(id), penPal.applied.clubs != nil || !penPal.clubs.isEmpty else { return }
             list.update(for: signIn) { people in
                 guard let index = people.firstIndex(where: { $0.id == id }) else { return }
                 people[index].penPal?.dropClubs()
