@@ -16,8 +16,6 @@ nonisolated enum HTMLNesting {
         "span", "strike", "strong", "sub", "sup", "tt", "u",
     ]
 
-    /// `html` with the tags of every element nested deeper than `limit` left out, or a space for
-    /// each that may separate words.
     static func droppingElements(of html: String, nestedPast limit: Int) -> String {
         let bytes = Array(html.utf8)
         var kept: [UInt8] = []
@@ -29,13 +27,14 @@ nonisolated enum HTMLNesting {
             let tag = bytes[index..<end]
             index = end
             let closes = tag.dropFirst().first == UInt8(ascii: "/")
-            let name = String(decoding: tag.dropFirst(closes ? 2 : 1).prefix(while: isTagNameByte), as: UTF8.self).lowercased()
+            let named = tag.dropFirst(closes ? 2 : 1)
+            let name = startsTagName(named) ? String(decoding: named.prefix(while: isTagNameByte), as: UTF8.self).lowercased() : ""
             if rawTextTags.contains(name) {
                 if !closes { index = rawTextEnd(in: bytes, from: end, tag: name) }
                 kept += bytes[tag.startIndex..<index]
                 continue
             }
-            if tag.count > 1, !name.isEmpty, !keptTags.contains(name) {
+            if !name.isEmpty, !keptTags.contains(name) {
                 let count = dropped[name, default: 0]
                 if closes ? count > 0 : open.count >= limit {
                     dropped[name] = count + (closes ? -1 : 1)
@@ -53,8 +52,7 @@ nonisolated enum HTMLNesting {
         return String(decoding: kept, as: UTF8.self)
     }
 
-    /// The index after the tag or comment that starts at `start`, or after the `<` alone when it
-    /// starts neither. A `>` inside a quoted attribute value does not end the tag.
+    /// HTML reads a `>` inside a quoted attribute value as part of it, and ends a comment at `--!>` too.
     private static func tagEnd(in bytes: [UInt8], from start: Int) -> Int {
         let rest = bytes[(start + 1)...]
         if rest.starts(with: "!--".utf8) {
@@ -66,11 +64,9 @@ nonisolated enum HTMLNesting {
             }
             return bytes.count
         }
-        guard let first = rest.dropFirst(rest.first == UInt8(ascii: "/") ? 1 : 0).first, isLetter(first) else {
-            return start + 1
-        }
+        guard startsTagName(rest.dropFirst(rest.first == UInt8(ascii: "/") ? 1 : 0)) else { return start + 1 }
         var quote: UInt8?
-        var last = first
+        var last = UInt8(ascii: "<")
         for index in rest.indices {
             let byte = bytes[index]
             if let open = quote {
@@ -88,15 +84,18 @@ nonisolated enum HTMLNesting {
     private static func rawTextEnd(in bytes: [UInt8], from start: Int, tag: String) -> Int {
         let endTag = Array("</\(tag)".utf8)
         return (start..<bytes.count).first { index in
-            bytes[index] == endTag[0] && bytes[index...].prefix(endTag.count).elementsEqual(endTag) { $0 | 0x20 == $1 }
+            guard bytes[index] == endTag[0] else { return false }
+            let rest = bytes[index...]
+            return rest.prefix(endTag.count).elementsEqual(endTag) { $0 | 0x20 == $1 }
+                && rest.dropFirst(endTag.count).first.map(isTagNameByte) != true
         } ?? bytes.count
     }
 
-    private static func isTagNameByte(_ byte: UInt8) -> Bool {
-        isLetter(byte) || UInt8(ascii: "0")...UInt8(ascii: "9") ~= byte
+    private static func startsTagName(_ bytes: ArraySlice<UInt8>) -> Bool {
+        bytes.first.map { UInt8(ascii: "a")...UInt8(ascii: "z") ~= $0 | 0x20 } == true
     }
 
-    private static func isLetter(_ byte: UInt8) -> Bool {
-        UInt8(ascii: "a")...UInt8(ascii: "z") ~= byte | 0x20
+    private static func isTagNameByte(_ byte: UInt8) -> Bool {
+        byte > UInt8(ascii: " ") && byte != UInt8(ascii: "/") && byte != UInt8(ascii: ">")
     }
 }
