@@ -9,7 +9,7 @@ memory request raised past what the app allows, with the header checksums fixed 
 and more 7z headers are written by hand to declare more entries and header bytes than it lists.
 Zips with zip64 records and entries declaring the largest size there is are written by hand too.
 
-    python3 tools/make_archive_fixtures.py
+    tools/run_python.sh tools/make_archive_fixtures.py
 """
 
 from __future__ import annotations

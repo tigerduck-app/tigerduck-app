@@ -157,7 +157,7 @@ struct MoodleFileTransferTests {
         config.protocolClasses = [SettingsAPIStub.self]
 
         let copy = try await MoodleFileTransfer.fetch(
-            URLRequest(url: url), mimeType: "application/pdf", expectedSize: 8, session: URLSession(configuration: config)
+            URLRequest(url: url), mimeType: "application/pdf", expectedSize: 8, for: testSignIn, session: URLSession(configuration: config)
         ) { _ in }
         defer { try? FileManager.default.removeItem(at: copy) }
 
@@ -178,7 +178,7 @@ struct MoodleFileTransferTests {
 
         await #expect(throws: MoodleWebserviceError.malformedResponse(detail: "text/html")) {
             try await MoodleFileTransfer.fetch(
-                URLRequest(url: url), mimeType: "application/pdf", expectedSize: 13, session: URLSession(configuration: config)
+                URLRequest(url: url), mimeType: "application/pdf", expectedSize: 13, for: testSignIn, session: URLSession(configuration: config)
             ) { _ in }
         }
         #expect(Self.temporaryDownloads() == before)
@@ -268,8 +268,11 @@ struct MoodleFileTransferTests {
     private static func redirect(
         to target: String, posts: Bool, status: Int = 302, isCurrent: @escaping @Sendable () -> Bool = { true }
     ) async throws -> URLRequest? {
-        let delegate = InlineImageRedirects(siteURL: site, posts: posts, isCurrent: isCurrent)
         let from = try #require(URL(string: "https://moodle2.ntust.edu.tw/webservice/pluginfile.php/37/a.png"))
+        let request = try #require(MoodleFileTransfer.downloadRequest(
+            for: from, accessKey: posts ? nil : key, token: "t0k3n", siteURL: site
+        ))
+        let delegate = MoodleFileRedirects(request: request, siteURL: site, staysOnFiles: true, isCurrent: isCurrent)
         let response = try #require(HTTPURLResponse(url: from, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Location": target]))
         var next = URLRequest(url: try #require(URL(string: target)))
         if posts {
@@ -333,8 +336,9 @@ struct MoodleFileTransferTests {
         ] {
             #expect(try await Self.redirect(to: target, posts: posts) == nil, "\(target)")
         }
-        let keyed = try await Self.redirect(to: "https://moodle2.ntust.edu.tw/tokenpluginfile.php/KEY/37/b.png", posts: posts)
-        #expect((keyed == nil) == posts)
+        let own = try await Self.redirect(to: "https://moodle2.ntust.edu.tw/tokenpluginfile.php/\(Self.key)/37/b.png", posts: posts)
+        #expect((own == nil) == posts)
+        #expect(try await Self.redirect(to: "https://moodle2.ntust.edu.tw/tokenpluginfile.php/KEY/37/b.png", posts: posts) == nil)
     }
 
     @Test("an image load sends nothing once its sign-in has ended and follows no redirect after", .timeLimit(.minutes(1)))

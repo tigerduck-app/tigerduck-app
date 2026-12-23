@@ -101,7 +101,7 @@ final class PushScheduleSync {
 
     func refreshMoodleCredentials(for signIn: SignIn) async {
         guard await app.authTokenManager.isLoggedIn else { return }
-        guard let token = await MoodleTokenService.shared.currentToken(),
+        guard let token = await MoodleTokenService.shared.currentToken(for: signIn),
               !token.isEmpty else { return }
         let privateToken = KeychainManager.loadString(
             key: AppConstants.KeychainKeys.moodlePrivateToken

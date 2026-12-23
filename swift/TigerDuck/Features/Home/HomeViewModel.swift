@@ -9,7 +9,6 @@ final class HomeViewModel {
 
     let layout = HomeLayout()
     var allCourses: [CourseStore.Course] = []
-    var todayCourses: [CourseStore.Course] = []
     var assignments = HomeAssignmentList()
     var sheets = HomeSheets()
     var isEditingHome = false
@@ -32,12 +31,9 @@ final class HomeViewModel {
 
     private func reloadFromCache() {
         let courses = CanonicalCourseProvider().currentCourses()
-        let all = AssignmentStore.shared.loadAssignments()
         TigerDuckTheme.ensureAssignments(courses: courses, for: AccountSession.school.currentSignIn)
         allCourses = courses
-        todayCourses = courses.coursesForToday()
-        assignments.all = all.ofTimetable(courses)
-        assignments.recompute()
+        assignments.reload(for: courses)
     }
 
     func load(authService: AuthService) {

@@ -72,7 +72,7 @@ struct ContextMenuScreenTests {
     }
 
     private static func dismissMenu(in window: UIWindow, rows: [String]) async throws {
-        try await fingerTap(at: CGPoint(x: 8, y: 8), in: window)
+        try await window.tapBesideMenu()
         try await waitUntil(timeout: .seconds(5)) { Set(exposedAccessibilityLabels(in: window)).isDisjoint(with: rows) }
         try await Task.sleep(for: .milliseconds(600))
     }

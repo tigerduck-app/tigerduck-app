@@ -145,11 +145,11 @@ struct MoodleCourseMembersServiceTests {
         SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data("<html></html>".utf8), headerFields: ["Content-Type": "text/html"]), for: download)
 
         let data = try await MoodleCourseMembersService.picture(
-            picture, accessKey: key, token: "t0k", session: Self.session(), siteURL: Self.site
+            picture, accessKey: key, token: "t0k", for: testSignIn, session: Self.session(), siteURL: Self.site
         )
         #expect(data == png)
         await #expect(throws: MoodleWebserviceError.self) {
-            try await MoodleCourseMembersService.picture(picture, accessKey: key, token: "t0k", session: Self.session(), siteURL: Self.site)
+            try await MoodleCourseMembersService.picture(picture, accessKey: key, token: "t0k", for: testSignIn, session: Self.session(), siteURL: Self.site)
         }
     }
 
@@ -162,7 +162,7 @@ struct MoodleCourseMembersServiceTests {
         SettingsAPIStub.enqueue(.init(statusCode: 200, body: png, headerFields: ["Content-Type": "image/png"]), for: download)
 
         let data = try await MoodleCourseMembersService.picture(
-            picture, accessKey: nil, token: "t0k", session: Self.session(), siteURL: Self.site
+            picture, accessKey: nil, token: "t0k", for: testSignIn, session: Self.session(), siteURL: Self.site
         )
 
         #expect(data == png)
@@ -192,7 +192,7 @@ struct MoodleCourseMembersServiceTests {
             .privateAccessKey == nil)
     }
 
-    @Test("a private access key with anything but letters and digits is never used, and is marked unusable")
+    @Test("a private access key with anything but letters and digits is never used, and is kept as unusable")
     func malformedPrivateAccessKey() async throws {
         let token = UUID().uuidString
         SettingsAPIStub.enqueue(
@@ -202,7 +202,7 @@ struct MoodleCourseMembersServiceTests {
         )
 
         let info = try await MoodleSiteInfoService.fetchSiteInfo(token: token, session: Self.session(), siteURL: Self.site)
-        #expect(info.privateAccessKey == nil && info.hasUnusableKey)
-        #expect(try await MoodleSiteInfoService { _ in info }.privateAccessKey(token: token) == nil)
+        #expect(info.privateAccessKey == nil && info.unusableKey == "../x")
+        #expect(try await MoodleSiteInfoService { _ in info }.privateAccessKey(token: token, for: testSignIn) == nil)
     }
 }

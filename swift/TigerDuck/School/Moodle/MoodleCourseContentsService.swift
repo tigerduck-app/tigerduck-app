@@ -5,13 +5,12 @@ import SwiftSoup
 nonisolated enum MoodleCourseContentsService {
     static let contentsFunction = "core_course_get_contents"
 
-    static func materials(
+    static func contents(
         courseId: Int,
         token: String,
-        accessKey: String? = nil,
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
-    ) async throws -> MoodleCourseMaterials {
+    ) async throws -> MoodleCourseContents {
         let sections = try await MoodleWebserviceClient.call(
             contentsFunction,
             params: [("courseid", String(courseId))],
@@ -20,8 +19,9 @@ nonisolated enum MoodleCourseContentsService {
             session: session,
             siteURL: siteURL
         )
-        return MoodleCourseMaterials(sections: sections.compactMap(\.model), sectionNames: sections.map(\.sectionName))
-            .withoutPageText(holding: [token, accessKey ?? ""])
+        return MoodleCourseContents(
+            scrubbed: MoodleCourseMaterials(sections: sections.compactMap(\.model), sectionNames: sections.map(\.sectionName))
+        )
     }
 
     static let viewCalls: [String: (function: String, parameter: String)] = [
@@ -45,6 +45,15 @@ nonisolated enum MoodleCourseContentsService {
             session: session,
             siteURL: siteURL
         )
+    }
+}
+
+/// A contents answer the scrub has been over. `checked` gives the list to show and store.
+nonisolated struct MoodleCourseContents: Sendable {
+    fileprivate let scrubbed: MoodleCourseMaterials
+
+    func checked(against credentials: [String]) -> MoodleCourseMaterials {
+        scrubbed.without(credentials: credentials)
     }
 }
 
@@ -98,11 +107,11 @@ nonisolated extension MoodlePageText {
     }
 }
 
-nonisolated extension MoodleCourseMaterials {
+private nonisolated extension MoodleCourseMaterials {
     /// The scrub removes the credential forms it knows; this compares the values themselves, in any
     /// case, as written and percent-decoded, in the HTML, its decoded attributes and its text. A
-    /// label or summary that still holds one is left out, and any other name loses it.
-    func withoutPageText(holding credentials: [String]) -> MoodleCourseMaterials {
+    /// label, summary, link or file address that still holds one is left out, and a name loses it.
+    func without(credentials: [String]) -> MoodleCourseMaterials {
         let credentials = credentials.filter { !$0.isEmpty }
         guard !credentials.isEmpty else { return self }
         let holds = { (value: String) in
@@ -123,14 +132,29 @@ nonisolated extension MoodleCourseMaterials {
                 ([text.html, text.text] + MoodlePageText.attributeValues(ofHTML: text.html)).contains(where: holds) ? nil : text
             }
         }
+        let safeFile = { (file: MoodleFile) -> MoodleFile? in
+            holds(file.url) ? nil : file.renamed(masked(file.name), path: file.path.map(masked))
+        }
         let kept: [MoodleMaterialSection] = sections.compactMap { section in
             let materials: [MoodleMaterial] = section.materials.compactMap { material in
-                if case .text(let text) = material.content {
+                let content: MoodleMaterial.Content
+                switch material.content {
+                case .text(let text):
                     return safe(text) == nil || holds(material.name) ? nil : material
+                case .link(let url):
+                    guard !holds(url.absoluteString) else { return nil }
+                    content = material.content
+                case .file(let file):
+                    guard let file = safeFile(file) else { return nil }
+                    content = .file(file)
+                case .folder(let files):
+                    let files = files.compactMap(safeFile)
+                    guard !files.isEmpty else { return nil }
+                    content = .folder(files)
                 }
                 return MoodleMaterial(
                     id: material.id, instance: material.instance, module: material.module,
-                    name: masked(material.name), content: material.content
+                    name: masked(material.name), content: content
                 )
             }
             let summary = safe(section.summary)
@@ -151,6 +175,30 @@ nonisolated extension MoodlePageText {
     static func attributeValues(ofHTML html: String) -> [String] {
         guard let elements = try? SwiftSoup.parseBodyFragment(html).body()?.getAllElements() else { return [] }
         return elements.array().flatMap { element in (element.getAttributes()?.asList() ?? []).map { $0.getValue() } }
+    }
+}
+
+private nonisolated extension MoodleFile {
+    /// The credential forms the scrub knows removed from the name, the path and the address.
+    var scrubbed: MoodleFile {
+        var file = self
+        file.url = URL(string: url).map { MoodleCredentialScrub.stripped($0).absoluteString }
+            ?? MoodleCredentialScrub.strippedText(url)
+        return file.renamed(
+            MoodleCredentialScrub.strippedTextKeepingOtherSites(name),
+            path: path.map { MoodleCredentialScrub.strippedTextKeepingOtherSites($0) }
+        )
+    }
+
+    /// Keeps the digest of the name and path Moodle sent, so files whose names become equal keep
+    /// downloads of their own.
+    func renamed(_ name: String, path: String?) -> MoodleFile {
+        guard name != self.name || path != self.path else { return self }
+        var file = self
+        file.digest = downloadDigest
+        file.name = name
+        file.path = path
+        return file
     }
 }
 
@@ -212,7 +260,7 @@ private nonisolated struct RawModule: Decodable, Sendable {
 
     func model(in place: MoodleSectionPlace?, sectionReportable: Bool) -> MoodleMaterial? {
         guard uservisible != false, let instance else { return nil }
-        let files = (contents ?? []).filter { $0.type == "file" }.compactMap(\.file.model)
+        let files = (contents ?? []).filter { $0.type == "file" }.compactMap(\.file.model?.scrubbed)
         let content: MoodleMaterial.Content
         switch modname {
         case "resource":
@@ -224,7 +272,7 @@ private nonisolated struct RawModule: Decodable, Sendable {
         case "url":
             guard let link = contents?.first(where: { $0.type == "url" })?.file.fileurl.flatMap(URL.init(string:)),
                   ["http", "https"].contains(link.scheme?.lowercased() ?? "") else { return nil }
-            content = .link(link)
+            content = .link(MoodleCredentialScrub.stripped(link))
         case "label":
             let reportable = sectionReportable
                 && isReportable(visible: visible, uservisible: uservisible, availability: availabilityinfo)

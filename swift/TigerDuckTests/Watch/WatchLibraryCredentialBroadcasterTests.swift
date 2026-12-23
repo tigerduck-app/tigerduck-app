@@ -29,4 +29,19 @@ struct WatchLibraryCredentialBroadcasterTests {
         #expect(payload?.username == "B11000000")
         #expect(payload?.code == nil)
     }
+
+    @Test("a wipe is repeated with its own epoch until another credential is sent")
+    func aWipeIsRepeated() throws {
+        let broadcaster = try Self.broadcaster()
+        #expect(broadcaster.republished(username: nil, password: nil) == nil)
+
+        let wipe = broadcaster.newWipe()
+        let again = try #require(broadcaster.republished(username: nil, password: nil))
+        #expect(again.kind == .wipe)
+        #expect(again.credEpoch == wipe.credEpoch)
+
+        #expect(broadcaster.nextEpoch(wiped: false) > wipe.credEpoch)
+        #expect(broadcaster.republished(username: nil, password: nil) == nil)
+        #expect(broadcaster.republished(username: "B11000000", password: "not-the-demo")?.kind == .set)
+    }
 }

@@ -6,8 +6,9 @@ description: Use before pushing a branch, every time, and when briefing a worker
 # Review before push
 
 The bar: Greptile, Codex and CI find nothing this review could have found. A fix commit pushed
-after review is a miss of this file; the same pull request adds the check that would have caught
-it, under the step it belongs to.
+after review is a miss of this file. The same pull request closes it where it is cheapest to
+enforce: a script or a test first, else a wider wording of a line already here, and a new line
+only for a kind of mistake no line covers.
 
 Work through the steps in order on the whole diff (`git diff origin/dev...HEAD`). Each step ends
 with evidence: an `rg` result, a test name that fails on the old code, a run's result line.
@@ -129,11 +130,11 @@ a parser of outside input:
 
 ## 7. Rules, comments, docs and UI
 
-- The nearest `AGENTS.md` files, for example: no new responsibility on `AppState`; upgrade code
-  only in `Migrations/`; raw `UserDefaults` only through `AppUserDefaults`, DEBUG code included.
+- The nearest `AGENTS.md` files, for example: upgrade code only in `Migrations/`; raw
+  `UserDefaults` only through `AppUserDefaults`, DEBUG code included.
 - A height measured from web content counts text that overflows a fixed-size box, and still
   shrinks when the content gets shorter.
-- Comments: run `python3 tools/check_comments.py check --base origin/dev`, then reread each new
+- Comments: run `tools/run_python.sh tools/check_comments.py check --base origin/dev`, then reread each new
   comment. It keeps a reason the code cannot state. Delete a comment that repeats the code,
   tells the history, names an earlier build or cites a path a reader cannot open.
   List them all, tests included, with `git diff origin/dev...HEAD -U0 | grep -E '^\+\s*//'`;

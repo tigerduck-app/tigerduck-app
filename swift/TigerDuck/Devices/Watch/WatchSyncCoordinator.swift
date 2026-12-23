@@ -78,7 +78,7 @@ final class WatchSyncCoordinator: NSObject {
         deps = Dependencies(
             sleep: sleep,
             republishCredentials: republishCredentials ?? {
-                WatchLibraryCredentialBroadcaster.shared.republishIfCredentialed()
+                WatchLibraryCredentialBroadcaster.shared.republish()
                 TLSPinWatchBroadcaster.shared.broadcast()
             },
             isProtectedDataAvailable: isProtectedDataAvailable ?? { UIApplication.shared.isProtectedDataAvailable }

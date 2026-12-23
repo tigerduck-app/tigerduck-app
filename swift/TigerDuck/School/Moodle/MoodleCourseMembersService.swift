@@ -50,6 +50,7 @@ nonisolated enum MoodleCourseMembersService {
         _ url: URL,
         accessKey: String?,
         token: String,
+        for signIn: SignIn,
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws -> Data {
@@ -57,10 +58,13 @@ nonisolated enum MoodleCourseMembersService {
               let download = MoodleFileTransfer.downloadRequest(for: url, accessKey: accessKey, token: token, siteURL: siteURL) else {
             throw MoodleWebserviceError.malformedResponse(detail: "not a member's picture")
         }
+        guard signIn.isCurrent else { throw CancellationError() }
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: download, delegate: MoodleFileTransfer.redirectGuard(for: download))
+            (data, response) = try await session.data(for: download, delegate: MoodleFileRedirects(
+                request: download, siteURL: siteURL, staysOnFiles: false, isCurrent: { signIn.isCurrent }
+            ))
         } catch let urlError as URLError {
             throw MoodleWebserviceError.network(urlError)
         }

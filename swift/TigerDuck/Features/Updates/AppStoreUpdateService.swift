@@ -31,6 +31,9 @@ enum AppStoreUpdateService {
         if let country, !country.isEmpty {
             items.append(URLQueryItem(name: "country", value: country))
         }
+        // Apple's CDN repeats a URL's answer for up to a day, whatever the request's cache headers
+        // say, so each lookup asks a URL of its own.
+        items.append(URLQueryItem(name: "request", value: UUID().uuidString))
         components.queryItems = items
         guard let url = components.url else { throw LookupError.invalidResponse }
 

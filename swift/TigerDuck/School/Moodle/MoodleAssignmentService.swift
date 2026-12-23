@@ -9,7 +9,7 @@ nonisolated enum MoodleAssignmentService {
     /// (https://github.com/tigerduck-app/tigerduck-app/issues/209).
     static func fetchAssignments(
         courseIds: [Int],
-        tokens: MoodleWebserviceClient.TokenSource = .keychain,
+        tokens: MoodleWebserviceClient.TokenSource,
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws -> [MoodleAssignmentRecord] {
@@ -26,17 +26,17 @@ nonisolated enum MoodleAssignmentService {
         }
     }
 
-    static func fetchSubmissionStatus(assignId: Int) async throws -> MoodleSubmissionStatus {
-        try await submissionStatus(assignId: assignId).toMoodleSubmissionStatus(assignId: assignId)
+    static func fetchSubmissionStatus(assignId: Int, for signIn: SignIn) async throws -> MoodleSubmissionStatus {
+        try await submissionStatus(assignId: assignId, for: signIn).toMoodleSubmissionStatus(assignId: assignId)
     }
 
-    static func submission(assignId: Int) async throws -> MoodleAssignmentSubmission {
-        try await submissionStatus(assignId: assignId).submission
+    static func submission(assignId: Int, for signIn: SignIn) async throws -> MoodleAssignmentSubmission {
+        try await submissionStatus(assignId: assignId, for: signIn).submission
     }
 
-    private static func submissionStatus(assignId: Int) async throws -> RawSubmissionStatusResponse {
-        try await MoodleWebserviceClient.withRenewingToken { token in
-            let userId = try await MoodleSiteInfoService.shared.userId(token: token)
+    private static func submissionStatus(assignId: Int, for signIn: SignIn) async throws -> RawSubmissionStatusResponse {
+        try await MoodleWebserviceClient.withRenewingToken(.keychain(for: signIn)) { token in
+            let userId = try await MoodleSiteInfoService.shared.userId(token: token, for: signIn)
             return try await MoodleWebserviceClient.call(
                 "mod_assign_get_submission_status",
                 params: [("assignid", String(assignId)), ("userid", String(userId))],

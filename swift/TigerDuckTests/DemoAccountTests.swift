@@ -648,7 +648,7 @@ struct DemoAccountTests {
         #expect(try await api.discussions(course.newsForumId, 0).count == 4)
         let thread = try #require(try await api.discussions(forums[1].id, 0).first)
         #expect(try await !api.posts(thread.id).isEmpty)
-        #expect(try await api.materials(90501).sections.count == 3)
+        #expect(try await api.materials(90501, nil).sections.count == 3)
         #expect(try await api.members(90501).members.count == 20)
         let grades = MoodleCourseGrades(items: try await api.gradeItems(90501))
         #expect(grades.items.count == 6)
@@ -672,7 +672,7 @@ struct DemoAccountTests {
     func demoPageText() async throws {
         let moodle = try #require(DemoFixture.bundled?.moodle?.courses(in: .en))
         let api = moodle.api()
-        let sections = try await api.materials(90501).sections
+        let sections = try await api.materials(90501, nil).sections
 
         #expect(sections[1].summary?.text.hasPrefix("Read chapter 1") == true)
         guard case .text(let note) = sections[1].materials.first?.content,

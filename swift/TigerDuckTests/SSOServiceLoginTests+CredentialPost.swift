@@ -360,7 +360,7 @@ extension SSOServiceLoginTests {
         let request = try #require(MoodleFileTransfer.downloadRequest(for: file, accessKey: nil, token: "stub-token", siteURL: site))
         await #expect(throws: (any Error).self) {
             _ = try await MoodleFileTransfer.fetch(
-                request, mimeType: "application/pdf", expectedSize: 0, session: SSOServerStub.session()
+                request, mimeType: "application/pdf", expectedSize: 0, for: testSignIn, session: SSOServerStub.session(), siteURL: site
             ) { _ in }
         }
         #expect(requests(to: download).map { "\($0.method) \($0.body)" } == ["POST token=stub-token"])

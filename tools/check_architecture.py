@@ -9,7 +9,7 @@ failing anything yet (docs/decisions/0028-v4-layout.md). Every finding prints as
 The scope is the Swift sources of the TigerDuck app target, as tools/check_macos_sources.py works
 them out, and of swift/Packages/TigerDuckCore/Sources; tests are left out.
 
-Run manually:  python3 tools/check_architecture.py [--report]
+Run manually:  tools/run_python.sh tools/check_architecture.py [--report]
     --report lists every finding, those of later phases too.
 """
 

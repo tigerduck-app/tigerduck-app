@@ -65,6 +65,7 @@ struct ScoreView: View {
             await viewModel.triggerRefresh(authService: app.authService).value
             await viewModel.refreshing.wait(until: { !$0 })
         }
+        .refreshesScoresOnceOnline(viewModel, authService: app.authService)
         .queuedSheet(item: $selectedCourse) { course in
             ScoreCourseDetailSheet(course: course, policy: app.preferences.visualStylePolicy)
         }

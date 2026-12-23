@@ -228,7 +228,7 @@ struct MoodleMaterialRow: Identifiable {
     var id: String {
         let owner = material.map { String($0.id) } ?? "summary"
         return switch kind {
-        case .file(let file): "f\(owner)\(file.path ?? "/")\(file.name)"
+        case .file(let file): "f\(owner)/\(file.downloadDigest)"
         case .link: "l\(owner)"
         case .folder: "d\(owner)"
         case .text: "t\(owner)"

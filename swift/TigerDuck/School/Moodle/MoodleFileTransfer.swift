@@ -18,7 +18,7 @@ nonisolated enum MoodleFileTransfer {
         let rest = path.dropFirst(script.count)
         let items = (components.queryItems ?? []).filter { !MoodleCredentialScrub.isCredentialName($0.name) }
         let key = accessKey?.addingPercentEncoding(withAllowedCharacters: .alphanumerics).flatMap { $0.isEmpty ? nil : $0 }
-        components.percentEncodedPath = key.map { "/tokenpluginfile.php/\($0)/\(rest)" } ?? "/webservice/pluginfile.php/\(rest)"
+        components.percentEncodedPath = key.map { "\(keyedScript)\($0)/\(rest)" } ?? "/webservice/pluginfile.php/\(rest)"
         components.queryItems = items.isEmpty ? nil : items
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url)
@@ -28,10 +28,6 @@ nonisolated enum MoodleFileTransfer {
             request.httpBody = MoodleWebserviceClient.formCarrying(token: token, as: "token")
         }
         return request
-    }
-
-    static func redirectGuard(for request: URLRequest) -> CredentialPostDelegate? {
-        request.httpMethod == "POST" ? CredentialPostDelegate() : nil
     }
 
     static let inlineImageByteLimit = 10 * 1024 * 1024
@@ -53,7 +49,7 @@ nonisolated enum MoodleFileTransfer {
               let request = downloadRequest(for: source, accessKey: accessKey, token: token, siteURL: siteURL) else {
             throw MoodleWebserviceError.malformedResponse(detail: "image URL")
         }
-        let delegate = InlineImageRedirects(siteURL: siteURL, posts: request.httpMethod == "POST", isCurrent: isCurrent)
+        let delegate = MoodleFileRedirects(request: request, siteURL: siteURL, staysOnFiles: true, isCurrent: isCurrent)
         let (location, response) = try await download(
             request, expectedSize: 0, limit: inlineImageByteLimit, delegate: delegate, session: session,
             isCurrent: isCurrent, progress: { _ in }
@@ -132,20 +128,26 @@ nonisolated enum MoodleFileTransfer {
     static func isFileHop(_ url: URL, siteURL: URL, posts: Bool = false) -> Bool {
         guard isSiteOrigin(url, siteURL: siteURL), !hasUnsafeSegment(url), !carriesCredential(url),
               let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath else { return false }
-        let scripts = posts ? fileScripts : fileScripts + ["/tokenpluginfile.php/"]
+        let scripts = posts ? fileScripts : fileScripts + [keyedScript]
         return scripts.contains { path.hasPrefix($0) }
     }
+
+    static let keyedScript = "/tokenpluginfile.php/"
 
     static func fetch(
         _ request: URLRequest,
         mimeType: String?,
         expectedSize: Int,
+        for signIn: SignIn,
         session: URLSession = MoodleWebserviceClient.session,
+        siteURL: URL = AppConstants.moodleBaseURL,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> URL {
+        let isCurrent: @Sendable () -> Bool = { signIn.isCurrent }
+        let delegate = MoodleFileRedirects(request: request, siteURL: siteURL, staysOnFiles: false, isCurrent: isCurrent)
         let (location, response) = try await download(
-            request, expectedSize: expectedSize, limit: nil, delegate: redirectGuard(for: request), session: session,
-            progress: progress
+            request, expectedSize: expectedSize, limit: nil, delegate: delegate, session: session,
+            isCurrent: isCurrent, progress: progress
         )
         do {
             try check(response, at: location, mimeType: mimeType)
@@ -192,7 +194,7 @@ nonisolated enum MoodleFileTransfer {
         limit: Int?,
         delegate: (any URLSessionTaskDelegate)?,
         session: URLSession,
-        isCurrent: @Sendable () -> Bool = { true },
+        isCurrent: @Sendable () -> Bool,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> (URL, URLResponse) {
         let running = RunningTransfer()
@@ -286,43 +288,5 @@ private nonisolated final class RunningTransfer: @unchecked Sendable {
             return self.observation
         }
         observation?.invalidate()
-    }
-}
-
-/// Stops a redirect off the site's file paths or after the sign-in ended; a POST with the token
-/// also follows `CredentialPost`'s rules. TLS challenges go to the pinning delegate, as the
-/// session's would.
-nonisolated final class InlineImageRedirects: NSObject, URLSessionTaskDelegate, Sendable {
-    let siteURL: URL
-    let posts: Bool
-    let isCurrent: @Sendable () -> Bool
-
-    init(siteURL: URL, posts: Bool, isCurrent: @escaping @Sendable () -> Bool = { true }) {
-        self.siteURL = siteURL
-        self.posts = posts
-        self.isCurrent = isCurrent
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest,
-        completionHandler: @escaping @Sendable (URLRequest?) -> Void
-    ) {
-        guard isCurrent(), let url = request.url, MoodleFileTransfer.isFileHop(url, siteURL: siteURL, posts: posts) else {
-            completionHandler(nil)
-            return
-        }
-        completionHandler(posts ? CredentialPost.request(following: response, proposed: request) : request)
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        didReceive challenge: URLAuthenticationChallenge,
-        completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
-    ) {
-        TLSPinningDelegate.shared.urlSession(session, didReceive: challenge, completionHandler: completionHandler)
     }
 }

@@ -60,8 +60,8 @@ struct UndatedAssignmentTests {
     }
 
     @Test("Home pins undated work still to do by title, dates a submission by its time, and puts other undated rows last",
-          arguments: [true, false])
-    func homeOrder(partitioned: Bool) {
+          arguments: [AssignmentFilter.all, .incomplete])
+    func homeOrder(filter: AssignmentFilter) {
         let pinnedB = Self.assignment("B", due: nil)
         let pinnedA = Self.assignment("A", due: nil)
         let handedIn = Self.assignment("handedIn", due: nil)
@@ -76,9 +76,9 @@ struct UndatedAssignmentTests {
         let future = Self.assignment("future", due: 2 * Self.hour)
 
         let order = [marked, future, ignored, pinnedB, ignoredPast, handedIn, pinnedA]
-            .homeOrdered(now: Self.now, partitioned: partitioned)
+            .homeOrdered(now: Self.now, filter: filter)
             .map(\.assignmentId)
-        #expect(order == (partitioned
+        #expect(order == (filter == .all
             ? ["A", "B", "future", "handedIn", "ignoredPast", "ignored", "marked"]
             : ["A", "B", "ignoredPast", "handedIn", "future", "ignored", "marked"]))
     }

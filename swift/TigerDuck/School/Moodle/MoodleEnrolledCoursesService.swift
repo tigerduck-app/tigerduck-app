@@ -6,8 +6,10 @@ enum MoodleEnrolledCoursesService {
 
     private static var answer: (token: String?, startedAt: Date, task: Task<[MoodleEnrolledCourse], Error>)?
 
-    static func fetchEnrolled() async throws -> [MoodleEnrolledCourse] {
-        try await shared(token: await MoodleTokenService.shared.currentToken(), now: Date(), fetch: fetchUnshared)
+    static func fetchEnrolled(for signIn: SignIn) async throws -> [MoodleEnrolledCourse] {
+        try await shared(token: await MoodleTokenService.shared.currentToken(for: signIn), now: Date()) {
+            try await fetchUnshared(for: signIn)
+        }
     }
 
     static func shared(
@@ -32,9 +34,9 @@ enum MoodleEnrolledCoursesService {
         answer = nil
     }
 
-    private static func fetchUnshared() async throws -> [MoodleEnrolledCourse] {
-        try await MoodleWebserviceClient.withRenewingToken { token in
-            let userId = try await MoodleSiteInfoService.shared.userId(token: token)
+    private static func fetchUnshared(for signIn: SignIn) async throws -> [MoodleEnrolledCourse] {
+        try await MoodleWebserviceClient.withRenewingToken(.keychain(for: signIn)) { token in
+            let userId = try await MoodleSiteInfoService.shared.userId(token: token, for: signIn)
             return try await courses(of: userId, token: token)
         }
     }

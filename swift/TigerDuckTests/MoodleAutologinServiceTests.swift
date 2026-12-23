@@ -23,7 +23,7 @@ struct MoodleAutologinServiceTests {
         clock: OSAllocatedUnfairLock<Date> = OSAllocatedUnfairLock(initialState: start),
         account: AccountSession = AccountSession(),
         deadline: ManualSleeper = ManualSleeper(),
-        keySource: @escaping @Sendable () async throws -> MoodleAutologinService.Key?
+        keySource: @escaping @Sendable (SignIn) async throws -> MoodleAutologinService.Key?
     ) -> MoodleAutologinService {
         MoodleAutologinService(
             keySource: keySource,
@@ -36,8 +36,8 @@ struct MoodleAutologinServiceTests {
     private static func answering(
         _ key: MoodleAutologinService.Key? = key,
         _ requests: KeyRequests = KeyRequests()
-    ) -> @Sendable () async throws -> MoodleAutologinService.Key? {
-        {
+    ) -> @Sendable (SignIn) async throws -> MoodleAutologinService.Key? {
+        { _ in
             await requests.record()
             return key
         }
@@ -115,7 +115,7 @@ struct MoodleAutologinServiceTests {
         let requests = KeyRequests()
         let sleeper = ManualSleeper()
         let key = Self.key
-        let service = Self.service {
+        let service = Self.service { _ in
             await requests.record()
             await sleeper.sleep(for: .zero)
             return key
@@ -152,7 +152,7 @@ struct MoodleAutologinServiceTests {
         let deadline = ManualSleeper()
         let clock = OSAllocatedUnfairLock(initialState: Self.start)
         let key = Self.key
-        let service = Self.service(clock: clock, deadline: deadline) {
+        let service = Self.service(clock: clock, deadline: deadline) { _ in
             await requests.record()
             if await requests.count == 1 { await keyArrives.sleep(for: .zero) }
             return key
@@ -186,7 +186,7 @@ struct MoodleAutologinServiceTests {
         let answerArrives = ManualSleeper()
         let deadline = ManualSleeper()
         let key = Self.key
-        let service = Self.service(deadline: deadline) {
+        let service = Self.service(deadline: deadline) { _ in
             await requests.record()
             guard await requests.count == 1 else { return key }
             await answerArrives.sleep(for: .zero)
@@ -212,7 +212,7 @@ struct MoodleAutologinServiceTests {
         let account = AccountSession()
         let signsOutWhileWaiting = OSAllocatedUnfairLock(initialState: true)
         let key = Self.key
-        let service = Self.service(account: account) {
+        let service = Self.service(account: account) { _ in
             await requests.record()
             if signsOutWhileWaiting.withLock({ $0 }) { await MainActor.run { account.endSignIn() } }
             return key
@@ -227,7 +227,7 @@ struct MoodleAutologinServiceTests {
     @Test("a failed request opens the page as it is and is not retried, and the next page asks again")
     func failedRequest() async {
         let requests = KeyRequests()
-        let service = Self.service {
+        let service = Self.service { _ in
             await requests.record()
             throw MoodleWebserviceError.transientNetwork(underlying: "offline")
         }
@@ -274,6 +274,7 @@ struct MoodleAutologinServiceTests {
         renewals: Renewals = Renewals()
     ) async throws -> MoodleAutologinService.Key? {
         try await MoodleAutologinService.requestKey(
+            for: testSignIn,
             tokens: MoodleWebserviceClient.TokenSource(
                 stored: { token },
                 renew: { _ in
@@ -282,7 +283,7 @@ struct MoodleAutologinServiceTests {
                 }
             ),
             privateToken: { privateToken },
-            userId: { _ in 42 },
+            siteInfo: MoodleSiteInfoService { _ in .init(userId: 42, functions: [], privateAccessKey: nil) },
             session: session(),
             siteURL: site
         )
@@ -318,6 +319,7 @@ struct MoodleAutologinServiceTests {
         let stored = OSAllocatedUnfairLock<String?>(initialState: "pr1vate")
 
         let key = try await MoodleAutologinService.requestKey(
+            for: testSignIn,
             tokens: MoodleWebserviceClient.TokenSource(
                 stored: { old },
                 renew: { _ in
@@ -326,7 +328,7 @@ struct MoodleAutologinServiceTests {
                 }
             ),
             privateToken: { stored.withLock { $0 } },
-            userId: { _ in 42 },
+            siteInfo: MoodleSiteInfoService { _ in .init(userId: 42, functions: [], privateAccessKey: nil) },
             session: Self.session(),
             siteURL: Self.site
         )
@@ -357,7 +359,7 @@ struct MoodleAutologinServiceTests {
     func failedAnswer(_ body: String) async {
         let token = UUID().uuidString
         Self.answer(body, token: token)
-        let service = Self.service {
+        let service = Self.service { _ in
             try await Self.requestKey(token: token, privateToken: "pr1vate")
         }
 

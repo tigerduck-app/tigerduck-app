@@ -60,6 +60,7 @@ struct MacScoreView: View {
         .onChange(of: app.authService.session.currentSignIn) {
             viewModel.load(authService: app.authService)
         }
+        .refreshesScoresOnceOnline(viewModel, authService: app.authService)
     }
 
     private var header: some View {

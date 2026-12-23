@@ -31,10 +31,10 @@ enum CourseSelectionService {
         password: String,
         forceRefresh: Bool = false,
         for signIn: SignIn
-    ) async throws -> (courseNos: [String], live: Bool) {
+    ) async throws -> (courseNos: [String], withdrawn: [String], live: Bool) {
         let semester = SemesterCatalog.selectionSemesterCode()
         if !forceRefresh, let cached = loadEnrolledCoursesCache(studentId: studentId, semester: semester) {
-            return (cached, false)
+            return (cached, [], false)
         }
 
         if !(await NTUSTSessionManager.shared.probeCookiesValid(using: session, for: signIn)) {
@@ -52,37 +52,49 @@ enum CourseSelectionService {
         let listedNextTerm = Self.nextTerm(inListPage: html)
         // Without its term the second list may hold either term, and so may the first.
         if listedNextTerm == nil, html.contains(Self.nextTermLink) { throw CourseServiceError.noCourseData }
-        let courseNos: [String]
+        let courses: (enrolled: [String], withdrawn: [String])
         switch page(for: semester, nextTerm: listedNextTerm) {
         case .termInSession:
-            courseNos = Self.courseNos(inListPage: html)
+            courses = Self.courses(inListPage: html)
         case .nextTerm:
             let nextTermHTML = try await listPage(
                 nextTermListURL, session: session, studentId: studentId, password: password, for: signIn
             )
-            courseNos = Self.courseNos(inListPage: nextTermHTML)
+            courses = Self.courses(inListPage: nextTermHTML)
         case nil:
-            return ([], false)
+            return ([], [], false)
         }
         if signIn.isCurrent {
-            saveEnrolledCoursesCache(studentId: studentId, semester: semester, courseNos: courseNos)
+            if courses.enrolled.isEmpty, !courses.withdrawn.isEmpty { invalidateEnrolledCoursesCache(for: studentId) }
+            saveEnrolledCoursesCache(studentId: studentId, semester: semester, courseNos: courses.enrolled)
         }
-        return (courseNos, true)
+        return (courses.enrolled, courses.withdrawn, true)
     }
 
-    /// The list at `url`, signing in again when it came from another host (ssoam2, or the campus
-    /// portal a lapsed course-selection session is sent to) or as an SSO login body served inline
-    /// with HTTP 200. Either way the regex would fall through to "no courses".
+    /// The list at `url`. The rows carry no term, so only the page they came from says whose they
+    /// are: another of the site's lists in its place is no answer.
     private static func listPage(
         _ url: URL, session: URLSession, studentId: String, password: String, for signIn: SignIn
     ) async throws -> String {
+        let (html, landed) = try await signedInPage(url, session: session, studentId: studentId, password: password, for: signIn)
+        let path = landed?.path.lowercased() ?? ""
+        guard !path.hasPrefix("/chooselist/") || path == url.path.lowercased() else { throw CourseServiceError.noCourseData }
+        return html
+    }
+
+    /// The page `url` ends on, signing in again when it came from another host (ssoam2, or the campus
+    /// portal a lapsed course-selection session is sent to) or as an SSO login body served inline
+    /// with HTTP 200. Either way the regex would fall through to "no courses".
+    private static func signedInPage(
+        _ url: URL, session: URLSession, studentId: String, password: String, for signIn: SignIn
+    ) async throws -> (html: String, landed: URL?) {
         let (data, response) = try await session.data(from: url)
         guard let html = String(data: data, encoding: .utf8) else {
             throw CourseServiceError.noCourseData
         }
         let landedElsewhere = (response as? HTTPURLResponse)?.url?.host != url.host
         let bodyIsSSO = HTMLParser.looksLikeSSOLoginBody(html)
-        guard landedElsewhere || bodyIsSSO else { return html }
+        guard landedElsewhere || bodyIsSSO else { return (html, response.url) }
 
         let landedHost = AppLogger.landedHost(response.url, service: url)
         var outcome = AppLogger.BounceOutcome.failed
@@ -109,7 +121,7 @@ enum CourseSelectionService {
             throw CourseServiceError.redirectedToSSO(landedHost: AppLogger.landedHost(retryResponse.url, service: url))
         }
         outcome = .recovered
-        return retryHTML
+        return (retryHTML, retryResponse.url)
     }
 
     /// The school's list pages: D01, and D03, which appears once the next term's selection opens and
@@ -141,8 +153,23 @@ enum CourseSelectionService {
         text.wholeMatch(of: /(?:3[A-Z]{2}|[A-Z]{2}|3[A-Z])[A-Z0-9]{6,7}/) != nil
     }
 
-    nonisolated static func courseNos(inListPage html: String) -> [String] {
-        html.matches(of: /<tr>\s*<td>\s*([A-Z0-9]+)\s*<\/td>/).map { String($0.1) }.filter { isCourseNo($0[...]) }
+    /// The list keeps a course withdrawn from in the second round, with the note in a cell of its row.
+    nonisolated static func courses(inListPage html: String) -> (enrolled: [String], withdrawn: [String]) {
+        var courses: (enrolled: [String], withdrawn: [String]) = ([], [])
+        for row in Markup.withoutComments(html).matches(of: /<tr>\s*<td>\s*([A-Z0-9]+)\s*<\/td>((?:(?!<\/?tr)[\s\S])*)/)
+        where isCourseNo(row.1) {
+            if row.2.matches(of: /<td[^>]*>([\s\S]*?)<\/td>/).contains(where: { isWithdrawnNote($0.1) }) {
+                courses.withdrawn.append(String(row.1))
+            } else {
+                courses.enrolled.append(String(row.1))
+            }
+        }
+        return courses
+    }
+
+    /// The site's menu links to the withdrawal page in the same words, so a link is no note.
+    nonisolated private static func isWithdrawnNote(_ cell: Substring) -> Bool {
+        !cell.contains(/<(?:a|button|input)\b/.ignoresCase()) && Markup.text(String(cell)) == NTUSTScoreParser.withdrawnNote
     }
 
     nonisolated static func needsSchoolSession(studentId: String, semester: String) -> Bool {

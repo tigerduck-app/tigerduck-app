@@ -15,7 +15,7 @@ Swift Testing runs every suite at once. `.serialized` orders the tests of one su
 whatever the attributes say.
 
 - Process-wide state the code keeps (a `static var`, a singleton) becomes an instance the code
-  takes as a parameter, defaulting to the app's: `AppServiceBridge.sharedRound(rounds:)` takes
+  takes as a parameter, defaulting to the app's: `AssignmentFetch.sharedRound(rounds:)` takes
   `AssignmentRounds.shared`, and each test passes its own.
 - A test that needs the real `UserDefaults` runs inside `withExclusiveRealDefaults`.
   So does a test whose code under test writes one, such as a registration that stores what it

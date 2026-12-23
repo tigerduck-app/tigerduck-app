@@ -11,4 +11,4 @@ unmodified, from the same package).
 
 `BrowserPageScripts.darken` runs it in the browser's own script world. To update, replace both
 files from the new tarball after checking its integrity, change the version here and in
-`BUNDLED` in `tools/generate_licenses.py`, and run `python3 tools/generate_licenses.py`.
+`BUNDLED` in `tools/generate_licenses.py`, and run `tools/run_python.sh tools/generate_licenses.py`.

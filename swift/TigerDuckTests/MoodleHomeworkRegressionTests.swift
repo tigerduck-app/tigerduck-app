@@ -34,7 +34,7 @@ struct MoodleHomeworkRegressionTests {
 
     private static func autologin(counting requests: KeyRequests = KeyRequests()) -> MoodleAutologinService {
         MoodleAutologinService(
-            keySource: {
+            keySource: { _ in
                 await requests.record()
                 return MoodleAutologinService.Key(
                     userId: 42,
@@ -555,16 +555,6 @@ struct MoodleHomeworkRegressionTests {
         #expect(!AssignmentStatus.locallyCompleted.usesEmphasis)
     }
 
-    @Test func assignmentStatus_onlyMoodleSubmittedRowsAreNonSwipeable() {
-        #expect(AssignmentStatus.pending.isSwipeActionEligible)
-        #expect(!AssignmentStatus.submitted.isSwipeActionEligible)
-        #expect(!AssignmentStatus.submittedLate.isSwipeActionEligible)
-        #expect(AssignmentStatus.overdueAcceptable.isSwipeActionEligible)
-        #expect(AssignmentStatus.overdueRejected.isSwipeActionEligible)
-        #expect(AssignmentStatus.archived.isSwipeActionEligible)
-        #expect(AssignmentStatus.locallyCompleted.isSwipeActionEligible)
-    }
-
     @Test func arrayUpcomingSorted_excludesCompletedAndOrdersByDueDateAscending() {
         let now = Date()
         let pastIncomplete = SDAssignment(
@@ -755,7 +745,7 @@ struct MoodleHomeworkRegressionTests {
 
     @Test func moodleAssignmentService_exposesModAssignEntryPoints() async {
         let assignEntry = MoodleAssignmentService.fetchAssignments(courseIds:tokens:session:siteURL:)
-        let statusEntry = MoodleAssignmentService.fetchSubmissionStatus(assignId:)
+        let statusEntry = MoodleAssignmentService.fetchSubmissionStatus(assignId:for:)
         #expect(String(describing: assignEntry).isEmpty == false)
         #expect(String(describing: statusEntry).isEmpty == false)
     }

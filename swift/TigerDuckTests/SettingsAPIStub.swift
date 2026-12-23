@@ -15,6 +15,14 @@ nonisolated final class SettingsAPIStub: URLProtocol {
         var url: URL?
         /// Holds the body past its first `sniffedBytes`, after the status and headers, until it opens.
         var bodyGate: ReplyGate?
+        /// Where a redirect answer sends the client, unless the task's delegate refuses it.
+        var followTo: URL?
+
+        static func redirect(_ status: Int = 302, to url: URL, gate: ReplyGate? = nil) -> StubResponse {
+            StubResponse(
+                statusCode: status, body: Data(), headerFields: ["Location": url.absoluteString], gate: gate, followTo: url
+            )
+        }
 
         static var noReply: StubResponse {
             StubResponse(statusCode: 0, body: Data(), failure: .networkConnectionLost)
@@ -91,7 +99,12 @@ nonisolated final class SettingsAPIStub: URLProtocol {
     /// A Moodle web service call is filed under its URL with the form's `wstoken` added as a query
     /// item, so parallel tests that call one function under their own tokens get their own answers.
     /// The request's URL itself carries no token.
+    /// An App Store lookup is filed without the query item that differs each time.
     private static func key(for url: URL, body: Data?) -> String {
+        if url.host == AppStoreUpdateService.lookupURL.host, var lookup = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            lookup.queryItems?.removeAll { $0.name == "request" }
+            return lookup.url?.absoluteString ?? url.absoluteString
+        }
         guard url.path.hasSuffix("/webservice/rest/server.php"),
               let form = body.flatMap({ String(data: $0, encoding: .utf8) }),
               let token = form.split(separator: "&").first(where: { $0.hasPrefix("wstoken=") }) else {
@@ -162,6 +175,19 @@ nonisolated final class SettingsAPIStub: URLProtocol {
             url: next.url ?? url, statusCode: next.statusCode, httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"].merging(next.headerFields) { $1 }
         )!
+        if let target = next.followTo {
+            let proposed = SSOServerStub.proposal(after: next.statusCode, of: request, body: Self.bodyData(from: request), to: target)
+            switch SSOServerStub.decision(on: response, proposing: proposed, in: task) {
+            case .follow(let hop):
+                client?.urlProtocol(self, wasRedirectedTo: hop, redirectResponse: response)
+                return
+            case .undecided:
+                client?.urlProtocol(self, didFailWithError: SSOServerStub.undecidedRedirect)
+                return
+            case .refuse:
+                break
+            }
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         guard let bodyGate = next.bodyGate else { return sendBody(next.body) }
         client?.urlProtocol(self, didLoad: next.body.prefix(Self.sniffedBytes))

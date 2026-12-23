@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 final class MoodleAutologinService {
-    static let shared = MoodleAutologinService(keySource: { try await requestKey() })
+    static let shared = MoodleAutologinService(keySource: { try await requestKey(for: $0) })
 
     /// Moodle gives an account one key in this many seconds (`autologinmintimebetweenreq`, 360 on
     /// NTUST) and refuses the rest, counting the keys the Moodle app asks for too.
@@ -16,7 +16,7 @@ final class MoodleAutologinService {
         let autologinURL: String
     }
 
-    private let keySource: @Sendable () async throws -> Key?
+    private let keySource: @Sendable (SignIn) async throws -> Key?
     private let now: () -> Date
     private let account: AccountSession
     private let sleep: @Sendable (Duration) async -> Void
@@ -24,7 +24,7 @@ final class MoodleAutologinService {
     private(set) var isRequesting = false
 
     init(
-        keySource: @escaping @Sendable () async throws -> Key?,
+        keySource: @escaping @Sendable (SignIn) async throws -> Key?,
         now: @escaping () -> Date = { Date() },
         account: AccountSession = .school,
         sleep: @escaping @Sendable (Duration) async -> Void = { try? await AppClock.sleep(until: ContinuousClock.now + $0) }
@@ -50,7 +50,7 @@ final class MoodleAutologinService {
             defer { isRequesting = false }
             let key: Key?
             do {
-                key = try await keySource()
+                key = try await keySource(signIn)
             } catch {
                 AppLogger.breadcrumb("autologin key unavailable: \(error)", category: "moodle")
                 return nil
@@ -102,18 +102,19 @@ final class MoodleAutologinService {
 
     /// The private token goes in the POST body, since Moodle refuses one in the query.
     nonisolated static func requestKey(
-        tokens: MoodleWebserviceClient.TokenSource = .keychain,
+        for signIn: SignIn,
+        tokens: MoodleWebserviceClient.TokenSource? = nil,
         privateToken: () -> String? = {
             KeychainManager.loadString(key: AppConstants.KeychainKeys.moodlePrivateToken)
         },
-        userId: (_ token: String) async throws -> Int = { try await MoodleSiteInfoService.shared.userId(token: $0) },
+        siteInfo: MoodleSiteInfoService = .shared,
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws -> Key? {
         guard privateToken() != nil else { return nil }
-        return try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
+        return try await MoodleWebserviceClient.withRenewingToken((tokens ?? .keychain(for: signIn)).bound(to: signIn)) { token in
             guard let privateToken = privateToken() else { return nil }
-            let userId = try await userId(token)
+            let userId = try await siteInfo.userId(token: token, for: signIn)
             let answer = try await MoodleWebserviceClient.call(
                 "tool_mobile_get_autologin_key",
                 params: [("privatetoken", privateToken)],

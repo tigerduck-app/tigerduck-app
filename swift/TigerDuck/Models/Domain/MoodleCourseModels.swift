@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 nonisolated struct MoodleForum: Codable, Sendable, Hashable, Identifiable {
@@ -42,24 +43,29 @@ nonisolated struct MoodlePost: Codable, Sendable, Hashable, Identifiable {
 }
 
 nonisolated struct MoodleFile: Codable, Sendable, Hashable {
-    let name: String
+    var name: String
     let size: Int
-    let url: String
+    var url: String
     let mimeType: String?
     let modified: Date?
     var path: String? = nil
+    /// `downloadDigest` of the name and path Moodle sent, where the ones here were changed.
+    var digest: String? = nil
+
+    var downloadDigest: String {
+        digest ?? Data(SHA256.hash(data: Data(((path ?? "/") + name).utf8)).prefix(8)).hexEncodedString()
+    }
 }
 
 nonisolated struct MoodleCourseMaterials: Codable, Sendable, Equatable, MoodleMemoryOnly {
     static func cacheName(courseId: Int) -> String {
-        "courses/\(courseId)/materials-v2"
+        "courses/\(courseId)/materials-v3"
     }
 
     var sections: [MoodleMaterialSection]
     /// Every section Moodle listed, those with nothing to show included, which section dates count.
     var sectionNames: [MoodleSectionName]? = nil
-    /// Set when the private access key could not be read, so the credential check of every name
-    /// and text ran without it.
+    /// Set when Moodle's private access key is one the app cannot use.
     var staysInMemory = false
 
     private enum CodingKeys: String, CodingKey {

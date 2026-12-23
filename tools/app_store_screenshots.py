@@ -7,8 +7,8 @@ swift/TigerDuck/Account/Demo/demo.json and captures each screen; WatchScreenshot
 feeds. Each device gets a simulator named "Screenshots <device>", created the first time and
 reused after, and both languages run on it in turn:
 
-    python3 tools/app_store_screenshots.py
-    python3 tools/app_store_screenshots.py --device iphone-18-pro --language en
+    tools/run_python.sh tools/app_store_screenshots.py
+    tools/run_python.sh tools/app_store_screenshots.py --device iphone-18-pro --language en
 
 The shots land in screenshots/<device>/<language>/<NN-name>.png. The app's clock stands at 09:41
 on Tuesday of the current Taipei week, and the status bar at 09:41. Needs Xcode 27 (from

@@ -112,6 +112,10 @@ enum CourseFetch {
         let report = selectionAnswered
             ? NTUSTScoreService.cachedScoreReport(studentId: studentId)?.report
             : await transcript()
+        let withdrawn = TermRoster.withdrawnCourseNos(
+            listed: selection?.withdrawn ?? [], selectionAnswered: selectionAnswered, report: report, term: semester
+        )
+        if !Task.isCancelled { CourseStore.shared.dropWithdrawn(withdrawn, semester: semester, for: signIn) }
         let scoreCoursesForSemester = report.map { TermRoster.classRows(of: $0, term: semester) }
         let cachedCourses = CourseStore.shared.loadCourses(semester: semester)
         let rebuilds = TermRoster.rebuildsFromTranscript(report, term: semester, servedBySelection: servesSelectionSemester)
@@ -122,7 +126,8 @@ enum CourseFetch {
             : TermRoster.termCourseNos(
                 selection: courseSelectionNos,
                 transcript: scoreCoursesForSemester?.map(\.code),
-                cached: cachedCourses.map(\.courseNo)
+                cached: cachedCourses.map(\.courseNo),
+                dropped: Set(CourseStore.shared.loadSelectionDroppedNos()[semester] ?? [])
             )
         guard let term else { return cachedCourses }
 

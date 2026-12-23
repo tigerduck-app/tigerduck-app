@@ -65,7 +65,7 @@ struct MoodleMaterialsTests {
                 forums: { _ in [] },
                 discussions: { _, _ in [] },
                 markViewed: { _, _ in },
-                materials: { courseId in
+                materials: { courseId, _ in
                     await beforeMaterials()
                     return try self.lock.withLock {
                         self._materialsCalls.append(courseId)
@@ -473,7 +473,7 @@ struct MoodleMaterialsTests {
 
         let first = downloads.location(of: spec, owner: .module(9301), courseId: 20119, account: "B11399001")
         #expect(first.lastPathComponent == "spec.pdf")
-        #expect(first.path.hasPrefix(folder.cache.moodleFilesDir.appendingPathComponent("B11399001/20119/m9301").path))
+        #expect(first.path.hasPrefix(folder.cache.moodleFilesDir.appendingPathComponent("B11399001/files/20119/m9301").path))
         #expect(downloads.location(of: other, owner: .module(9301), courseId: 20119, account: "B11399001") != first)
         #expect(downloads.location(of: spec, owner: .post(7001), courseId: 20119, account: "B11399001") != first)
         #expect(downloads.location(of: spec, owner: .module(9301), courseId: 20119, account: "B11399002") != first)

@@ -30,17 +30,13 @@ final class APIVersionGate {
     @ObservationIgnored private var heldBack = false
 
     init(
-        build: String? = APIVersionGate.thisBuild,
+        build: String? = AppVersion.bundleVersionAndBuild,
         reportedBuild: String? = Defaults[.versionReportedBuild],
         storeReported: @escaping (String) -> Void = { Defaults[.versionReportedBuild] = $0 }
     ) {
         self.build = build
         self.storeReported = storeReported
         reportedInEarlierLaunch = build != nil && reportedBuild == build
-    }
-
-    nonisolated static var thisBuild: String? {
-        AppVersion.bundleShortVersion.map { "\($0)+\(AppVersion.bundleBuild ?? "")" }
     }
 
     func note(statusCode: Int, code: String? = nil, sentAt: ContinuousClock.Instant? = nil) {

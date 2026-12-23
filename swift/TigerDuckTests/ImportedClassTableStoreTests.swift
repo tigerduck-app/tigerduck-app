@@ -327,7 +327,7 @@ struct ImportedClassTableStoreTests {
         let written = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: folder.file)) as? [String: Any])
         let person = try #require((written["people"] as? [[String: Any]])?.first)
         #expect(Set(person.keys) == ["id", "studentId", "nickname", "importedAt", "sharedAt", "placement", "terms"])
-        #expect(Set(written.keys) == ["owner", "people"])
+        #expect(Set(written.keys) == ["owner", "people", "writtenBy"])
     }
 
     @Test("a pen pal is kept beside an imported class table, with its record and the list's ETag")
@@ -391,7 +391,27 @@ struct ImportedClassTableStoreTests {
         #expect(!record.paused)
         #expect(record.pausedBy == nil)
         #expect(record.applied == ImportedPerson.PenPal.Applied())
-        #expect(store.penPalsETag == "\"v1\"")
+    }
+
+    @Test("pen pals another build wrote stay, and are read in full again", arguments: [nil, "4.2.9+146"])
+    func penPalsAnotherBuildWrote(writtenBy: String?) throws {
+        let folder = Folder()
+        var pal = Self.penPal()
+        pal.penPal?.applied = .init(classTable: "a1", clubs: "b1")
+        Self.store(folder).update(for: testSignIn, penPalsETag: "\"v1\"") { $0.append(pal) }
+        #expect(Self.store(folder).people.first?.penPal?.applied == pal.penPal?.applied)
+        var file = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: folder.file)) as? [String: Any])
+        file["writtenBy"] = writtenBy
+        try JSONSerialization.data(withJSONObject: file).write(to: folder.file)
+
+        let store = Self.store(folder)
+
+        #expect(store.people.map(\.id) == [pal.id])
+        #expect(store.people.first?.penPal?.applied == .init())
+        #expect(store.penPalsETag == nil)
+        #expect(store.rename(pal.id, to: "明", for: testSignIn) == .saved)
+        #expect(Self.store(folder).penPalsETag == nil)
+        #expect(Self.store(folder).people.first?.penPal?.applied == .init())
     }
 
     @Test("a pen pal the list no longer holds, removed while shown, gives way to the user's own class table")

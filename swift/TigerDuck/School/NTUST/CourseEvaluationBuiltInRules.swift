@@ -21,7 +21,7 @@ nonisolated enum CourseEvaluationBuiltInRules {
                  "Required Curriculum / Elective Curriculum", "Half / Full Semester", "Note", ""],
             ],
             // In Chinese on the English page too.
-            withdrawnNotes: ["二次退選"]
+            withdrawnNotes: [NTUSTScoreParser.withdrawnNote]
         ),
         form: Form(
             scripts: ["jquery-3.3.1.js", "bootstrap.min.js", "modernizr-2.8.3.js", "jquery.blockUI.js", "bootstrap-notify.min.js"]
