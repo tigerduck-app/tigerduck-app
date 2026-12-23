@@ -24,7 +24,7 @@ enum MailComposeSending {
         _ send: Send, session: MailPageSession, services: MailComposeServices, signIn: SignIn
     ) async throws -> SentCopyFiler.Filing {
         try await session.use(for: signIn) { client -> SentCopyFiler.Filing in
-            try await client.send(send.message, from: send.from, to: send.recipients, unless: send.isExpired)
+            try await client.send(send.message, from: send.from, to: send.recipients) { send.isExpired() || !signIn.isCurrent }
             if let answered = send.answered {
                 try? await client.setFlag(.answered, on: true, folder: answered.folder, uids: [answered.uid], expectedUIDValidity: nil)
             }

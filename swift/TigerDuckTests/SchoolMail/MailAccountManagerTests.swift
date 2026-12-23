@@ -314,6 +314,19 @@ struct MailAccountManagerTests {
         #expect(await h.fake.calls == ["login B10000000", "logout"])
     }
 
+    @Test func aSignOutWhileAMailboxOpensCallsItsLoginOff() async {
+        let h = Self.harness()
+        await h.manager.login(studentID: "B10000000", password: "pw")
+        await h.fake.holdNext("login")
+        let session = Task { try await h.manager.openSession() }
+        await h.fake.waitForArrival("login")
+
+        h.manager.logout()
+        await h.fake.release("login")
+        await #expect(throws: (any Error).self) { _ = try await session.value }
+        #expect(await h.fake.loginsCalledOff == 1)
+    }
+
     @Test func aSignOutDuringTheWaitForAPendingWipeKeepsThatWipeAwaitable() async {
         let prefs = InMemoryMailPreferences()
         let clear = ParkedCacheClear()
