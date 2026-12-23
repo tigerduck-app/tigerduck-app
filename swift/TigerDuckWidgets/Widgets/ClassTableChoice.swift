@@ -23,7 +23,10 @@ struct ClassTableEntity: AppEntity {
 
 struct ClassTableQuery: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [ClassTableEntity] {
-        try await suggestedEntities().filter { identifiers.contains($0.id) }
+        let store = WidgetSnapshotStore()
+        return identifiers.compactMap { id in
+            id == ClassTableEntity.ownID ? .own : store.readPerson(id).map { ClassTableEntity(id: id, name: $0.name) }
+        }
     }
 
     func suggestedEntities() async throws -> [ClassTableEntity] {

@@ -23,6 +23,9 @@ struct ImportedPerson: Identifiable {
     var terms: [Term]
     var placement = Placement.rotation
     var penPal: PenPal?
+    /// The id of the imported class table this pen pal took the place of, which a widget set to
+    /// it still asks for.
+    var importID: UUID?
 
     var semesters: [String] { terms.map(\.semester).sorted { AcademicTerm.precedes($1, $0) } }
 
@@ -305,7 +308,8 @@ private extension ImportedPerson {
                 Term(semester: term.semester, courseNos: term.courseNos, courses: term.courses.map { $0.toSDCourse() })
             },
             placement: stored.placement.flatMap(Placement.init) ?? .rotation,
-            penPal: stored.penPal
+            penPal: stored.penPal,
+            importID: stored.importID
         )
     }
 
@@ -318,7 +322,8 @@ private extension ImportedPerson {
                 )
             },
             placement: placement.rawValue,
-            penPal: penPal
+            penPal: penPal,
+            importID: importID
         )
     }
 }

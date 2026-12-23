@@ -57,8 +57,11 @@ nonisolated final class WidgetSnapshotStore {
     }
 
     func readSnapshot(of personID: String?) -> WidgetSnapshot? {
-        guard let personID, let person = readPeople().first(where: { $0.id == personID }) else { return readSnapshot() }
-        return person.snapshot
+        personID.flatMap(readPerson)?.snapshot ?? readSnapshot()
+    }
+
+    func readPerson(_ id: String) -> WidgetPersonSnapshot? {
+        readPeople().first { $0.id == id || $0.importID == id }
     }
 
     func readPeople() -> [WidgetPersonSnapshot] {

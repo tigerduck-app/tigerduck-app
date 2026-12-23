@@ -23,6 +23,7 @@ struct ImportedClassTableFile {
         let placement: String?
         /// Set for a pen pal, whose `id` is the pairing's; an imported class table has none.
         var penPal: ImportedPerson.PenPal?
+        var importID: UUID?
     }
 
     struct Term: Codable {
