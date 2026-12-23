@@ -35,6 +35,7 @@ actor FakeMailClient: MailClient {
     var rawSourceError: MailClientError?
     var copyError: MailClientError?
     var setFlagError: MailClientError?
+    var setFlagErrors: [String: MailClientError] = [:]
     var foldersStoringFlagged: Set<String>?
     var deletedUIDsError: MailClientError?
     var undeletedUIDsError: MailClientError?
@@ -264,7 +265,7 @@ actor FakeMailClient: MailClient {
     func setFlag(_ flag: MailFlag, on: Bool, folder: String, uids: [UInt32], expectedUIDValidity: UInt32?) async throws {
         calls.append("setFlag \(flag.rawValue) \(on) \(uids)")
         await gate("setFlag")
-        if let setFlagError { throw setFlagError }
+        if let error = setFlagErrors[folder] ?? setFlagError { throw error }
         try assertUIDValidity(expectedUIDValidity, folder: folder)
         guard var messages = folders[folder] else { return }
         for index in messages.indices where uids.contains(messages[index].summary.uid) {

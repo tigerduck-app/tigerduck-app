@@ -172,6 +172,52 @@ struct MailSeenQueueTests {
         #expect(h.queue.isEmpty)
     }
 
+    @Test func aRefusalSaysNothingOfAMailMarkedTheOtherWaySince() async {
+        let h = Harness([FakeMailClient.message(uid: 1)])
+        var changes: [MailboxEvents.Event] = []
+        h.queue.onRefused = { changes += $0 }
+        h.mark(false, 1)
+        await h.fake.update { $0.setFlagError = .protocolError("NO") }
+        await h.fake.holdNext("setFlag")
+        let sending = Task { await h.session.sendReadMarks() }
+        await h.fake.waitForArrival("setFlag")
+        h.mark(true, 1)
+        await h.fake.release("setFlag")
+        await sending.value
+        #expect(changes.isEmpty)
+        #expect(h.prefs.seenMarks == [MailSeenMarks(folder: "INBOX", uidValidity: 1, seen: [1: true])])
+    }
+
+    @Test func aBusyFolderDoesNotHoldBackTheMarksOfAnother() async {
+        let h = Harness([FakeMailClient.message(uid: 1)])
+        h.queue.mark(true, folder: "Busy", uidValidity: 1, uids: [9], for: h.signIn)
+        h.mark(true, 1)
+        await h.fake.update { $0.setFlagErrors = ["Busy": .serverBusy] }
+        await h.session.sendReadMarks()
+        #expect(h.prefs.seenMarks == [MailSeenMarks(folder: "Busy", uidValidity: 1, seen: [9: true])])
+    }
+
+    @Test func aMarkBeingStoredWhenAnotherStudentSignsInIsForgotten() async {
+        let h = Harness([])
+        let (queue, prefs, ending) = (h.queue, h.prefs, h.signIn)
+        let isStoring = DispatchSemaphore(value: 0), mayStore = DispatchSemaphore(value: 0)
+        prefs.beforeSeenMarksChange = {
+            prefs.beforeSeenMarksChange = nil
+            isStoring.signal()
+            mayStore.wait()
+        }
+        await withCheckedContinuation { continuation in
+            let work = DispatchGroup()
+            DispatchQueue.global().async(group: work) { queue.mark(true, folder: "INBOX", uidValidity: 1, uids: [1], for: ending) }
+            isStoring.wait()
+            let next = h.account.endSignIn()
+            DispatchQueue.global().async(group: work) { MailSeenQueue.forgetAll(in: prefs, for: next) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { mayStore.signal() }
+            work.notify(queue: .global()) { continuation.resume() }
+        }
+        #expect(h.queue.isEmpty)
+    }
+
     @Test func marksStayWhileTheConnectionAnswersNothing() async {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)

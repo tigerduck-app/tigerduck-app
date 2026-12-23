@@ -122,9 +122,8 @@ final class MailAccountManager {
         let signedIn = session.endSignIn()
 
         lastRejectedPassword = nil
-        let isSameStudent = prefs.studentID == id
+        if prefs.studentID != id { MailSeenQueue.forgetAll(in: prefs, for: signedIn) }
         prefs.change(for: signedIn) {
-            if !isSameStudent { $0.seenMarks = [] }
             $0.studentID = id
             $0.demoActive = client.demo
             $0.authFailed = false

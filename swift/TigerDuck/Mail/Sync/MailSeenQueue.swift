@@ -29,13 +29,17 @@ nonisolated final class MailSeenQueue: Sendable {
 
     private let prefs: any MailPreferences
     private let sending = AsyncSerialLock()
-    private let lock = NSLock()
+    private static let writing = NSLock()
 
     init(prefs: any MailPreferences) {
         self.prefs = prefs
     }
 
     var isEmpty: Bool { prefs.seenMarks.isEmpty }
+
+    static func forgetAll(in prefs: any MailPreferences, for signIn: SignIn) {
+        writing.withLock { prefs.change(for: signIn) { $0.seenMarks = [] } }
+    }
 
     func mark(_ isSeen: Bool, folder: String, uidValidity: UInt32, uids: [UInt32], for signIn: SignIn) {
         change(folder, uidValidity, for: signIn) { seen in
@@ -76,8 +80,8 @@ nonisolated final class MailSeenQueue: Sendable {
         }
         do {
             for marks in prefs.seenMarks {
-                guard try await send(true, marks, using: client, for: signIn),
-                      try await send(false, marks, using: client, for: signIn) else { break }
+                guard try await send(true, marks, using: client, for: signIn) else { continue }
+                _ = try await send(false, marks, using: client, for: signIn)
             }
             await sending.release()
         } catch {
@@ -86,7 +90,7 @@ nonisolated final class MailSeenQueue: Sendable {
         }
     }
 
-    /// False when the server takes no marks now: they wait, and the request goes on.
+    /// False when the server takes no marks of this folder now: they wait, and the request goes on.
     private func send(
         _ isSeen: Bool, _ marks: MailSeenMarks, using client: any MailClient, for signIn: SignIn
     ) async throws -> Bool {
@@ -127,7 +131,9 @@ nonisolated final class MailSeenQueue: Sendable {
             _ = try await client.status(folder: MailConstants.inbox)
         }
         let seen = Dictionary(read.map { ($0.uid, $0.isSeen) }) { $1 }
-        return uids.map { .seenRefused(folder: marks.folder, uid: $0, isSeen: seen[$0] ?? !isSeen) }
+        let now = waiting(in: marks.folder, uidValidity: marks.uidValidity).seen
+        return uids.filter { now[$0] == isSeen }
+            .map { .seenRefused(folder: marks.folder, uid: $0, isSeen: seen[$0] ?? !isSeen) }
     }
 
     private static func endsTheRequest(_ error: any Error) -> Bool {
@@ -141,7 +147,7 @@ nonisolated final class MailSeenQueue: Sendable {
     }
 
     private func change(_ folder: String, _ uidValidity: UInt32, for signIn: SignIn, _ edit: (inout [UInt32: Bool]) -> Void) {
-        lock.withLock {
+        Self.writing.withLock {
             var all = prefs.seenMarks
             let index = all.firstIndex { $0.folder == folder && $0.uidValidity == uidValidity } ?? all.endIndex
             if index == all.endIndex { all.append(MailSeenMarks(folder: folder, uidValidity: uidValidity)) }

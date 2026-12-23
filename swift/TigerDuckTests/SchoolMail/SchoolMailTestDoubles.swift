@@ -17,6 +17,7 @@ final class InMemoryMailPreferences: MailPreferenceFields, @unchecked Sendable {
     private var _muteSettings = MailMuteSettings()
     private var _inboxMutedUIDs: MailMutedUIDs?
     private var _seenMarks: [MailSeenMarks] = []
+    var beforeSeenMarksChange: (() -> Void)?
     private var ownedByFolder: [String: OwnedDeleted] = [:]
 
     var studentID: String? {
@@ -65,7 +66,10 @@ final class InMemoryMailPreferences: MailPreferenceFields, @unchecked Sendable {
     }
     var seenMarks: [MailSeenMarks] {
         get { lock.withLock { _seenMarks } }
-        set { lock.withLock { _seenMarks = newValue } }
+        set {
+            beforeSeenMarksChange?()
+            lock.withLock { _seenMarks = newValue }
+        }
     }
 
     func ownedDeleted(folder: String, uidValidity: UInt32) -> OwnedDeleted {
