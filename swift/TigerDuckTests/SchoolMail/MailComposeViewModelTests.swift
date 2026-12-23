@@ -202,6 +202,17 @@ struct MailComposeViewModelTests {
         #expect(await fake.folders[Self.drafts]?.map(\.summary.uid) == [2])
     }
 
+    @Test("a draft saved as HTML opens with its text, a blank text part beside it or none", arguments: [nil, " \r\n"])
+    func anHTMLDraftKeepsItsText(text: String?) async {
+        let draft = FakeMailClient.message(uid: 1, subject: "草稿", text: text, html: "<p>第一段</p><p><b>第二段</b></p>")
+        let fake = FakeMailClient(folders: [Self.drafts: [draft], Self.sent: []])
+        let model = Self.model(MailComposeContext(mode: .draft, folder: Self.drafts, uid: 1), fake: fake)
+        await model.prepare()
+        #expect(model.body.contains("第一段"))
+        #expect(model.body.contains("第二段"))
+        #expect(!model.hasChanges)
+    }
+
     @Test func aReplacedDraftWhoseDeleteFailedPartwayIsClaimed() async {
         let fake = FakeMailClient(folders: [Self.drafts: [FakeMailClient.message(uid: 1, subject: "草稿", text: "舊內容")], Self.sent: []])
         let prefs = InMemoryMailPreferences()

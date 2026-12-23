@@ -71,11 +71,14 @@ struct MailComposePrefill {
             let draft = try await client.detail(folder: folder, uid: uid, expectedUIDValidity: pin)
             return (draft, try await download(draft.attachments, folder: folder, uid: uid, pin: pin, client: client))
         }
+        let body = try await MailMessageRenderer.render(
+            html: draft.htmlBody, textBody: draft.textBody?.mailNonEmpty, allowImages: false
+        ).plainText
         return MailComposePrefill(
             to: (draft.summary.to ?? []).joined(separator: ", "),
             cc: (draft.summary.cc ?? []).joined(separator: ", "),
             subject: draft.summary.subject ?? "",
-            body: draft.textBody ?? "",
+            body: body,
             showCcBcc: !(draft.summary.cc ?? []).isEmpty,
             attachments: downloaded,
             draft: MailComposeSending.ReplacedDraft(uid: uid, pageUIDValidity: pin, wasAlreadyDeleted: draft.summary.isDeleted)
