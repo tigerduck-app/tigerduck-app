@@ -51,7 +51,7 @@ struct LiveActivitySettingsView: View {
                 Toggle(preparing, isOn: $store.showClassPreparingScenario)
                     .settingsItem(preparing, section: scenarios)
                 Toggle(assignment, isOn: syncsAssignments
-                    ? $store.showAssignmentScenario : turnOnWithSync.toggle(.liveActivityAssignments))
+                    ? $store.showAssignmentScenario : turnOnWithSync.toggleShownOff(.liveActivityAssignments))
                     .settingsItem(assignment, section: scenarios)
             }
             .disabled(!store.isLiveActivityEnabled)

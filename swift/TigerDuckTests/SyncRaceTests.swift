@@ -551,9 +551,9 @@ struct SyncRaceTests {
         let older = Self.inputs(dueIn: 3, id: "a-\(UUID().uuidString)")
         let signedOut = Self.inputs(dueIn: 4, id: "a-\(UUID().uuidString)")
 
-        push.scheduleSync.sync(building: { older })
+        push.scheduleSync.sync(buildingWhenSending: { older })
         try await waitUntil { SettingsAPIStub.requests(for: url).count == 1 }
-        push.scheduleSync.sync(building: { signedOut })
+        push.scheduleSync.sync(buildingWhenSending: { signedOut })
         signIns.end()
         held.open()
         await push.scheduleSync.awaitInflight()
@@ -574,10 +574,10 @@ struct SyncRaceTests {
         let older = Self.inputs(dueIn: 3, id: olderID)
         let newer = Self.inputs(dueIn: 4, id: newerID)
 
-        push.scheduleSync.sync(building: { older })
+        push.scheduleSync.sync(buildingWhenSending: { older })
         try await waitUntil { SettingsAPIStub.requests(for: url).count == 1 }
         var next = Self.inputs(dueIn: 5, id: "switched-off")
-        push.scheduleSync.sync(building: { next })
+        push.scheduleSync.sync(buildingWhenSending: { next })
         next = newer
         for _ in 0..<50 { await Task.yield() }
         #expect(SettingsAPIStub.requests(for: url).count == 1)

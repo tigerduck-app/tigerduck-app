@@ -95,7 +95,7 @@ struct PageMenuToggle: View {
 
     private var openToggle: Binding<Bool> {
         if let feature = row.syncedFeature, !feature.missing(in: state).isEmpty {
-            return turnOnWithSync.toggle(feature, then: onTurnOn)
+            return turnOnWithSync.toggleShownOff(feature, then: onTurnOn)
         }
         return Self.turningOn($isOn, then: onTurnOn)
     }

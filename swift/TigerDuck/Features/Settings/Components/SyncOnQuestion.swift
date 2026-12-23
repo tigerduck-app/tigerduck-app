@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Asks before a feature is turned on along with the sync it needs, then turns on both.
 struct TurnOnWithSyncAction {
     fileprivate let ask: (SyncedFeature, @escaping () -> Void) -> Void
 
@@ -8,8 +7,7 @@ struct TurnOnWithSyncAction {
         ask(feature, turnedOn)
     }
 
-    /// Shows off, and asks when it is turned on.
-    func toggle(_ feature: SyncedFeature, then turnedOn: @escaping () -> Void = {}) -> Binding<Bool> {
+    func toggleShownOff(_ feature: SyncedFeature, then turnedOn: @escaping () -> Void = {}) -> Binding<Bool> {
         Binding(get: { false }, set: { if $0 { ask(feature, turnedOn) } })
     }
 }

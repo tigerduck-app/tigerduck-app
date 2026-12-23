@@ -278,7 +278,7 @@ final class PushCoordinator {
     func syncNow(inputsBuilder: @escaping @MainActor () -> ScheduleSyncService.Inputs) async {
         guard await apiClient.hasAuthSession(), run.isStarted else { return }
         guard isProtectedDataAvailable() else { return }
-        scheduleSync.sync(building: inputsBuilder)
+        scheduleSync.sync(buildingWhenSending: inputsBuilder)
         await scheduleSync.awaitInflight()
     }
 

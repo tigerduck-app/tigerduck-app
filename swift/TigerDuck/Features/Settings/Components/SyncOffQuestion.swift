@@ -106,7 +106,6 @@ final class SyncOffQuestion {
 }
 
 extension String {
-    /// The sentence for one name or for two, nil for none.
     static func naming(_ names: [String], oneKey: LocalizedStringResource, twoKey: LocalizedStringResource) -> String? {
         switch names.count {
         case 0: nil

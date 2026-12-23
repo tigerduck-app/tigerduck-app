@@ -50,9 +50,7 @@ final class ScheduleSyncService {
         self.horizonSeconds = horizonHours * 3600
     }
 
-    /// Builds the list once the one before it is out, so it holds nothing a switch turned off
-    /// meanwhile, and sends it only while the sign-in it was asked for in is current.
-    func sync(building build: @escaping @MainActor () -> Inputs) {
+    func sync(buildingWhenSending build: @escaping @MainActor () -> Inputs) {
         let signIn = signIns.currentSignIn
         let previous = inflight
         inflight = Task { [apiClient, ledger, logger, horizonSeconds] in
@@ -195,7 +193,7 @@ final class ScheduleSyncService {
             guard UIApplication.shared.applicationState != .background else { return }
             #endif
             guard await self?.apiClient.hasAuthSession() == true else { return }
-            self?.sync(building: inputsBuilder)
+            self?.sync(buildingWhenSending: inputsBuilder)
         }
     }
 
