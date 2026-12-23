@@ -2,8 +2,10 @@ import SwiftUI
 
 struct SettingsNotificationsSection: View {
     let isAuthorized: Bool
+    let open: (SettingsDestination) -> Void
 
     @Environment(\.settingsState) private var state
+    @Environment(\.turnOnWithSync) private var turnOnWithSync
 
     var body: some View {
         Section(String(localized: "settings_section_notifications")) {
@@ -20,14 +22,8 @@ struct SettingsNotificationsSection: View {
                 SettingsDestination.notificationPermissions.view
             }
             .settingsRow(.notificationPermissions)
-            NavigationLink(SettingsRow.liveActivity.label) {
-                SettingsDestination.liveActivity.view
-            }
-            .settingsRow(.liveActivity)
-            NavigationLink(SettingsRow.assignmentReminders.label) {
-                SettingsDestination.assignmentReminders.view
-            }
-            .settingsRow(.assignmentReminders)
+            syncedLink(.liveActivity, .liveActivity, to: .liveActivity)
+            syncedLink(.assignmentReminders, .assignmentReminders, to: .assignmentReminders)
             NavigationLink(SettingsRow.bulletinPush.label) {
                 BulletinPushDestination { BulletinNotificationSettingsView(taxonomy: .shared) }
             }
@@ -49,6 +45,23 @@ struct SettingsNotificationsSection: View {
                 }
             }
             .settingsRow(.moodleNotifications)
+        }
+    }
+
+    @ViewBuilder
+    private func syncedLink(_ row: SettingsRow, _ feature: SyncedFeature, to destination: SettingsDestination) -> some View {
+        if row.closedReason(in: state) == nil, !feature.missing(in: state).isEmpty {
+            Button { turnOnWithSync(feature) { open(destination) } } label: {
+                HStack {
+                    Text(row.label).foregroundStyle(Color.primary)
+                    Spacer()
+                    ButtonDisclosureIndicator()
+                }
+            }
+            .settingsRow(row)
+        } else {
+            NavigationLink(row.label) { destination.view }
+                .settingsRow(row)
         }
     }
 }

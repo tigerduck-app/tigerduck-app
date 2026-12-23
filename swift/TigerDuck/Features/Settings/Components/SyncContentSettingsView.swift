@@ -3,98 +3,24 @@ import SwiftUI
 
 struct SyncContentSettingsView: View {
     @Environment(AppEnvironment.self) private var app
-    @AccountDefault(.cloudSyncEnabled) private var cloudSyncEnabled
-    @Default(.syncAssignments) private var syncAssignments
-    @Default(.syncAssignmentReminders) private var syncAssignmentReminders
-    @Default(.syncLiveActivity) private var syncLiveActivity
-    @Default(.syncCourses) private var syncCourses
-    @Default(.syncCourseColors) private var syncCourseColors
-    @Default(.syncCourseNames) private var syncCourseNames
-    @State private var syncOff = SyncOffQuestion()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Default(.syncCourses) private var syncsCourses
+    @State private var question = SyncOffQuestion()
 
     var body: some View {
         let signIn = app.authService.session.currentSignIn
-        return Form {
-            Section {
-                if cloudSyncEnabled {
-                    toggle("cloud_sync_assignments", isOn: $syncAssignments)
-                        .onChange(of: syncAssignments) { old, new in
-                            if new && !old {
-                                app.conflicts.markCategoryReenabled(.assignments)
-                                app.conflicts.checkPendingConflicts()
-                            }
-                            app.pushSchedule.pushSyncPreferences()
-                        }
-                }
-
-                toggle("sync_content_assignment_reminders", isOn: $syncAssignmentReminders)
-                    .disabled(because: cloudSyncEnabled ? nil : SettingsGate.tigerSync.reasonKey)
-                    .onChange(of: syncAssignmentReminders) { old, new in
-                        app.pushSchedule.pushSyncPreferences()
-                        app.notificationSettings.deviceSwitchChanged(
-                            .assignments, old: old, new: new, for: app.authService.session.currentSignIn
-                        )
-                    }
-            }
-
-            Section {
-                toggle("sync_content_live_activity", isOn: $syncLiveActivity)
-                    .disabled(because: cloudSyncEnabled ? nil : SettingsGate.tigerSync.reasonKey)
-                    .onChange(of: syncLiveActivity) { old, new in
-                        app.pushSchedule.pushSyncPreferences()
-                        app.notificationSettings.deviceSwitchChanged(
-                            .liveActivity, old: old, new: new, for: app.authService.session.currentSignIn
-                        )
-                    }
-            }
-
-            if cloudSyncEnabled {
-                Section {
-                    toggle("sync_content_class_table_all", isOn: syncOff.binding(.courses, $syncCourses, for: signIn) {
-                        syncCourseColors = app.edits.syncsCourseColors(coursesNowOn: false)
-                        SyncOffQuestion.readPenPals(after: app.pushSchedule.pushSyncPreferences(), for: signIn)
-                    })
-                        .onChange(of: syncCourses) { old, new in
-                            if new && !old {
-                                app.conflicts.markCategoryReenabled(.courses)
-                                app.conflicts.checkPendingConflicts()
-                            }
-                            syncCourseColors = app.edits.syncsCourseColors(coursesNowOn: new)
-                            let sent = app.pushSchedule.pushSyncPreferences()
-                            if new && !old { SyncOffQuestion.readPenPals(after: sent, for: signIn) }
-                        }
-
-                    toggle("cloud_sync_course_colours", isOn: $syncCourseColors)
-                        .disabled(!syncCourses)
-                        .onChange(of: syncCourseColors) { old, new in
-                            if new && !old {
-                                app.conflicts.markCategoryReenabled(.courseColors)
-                                app.conflicts.checkPendingConflicts()
-                            }
-                            app.pushSchedule.pushSyncPreferences()
-                        }
-
-                    toggle("cloud_sync_custom_course_names", isOn: $syncCourseNames)
-                        .onChange(of: syncCourseNames) { old, new in
-                            if new && !old {
-                                app.conflicts.markCategoryReenabled(.courseNames)
-                                app.conflicts.checkPendingConflicts()
-                            }
-                            app.pushSchedule.pushSyncPreferences()
-                        }
-                }
-            }
+        Form {
+            SyncContentToggles(
+                question: question, signIn: signIn,
+                stopping: { SyncedFeature.stopping(without: $0, of: app.liveActivity.preferences).map(\.name) },
+                set: { SyncSwitches(app: app, signIn: signIn).set($0, to: $1) }
+            )
         }
+        .animation(reduceMotion ? nil : .smoothSpring, value: syncsCourses)
         .navigationTitle(String(localized: "sync_content_nav_label"))
-        .toastHost()
         .reenableConflictAlert()
-        .syncOffQuestion(syncOff) {
-            syncOff.turnOff($0, send: app.pushSchedule.confirmOff)
+        .syncOffQuestion(question) {
+            question.turnOff($0, send: app.pushSchedule.confirmOff)
         }
-    }
-
-    private func toggle(_ titleKey: LocalizedStringResource, isOn: Binding<Bool>) -> some View {
-        let title = String(localized: titleKey)
-        return Toggle(title, isOn: isOn).settingsItem(title)
     }
 }

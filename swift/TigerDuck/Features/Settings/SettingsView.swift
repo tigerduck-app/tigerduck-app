@@ -52,6 +52,7 @@ struct SettingsList: View {
         .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .automatic))
         .navigationTitle(String(localized: "feature_settings"))
         .toastHost()
+        .syncOnQuestion()
         .task { await refreshNotificationsAuthorization() }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
@@ -66,7 +67,7 @@ struct SettingsList: View {
     private var sections: some View {
         SettingsAccountSection(sheets: sheets)
         SettingsAppearanceSection(sheets: sheets)
-        SettingsNotificationsSection(isAuthorized: notificationsAuthorized)
+        SettingsNotificationsSection(isAuthorized: notificationsAuthorized) { next = $0 }
         Section(String(localized: "settings_section_pages")) {
             pageLinks([.home, .classTable, .mail, .library])
         }
@@ -177,14 +178,17 @@ private struct SettingsSearchResults: View {
                     Text(result.text).foregroundStyle(Color.primary)
                     if let first = result.route.first, first != .tabEditor {
                         Spacer()
-                        disclosureIndicatorForButton
+                        ButtonDisclosureIndicator()
                     }
                 }
             }
         }
     }
+}
 
-    private var disclosureIndicatorForButton: some View {
+/// The chevron a `NavigationLink` row draws, for a button row that opens a page itself.
+struct ButtonDisclosureIndicator: View {
+    var body: some View {
         Image(systemName: "chevron.forward")
             .font(.footnote.weight(.semibold))
             .foregroundStyle(Color(uiColor: .tertiaryLabel))

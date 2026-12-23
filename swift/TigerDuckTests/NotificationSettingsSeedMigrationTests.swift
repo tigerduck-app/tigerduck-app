@@ -25,8 +25,6 @@ struct NotificationSettingsSeedMigrationTests {
                     store: store,
                     client: client,
                     cloudSyncEnabled: true,
-                    syncAssignmentRemindersEnabled: true,
-                    syncLiveActivityEnabled: true,
                     isPushPending: { false }
                 )
                 if case .settled? = outcome { onSettled() }

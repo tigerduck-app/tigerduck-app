@@ -237,6 +237,7 @@ SourceCodePickerView.swift
 StorageSettingsView.swift  # School Mail and the TigerDuck browser are iOS only; the Mac keeps MoodleFilesCacheSection
 StorageUsage.swift
 SyncContentSettingsView.swift
+SyncOnQuestion.swift
 TabEditorView.swift
 SettingsAboutSection.swift
 SettingsAccountSection.swift

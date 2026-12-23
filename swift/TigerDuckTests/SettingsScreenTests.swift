@@ -97,6 +97,28 @@ struct SettingsScreenTests {
         }
     }
 
+    @Test("a row whose feature lacks its sync asks to turn it on, and opens nothing by itself", arguments: [SettingsRow.assignmentReminders, .liveActivity])
+    func aRowAsksForItsSync(row: SettingsRow) async throws {
+        try await withAccessibilityAutomation {
+            let state = SettingsState(isAssignmentSyncOn: false, canTurnOnSync: true)
+            let (window, host) = try Screen.show(SettingsList(sheets: SettingsSheetState()), state: state)
+            defer { window.isHidden = true }
+            try await waitUntil { Screen.element(of: row, hint: nil, in: host) != nil }
+            let depth = Screen.depth(in: host)
+
+            #expect(try #require(Screen.element(of: row, hint: nil, in: host)).accessibilityActivate())
+
+            try await waitUntil { host.presentedViewController is UIAlertController }
+            let alert = try #require(host.presentedViewController as? UIAlertController)
+            #expect(alert.title == String(format: String(localized: "sync_on_title"), row.label))
+            let tigerSync = String(localized: "sync_on_tigersync_too")
+            let assignments = String(format: String(localized: "sync_on_syncs_one"), String(localized: "cloud_sync_assignments"))
+            #expect(alert.message == (row == .liveActivity ? tigerSync : tigerSync + "\n" + assignments))
+            #expect(Screen.depth(in: host) == depth)
+            host.dismiss(animated: false)
+        }
+    }
+
     @Test("a gate that changes while its row is on screen disables or enables the row",
           arguments: [SettingsRow.assignmentReminders, .moodleNotifications, .mailNotifications, .flipToLibrary, .mailDisplayName])
     func aGateChangeReachesTheOpenPage(row: SettingsRow) async throws {

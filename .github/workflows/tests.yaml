@@ -119,6 +119,7 @@ env:
     TigerDuckTests/SettingsSearchScreenTests
     TigerDuckTests/SettingsSnapshotTests
     TigerDuckTests/StorageSettingsScreenTests
+    TigerDuckTests/SyncedFeatureTests/theTree(look:)
     TigerDuckTests/SyncStatusDotDetailsTests
     TigerDuckTests/TigerSyncLinksSectionTests
     TigerDuckTests/TimeSliderAccessibilityTests

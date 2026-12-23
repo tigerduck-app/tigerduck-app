@@ -258,8 +258,6 @@ struct PushRegistrationServiceTests {
                 Defaults[.syncCourseColors],
                 Defaults[.syncCourseNames],
                 Defaults[.syncAssignments],
-                Defaults[.syncAssignmentReminders],
-                Defaults[.syncLiveActivity],
                 Defaults[.syncPreferencesPushPending],
                 Defaults[.cloudSyncEnabled]
             )
@@ -268,10 +266,8 @@ struct PushRegistrationServiceTests {
                 Defaults[.syncCourseColors] = saved.1
                 Defaults[.syncCourseNames] = saved.2
                 Defaults[.syncAssignments] = saved.3
-                Defaults[.syncAssignmentReminders] = saved.4
-                Defaults[.syncLiveActivity] = saved.5
-                Defaults[.syncPreferencesPushPending] = saved.6
-                Defaults[.cloudSyncEnabled, for: testSignIn] = saved.7
+                Defaults[.syncPreferencesPushPending] = saved.4
+                Defaults[.cloudSyncEnabled, for: testSignIn] = saved.5
             }
             try await body()
         }
@@ -369,7 +365,7 @@ struct PushRegistrationServiceTests {
             let baseURL = SettingsAPIStub.uniqueBaseURL()
             let service = Self.makeService(baseURL: baseURL)
 
-            Defaults[.syncAssignmentReminders] = false
+            Defaults[.syncAssignments] = false
             await service.updateSyncPreferences()
             #expect(Defaults[.syncPreferencesPushPending])
 
@@ -387,6 +383,34 @@ struct PushRegistrationServiceTests {
             let resent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
             #expect(resent["sync_assignment_reminders"] as? Bool == false)
             #expect(!Defaults[.syncPreferencesPushPending])
+        }
+    }
+
+    @Test(
+        "without the class table the backend hears that everything is off, with assignments off that reminders are too, and the stored choices stay",
+        arguments: [(false, true), (true, false), (true, true)]
+    )
+    func aSwitchTurnsOffWhatNeedsIt(courses: Bool, assignments: Bool) async throws {
+        try await Self.withSyncPreferences {
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            Defaults[.syncCourses] = courses
+            Defaults[.syncAssignments] = assignments
+            Defaults[.syncCourseColors] = true
+            Defaults[.syncCourseNames] = true
+
+            await Self.makeService(baseURL: baseURL).updateSyncPreferences()
+
+            let patch = try #require(SettingsAPIStub.requests(for: Self.preferencesURL(baseURL)).first)
+            let body = try #require(SettingsAPIStub.bodyData(from: patch))
+            let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+            #expect(sent["sync_courses"] as? Bool == courses)
+            for key in ["sync_course_colors", "sync_course_names", "sync_live_activity"] {
+                #expect(sent[key] as? Bool == courses, "\(key)")
+            }
+            #expect(sent["sync_assignments"] as? Bool == (courses && assignments))
+            #expect(sent["sync_assignment_reminders"] as? Bool == (courses && assignments))
+            #expect(Defaults[.syncAssignments] == assignments)
+            #expect(Defaults[.syncCourseColors] && Defaults[.syncCourseNames])
         }
     }
 

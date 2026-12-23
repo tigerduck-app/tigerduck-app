@@ -8,7 +8,7 @@ enum SettingsSearch {
             guard row.isShown(in: state) else { return [] }
             let path = path(of: row)
             let found = path.containSearchWords(words) ? [SettingsSearchResult(row: row, path: path, route: row.route, mark: .row(row))] : []
-            guard row.closedReason(in: state) == nil, let screen = row.itemsOn else { return found }
+            guard row.isReady(in: state), let screen = row.itemsOn else { return found }
             let route = row.route.last == screen ? row.route : row.route + [screen]
             return found + itemResults(on: screen, of: row, after: path, route: route, words: words, state: state)
         }

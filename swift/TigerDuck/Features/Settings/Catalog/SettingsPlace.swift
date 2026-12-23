@@ -47,7 +47,7 @@ nonisolated enum SettingsGate {
 
     func isOpen(in state: SettingsState) -> Bool {
         switch self {
-        case .tigerSync: state.isCloudSyncOn
+        case .tigerSync: state.isCloudSyncOn || state.canTurnOnSync
         case .schoolSignIn: state.school.isSignedIn
         case .mailSignIn: state.mail.isSignedIn
         case .librarySignIn: state.library.isSignedIn
@@ -89,6 +89,14 @@ nonisolated extension SettingsRow {
         }
     }
 
+    var syncedFeature: SyncedFeature? {
+        switch self {
+        case .assignmentReminders: .assignmentReminders
+        case .liveActivity: .liveActivity
+        default: nil
+        }
+    }
+
     func isShown(in state: SettingsState) -> Bool {
         switch self {
         case .mailAccount, .mailNotifications, .mailDisplayName, .mailStorage: state.hasSchoolMail
@@ -107,5 +115,18 @@ nonisolated extension SettingsRow {
     func closedReason(in state: SettingsState) -> LocalizedStringResource? {
         guard let gate, !gate.isOpen(in: state) else { return nil }
         return gate.reasonKey
+    }
+
+    /// Whether the row opens or changes something right away, with no sync to turn on first.
+    func isReady(in state: SettingsState) -> Bool {
+        closedReason(in: state) == nil && syncedFeature?.missing(in: state).isEmpty != false
+    }
+}
+
+nonisolated extension SyncedFeature {
+    func missing(in state: SettingsState) -> [SyncSwitch] {
+        missing(
+            syncsTigerSync: state.isCloudSyncOn, choosesCourses: state.isCourseSyncOn, choosesAssignments: state.isAssignmentSyncOn
+        )
     }
 }

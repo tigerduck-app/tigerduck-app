@@ -24,6 +24,7 @@ struct AssignmentReminderSettingsView: View {
             .disabled(!store.isAssignmentReminderEnabled)
         }
         .navigationTitle(SettingsRow.assignmentReminders.label)
+        .reenableConflictAlert()
         .task {
             app.notificationSettings.reconcile()
             await app.liveActivity.requestNotificationAuthorization()

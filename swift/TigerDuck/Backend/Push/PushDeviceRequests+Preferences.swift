@@ -77,8 +77,8 @@ nonisolated extension PushDeviceRequests {
                 syncCourseColors: sent.courseColors,
                 syncCourseNames: sent.courseNames,
                 syncAssignments: sent.assignments,
-                syncAssignmentReminders: sent.assignmentReminders,
-                syncLiveActivity: sent.liveActivity,
+                syncAssignmentReminders: sent.assignments,
+                syncLiveActivity: sent.courses,
                 for: signIn
             )
             if SyncPreferences.current == sent {
@@ -94,17 +94,14 @@ nonisolated extension PushDeviceRequests {
         let courseColors: Bool
         let courseNames: Bool
         let assignments: Bool
-        let assignmentReminders: Bool
-        let liveActivity: Bool
 
         static var current: SyncPreferences {
-            SyncPreferences(
-                courses: Defaults[.syncCourses],
-                courseColors: Defaults[.syncCourseColors],
-                courseNames: Defaults[.syncCourseNames],
-                assignments: Defaults[.syncAssignments],
-                assignmentReminders: Defaults[.syncAssignmentReminders],
-                liveActivity: Defaults[.syncLiveActivity]
+            let on = SyncPolicy.switchedOnNow
+            return SyncPreferences(
+                courses: on.contains(.courses),
+                courseColors: on.contains(.courseColors),
+                courseNames: on.contains(.courseNames),
+                assignments: on.contains(.assignments)
             )
         }
     }

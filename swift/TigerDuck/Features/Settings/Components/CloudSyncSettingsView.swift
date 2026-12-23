@@ -10,10 +10,6 @@ struct CloudSyncSettingsView: View {
 
     @Environment(AppEnvironment.self) private var app
     @AccountDefault(.cloudSyncEnabled) private var syncEnabled
-    @Default(.syncCourses) private var syncCourses
-    @Default(.syncCourseColors) private var syncCourseColors
-    @Default(.syncCourseNames) private var syncCourseNames
-    @Default(.syncAssignments) private var syncAssignments
     @Default(.serverPushUserOptOut) private var serverPushOptOut
     @State private var serverPushOptOutFailed: Bool = false
     @State private var serverPushOptOutTask: Task<Void, Never>?
@@ -35,18 +31,13 @@ struct CloudSyncSettingsView: View {
 
             Section {
                 let courses = String(localized: "sync_courses_toggle")
-                Toggle(courses, isOn: syncOff.binding(.tigerSync, app.cloudSyncSwitch, for: app.authService.session.currentSignIn))
+                let signIn = app.authService.session.currentSignIn
+                Toggle(courses, isOn: syncOff.binding(
+                    .tigerSync, SyncSwitches(app: app, signIn: signIn).tigerSync, for: signIn,
+                    stopping: SyncedFeature.stopping(without: .tigerSync, of: app.liveActivity.preferences).map(\.name)
+                ))
                     .disabled(syncOff.isSending)
                     .settingsItem(courses)
-                    .onChange(of: syncEnabled) { old, newValue in
-                        if newValue && !old {
-                            if syncCourses { app.conflicts.markCategoryReenabled(.courses) }
-                            if syncCourseColors { app.conflicts.markCategoryReenabled(.courseColors) }
-                            if syncCourseNames { app.conflicts.markCategoryReenabled(.courseNames) }
-                            if syncAssignments { app.conflicts.markCategoryReenabled(.assignments) }
-                            app.conflicts.checkPendingConflicts()
-                        }
-                    }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(String(localized: "sync_courses_footer"))
@@ -54,12 +45,14 @@ struct CloudSyncSettingsView: View {
                 }
             }
 
-            Section {
-                let content = String(localized: "sync_content_nav_label")
-                NavigationLink(content) {
-                    SettingsDestination.syncContent.view
+            if syncEnabled {
+                Section {
+                    let content = String(localized: "sync_content_nav_label")
+                    NavigationLink(content) {
+                        SettingsDestination.syncContent.view
+                    }
+                    .settingsItem(content)
                 }
-                .settingsItem(content)
             }
 
             Section {
@@ -214,12 +207,21 @@ struct TigerSyncLinksSection: View {
 }
 
 struct ReenableConflictAlert: ViewModifier {
-    @Environment(AppEnvironment.self) private var app
+    let isActive: Bool
+    @Environment(AppEnvironment.self) private var app: AppEnvironment?
 
     func body(content: Content) -> some View {
+        if let app {
+            asking(content, app)
+        } else {
+            content
+        }
+    }
+
+    private func asking(_ content: Content, _ app: AppEnvironment) -> some View {
         content.alert(
             String(localized: "sync_conflict_title"),
-            isPresented: app.conflicts.reenableAlertIsPresented
+            isPresented: isActive ? app.conflicts.reenableAlertIsPresented : .constant(false)
         ) {
             Button(String(localized: "sync_conflict_use_server")) {
                 app.conflicts.resolveReenableConflict(keepLocal: false)
@@ -236,7 +238,7 @@ struct ReenableConflictAlert: ViewModifier {
 }
 
 extension View {
-    func reenableConflictAlert() -> some View {
-        modifier(ReenableConflictAlert())
+    func reenableConflictAlert(when isActive: Bool = true) -> some View {
+        modifier(ReenableConflictAlert(isActive: isActive))
     }
 }

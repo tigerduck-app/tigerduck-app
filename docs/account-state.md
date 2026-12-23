@@ -162,12 +162,10 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `shownServerPopupIds` | device |  |
 | defaults | `skippedUpdateVersion` | device |  |
 | defaults | `ssoLoginTimestamp` | school | `swift/TigerDuck/School/NTUST/NTUSTSessionManager.swift` `cancelTasksAndForgetSignIn` |
-| defaults | `syncAssignmentReminders` | device |  |
 | defaults | `syncAssignments` | device |  |
 | defaults | `syncCourseColors` | device |  |
 | defaults | `syncCourseNames` | device |  |
 | defaults | `syncCourses` | device |  |
-| defaults | `syncLiveActivity` | device |  |
 | defaults | `syncPreferencesPushPending` | device |  |
 | defaults | `textFileDarkTheme` | device |  |
 | defaults | `textFileShowsLineNumbers` | device |  |

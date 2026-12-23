@@ -11,6 +11,9 @@ nonisolated struct SettingsState: Equatable, Sendable {
     var mail = Account()
     var mailSignInFailed = false
     var isCloudSyncOn = false
+    var isCourseSyncOn = true
+    var isAssignmentSyncOn = true
+    var canTurnOnSync = false
     var isChineseUI = false
     var usesEnglishClassroomNames = false
     var hasFlipToLibrary = false
