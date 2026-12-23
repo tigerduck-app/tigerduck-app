@@ -18,6 +18,11 @@ struct HomeAssignmentList {
         AssignmentFilter.visibleFilters(hasIgnored: all.hasIgnored())
     }
 
+    mutating func reload(for courses: [CourseStore.Course]) {
+        all = AssignmentStore.shared.loadAssignments().ofTimetable(courses)
+        recompute()
+    }
+
     mutating func recompute() {
         if !availableFilters.contains(filter) {
             filter = .all

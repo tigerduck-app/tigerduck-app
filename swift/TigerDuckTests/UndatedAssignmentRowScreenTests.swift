@@ -22,7 +22,7 @@ struct UndatedAssignmentRowScreenTests {
         let course = SDCourse(courseNo: "CS3105301", courseName: "Data Structures")
         return ScrollView {
             VStack(spacing: TigerDuckTheme.Spacing.sm) {
-                ForEach(assignments.homeOrdered(now: now, partitioned: false), id: \.assignmentId) { assignment in
+                ForEach(assignments.homeOrdered(now: now, filter: .incomplete), id: \.assignmentId) { assignment in
                     Button {} label: {
                         UpcomingAssignmentRow(
                             assignment: assignment, course: course, now: now, policy: VisualStylePolicy(preset: .default)

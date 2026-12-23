@@ -6,6 +6,7 @@ struct MacAssignmentsList: View {
     var courses: [SDCourse] = []
 
     @Environment(AppEnvironment.self) private var app
+    @State private var list = HomeAssignmentList()
 
     private var courseByNo: [String: SDCourse] {
         Dictionary(courses.map { ($0.courseNo, $0) }, uniquingKeysWith: { first, _ in first })
@@ -15,19 +16,17 @@ struct MacAssignmentsList: View {
         TimelineView(.everyMinute) { _ in
             content(now: AppClock.now())
         }
+        .onChange(of: AppDataRevision.current, initial: true) {
+            list.reload(for: CanonicalCourseProvider().currentCourses())
+        }
     }
 
     private func content(now: Date) -> some View {
-        let store = MacAssignmentListModel.shared
-        let filter = store.filter
-        let visible = store.visibleAssignments(filter: filter, now: now)
+        let visible = list.upcoming.homeOrdered(now: now, filter: list.filter)
 
         return VStack(alignment: .leading, spacing: 12) {
-            Picker(String(localized: "desktop_assignment_filter_label"), selection: Binding(
-                get: { store.filter },
-                set: { store.filter = $0 }
-            )) {
-                ForEach(AssignmentFilter.allCases, id: \.self) { f in
+            Picker(String(localized: "desktop_assignment_filter_label"), selection: $list.filter) {
+                ForEach(list.availableFilters, id: \.self) { f in
                     Text(f.displayName).tag(f)
                 }
             }
@@ -35,7 +34,7 @@ struct MacAssignmentsList: View {
             .labelsHidden()
 
             if visible.isEmpty {
-                emptyState(for: filter)
+                emptyState(for: list.filter)
             } else {
                 LazyVStack(spacing: 8) {
                     ForEach(visible, id: \.assignmentId) { assignment in
@@ -119,13 +118,13 @@ struct MacAssignmentsList: View {
         switch status {
         case .pending, .overdueAcceptable, .overdueRejected:
             Button {
-                MacAssignmentListModel.shared.markComplete(assignment)
+                list.markCompleted(assignment)
                 app.edits.syncAssignmentOverride(moodleId: assignment.assignmentId, status: "locally_completed", for: app.authService.session.currentSignIn)
             } label: {
                 Label(String(localized: "desktop_assignment_mark_complete"), systemImage: "checkmark.circle.fill")
             }
             Button {
-                MacAssignmentListModel.shared.archive(assignment)
+                list.archive(assignment)
                 app.edits.syncAssignmentOverride(moodleId: assignment.assignmentId, status: "archived", for: app.authService.session.currentSignIn)
             } label: {
                 Label(String(localized: "assignment_ignore"), systemImage: "eye.slash")
@@ -133,7 +132,7 @@ struct MacAssignmentsList: View {
 
         case .locallyCompleted:
             Button {
-                MacAssignmentListModel.shared.undoComplete(assignment)
+                list.undoCompleted(assignment)
                 app.edits.syncAssignmentOverride(moodleId: assignment.assignmentId, status: "none", for: app.authService.session.currentSignIn)
             } label: {
                 Label(String(localized: "assignment_mark_complete_undo"), systemImage: "arrow.uturn.backward")
@@ -141,7 +140,7 @@ struct MacAssignmentsList: View {
 
         case .archived:
             Button {
-                MacAssignmentListModel.shared.unarchive(assignment)
+                list.unarchive(assignment)
                 app.edits.syncAssignmentOverride(moodleId: assignment.assignmentId, status: "none", for: app.authService.session.currentSignIn)
             } label: {
                 Label(String(localized: "assignment_ignore_undo"), systemImage: "arrow.uturn.backward")
@@ -193,56 +192,6 @@ struct MacAssignmentsList: View {
             RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.md, style: .continuous)
                 .fill(.background.tertiary)
         )
-    }
-}
-
-@MainActor
-@Observable
-final class MacAssignmentListModel {
-    static let shared = MacAssignmentListModel()
-
-    var filter: AssignmentFilter = .incomplete
-    private(set) var version: Int = 0
-
-    private init() {}
-
-    func visibleAssignments(filter: AssignmentFilter, now: Date) -> [SDAssignment] {
-        _ = version
-        let all = AssignmentStore.shared.loadAssignments()
-        switch filter {
-        case .incomplete:
-            return all.upcomingSorted()
-        case .all:
-            return all.partitionedByDueDate(now: now)
-        case .ignored:
-            return all
-                .filter { $0.isArchived }
-                .sortedByDueDate(by: >)
-        }
-    }
-
-    func archive(_ assignment: SDAssignment) {
-        AssignmentStore.shared.apply(.setArchived(id: assignment.assignmentId, true), for: AccountSession.school.currentSignIn)
-        bump()
-    }
-
-    func unarchive(_ assignment: SDAssignment) {
-        AssignmentStore.shared.apply(.setArchived(id: assignment.assignmentId, false), for: AccountSession.school.currentSignIn)
-        bump()
-    }
-
-    func markComplete(_ assignment: SDAssignment) {
-        AssignmentStore.shared.apply(.setLocallyCompleted(id: assignment.assignmentId, true), for: AccountSession.school.currentSignIn)
-        bump()
-    }
-
-    func undoComplete(_ assignment: SDAssignment) {
-        AssignmentStore.shared.apply(.setLocallyCompleted(id: assignment.assignmentId, false), for: AccountSession.school.currentSignIn)
-        bump()
-    }
-
-    private func bump() {
-        version &+= 1
     }
 }
 #endif
