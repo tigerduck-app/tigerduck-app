@@ -8,12 +8,12 @@ extension SSOServiceLoginTests {
     private static let termInSessionList = URL.knownGood("https://courseselection.ntust.edu.tw/ChooseList/D01/D01")
     private static let nextTermList = URL.knownGood("https://courseselection.ntust.edu.tw/ChooseList/D03/D03")
 
-    private static func listPage(nextTerm: String, courseNo: String) -> String {
+    private static func listPage(nextTerm: String, courseNo: String, note: String = "") -> String {
         """
         <html><body>
         <a href="/ChooseList/D01/D01">選課清單</a>
         <a href="/ChooseList/D03/D03">選課清單\(nextTerm.isEmpty ? "" : "(\(nextTerm))")</a>
-        <table><tr><td>\(courseNo)</td><td>課程</td></tr></table>
+        <table><tr><td>\(courseNo)</td><td>課程</td><td>\(note)</td></tr></table>
         </body></html>
         """
     }
@@ -37,6 +37,31 @@ extension SSOServiceLoginTests {
             #expect(answer.courseNos == ["CS3010301"])
             #expect(answer.live)
             #expect(posts.isEmpty)
+        }
+    }
+
+    @Test("a list whose every course is withdrawn from names them, and the answer kept from before it is forgotten")
+    func everyCourseWithdrawn() async throws {
+        try await withExclusiveRealDefaults {
+            let studentId = "T\(UUID().uuidString.prefix(8))"
+            defer { CourseSelectionService.invalidateEnrolledCoursesCache(for: studentId) }
+            let semester = SemesterCatalog.selectionSemesterCode()
+            CourseSelectionService.saveEnrolledCoursesCache(studentId: studentId, semester: semester, courseNos: ["CS3010301"])
+            SSOServerStub.reset()
+            SSOServerStub.enqueue(.redirect(to: "/Home/Index"), for: Self.probeURL)
+            SSOServerStub.enqueue(.page(Self.listPage(nextTerm: semester, courseNo: "CS3009301")), for: Self.termInSessionList)
+            SSOServerStub.enqueue(
+                .page(Self.listPage(nextTerm: semester, courseNo: "CS3010301", note: "二次退選")), for: Self.nextTermList
+            )
+
+            let answer = try await CourseSelectionService.fetchEnrolledCourseNos(
+                session: SSOServerStub.session(), studentId: studentId, password: "unused", forceRefresh: true,
+                for: testSignIn
+            )
+
+            #expect(answer.courseNos.isEmpty)
+            #expect(answer.withdrawn == ["CS3010301"])
+            #expect(CourseSelectionService.lastAnswer(studentId: studentId, semester: semester) == nil)
         }
     }
 

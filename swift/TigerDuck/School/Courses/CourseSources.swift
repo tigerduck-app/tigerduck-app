@@ -43,7 +43,7 @@ enum CourseSources {
     static func selectionCourseNos(
         authService: AuthService, studentId: String, password: String, semester: String,
         forceRefresh: Bool, for signIn: SignIn
-    ) async -> (courseNos: [String], live: Bool)? {
+    ) async -> (courseNos: [String], withdrawn: [String], live: Bool)? {
         do {
             let answer = try await TransientRetry.run(for: .courseSelection) {
                 #if DEBUG
@@ -60,7 +60,7 @@ enum CourseSources {
             await MainActor.run {
                 CourseFetch.record(.ok, for: .courseSelection, round: signIn)
             }
-            return (answer.courseNos, answer.live)
+            return answer
         } catch {
             await MainActor.run {
                 CourseFetch.record(.failed, for: .courseSelection, round: signIn)

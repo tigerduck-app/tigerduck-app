@@ -2,6 +2,8 @@ import Foundation
 import SwiftSoup
 
 nonisolated enum NTUSTScoreParser {
+    /// The school's note on a course withdrawn from in the second round.
+    static let withdrawnNote = "二次退選"
 
     private static let creditPatterns: [(Regex<AnyRegexOutput>, CreditType)] = {
         // The fraction is optional and matters: NTUST issues half credits.
@@ -194,7 +196,7 @@ nonisolated enum NTUSTScoreParser {
         let g = grade.trimmingCharacters(in: .whitespaces)
         let r = remark.trimmingCharacters(in: .whitespaces)
 
-        if g.contains("二次退選") || r.contains("二次退選") { return .withdrew }
+        if g.contains(withdrawnNote) || r.contains(withdrawnNote) { return .withdrew }
         if r.contains("抵免") { return .exempted }
         if g.contains("成績未到") { return .pending }
         if g == "通過" || g == "不通過" { return .passed }

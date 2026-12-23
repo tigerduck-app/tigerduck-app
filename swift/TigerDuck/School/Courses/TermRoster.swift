@@ -24,10 +24,12 @@ enum TermRoster {
         let selectionRoster: [String]?
     }
 
-    static func termCourseNos(selection: [String]?, transcript: [String]?, cached: [String]) -> TermCourseNos? {
+    static func termCourseNos(
+        selection: [String]?, transcript: [String]?, cached: [String], dropped: Set<String> = []
+    ) -> TermCourseNos? {
         let fromSelection = uniqueCourseNos(selection ?? [])
         if !fromSelection.isEmpty { return TermCourseNos(courseNos: fromSelection, selectionRoster: fromSelection) }
-        let fromTranscript = uniqueCourseNos(transcript ?? [])
+        let fromTranscript = uniqueCourseNos(transcript ?? []).filter { !dropped.contains($0) }
         guard !fromTranscript.isEmpty else { return nil }
         return TermCourseNos(courseNos: uniqueCourseNos(fromTranscript + cached), selectionRoster: nil)
     }
@@ -82,6 +84,15 @@ enum TermRoster {
         ruleRows(of: report, term: term).filter { !$0.code.isEmpty && !CourseSelectionService.isCourseNo($0.code[...]) }
     }
 
+    /// The term's courses withdrawn from in the second round: `listed` on course selection's list, and
+    /// the transcript's unless that list still names courses, as a transcript kept from before is older.
+    static func withdrawnCourseNos(
+        listed: [String], selectionAnswered: Bool, report: ScoreReport?, term: String
+    ) -> Set<String> {
+        guard !selectionAnswered, let report else { return Set(listed) }
+        return Set(listed + report.courses.filter { $0.term == term && $0.status == .withdrew }.map(\.code))
+    }
+
     private static func ruleRows(of report: ScoreReport, term: String) -> [CourseGrade] {
         report.courses.filter {
             $0.term == term && $0.status != .withdrew && $0.status != .exempted && !isEnglishProficiencyTest($0)
@@ -96,6 +107,7 @@ enum TermRoster {
     enum RosterSource {
         case courseSelection([String])
         case finalTranscript([String], alsoListed: [String])
+        case withdrawn(Set<String>)
     }
 
     static func selectionDrops(previous: Set<String>, localPortalNos: [String], roster source: RosterSource) -> Set<String> {
@@ -105,6 +117,8 @@ enum TermRoster {
             return previous.union(localPortalNos).subtracting(roster)
         case let .finalTranscript(roster, alsoListed):
             return previous.union(localPortalNos + alsoListed).subtracting(roster)
+        case .withdrawn(let courseNos):
+            return previous.union(courseNos)
         }
     }
 }

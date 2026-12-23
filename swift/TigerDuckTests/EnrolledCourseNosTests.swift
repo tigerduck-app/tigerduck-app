@@ -54,6 +54,22 @@ struct EnrolledCourseNosTests {
         #expect(term.selectionRoster == nil)
     }
 
+    @Test("The transcript's withdrawals of the term count unless course selection's list still names courses")
+    func withdrawnCoursesOfATerm() {
+        let report = Self.transcript(rows: [
+            ("1151", "CS1001301", "程式設計", "成績未到", ""),
+            ("1151", "MA1001301", "微積分", "二次退選", "二次退選"),
+            ("1141", "EE2005301", "電路學", "二次退選", "二次退選"),
+        ])
+        let withdrawn = { (listed: [String], selectionAnswered: Bool) in
+            TermRoster.withdrawnCourseNos(listed: listed, selectionAnswered: selectionAnswered, report: report, term: "1151")
+        }
+
+        #expect(withdrawn([], false) == ["MA1001301"])
+        #expect(withdrawn(["PH1001301"], false) == ["PH1001301", "MA1001301"])
+        #expect(withdrawn(["PH1001301"], true) == ["PH1001301"])
+    }
+
     @Test("A fetch saves no course dropped on the server unless a live answer or a final transcript lists it")
     func savedCoursesSkipServerDrops() {
         let courses = ["CS1001301", "MA1010003"].map { SDCourse(courseNo: $0, courseName: $0, semester: "1151") }
@@ -124,6 +140,17 @@ struct EnrolledCourseNosTests {
         #expect(term.selectionRoster == ["CS1", "CS2"])
     }
 
+    @Test("The transcript adds no course recorded as dropped, as one kept from before a withdrawal still lists it; the list outranks the record")
+    func droppedCourseStaysOutOfTheFallback() {
+        let courseNos = { (selection: [String]?) in
+            TermRoster.termCourseNos(
+                selection: selection, transcript: ["CS1", "MA1"], cached: ["CS1"], dropped: ["MA1"]
+            )?.courseNos
+        }
+        #expect(courseNos(nil) == ["CS1"])
+        #expect(courseNos(["CS1", "MA1"]) == ["CS1", "MA1"])
+    }
+
     @Test("Course selection unreachable or empty: the latest term falls back to the transcript")
     func latestTermFallsBackToTheTranscript() {
         let unreachable = TermRoster.termCourseNos(selection: nil, transcript: ["CS3", "", "CS3", "PE9"], cached: [])
@@ -152,6 +179,26 @@ struct SelectionDropsTests {
         #expect(TermRoster.selectionDrops(
             previous: ["C", "D"], localPortalNos: ["A"], roster: .courseSelection(["A", "C"])
         ) == ["D"])
+    }
+
+    @Test("A withdrawn course leaves the term, and the server's row does not bring it back, beside an earlier drop and a hand-add")
+    @MainActor
+    func withdrawnCourseLeavesTheTerm() {
+        let addedHere = SDCourse(courseNo: "GE1010001", courseName: "Added here", semester: "1151")
+        let courses = Self.makeCache(fetched: ["CS1001301", "MA1010003"], userAdded: [addedHere]).courses
+        courses.saveSelectionDroppedNos(["1151": ["PH1010004"]], for: testSignIn)
+
+        courses.dropWithdrawn(["MA1010003"], semester: "1151", for: testSignIn)
+
+        let dropped = Set(courses.loadSelectionDroppedNos()["1151"] ?? [])
+        let term = CourseRosterReconciler.readTerm(
+            "1151", rows: ["CS1001301", "MA1010003", "PH1010004", "GE1010001"].map { ["course_no": $0, "source": "ntust_portal"] },
+            tombstones: [], selectionDropped: dropped, userAdded: [addedHere], hidden: [], adding: [], liveAnswer: nil,
+            courses: courses
+        )
+        #expect(courses.loadCourses(semester: "1151").map(\.courseNo) == ["CS1001301"])
+        #expect(dropped == ["MA1010003", "PH1010004"])
+        #expect(term.serverNos == ["CS1001301", "GE1010001"])
     }
 
     @Test("A dropped course added by hand here or on another device keeps its server row; one merged from the server does not")
