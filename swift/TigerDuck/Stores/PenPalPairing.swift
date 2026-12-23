@@ -100,6 +100,10 @@ final class PenPalCodeModel: Identifiable {
     let signIn: SignIn
     @ObservationIgnored private let world: PenPalPairingWorld
     @ObservationIgnored private var isClosed = false
+    @ObservationIgnored private var unissued = 0
+
+    /// How long the screen waits before the next `poll`, longer after each code it could not get.
+    var nextPoll: Duration { .seconds(2 << min(unissued, 4)) }
 
     init(signIn: SignIn, studentId: String?, world: PenPalPairingWorld? = nil) {
         self.signIn = signIn
@@ -150,6 +154,7 @@ final class PenPalCodeModel: Identifiable {
         } catch {
             let failure = PenPalPairingFailure(error)
             asker = nil
+            if isClosed { return await takeBack(code.id) }
             // A request that left spent the code, and the screen shows the next one without a word.
             if failure == .codeGone { self.code = nil } else { self.failure = failure }
         }
@@ -162,10 +167,11 @@ final class PenPalCodeModel: Identifiable {
         await takeBack(code.id)
     }
 
+    /// An accept under way still pairs, or takes the code back itself.
     @discardableResult
     func close() -> Task<Void, Never>? {
         isClosed = true
-        guard let code, paired == nil, !signIn.isDemo else { return nil }
+        guard let code, paired == nil, !isAnswering, !signIn.isDemo else { return nil }
         return Task { await takeBack(code.id) }
     }
 
@@ -180,6 +186,7 @@ final class PenPalCodeModel: Identifiable {
             guard signIn.isCurrent, !isClosed else { return await takeBack(issued.id) }
             code = Code(id: issued.id, link: issued.link, expiresAt: issued.expiresAt)
             failure = nil
+            unissued = 0
             guard owner?.name == nil else { return }
             do {
                 owner = PenPalStudent(try await world.client.owner(of: issued.code, for: signIn))
@@ -188,6 +195,7 @@ final class PenPalCodeModel: Identifiable {
             }
         } catch {
             failure = PenPalPairingFailure(error)
+            unissued += 1
         }
     }
 

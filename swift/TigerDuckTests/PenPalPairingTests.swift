@@ -219,6 +219,47 @@ struct PenPalPairingTests {
         #expect(offline.code != nil)
     }
 
+    @Test("each code the screen cannot get makes the next try wait longer, up to half a minute, and a code brings the wait back")
+    func theWaitGrows() async {
+        let world = World()
+        let model = world.codeModel()
+        #expect(model.nextPoll == .seconds(2))
+        for seconds in [4, 8, 16, 32, 32] {
+            world.answer("", status: 429, Self.refusal("too_many_pen_pal_codes"))
+            await model.poll()
+            #expect(model.nextPoll == .seconds(seconds))
+        }
+        world.issues(UUID())
+        world.answer("/inviter", status: 404, Self.refusal("code_not_found"))
+        await model.poll()
+        #expect(model.nextPoll == .seconds(2))
+    }
+
+    @Test("closing during an accept leaves the code to the accept, which takes it back when it pairs nobody", arguments: [true, false])
+    func closingDuringAnAccept(pairs: Bool) async throws {
+        let world = World()
+        let id = UUID()
+        let own = "/\(id.uuidString.lowercased())"
+        world.issues(id)
+        world.answer("/inviter", status: 404, Self.refusal("code_not_found"))
+        world.answer(own, Self.state("asked", student: true))
+        let model = world.codeModel()
+        await model.poll()
+        await model.poll()
+        if pairs { world.answer(own + "/accept", Self.penPal) } else { SettingsAPIStub.enqueue(.noReply, for: world.url(own + "/accept")) }
+        world.answer(own, status: 204)
+
+        let accepting = Task { await model.accept() }
+        await Task.yield()
+        try #require(model.isAnswering)
+        #expect(model.close() == nil)
+        await accepting.value
+
+        #expect((model.paired != nil) == pairs)
+        #expect(model.failure == nil)
+        #expect(world.methods(own) == (pairs ? ["GET"] : ["GET", "DELETE"]))
+    }
+
     @Test("the demo account shows a code no backend issued, asks for nothing, and reads a pairing link as unavailable")
     func theDemoAccount() async throws {
         let world = World()

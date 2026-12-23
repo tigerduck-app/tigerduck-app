@@ -53,7 +53,7 @@ struct PenPalCodeSheet: View {
         .task {
             while !Task.isCancelled {
                 await model.poll()
-                try? await AppClock.sleep(until: ContinuousClock.now + .seconds(2))
+                try? await AppClock.sleep(until: ContinuousClock.now + model.nextPoll)
             }
         }
         .onDisappear { model.close() }
