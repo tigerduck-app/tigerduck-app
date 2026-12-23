@@ -29,7 +29,7 @@ struct UpcomingAssignmentsView: View {
     var body: some View {
         let _ = ticker.tick
         let now = AppClock.now()
-        let rows = filter == .ignored ? assignments : assignments.homeOrdered(now: now, partitioned: filter == .all)
+        let rows = assignments.homeOrdered(now: now, filter: filter)
         if asListRows {
             listRows(rows, policy: policy, now: now)
         } else {

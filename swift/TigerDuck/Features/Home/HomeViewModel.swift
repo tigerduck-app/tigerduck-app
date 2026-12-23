@@ -31,11 +31,9 @@ final class HomeViewModel {
 
     private func reloadFromCache() {
         let courses = CanonicalCourseProvider().currentCourses()
-        let all = AssignmentStore.shared.loadAssignments()
         TigerDuckTheme.ensureAssignments(courses: courses, for: AccountSession.school.currentSignIn)
         allCourses = courses
-        assignments.all = all.ofTimetable(courses)
-        assignments.recompute()
+        assignments.reload(for: courses)
     }
 
     func load(authService: AuthService) {

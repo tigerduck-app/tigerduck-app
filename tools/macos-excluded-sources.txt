@@ -174,7 +174,6 @@ UpcomingAssignmentRow.swift
 WidgetGridView.swift
 HomeView.swift
 HomeViewModel.swift
-HomeAssignmentList.swift
 HomeBrowsePage.swift
 HomeFeatureDestination.swift
 HomeLayout.swift
