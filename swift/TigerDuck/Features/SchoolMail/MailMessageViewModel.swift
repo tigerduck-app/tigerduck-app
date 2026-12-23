@@ -58,9 +58,13 @@ final class MailMessageViewModel: Identifiable {
                                    prefs: prefs ?? MailAccountManager.shared.prefs, notifier: notifier,
                                    signIn: signIn ?? session.account.currentSignIn)
         self.events.observe { [weak self] event in
-            guard let self, case let .seen(folder, uid, isSeen) = event, folder == route.folder, uid == route.uid else { return }
-            self.content.markedSeen = isSeen
-            self.content.detail?.summary.isSeen = isSeen
+            switch event {
+            case .seen(route.folder, route.uid, let isSeen): self?.content.mark(isSeen: isSeen)
+            case .seenRefused(route.folder, route.uid, let isSeen):
+                self?.content.mark(isSeen: isSeen)
+                self?.activity.actionError = MailAccountManager.LoginError.generic.message
+            default: break
+            }
         }
     }
 
@@ -132,10 +136,9 @@ final class MailMessageViewModel: Identifiable {
         let wipeCount = cache.wipeCount
         let cachedPage = await Task.detached { cache.loadPage(folder: folder) }.value
         let validity = route.uidValidity ?? cachedPage?.uidValidity
-        let page = cachedPage?.uidValidity == validity ? cachedPage : nil
         pageUIDValidity = validity
         if detail == nil {
-            content.cachedSummary = page?.summaries.first { $0.uid == uid }
+            content.cachedSummary = cachedPage?.uidValidity == validity ? cachedPage?.summaries.first(where: { $0.uid == uid }) : nil
         }
         if detail == nil, let validity {
             let cached = await Task.detached { cache.loadDetail(folder: folder, uidValidity: validity, uid: uid) }.value
@@ -193,12 +196,10 @@ final class MailMessageViewModel: Identifiable {
 
     private func mark(isSeen: Bool, uidValidity: UInt32) {
         guard signIn.isCurrent else { return }
-        let folder = route.folder
-        let uid = route.uid
-        session.seenQueue.mark(isSeen, folder: folder, uidValidity: uidValidity, uids: [uid], for: signIn)
-        events.post(.seen(folder: folder, uid: uid, isSeen: isSeen))
-        if isSeen, folder == MailConstants.inbox, let inboxValidity = stores.prefs.inboxUIDValidity {
-            stores.notifier.removeNotification(uidValidity: inboxValidity, uid: uid)
+        session.seenQueue.mark(isSeen, folder: route.folder, uidValidity: uidValidity, uids: [route.uid], for: signIn)
+        events.post(.seen(folder: route.folder, uid: route.uid, isSeen: isSeen))
+        if isSeen, route.folder == MailConstants.inbox, let inboxValidity = stores.prefs.inboxUIDValidity {
+            stores.notifier.removeNotification(uidValidity: inboxValidity, uid: route.uid)
         }
     }
 

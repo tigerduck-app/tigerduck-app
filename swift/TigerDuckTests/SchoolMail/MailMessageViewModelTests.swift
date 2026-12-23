@@ -391,7 +391,12 @@ struct MailMessageViewModelTests {
         let h = Self.harness(FakeMailClient.message(uid: 5))
         await h.fake.update { $0.setFlagError = .protocolError("NO") }
         var seen: [Bool] = []
-        h.model.events.observe { if case let .seen(_, _, isSeen) = $0 { seen.append(isSeen) } }
+        h.model.events.observe {
+            switch $0 {
+            case let .seen(_, _, isSeen), let .seenRefused(_, _, isSeen): seen.append(isSeen)
+            default: break
+            }
+        }
         await h.fake.holdNext("setFlag")
         let load = Task { await h.model.load() }
         await h.fake.waitForArrival("setFlag")
@@ -402,12 +407,26 @@ struct MailMessageViewModelTests {
         #expect(h.model.actionError == nil)
     }
 
+    @Test func aRefusedReadToggleIsPutBackAndShownOnTheMail() async {
+        let h = Self.harness(FakeMailClient.message(uid: 5, seen: true, text: "hello"))
+        await h.model.load()
+        await h.fake.update { $0.setFlagError = .protocolError("NO") }
+        await h.model.toggleSeen()
+        #expect(h.model.detail?.summary.isSeen == true)
+        #expect(h.model.actionError == MailAccountManager.LoginError.generic.message)
+    }
+
     @Test func aReadToggleRefusedAfterTheSignInEndsPutsNothingBack() async {
         let h = Self.harness(FakeMailClient.message(uid: 5, seen: true))
         await h.model.load()
         await h.fake.update { $0.setFlagError = .protocolError("NO") }
         var seen: [Bool] = []
-        h.model.events.observe { if case let .seen(_, _, isSeen) = $0 { seen.append(isSeen) } }
+        h.model.events.observe {
+            switch $0 {
+            case let .seen(_, _, isSeen), let .seenRefused(_, _, isSeen): seen.append(isSeen)
+            default: break
+            }
+        }
         await h.fake.holdNext("setFlag")
         let toggling = Task { await h.model.toggleSeen() }
         await h.fake.waitForArrival("setFlag")

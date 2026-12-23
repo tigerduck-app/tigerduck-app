@@ -49,7 +49,6 @@ final class MailListViewModel {
         search = MailListSearch(list: self, catchUpDelay: catchUpDelay)
         indexer.onFill = { [weak self] folder in self?.search.indexDidFill(folder) }
         events.observe { [weak self] event in self?.apply(event) }
-        session.seenQueue.onRefused = { [weak self] changes in self?.readMarksRefused(changes) }
         signOutListener = MailNotificationListener(center: signOutEvents, name: MailAccountManager.didSignOut) { [weak self] in self?.resetForAccountChange() }
     }
 
@@ -157,15 +156,12 @@ final class MailListViewModel {
         if let page = mailbox[folder] { writer.save(page) }
     }
 
-    private func readMarksRefused(_ changes: [MailboxEvents.Event]) {
-        changes.forEach(events.post)
-        guard changes.contains(where: { if case .seen = $0 { true } else { false } }) else { return }
-        status.actionError = MailAccountManager.LoginError.generic.message
-    }
-
     private func apply(_ event: MailboxEvents.Event) {
         switch event {
         case let .seen(folder, uid, isSeen): markSeenLocally(folder: folder, uid: uid, seen: isSeen)
+        case let .seenRefused(folder, uid, isSeen):
+            markSeenLocally(folder: folder, uid: uid, seen: isSeen)
+            status.actionError = MailAccountManager.LoginError.generic.message
         case let .removed(folder, uid): removeLocally(folder: folder, uid: uid)
         case let .folderChanged(folder): Task { await recoverFromFolderChange(folder) }
         case let .folderRoles(roles): adoptFolderRoles(roles)
@@ -173,7 +169,15 @@ final class MailListViewModel {
         }
     }
 
-    func startPolling(pollFirst: Bool = false) { background.startPolling(pollFirst: pollFirst) }
+    func startPolling(pollFirst: Bool = false) {
+        showRefusedReadMarks()
+        background.startPolling(pollFirst: pollFirst)
+    }
+
+    /// Called by the list on screen only: SwiftUI can also create models it never shows.
+    func showRefusedReadMarks() {
+        session.seenQueue.onRefused = { [weak self] changes in changes.forEach { self?.events.post($0) } }
+    }
 
     func stopPolling() {
         background.stopPolling()

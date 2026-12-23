@@ -134,8 +134,10 @@ actor MailChecker {
         guard status.uidNext > marker else { return InboxCheck(outcome: .noNewMail, uidValidity: status.uidValidity) }
 
         // `marker:*` always includes the last message, even when its UID is below marker.
+        let marksBeforeReading = seenQueue.waiting(in: MailConstants.inbox, uidValidity: status.uidValidity)
         let answered = try await client.summaries(folder: MailConstants.inbox, fromUID: marker)
-        let fetched = seenQueue.applied(to: answered, folder: MailConstants.inbox, uidValidity: status.uidValidity)
+        let fetched = seenQueue
+            .applied(to: marksBeforeReading.applied(to: answered), folder: MailConstants.inbox, uidValidity: status.uidValidity)
             .filter { $0.uid >= marker }
         let mute = prefs.muteSettings
         let checkedAt = now()

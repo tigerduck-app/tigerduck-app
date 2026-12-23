@@ -142,6 +142,7 @@ struct MailPageSessionTests {
         #expect(failures == 0)
         _ = try await session.use { _ in CaughtRejection(rejectedPassword: true) }
         #expect(failures == 1)
+        #expect(await fake.calls.contains("logout"))
     }
 
     @Test func workForASignInThatEndedOpensNoConnection() async throws {

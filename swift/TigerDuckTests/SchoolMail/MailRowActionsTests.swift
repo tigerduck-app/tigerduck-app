@@ -46,6 +46,7 @@ struct MailRowActionsTests {
             await list.load()
             await list.background.flagStorage.wait()
         }
+        list.showRefusedReadMarks()
         return Harness(list: list, actions: actions, fake: fake, cache: cache, account: account)
     }
 

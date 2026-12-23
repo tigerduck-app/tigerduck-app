@@ -84,11 +84,11 @@ final class MailPageSession {
 
     private func reportIfAuthenticationRejected(_ error: any Error, for signIn: SignIn) {
         guard (error as? MailClientError) == .authenticationFailed else { return }
-        uses.pendingDrop = true
         reportAuthenticationRejection(for: signIn)
     }
 
     private func reportAuthenticationRejection(for signIn: SignIn) {
+        uses.pendingDrop = true
         guard signIn.isCurrent else { return }
         onAuthFailure(signIn)
     }

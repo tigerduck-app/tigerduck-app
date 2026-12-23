@@ -9,11 +9,18 @@ nonisolated struct MailSeenMarks: Codable, Equatable, Sendable {
     var seen: [UInt32: Bool] = [:]
 
     func uids(marked isSeen: Bool) -> [UInt32] { seen.filter { $0.value == isSeen }.keys.sorted() }
+
+    func applied(to summaries: [MailSummary]) -> [MailSummary] {
+        summaries.map { summary in
+            var summary = summary
+            summary.isSeen = seen[summary.uid] ?? summary.isSeen
+            return summary
+        }
+    }
 }
 
 /// Read marks made on this device, kept until the server takes them. Every connection sends them
-/// before its own request (`MailPageSession`, `MailChecker`), and one that cannot fails that request
-/// too, so nothing read from the server is older than a mark that waited.
+/// before its own request (`MailPageSession`, `MailChecker`), so what it reads already has them.
 nonisolated final class MailSeenQueue: Sendable {
     static let shared = MailSeenQueue(prefs: MailSettingsStore.shared)
 
@@ -37,14 +44,12 @@ nonisolated final class MailSeenQueue: Sendable {
     }
 
     func applied(to summaries: [MailSummary], folder: String, uidValidity: UInt32) -> [MailSummary] {
-        guard let marks = prefs.seenMarks.first(where: { $0.folder == folder && $0.uidValidity == uidValidity }) else {
-            return summaries
-        }
-        return summaries.map { summary in
-            var summary = summary
-            summary.isSeen = marks.seen[summary.uid] ?? summary.isSeen
-            return summary
-        }
+        waiting(in: folder, uidValidity: uidValidity).applied(to: summaries)
+    }
+
+    func waiting(in folder: String, uidValidity: UInt32) -> MailSeenMarks {
+        prefs.seenMarks.first { $0.folder == folder && $0.uidValidity == uidValidity }
+            ?? MailSeenMarks(folder: folder, uidValidity: uidValidity)
     }
 
     func applied(to page: MailFolderPage) -> MailFolderPage {
@@ -54,7 +59,8 @@ nonisolated final class MailSeenQueue: Sendable {
     }
 
     /// Sends every mark that waits, or none while another connection sends them and this one does
-    /// not wait. A mark the server refuses is dropped, as it would refuse it again.
+    /// not wait. A mark the server refuses is dropped, as it would refuse it again. It throws when
+    /// the connection answers nothing else either, which says nothing about the marks.
     func send(using client: any MailClient, for signIn: SignIn, waitsForOthers: Bool = true) async throws {
         guard !isEmpty else { return }
         if waitsForOthers {
@@ -64,8 +70,8 @@ nonisolated final class MailSeenQueue: Sendable {
         }
         do {
             for marks in prefs.seenMarks {
-                try await send(true, marks, using: client, for: signIn)
-                try await send(false, marks, using: client, for: signIn)
+                guard try await send(true, marks, using: client, for: signIn),
+                      try await send(false, marks, using: client, for: signIn) else { break }
             }
             await sending.release()
         } catch {
@@ -74,39 +80,45 @@ nonisolated final class MailSeenQueue: Sendable {
         }
     }
 
-    private func send(_ isSeen: Bool, _ marks: MailSeenMarks, using client: any MailClient, for signIn: SignIn) async throws {
+    /// False when the server takes no marks now: they wait, and the request goes on.
+    private func send(
+        _ isSeen: Bool, _ marks: MailSeenMarks, using client: any MailClient, for signIn: SignIn
+    ) async throws -> Bool {
         let all = marks.uids(marked: isSeen)
         for start in stride(from: 0, to: all.count, by: MailConstants.seenMarksPerCommand) where signIn.isCurrent {
-            let uids = Array(all[start..<min(start + MailConstants.seenMarksPerCommand, all.count)])
+            let now = waiting(in: marks.folder, uidValidity: marks.uidValidity).seen
+            let uids = all[start..<min(start + MailConstants.seenMarksPerCommand, all.count)].filter { now[$0] == isSeen }
+            guard !uids.isEmpty else { continue }
             var refused: [MailboxEvents.Event] = []
             do {
                 try await client.setFlag(.seen, on: isSeen, folder: marks.folder, uids: uids, expectedUIDValidity: marks.uidValidity)
-            } catch where Task.isCancelled || MailErrorClass(error)?.endsTheRun == true {
+            } catch where Task.isCancelled || error as? MailClientError == .authenticationFailed {
                 throw error
             } catch MailClientError.folderChanged {
                 refused = [.folderChanged(marks.folder)]
+            } catch where MailErrorClass(error)?.endsTheRun == true {
+                _ = try await client.status(folder: MailConstants.inbox)
+                return false
             } catch {
                 AppLogger.mail.error("Read marks refused: \(String(describing: error), privacy: .private)")
-                refused = try await held(uids, wanted: isSeen, in: marks, client: client)
+                refused = try await stateOfRefused(uids, wanted: isSeen, in: marks, client: client)
             }
-            forget(uids, marked: isSeen, in: marks, for: signIn)
+            forgetUnlessChanged(uids, marked: isSeen, in: marks, for: signIn)
             if !refused.isEmpty, signIn.isCurrent { await onRefused?(refused) }
         }
+        return true
     }
 
-    /// What the server holds for marks it refused. It throws when the connection answers nothing
-    /// else either, which says nothing about the marks.
-    private func held(
+    private func stateOfRefused(
         _ uids: [UInt32], wanted isSeen: Bool, in marks: MailSeenMarks, client: any MailClient
     ) async throws -> [MailboxEvents.Event] {
         let read = try? await client.summaries(folder: marks.folder, uids: uids, expectedUIDValidity: marks.uidValidity)
         if read == nil { _ = try await client.status(folder: MailConstants.inbox) }
         let seen = Dictionary((read ?? []).map { ($0.uid, $0.isSeen) }) { $1 }
-        return uids.map { .seen(folder: marks.folder, uid: $0, isSeen: seen[$0] ?? !isSeen) }
+        return uids.map { .seenRefused(folder: marks.folder, uid: $0, isSeen: seen[$0] ?? !isSeen) }
     }
 
-    /// A mark changed again while it was sent stays.
-    private func forget(_ uids: [UInt32], marked isSeen: Bool, in marks: MailSeenMarks, for signIn: SignIn) {
+    private func forgetUnlessChanged(_ uids: [UInt32], marked isSeen: Bool, in marks: MailSeenMarks, for signIn: SignIn) {
         change(marks.folder, marks.uidValidity, for: signIn) { seen in
             for uid in uids where seen[uid] == isSeen { seen[uid] = nil }
         }

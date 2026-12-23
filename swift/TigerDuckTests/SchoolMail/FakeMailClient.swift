@@ -186,6 +186,7 @@ actor FakeMailClient: MailClient {
 
     func summaries(folder: String, fromUID: UInt32) async throws -> [MailSummary] {
         calls.append("summaries \(folder) \(fromUID)")
+        await gate("summaries")
         return (folders[folder] ?? []).map(\.summary).filter { $0.uid >= fromUID } + extraSummaries
     }
 

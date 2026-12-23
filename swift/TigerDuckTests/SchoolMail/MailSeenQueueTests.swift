@@ -67,6 +67,19 @@ struct MailSeenQueueTests {
         #expect(h.queue.isEmpty)
     }
 
+    @Test func aMarkChangedBeforeItsCommandIsNotSentTheOldWay() async {
+        let h = Harness([FakeMailClient.message(uid: 1), FakeMailClient.message(uid: 2, seen: true)])
+        h.mark(true, 1)
+        h.mark(false, 2)
+        await h.fake.holdNext("setFlag")
+        let sending = Task { await h.session.sendReadMarks() }
+        await h.fake.waitForArrival("setFlag")
+        h.mark(true, 2)
+        await h.fake.release("setFlag")
+        await sending.value
+        #expect(await h.flagCalls() == ["setFlag seen true [1]"])
+    }
+
     @Test func marksWaitThroughARelaunch() async throws {
         let suite = try #require(UserDefaults(suiteName: "MailSeenQueueTests.\(UUID())"))
         let account = AccountSession()
@@ -88,14 +101,55 @@ struct MailSeenQueueTests {
         #expect(h.queue.isEmpty)
     }
 
-    @Test(arguments: [MailClientError.unreachable, .serverBusy, .authenticationFailed])
-    func aRequestFailsWhenTheMarksCannotBeSent(error: MailClientError) async {
+    @Test(arguments: [MailClientError.unreachable, .serverBusy])
+    func aRequestGoesOnWhileTheServerTakesNoMarks(error: MailClientError) async throws {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)
+        h.mark(false, 2)
         await h.fake.update { $0.setFlagError = error }
-        await #expect(throws: error) { try await h.session.use { try await $0.status(folder: "INBOX") } }
+        _ = try await h.session.use { try await $0.page(folder: "INBOX", olderThanSequence: nil, pageSize: 10) }
+        #expect(await h.flagCalls() == ["setFlag seen true [1]"])
+        #expect(h.prefs.seenMarks == [MailSeenMarks(folder: "INBOX", uidValidity: 1, seen: [1: true, 2: false])])
+    }
+
+    @Test func aLostConnectionFailsTheRequestAndKeepsTheMarks() async {
+        let h = Harness([FakeMailClient.message(uid: 1)])
+        h.mark(true, 1)
+        await h.fake.update { ($0.setFlagError, $0.statusError) = (.unreachable, .unreachable) }
+        await #expect(throws: MailClientError.unreachable) { try await h.session.use { _ in } }
+        #expect(!h.queue.isEmpty)
+    }
+
+    @Test func aRefusedPasswordIsTriedOnce() async {
+        let h = Harness([FakeMailClient.message(uid: 1)])
+        h.mark(true, 1)
+        await h.fake.update { $0.setFlagError = .authenticationFailed }
+        await #expect(throws: MailClientError.authenticationFailed) { try await h.session.use { _ in } }
         #expect(await !h.fake.calls.contains("status INBOX"))
-        #expect(h.prefs.seenMarks == [MailSeenMarks(folder: "INBOX", uidValidity: 1, seen: [1: true])])
+        #expect(!h.queue.isEmpty)
+    }
+
+    @Test func aMarkSentWhileACheckReadsTheMailStillCounts() async {
+        let h = Harness([FakeMailClient.message(uid: 3)])
+        h.prefs.studentID = "B10000000"
+        h.prefs.inboxNextUID = 3
+        h.mark(true, 3)
+        await h.fake.holdNext("setFlag")
+        let sending = Task { await h.session.sendReadMarks() }
+        await h.fake.waitForArrival("setFlag")
+        let center = RecordingNotificationCenter()
+        let other = FakeMailClient(folders: ["INBOX": [FakeMailClient.message(uid: 3)]])
+        await other.holdNext("summaries")
+        let checker = MailChecker(prefs: h.prefs, session: h.account, notifier: MailNotifier(center: center),
+                                  openSession: { other }, onAuthFailure: { _ in }, seenQueue: h.queue)
+        let check = Task { await checker.check() }
+        await other.waitForArrival("summaries")
+        await h.fake.release("setFlag")
+        await sending.value
+        #expect(h.queue.isEmpty)
+        await other.release("summaries")
+        _ = await check.value
+        #expect(center.requests.isEmpty)
     }
 
     @Test func aRefusedMarkIsDroppedAndAnswersWhatTheServerHolds() async throws {
@@ -105,7 +159,7 @@ struct MailSeenQueueTests {
         h.mark(true, 1, 2)
         await h.fake.update { $0.setFlagError = .protocolError("NO") }
         _ = try await h.session.use { try await $0.status(folder: "INBOX") }
-        #expect(changes == [.seen(folder: "INBOX", uid: 1, isSeen: false), .seen(folder: "INBOX", uid: 2, isSeen: true)])
+        #expect(changes == [.seenRefused(folder: "INBOX", uid: 1, isSeen: false), .seenRefused(folder: "INBOX", uid: 2, isSeen: true)])
         #expect(h.queue.isEmpty)
     }
 
@@ -239,7 +293,7 @@ struct MailSeenQueueTests {
         let h = Harness([FakeMailClient.message(uid: 1)])
         let network = NetworkMonitor(followsSystemPath: false) { .reached }
         network.pathChanged(satisfied: false)
-        let sender = MailSeenSender(network: network, session: h.session)
+        let sender = MailSeenSender(network: network, session: h.session, delay: {})
         h.mark(true, 1)
         sender.send()
         #expect(await h.flagCalls().isEmpty)

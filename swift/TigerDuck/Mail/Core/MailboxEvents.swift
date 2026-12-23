@@ -5,6 +5,7 @@ import Foundation
 final class MailboxEvents {
     enum Event: Equatable {
         case seen(folder: String, uid: UInt32, isSeen: Bool)
+        case seenRefused(folder: String, uid: UInt32, isSeen: Bool)
         case removed(folder: String, uid: UInt32)
         case folderChanged(String)
         case folderRoles([MailFolderRole: String])

@@ -61,6 +61,11 @@ struct MailMessageContent {
     var linkedPlainText = AttributedString()
     var warnings: [MailWarning] = []
     var hasNothingRenderable = false
+
+    mutating func mark(isSeen: Bool) {
+        markedSeen = isSeen
+        detail?.summary.isSeen = isSeen
+    }
 }
 
 struct MailMessageDisplay {

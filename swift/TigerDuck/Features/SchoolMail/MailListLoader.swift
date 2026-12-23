@@ -123,7 +123,7 @@ enum MailListLoader {
         }
         let fetchedAt = Date()
         let pages = fetched.pages.map { folder, page in
-            var fresh = page
+            var fresh = session.seenQueue.applied(to: page)
             fresh.fetchedAt = fetchedAt
             return (folder, fresh)
         }

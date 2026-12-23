@@ -54,6 +54,7 @@ struct MailListViewModelTests {
         let model = MailListViewModel(session: session, account: account, cache: cache, sendHold: sendHold,
                                       noteSeenByPage: { status, _ in seen.noted.append(status) },
                                       signOutEvents: signOutEvents, warmDelay: warmDelay, catchUpDelay: catchUpDelay)
+        model.showRefusedReadMarks()
         return Harness(model: model, fake: fake, cache: cache, seen: seen, account: account)
     }
 
@@ -625,7 +626,7 @@ struct MailListViewModelTests {
         #expect(h.model.status.actionError == nil)
 
         await h.model.load()
-        #expect(h.model.rows.allSatisfy { $0.summary.isSeen }, "a page is not read while marks wait")
+        #expect(h.model.rows.allSatisfy { $0.summary.isSeen }, "a page read while marks wait shows them")
 
         await h.fake.update { $0.setFlagError = nil }
         await h.model.load()
