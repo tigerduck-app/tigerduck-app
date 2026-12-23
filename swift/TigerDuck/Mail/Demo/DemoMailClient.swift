@@ -37,7 +37,7 @@ actor DemoMailClient: MailClient {
         return Stored(summary: summary, text: entry.text, html: entry.html, attachments: attachments)
     }
 
-    func login(studentID: String, password: String) async throws {
+    func login(studentID: String, password: String, unless isCancelled: @escaping @MainActor () -> Bool) async throws {
         guard fixture.matches(studentID: studentID, password: password) else { throw MailClientError.authenticationFailed }
     }
 
@@ -201,7 +201,7 @@ actor DemoMailClient: MailClient {
     }
 
     func send(
-        _ message: Data, from sender: String, to recipients: [String], unless isExpired: @escaping @MainActor () -> Bool
+        _ message: Data, from sender: String, to recipients: [String], unless isCancelled: @escaping @MainActor () -> Bool
     ) async throws {}
 
     private func find(folder: String, uid: UInt32) throws -> Stored {

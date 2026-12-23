@@ -8,6 +8,7 @@ import Testing
 extension SSOServiceLoginTests {
     private struct FormBody: Decodable {
         let course_no: String
+        let best: String
     }
 
     @Test("a failed sign-in of the evaluation leaves no English for every NTUST site")
@@ -33,6 +34,11 @@ extension SSOServiceLoginTests {
         return try String(contentsOf: url, encoding: .utf8)
     }
 
+    private static func evaluationBodies() throws -> [String: FormBody] {
+        let url = try #require(Bundle(for: SSOServerStub.self).url(forResource: "CourseEvaluationBodies", withExtension: "json"))
+        return try JSONDecoder().decode([String: FormBody].self, from: Data(contentsOf: url))
+    }
+
     private static func evaluationSite() -> CourseEvaluationSite {
         CourseEvaluationSite(
             session: SSOServerStub.session(), studentId: "B00000000", password: "not-a-password", signIn: testSignIn, english: false
@@ -45,10 +51,7 @@ extension SSOServiceLoginTests {
     private static func evaluationListWithFormA() throws -> (page: String, list: CourseEvaluationList, course: CourseEvaluationCourse) {
         let page = try evaluationPage("CourseEvaluationList")
         let list = try CourseEvaluationList.parse(page, term: .final)
-        let bodies = try #require(Bundle(for: SSOServerStub.self).url(forResource: "CourseEvaluationBodies", withExtension: "json"))
-        let courseNo = try #require(
-            try JSONDecoder().decode([String: FormBody].self, from: Data(contentsOf: bodies))["CourseEvaluationFormA.html"]
-        ).course_no
+        let courseNo = try #require(try evaluationBodies()["CourseEvaluationFormA.html"]).course_no
         return (page, list, try #require(list.courses.first { $0.courseNo == courseNo }))
     }
 
@@ -155,6 +158,196 @@ extension SSOServiceLoginTests {
             #expect(answer.list != nil)
             #expect(Defaults[.courseEvaluationCheck]?.outcome == .pending(pending))
             #expect(Defaults[.courseEvaluationCheckAttemptedAt] != nil)
+        }
+    }
+
+    /// The school with two courses left, which keeps what is posted and notes each request, and the
+    /// backend that reads its captcha.
+    private final class EvaluationSchool: @unchecked Sendable {
+        static let (first, second) = ("CC9901101", "CS9902202")
+
+        private let lock = NSLock()
+        private let refusesCaptcha: Bool
+        private let listFailsAfterPost: Bool
+        private let listPage: String
+        private let rejection: String
+        private let forms: [String: String]
+        private let answers: [String: String]
+        private var left: Set<String> = [first, second]
+        private var noted: [String] = []
+
+        var steps: [String] { lock.withLock { noted } }
+
+        @MainActor init(refusesCaptcha: Bool, listFailsAfterPost: Bool) throws {
+            self.refusesCaptcha = refusesCaptcha
+            self.listFailsAfterPost = listFailsAfterPost
+            answers = Dictionary(uniqueKeysWithValues: try evaluationBodies().values.map { ($0.course_no, $0.best) })
+            listPage = try evaluationPage("CourseEvaluationList")
+            rejection = try evaluationPage("CourseEvaluationRejectCaptcha")
+            forms = [
+                Self.first: try evaluationPage("CourseEvaluationFormA"), Self.second: try evaluationPage("CourseEvaluationFormB"),
+            ]
+        }
+
+        func currentList() -> String {
+            listPage.replacing(#/<tr>.*?</tr>/#.dotMatchesNewlines()) { row in
+                let html = String(row.output)
+                if left.contains(where: html.contains) || !html.contains("checkbox") { return html }
+                return html.replacing(#/<a .*?</a>/#.dotMatchesNewlines(), with: "")
+                    .replacing(#"type="checkbox""#, with: #"checked="checked" type="checkbox""#)
+            }
+        }
+
+        func answer(_ request: SSOServerStub.Request) -> SSOServerStub.Answer? {
+            lock.withLock {
+                let courseNo = request.body.firstMatch(of: #/(?:^|&)courseNo=([^&]*)/#).map { String($0.output.1) } ?? ""
+                switch request.url.path {
+                case CourseEvaluationTerm.final.listPath:
+                    noted.append("list")
+                    if listFailsAfterPost, noted.contains(where: { $0.hasPrefix("post") }) { return .failure(.timedOut) }
+                    return .page(currentList())
+                case CourseEvaluationTerm.final.formPath:
+                    noted.append("form")
+                    return forms[courseNo].map { .page($0) }
+                case "/JudgeCourseServ/Captcha/GenerateCaptcha":
+                    noted.append("captcha")
+                    let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+                    return .init(status: 200, headers: ["Content-Type": "image/png"], body: "", rawBody: png)
+                case "/v4/course-evaluations/captcha":
+                    noted.append("read")
+                    return .init(status: 200, headers: ["Content-Type": "application/json"], body: #"{"code": "1234"}"#)
+                case CourseEvaluationTerm.final.submitPath:
+                    let code = "&captcha=1234"
+                    // The answers end with the comment, which a hand send fills in.
+                    guard let best = answers[courseNo], request.body.hasPrefix(best.dropLast(code.count)),
+                          request.body.hasSuffix(code) else { return nil }
+                    noted.append("post \(courseNo)")
+                    if refusesCaptcha { return .page(rejection.replacing(Self.second, with: courseNo)) }
+                    left.remove(courseNo)
+                    return .redirect(to: CourseEvaluationTerm.final.listPath)
+                default:
+                    return nil
+                }
+            }
+        }
+    }
+
+    private static func withEvaluationSchool(
+        refusesCaptcha: Bool = false, listFailsAfterPost: Bool = false,
+        _ body: (CourseEvaluations, EvaluationSchool) async throws -> Void
+    ) async throws {
+        try await withExclusiveRealDefaults {
+            let saved = (
+                Defaults[.courseEvaluationCheck], Defaults[.courseEvaluationCheckAttemptedAt],
+                Defaults[.courseEvaluationUnsureCourses], Defaults[.appLanguage]
+            )
+            Defaults[.appLanguage] = "zh-Hant"
+            Defaults[.courseEvaluationUnsureCourses, for: testSignIn] = []
+            defer {
+                Defaults[.courseEvaluationCheck, for: testSignIn] = saved.0
+                Defaults[.courseEvaluationCheckAttemptedAt, for: testSignIn] = saved.1
+                Defaults[.courseEvaluationUnsureCourses, for: testSignIn] = saved.2
+                Defaults[.appLanguage] = saved.3
+                SSOServerStub.reset()
+            }
+            SSOServerStub.reset()
+            let school = try EvaluationSchool(refusesCaptcha: refusesCaptcha, listFailsAfterPost: listFailsAfterPost)
+            SSOServerStub.respond { school.answer($0) }
+            try await body(await evaluations(showing: try CourseEvaluationList.parse(school.currentList(), term: .final)), school)
+        }
+    }
+
+    private static func evaluations(showing list: CourseEvaluationList) async -> CourseEvaluations {
+        let backend = BackendClient(
+            baseURL: { URL.knownGood("https://backend.test/v4") }, session: SSOServerStub.session(),
+            auth: BackendAuth(header: { ("Bearer A0", testSignIn) }, recover: { _, _, _ in false })
+        )
+        let owner = CourseEvaluations(captchaReader: CourseEvaluationCaptchaClient(backend: backend), claims: CourseEvaluationClaims())
+        // Its sign-in finds no server, so the list is applied below.
+        await owner.load(
+            studentId: "B00000000", password: "not-a-password", signIn: testSignIn, session: SSOServerStub.session()
+        )
+        owner.apply(list)
+        return owner
+    }
+
+    private static func states(in owner: CourseEvaluations) -> [CourseEvaluations.RowState] {
+        [EvaluationSchool.first, EvaluationSchool.second].compactMap { courseNo in
+            owner.list?.courses.first { $0.courseNo == courseNo }.map(owner.state)
+        }
+    }
+
+    @Test("a batch posts each course once with one code, and reads the list before the first post and after each")
+    func evaluationBatch() async throws {
+        try await Self.withEvaluationSchool { owner, school in
+            await owner.fillAll(.general)
+            #expect(school.steps == [
+                "list", "form", "form", "captcha", "read", "list", "post CC9901101", "list", "post CS9902202", "list",
+            ])
+            #expect(Self.states(in: owner) == [.done, .done])
+            #expect(!owner.isBusy && owner.batchResult == nil && owner.unsure.isEmpty)
+        }
+    }
+
+    @Test("a batch whose code is refused every time posts its first course three times and leaves both to the student")
+    func evaluationBatchWithRefusedCodes() async throws {
+        try await Self.withEvaluationSchool(refusesCaptcha: true) { owner, school in
+            await owner.fillAll(.general)
+            let round = ["captcha", "read", "list", "post CC9901101", "list", "list"]
+            #expect(school.steps == ["list", "form", "form"] + round + round + round)
+            #expect(Self.states(in: owner) == [.needsHand, .needsHand])
+            #expect(!owner.isBusy && owner.batchResult?.sent == 0 && owner.unsure.isEmpty)
+        }
+    }
+
+    @Test("a batch that cannot read the list after a post stops there, and no later batch posts that course again")
+    func evaluationBatchWithoutTheListAfterAPost() async throws {
+        try await Self.withEvaluationSchool(listFailsAfterPost: true) { owner, school in
+            let listed = try #require(owner.list)
+            await owner.fillAll(.general)
+            let steps = ["list", "form", "form", "captcha", "read", "list", "post CC9901101", "list"]
+            #expect(school.steps == steps)
+            #expect(Self.states(in: owner) == [.needsHand, .needsHand])
+            #expect(!owner.isBusy && owner.batchResult?.sent == 0 && owner.unsure == [EvaluationSchool.first])
+            await owner.fillAll(.general)
+            #expect(school.steps == steps)
+
+            let reopened = await Self.evaluations(showing: listed)
+            #expect(Self.states(in: reopened) == [.needsHand, .pending])
+            await reopened.fillAll(.general)
+            #expect(school.steps == steps + ["list"])
+        }
+    }
+
+    private static func handSend(in owner: CourseEvaluations) async throws -> (draft: CourseEvaluationDraft, closes: Bool) {
+        let course = try #require(owner.list?.courses.first { $0.courseNo == EvaluationSchool.first })
+        let draft = CourseEvaluationDraft(course: course, in: owner)
+        await draft.load()
+        draft.fillBest()
+        return (draft, await draft.send())
+    }
+
+    @Test("a hand send posts once: accepted it is done, a refused code asks for a new one, and no list after it leaves it to the student")
+    func evaluationHandSend() async throws {
+        let sent = ["form", "list", "captcha", "read", "post CC9901101", "list"]
+        try await Self.withEvaluationSchool { owner, school in
+            let closes = try await Self.handSend(in: owner).closes
+            #expect(closes)
+            #expect(school.steps == sent)
+            #expect(Self.states(in: owner) == [.done, .pending] && !owner.isBusy)
+        }
+        try await Self.withEvaluationSchool(refusesCaptcha: true) { owner, school in
+            let (draft, closes) = try await Self.handSend(in: owner)
+            #expect(!closes && draft.captchaImage != nil)
+            #expect(school.steps == sent + ["list", "captcha"])
+            #expect(Self.states(in: owner) == [.pending, .pending] && !owner.isBusy)
+        }
+        try await Self.withEvaluationSchool(listFailsAfterPost: true) { owner, school in
+            let closes = try await Self.handSend(in: owner).closes
+            #expect(closes)
+            #expect(school.steps == sent)
+            #expect(Self.states(in: owner) == [.needsHand, .pending] && !owner.isBusy)
+            #expect(owner.unsure == [EvaluationSchool.first])
         }
     }
 }

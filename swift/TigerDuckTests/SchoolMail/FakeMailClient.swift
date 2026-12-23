@@ -50,6 +50,7 @@ actor FakeMailClient: MailClient {
     /// Returned by `summaries(folder:fromUID:)` on top of the real range (the `n:*` quirk).
     var extraSummaries: [MailSummary] = []
     private(set) var calls: [String] = []
+    private(set) var loginsCalledOff = 0
     private(set) var attachmentPins: [UInt32?] = []
     private(set) var detailsWithoutImages: [UInt32] = []
     private(set) var sent: [(message: Data, from: String, to: [String])] = []
@@ -129,11 +130,15 @@ actor FakeMailClient: MailClient {
         return Message(summary: summary, detail: detail, raw: raw, attachments: [:], messageID: messageID)
     }
 
-    func login(studentID: String, password: String) async throws {
+    func login(studentID: String, password: String, unless isCancelled: @escaping @MainActor () -> Bool) async throws {
         calls.append("login \(studentID)")
         await gate("login")
         if let loginError { throw loginError }
         if let acceptedPassword, acceptedPassword != password { throw MailClientError.authenticationFailed }
+        if await isCancelled() {
+            loginsCalledOff += 1
+            throw CancellationError()
+        }
     }
 
     func logout() async {
@@ -339,11 +344,11 @@ actor FakeMailClient: MailClient {
     }
 
     func send(
-        _ message: Data, from sender: String, to recipients: [String], unless isExpired: @escaping @MainActor () -> Bool
+        _ message: Data, from sender: String, to recipients: [String], unless isCancelled: @escaping @MainActor () -> Bool
     ) async throws {
         calls.append("send")
         await gate("send")
-        if await isExpired() { throw CancellationError() }
+        if await isCancelled() { throw CancellationError() }
         if let sendError { throw sendError }
         sent.append((message, sender, recipients))
         if let autoSaveSentTo {

@@ -12,7 +12,7 @@ actor RefusingMailClient: MailClient {
         SchoolNetworkGuard.refusal(.init(seam: Self.seam, target: "IMAP \(MailServerConfig.effective.imapHost)"))
     }
 
-    func login(studentID: String, password: String) async throws { throw refuse() }
+    func login(studentID: String, password: String, unless isCancelled: @escaping @MainActor () -> Bool) async throws { throw refuse() }
     func logout() async {}
     func listFolders() async throws -> [String] { throw refuse() }
     func status(folder: String) async throws -> MailboxStatusInfo { throw refuse() }
@@ -48,7 +48,7 @@ actor RefusingMailClient: MailClient {
     func append(_ message: Data, to folder: String, flags: [MailFlag]) async throws { throw refuse() }
     func containsMessageID(_ messageID: String, in folder: String) async throws -> Bool { throw refuse() }
     func send(
-        _ message: Data, from sender: String, to recipients: [String], unless isExpired: @escaping @MainActor () -> Bool
+        _ message: Data, from sender: String, to recipients: [String], unless isCancelled: @escaping @MainActor () -> Bool
     ) async throws { throw refuse() }
 }
 #endif

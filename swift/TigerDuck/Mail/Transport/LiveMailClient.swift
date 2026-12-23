@@ -42,9 +42,10 @@ actor LiveMailClient: MailClient {
         )
     }
 
-    func login(studentID: String, password: String) async throws {
+    func login(studentID: String, password: String, unless isCancelled: @escaping @MainActor () -> Bool) async throws {
         do {
             try await imap.connect()
+            if await isCancelled() { throw CancellationError() }
             try await imap.login(username: studentID, password: password)
             credentials = (studentID, password)
         } catch {
@@ -187,11 +188,11 @@ actor LiveMailClient: MailClient {
     }
 
     func send(
-        _ message: Data, from sender: String, to recipients: [String], unless isExpired: @escaping @MainActor () -> Bool
+        _ message: Data, from sender: String, to recipients: [String], unless isCancelled: @escaping @MainActor () -> Bool
     ) async throws {
         guard let credentials else { throw MailClientError.authenticationFailed }
         try await MailSMTP.send(message, from: sender, to: recipients, studentID: credentials.studentID,
-                                password: credentials.password, config: config, unless: isExpired)
+                                password: credentials.password, config: config, unless: isCancelled)
     }
 
     @discardableResult
@@ -237,6 +238,7 @@ actor LiveMailClient: MailClient {
 
         do {
             try await imap.connect()
+            guard connectionGeneration == generationAtStart else { throw MailClientError.protocolError("not logged in") }
         } catch {
             try? await imap.disconnect()
             throw error

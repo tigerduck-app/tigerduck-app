@@ -1,5 +1,5 @@
 // `URLProtocol` double for the SSO sign-in flow. Each URL serves its queued answers in order and
-// a URL with none fails, so a request the test did not expect shows up as an error and never
+// a URL with none goes to `responder` or fails, so a request the test did not expect shows up as an error and never
 // leaves the process. `nonisolated`: `URLSession` calls `startLoading()` on a background queue.
 import Foundation
 
@@ -45,6 +45,7 @@ nonisolated final class SSOServerStub: URLProtocol {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var answers: [String: [Answer]] = [:]
     nonisolated(unsafe) private static var log: [Request] = []
+    nonisolated(unsafe) private static var responder: (@Sendable (Request) -> Answer?)?
 
     static func session() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
@@ -56,6 +57,12 @@ nonisolated final class SSOServerStub: URLProtocol {
         lock.lock(); defer { lock.unlock() }
         answers = [:]
         log = []
+        responder = nil
+    }
+
+    static func respond(with responder: @escaping @Sendable (Request) -> Answer?) {
+        lock.lock(); defer { lock.unlock() }
+        self.responder = responder
     }
 
     static func enqueue(_ answer: Answer, for url: URL) {
@@ -79,12 +86,14 @@ nonisolated final class SSOServerStub: URLProtocol {
         let bodyData = Self.bodyData(of: request)
         let body = bodyData.flatMap { String(data: $0, encoding: .utf8) } ?? ""
         Self.lock.lock()
-        Self.log.append(Request(method: request.httpMethod ?? "GET", url: url, body: body))
-        let answer = Self.answers[url.absoluteString]?.first
-        if answer != nil { Self.answers[url.absoluteString]?.removeFirst() }
+        let sent = Request(method: request.httpMethod ?? "GET", url: url, body: body)
+        Self.log.append(sent)
+        let queued = Self.answers[url.absoluteString]?.first
+        if queued != nil { Self.answers[url.absoluteString]?.removeFirst() }
+        let responder = Self.responder
         Self.lock.unlock()
 
-        guard let answer else {
+        guard let answer = queued ?? responder?(sent) else {
             client?.urlProtocol(self, didFailWithError: URLError(.resourceUnavailable))
             return
         }
@@ -93,7 +102,7 @@ nonisolated final class SSOServerStub: URLProtocol {
             return
         }
         var headers = answer.headers
-        headers["Content-Type"] = "text/html; charset=utf-8"
+        headers["Content-Type"] = headers["Content-Type"] ?? "text/html; charset=utf-8"
         let response = HTTPURLResponse(
             url: url, statusCode: answer.status, httpVersion: "HTTP/1.1", headerFields: headers
         )!

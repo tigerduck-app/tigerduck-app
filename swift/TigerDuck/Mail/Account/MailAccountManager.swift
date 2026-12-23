@@ -189,7 +189,7 @@ final class MailAccountManager {
         let client = try signIn.client(demo: prefs.demoActive)
         return try await session.withSignIn { signedIn in
             do {
-                try await client.login(studentID: id, password: password)
+                try await client.login(studentID: id, password: password) { !signedIn.isCurrent }
                 return client
             } catch MailClientError.authenticationFailed {
                 await client.logout()

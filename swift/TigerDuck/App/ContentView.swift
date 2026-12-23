@@ -173,7 +173,7 @@ struct MainTabView: View {
     private var visibleTabs: [AppFeature] { app.preferences.configuredTabs }
 
     private func showsDot(on tab: AppFeature) -> Bool {
-        evaluationCheck?.showsDot == true && tab == CourseEvaluationReminder.dotTab(in: visibleTabs)
+        evaluationCheck?.showsDot() == true && tab == CourseEvaluationReminder.dotTab(in: visibleTabs)
     }
 
     /// iOS 26 has a More symbol with the dot drawn in; iOS 18, and a tab with no such symbol,
