@@ -13,7 +13,7 @@ struct MacAssignmentsList: View {
     }
 
     var body: some View {
-        TimelineView(DueDateSchedule(dueDates: list.upcoming.compactMap(\.dueDate))) { _ in
+        TimelineView(DueDateSchedule(dueDates: list.upcoming.compactMap(\.dueDate).map(AppClock.realTime(forApp:)))) { _ in
             content(now: AppClock.now())
         }
         .onChange(of: AppDataRevision.current, initial: true) {

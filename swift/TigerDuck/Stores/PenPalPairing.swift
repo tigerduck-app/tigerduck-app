@@ -102,8 +102,7 @@ final class PenPalCodeModel: Identifiable {
     @ObservationIgnored private var isClosed = false
     @ObservationIgnored private var unissued = 0
 
-    /// How long the screen waits before the next `poll`, longer after each code it could not get.
-    var nextPoll: Duration { .seconds(2 << min(unissued, 4)) }
+    var delayBeforeNextPoll: Duration { .seconds(2 << min(unissued, 4)) }
 
     init(signIn: SignIn, studentId: String?, world: PenPalPairingWorld? = nil) {
         self.signIn = signIn

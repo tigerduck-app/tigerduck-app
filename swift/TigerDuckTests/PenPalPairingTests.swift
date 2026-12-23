@@ -223,16 +223,16 @@ struct PenPalPairingTests {
     func theWaitGrows() async {
         let world = World()
         let model = world.codeModel()
-        #expect(model.nextPoll == .seconds(2))
+        #expect(model.delayBeforeNextPoll == .seconds(2))
         for seconds in [4, 8, 16, 32, 32] {
             world.answer("", status: 429, Self.refusal("too_many_pen_pal_codes"))
             await model.poll()
-            #expect(model.nextPoll == .seconds(seconds))
+            #expect(model.delayBeforeNextPoll == .seconds(seconds))
         }
         world.issues(UUID())
         world.answer("/inviter", status: 404, Self.refusal("code_not_found"))
         await model.poll()
-        #expect(model.nextPoll == .seconds(2))
+        #expect(model.delayBeforeNextPoll == .seconds(2))
     }
 
     @Test("closing during an accept leaves the code to the accept, which takes it back when it pairs nobody", arguments: [true, false])

@@ -183,7 +183,7 @@ struct UpcomingAssignmentsView: View {
 
     private func assignmentRow(_ assignment: AssignmentStore.Assignment, policy: VisualStylePolicy) -> some View {
         let course = courseByNo[assignment.courseNo]
-        return TimelineView(DueDateSchedule(dueDates: [assignment.dueDate].compactMap { $0 })) { _ in
+        return TimelineView(DueDateSchedule(dueDates: [assignment.dueDate].compactMap { $0.map(AppClock.realTime(forApp:)) })) { _ in
             UpcomingAssignmentRow(assignment: assignment, course: course, now: AppClock.now(), policy: policy)
         }
     }
