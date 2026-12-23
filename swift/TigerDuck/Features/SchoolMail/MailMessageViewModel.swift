@@ -57,15 +57,6 @@ final class MailMessageViewModel: Identifiable {
         stores = MailMessageStores(cache: cache ?? MailAccountManager.shared.cache,
                                    prefs: prefs ?? MailAccountManager.shared.prefs, notifier: notifier,
                                    signIn: signIn ?? session.account.currentSignIn)
-        self.events.observe { [weak self] event in
-            switch event {
-            case .seen(route.folder, route.uid, let isSeen): self?.content.mark(isSeen: isSeen)
-            case .seenRefused(route.folder, route.uid, let isSeen):
-                self?.content.mark(isSeen: isSeen)
-                self?.activity.actionError = MailAccountManager.LoginError.generic.message
-            default: break
-            }
-        }
     }
 
     var signIn: SignIn { stores.signIn }
@@ -129,6 +120,10 @@ final class MailMessageViewModel: Identifiable {
     }
 
     func load() async {
+        events.observeReadMarks(folder: route.folder, uid: route.uid) { [weak self] isSeen, isRefused in
+            self?.content.mark(isSeen: isSeen)
+            if isRefused { self?.activity.actionError = MailAccountManager.LoginError.generic.message }
+        }
         let signIn = signIn
         let cache = stores.cache
         let folder = route.folder

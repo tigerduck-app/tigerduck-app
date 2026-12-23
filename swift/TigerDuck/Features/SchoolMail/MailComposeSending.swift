@@ -23,7 +23,8 @@ enum MailComposeSending {
     static func send(
         _ send: Send, session: MailPageSession, services: MailComposeServices, signIn: SignIn
     ) async throws -> SentCopyFiler.Filing {
-        try await session.use(for: signIn) { client -> SentCopyFiler.Filing in
+        // iOS gives a mail sent as the app leaves the foreground little time.
+        try await session.use(for: signIn, sendsReadMarks: false) { client -> SentCopyFiler.Filing in
             try await client.send(send.message, from: send.from, to: send.recipients) { send.isExpired() || !signIn.isCurrent }
             if let answered = send.answered {
                 try? await client.setFlag(.answered, on: true, folder: answered.folder, uids: [answered.uid], expectedUIDValidity: nil)

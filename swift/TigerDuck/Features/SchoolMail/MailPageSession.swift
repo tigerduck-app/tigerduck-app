@@ -34,14 +34,16 @@ final class MailPageSession {
         signOutListener = MailNotificationListener(center: signOutEvents, name: MailAccountManager.didSignOut) { [weak self] in self?.invalidateForSignOut() }
     }
 
-    func use<T>(for signIn: SignIn? = nil, _ body: (any MailClient) async throws -> T) async throws -> T {
-        try await run(for: signIn, body) { _, _ in }
+    func use<T>(
+        for signIn: SignIn? = nil, sendsReadMarks: Bool = true, _ body: (any MailClient) async throws -> T
+    ) async throws -> T {
+        try await run(for: signIn, sendsReadMarks: sendsReadMarks, body) { _, _ in }
     }
 
     func use<T: MailCaughtRejection>(
-        for signIn: SignIn? = nil, _ body: (any MailClient) async throws -> T
+        for signIn: SignIn? = nil, sendsReadMarks: Bool = true, _ body: (any MailClient) async throws -> T
     ) async throws -> T {
-        try await run(for: signIn, body) { result, signIn in
+        try await run(for: signIn, sendsReadMarks: sendsReadMarks, body) { result, signIn in
             if result.rejectedPassword { reportAuthenticationRejection(for: signIn) }
         }
     }
@@ -53,7 +55,8 @@ final class MailPageSession {
     }
 
     private func run<T>(
-        for given: SignIn?, _ body: (any MailClient) async throws -> T, then inspect: (T, SignIn) -> Void
+        for given: SignIn?, sendsReadMarks: Bool, _ body: (any MailClient) async throws -> T,
+        then inspect: (T, SignIn) -> Void
     ) async throws -> T {
         let signIn: SignIn
         if let given { signIn = given } else { signIn = await account.startingSignIn }
@@ -69,7 +72,7 @@ final class MailPageSession {
             throw error
         }
         do {
-            try await seenQueue.send(using: client, for: signIn)
+            if sendsReadMarks { try await seenQueue.send(using: client, for: signIn) }
             let result = try await body(client)
             inspect(result, signIn)
             await endUse()

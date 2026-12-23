@@ -45,6 +45,22 @@ struct MailSeenQueueTests {
         #expect(h.queue.isEmpty)
     }
 
+    @Test func aMailIsSentBeforeTheMarksThatWait() async {
+        let h = Harness([FakeMailClient.message(uid: 1)])
+        let model = MailComposeViewModel(
+            context: MailComposeContext(mode: .new), session: h.session,
+            sender: MailAddress(name: nil, address: "b10000000@mail.ntust.edu.tw"),
+            folderRoles: [.inbox: "INBOX", .sent: "INBOX", .drafts: "INBOX"], prefs: h.prefs, cache: h.cache, sleep: { _ in }
+        )
+        await model.prepare()
+        h.mark(true, 1)
+        model.to = "a@mail.ntust.edu.tw"
+        await model.send()
+        #expect(await h.fake.sent.count == 1)
+        #expect(await h.flagCalls().isEmpty)
+        #expect(!h.queue.isEmpty)
+    }
+
     @Test func theLatestMarkOfAMailWins() async {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)

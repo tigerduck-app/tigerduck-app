@@ -122,7 +122,7 @@ final class MailAccountManager {
         let signedIn = session.endSignIn()
 
         lastRejectedPassword = nil
-        if prefs.studentID != id { MailSeenQueue.forgetAll(in: prefs, for: signedIn) }
+        if !isStoredStudent(id) { MailSeenQueue.forgetAll(in: prefs, for: signedIn) }
         prefs.change(for: signedIn) {
             $0.studentID = id
             $0.demoActive = client.demo
@@ -175,12 +175,16 @@ final class MailAccountManager {
     }
 
     private func signOutAnother(than id: String, during signedOut: SignIn) async -> SignIn {
-        guard signedOut.isCurrent, let current = prefs.studentID, current != id else { return signedOut }
+        guard signedOut.isCurrent, prefs.studentID != nil, !isStoredStudent(id) else { return signedOut }
         logout()
         let next = await session.startingSignIn
         await cacheWipe.pending?.value
-        cacheWipe.forgetFinished()
+        if next.isCurrent { cacheWipe.forgetFinished() }
         return next
+    }
+
+    private func isStoredStudent(_ id: String) -> Bool {
+        prefs.studentID.map(MailConstants.address(forStudentID:)) == MailConstants.address(forStudentID: id)
     }
 
     // RFC 5321 §2.3.11 lets a server treat an address's local part as case-sensitive.
