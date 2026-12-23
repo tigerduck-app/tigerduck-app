@@ -6,7 +6,6 @@ nonisolated enum CourseEvaluationError: Error, Equatable {
     case invalidResponse
     case pageChanged
     case serverError
-    case entryRefused
 }
 
 struct CourseEvaluationSite {
@@ -36,11 +35,11 @@ struct CourseEvaluationSite {
         }
     }
 
-    /// The term whose list the entry page led to, or nil while no evaluation is open. An error page
-    /// says neither.
+    /// The term whose list the entry page led to, or nil while no evaluation is open: the service then
+    /// answers 200 at the entry page itself. An error page says neither.
     static func openTerm(at entry: HTTPURLResponse) throws -> CourseEvaluationTerm? {
         guard entry.statusCode < 500 else { throw CourseEvaluationError.serverError }
-        guard (200..<300).contains(entry.statusCode) else { throw CourseEvaluationError.entryRefused }
+        guard (200..<300).contains(entry.statusCode) else { throw CourseEvaluationError.invalidResponse }
         return entry.url.flatMap { CourseEvaluationTerm(listPath: $0.path) }
     }
 
