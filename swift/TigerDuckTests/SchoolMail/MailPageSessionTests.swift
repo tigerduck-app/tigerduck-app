@@ -64,6 +64,15 @@ struct MailPageSessionTests {
         #expect(openCount == 2)
     }
 
+    @Test func aRejectedPasswordDropsTheClient() async throws {
+        let fake = FakeMailClient(folders: ["INBOX": []])
+        let session = MailPageSession(idleClose: .seconds(30), open: { fake }, onAuthFailure: { _ in })
+        await #expect(throws: MailClientError.self) {
+            try await session.use { _ in throw MailClientError.authenticationFailed }
+        }
+        #expect(await fake.calls.contains("logout"))
+    }
+
     @Test func aProtocolErrorKeepsTheClient() async throws {
         var openCount = 0
         let fake = FakeMailClient(folders: ["INBOX": []])

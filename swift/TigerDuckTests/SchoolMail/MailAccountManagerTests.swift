@@ -47,6 +47,17 @@ struct MailAccountManagerTests {
         return Harness(manager: manager, prefs: prefs, secrets: secrets, cache: cache, fake: fake, hooks: hooks)
     }
 
+    @Test(arguments: [("B10000000", 1), ("B10000001", 0)])
+    func readMarksThatWaitStayWithTheirStudent(signsInAgainAs id: String, waiting: Int) async {
+        let h = Self.harness()
+        await h.manager.login(studentID: "B10000000", password: "pw")
+        MailSeenQueue(prefs: h.prefs).mark(true, folder: "INBOX", uidValidity: 1, uids: [2],
+                                           for: h.manager.session.signIns.currentSignIn)
+        h.manager.handleAuthFailure(for: h.manager.session.signIns.currentSignIn)
+        await h.manager.login(studentID: id, password: "new")
+        #expect(h.prefs.seenMarks.count == waiting)
+    }
+
     @Test func theAuthFailedBannerStaysClosedUntilTheNextFailure() async {
         let h = Self.harness()
         await h.manager.login(studentID: "B10000000", password: "pw")

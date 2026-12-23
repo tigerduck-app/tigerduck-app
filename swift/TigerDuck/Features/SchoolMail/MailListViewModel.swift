@@ -49,6 +49,7 @@ final class MailListViewModel {
         search = MailListSearch(list: self, catchUpDelay: catchUpDelay)
         indexer.onFill = { [weak self] folder in self?.search.indexDidFill(folder) }
         events.observe { [weak self] event in self?.apply(event) }
+        session.seenQueue.onRefused = { [weak self] changes in self?.readMarksRefused(changes) }
         signOutListener = MailNotificationListener(center: signOutEvents, name: MailAccountManager.didSignOut) { [weak self] in self?.resetForAccountChange() }
     }
 
@@ -154,6 +155,12 @@ final class MailListViewModel {
         search.remove(folder: folder, uid: uid)
         rebuildRows()
         if let page = mailbox[folder] { writer.save(page) }
+    }
+
+    private func readMarksRefused(_ changes: [MailboxEvents.Event]) {
+        changes.forEach(events.post)
+        guard changes.contains(where: { if case .seen = $0 { true } else { false } }) else { return }
+        status.actionError = MailAccountManager.LoginError.generic.message
     }
 
     private func apply(_ event: MailboxEvents.Event) {

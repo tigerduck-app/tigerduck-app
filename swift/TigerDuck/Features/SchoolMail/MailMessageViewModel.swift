@@ -57,6 +57,11 @@ final class MailMessageViewModel: Identifiable {
         stores = MailMessageStores(cache: cache ?? MailAccountManager.shared.cache,
                                    prefs: prefs ?? MailAccountManager.shared.prefs, notifier: notifier,
                                    signIn: signIn ?? session.account.currentSignIn)
+        self.events.observe { [weak self] event in
+            guard let self, case let .seen(folder, uid, isSeen) = event, folder == route.folder, uid == route.uid else { return }
+            self.content.markedSeen = isSeen
+            self.content.detail?.summary.isSeen = isSeen
+        }
     }
 
     var signIn: SignIn { stores.signIn }
@@ -122,7 +127,6 @@ final class MailMessageViewModel: Identifiable {
     func load() async {
         let signIn = signIn
         let cache = stores.cache
-        let prefs = stores.prefs
         let folder = route.folder
         let uid = route.uid
         let wipeCount = cache.wipeCount
@@ -135,26 +139,27 @@ final class MailMessageViewModel: Identifiable {
         }
         if detail == nil, let validity {
             let cached = await Task.detached { cache.loadDetail(folder: folder, uidValidity: validity, uid: uid) }.value
-            if let cached { await apply(cached) }
-        }
-        do {
-            let fresh = try await session.use(for: signIn) { client in
-                try await client.detail(folder: folder, uid: uid, expectedUIDValidity: validity)
+            if var cached {
+                let summary = content.cachedSummary ?? cached.summary
+                cached.summary.isSeen = session.seenQueue.applied(to: [summary], folder: folder, uidValidity: validity)[0].isSeen
+                await apply(cached)
+                if detail?.summary.isSeen == false { mark(isSeen: true, uidValidity: validity) }
             }
+        }
+        content.markedSeen = nil
+        do {
+            let (fresh, freshValidity) = try await session.use(for: signIn) { client in
+                let current = if let validity { validity } else { try await client.status(folder: folder).uidValidity }
+                return (try await client.detail(folder: folder, uid: uid, expectedUIDValidity: current), current)
+            }
+            pageUIDValidity = freshValidity
             await apply(fresh)
             if let validity, signIn.isCurrent {
                 await Task.detached { cache.saveDetail(fresh, folder: folder, uidValidity: validity, unlessWipedSince: wipeCount) }.value
             }
-            if !fresh.summary.isSeen {
-                try await session.use(for: signIn) { client in
-                    try await client.setFlag(.seen, on: true, folder: folder, uids: [uid], expectedUIDValidity: validity)
-                }
-                guard signIn.isCurrent else { return }
-                content.detail?.summary.isSeen = true
-                events.post(.seen(folder: folder, uid: uid, isSeen: true))
-                if folder == MailConstants.inbox, let inboxValidity = prefs.inboxUIDValidity {
-                    stores.notifier.removeNotification(uidValidity: inboxValidity, uid: uid)
-                }
+            if !fresh.summary.isSeen, content.markedSeen == nil, detail != nil {
+                mark(isSeen: true, uidValidity: freshValidity)
+                await session.sendReadMarks(for: signIn)
             }
         } catch {
             guard signIn.isCurrent else { return }
@@ -181,21 +186,19 @@ final class MailMessageViewModel: Identifiable {
     func loadSource() async { await MailMessageActions.loadSource(model: self) }
 
     func toggleSeen() async {
-        guard let seen = detail?.summary.isSeen, signIn.isCurrent else { return }
+        guard let seen = detail?.summary.isSeen, let pageUIDValidity, signIn.isCurrent else { return }
+        mark(isSeen: !seen, uidValidity: pageUIDValidity)
+        await session.sendReadMarks(for: signIn)
+    }
+
+    private func mark(isSeen: Bool, uidValidity: UInt32) {
+        guard signIn.isCurrent else { return }
         let folder = route.folder
         let uid = route.uid
-        do {
-            let validity = pageUIDValidity
-            try await session.use(for: signIn) { client in
-                try await client.setFlag(.seen, on: !seen, folder: folder, uids: [uid], expectedUIDValidity: validity)
-            }
-            guard signIn.isCurrent else { return }
-            content.detail?.summary.isSeen = !seen
-            events.post(.seen(folder: folder, uid: uid, isSeen: !seen))
-        } catch {
-            guard signIn.isCurrent else { return }
-            activity.actionError = MailAccountManager.LoginError(error).message
-            if (error as? MailClientError) == .folderChanged { events.post(.folderChanged(folder)) }
+        session.seenQueue.mark(isSeen, folder: folder, uidValidity: uidValidity, uids: [uid], for: signIn)
+        events.post(.seen(folder: folder, uid: uid, isSeen: isSeen))
+        if isSeen, folder == MailConstants.inbox, let inboxValidity = stores.prefs.inboxUIDValidity {
+            stores.notifier.removeNotification(uidValidity: inboxValidity, uid: uid)
         }
     }
 
@@ -254,6 +257,7 @@ final class MailMessageViewModel: Identifiable {
         guard let rendered = try? await render(html: detail.htmlBody, textBody: detail.textBody,
                                           allowImages: allowRemoteImages) else { return }
         content.detail = detail
+        if let markedSeen = content.markedSeen { content.detail?.summary.isSeen = markedSeen }
         content.sanitized = rendered.sanitized
         content.linkedDocument = rendered.linked
         content.pages = rendered.pages

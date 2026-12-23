@@ -40,13 +40,14 @@ struct MailMessageViewModelTests {
         prefs.inboxUIDValidity = 1
         let center = RecordingNotificationCenter()
         let account = AccountSession()
-        let session = MailPageSession(idleClose: .milliseconds(10), open: { fake }, account: account)
+        let session = MailPageSession(idleClose: .milliseconds(10), open: { fake }, account: account, seenQueue: MailSeenQueue(prefs: prefs))
         let model = MailMessageViewModel(
             route: MailMessageRoute(folder: folder, uid: message.summary.uid),
             session: session,
             folderRoles: [.inbox: "INBOX", .trash: Self.trash],
             cache: cache, prefs: prefs, notifier: MailNotifier(center: center)
         )
+        session.seenQueue.onRefused = { [events = model.events] in $0.forEach(events.post) }
         return Harness(model: model, fake: fake, prefs: prefs, center: center, cache: cache, session: session,
                        account: account, folder: folder)
     }
@@ -386,33 +387,34 @@ struct MailMessageViewModelTests {
         #expect(h.model.actionError == nil)
     }
 
-    @Test func aMarkReadThatLandsAfterTheSignInEndsPostsAndClearsNothing() async {
+    @Test func aMarkReadRefusedAfterTheSignInEndsPutsNothingBack() async {
         let h = Self.harness(FakeMailClient.message(uid: 5))
-        var events: [String] = []
-        h.model.events.observe { events.append("\($0)") }
+        await h.fake.update { $0.setFlagError = .protocolError("NO") }
+        var seen: [Bool] = []
+        h.model.events.observe { if case let .seen(_, _, isSeen) = $0 { seen.append(isSeen) } }
         await h.fake.holdNext("setFlag")
         let load = Task { await h.model.load() }
         await h.fake.waitForArrival("setFlag")
         h.account.endSignIn()
         await h.fake.release("setFlag")
         await load.value
-        #expect(events.isEmpty)
-        #expect(h.center.removed.isEmpty)
+        #expect(seen == [true])
         #expect(h.model.actionError == nil)
     }
 
-    @Test func aReadToggleThatLandsAfterTheSignInEndsPostsNothing() async {
+    @Test func aReadToggleRefusedAfterTheSignInEndsPutsNothingBack() async {
         let h = Self.harness(FakeMailClient.message(uid: 5, seen: true))
         await h.model.load()
-        var events: [String] = []
-        h.model.events.observe { events.append("\($0)") }
+        await h.fake.update { $0.setFlagError = .protocolError("NO") }
+        var seen: [Bool] = []
+        h.model.events.observe { if case let .seen(_, _, isSeen) = $0 { seen.append(isSeen) } }
         await h.fake.holdNext("setFlag")
         let toggling = Task { await h.model.toggleSeen() }
         await h.fake.waitForArrival("setFlag")
         h.account.endSignIn()
         await h.fake.release("setFlag")
         await toggling.value
-        #expect(events.isEmpty)
+        #expect(seen == [false])
         #expect(h.model.actionError == nil)
     }
 
@@ -535,7 +537,6 @@ struct MailMessageViewModelTests {
         var changedFolders: [String] = []
         h.model.events.observe { if case let .folderChanged(folder) = $0 { changedFolders.append(folder) } }
         await h.model.toggleSeen()
-        #expect(h.model.actionError != nil)
         #expect(changedFolders == ["INBOX"])
     }
 
@@ -547,7 +548,6 @@ struct MailMessageViewModelTests {
         await h.model.load()
         #expect(changedFolders == ["INBOX"])
         #expect(h.model.detail != nil)
-        #expect(h.model.actionError != nil)
     }
 
     @Test func aDetailFetchAfterAFolderRecreationRecoversInsteadOfShowingAnotherMessage() async {

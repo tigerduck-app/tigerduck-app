@@ -97,7 +97,7 @@ enum MailListLoader {
         var painted = false
         for folder in list.targets where list.mailbox[folder] == nil {
             if let cached = await list.writer.cachedPage(folder: folder) {
-                list.mailbox[folder] = cached
+                list.mailbox[folder] = list.session.seenQueue.applied(to: cached)
                 list.mailbox.cachedNotRefreshed.insert(folder)
                 painted = true
             }

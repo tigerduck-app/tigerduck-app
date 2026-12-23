@@ -8,13 +8,12 @@ final class MailPageSession {
     /// The open under way and the sign-in it was started in; a later sign-in opens its own.
     private var opening: (task: Task<any MailClient, Error>, signIn: SignIn)?
     private let idleClose: MailIdleClose
-    private var inFlight = 0
-    private var isReleased = false
-    private var pendingDrop = false
+    private var uses = Uses()
     // NTUST locks the account and its Wi-Fi after repeated failed sign-ins, so every rejection a
     // use sees, thrown or caught, reaches this.
     private let onAuthFailure: @MainActor (SignIn) -> Void
     let account: AccountSession
+    let seenQueue: MailSeenQueue
     private var signOutListener: MailNotificationListener?
 
     init(
@@ -24,9 +23,11 @@ final class MailPageSession {
         onAuthFailure: @escaping @MainActor (SignIn) -> Void = { MailAccountManager.shared.handleAuthFailure(for: $0) },
         sleep: @escaping @Sendable (Duration) async -> Void = { try? await AppClock.sleep(until: ContinuousClock.now + $0) },
         signOutEvents: NotificationCenter = .default,
-        account: AccountSession? = nil
+        account: AccountSession? = nil,
+        seenQueue: MailSeenQueue = .shared
     ) {
         self.account = account ?? MailAccountManager.shared.session
+        self.seenQueue = seenQueue
         self.idleClose = MailIdleClose(delay: idleClose, sleep: sleep, afterEveryUse: closesWhenIdle)
         self.open = open
         self.onAuthFailure = onAuthFailure
@@ -45,6 +46,12 @@ final class MailPageSession {
         }
     }
 
+    /// Sends the read marks that wait. Any the server cannot take now go with the next request.
+    func sendReadMarks(for signIn: SignIn? = nil) async {
+        guard !seenQueue.isEmpty else { return }
+        try? await use(for: signIn) { _ in }
+    }
+
     private func run<T>(
         for given: SignIn?, _ body: (any MailClient) async throws -> T, then inspect: (T, SignIn) -> Void
     ) async throws -> T {
@@ -52,7 +59,7 @@ final class MailPageSession {
         if let given { signIn = given } else { signIn = await account.startingSignIn }
         guard signIn.isCurrent else { throw CancellationError() }
         cancelClose()
-        inFlight += 1
+        uses.inFlight += 1
         let client: any MailClient
         do {
             client = try await resolveClient(for: signIn)
@@ -62,12 +69,13 @@ final class MailPageSession {
             throw error
         }
         do {
+            try await seenQueue.send(using: client, for: signIn)
             let result = try await body(client)
             inspect(result, signIn)
             await endUse()
             return result
         } catch {
-            if MailErrorClass(error)?.closesConnection == true { pendingDrop = true }
+            if MailErrorClass(error)?.closesConnection == true { uses.pendingDrop = true }
             reportIfAuthenticationRejected(error, for: signIn)
             await endUse()
             throw error
@@ -76,6 +84,7 @@ final class MailPageSession {
 
     private func reportIfAuthenticationRejected(_ error: any Error, for signIn: SignIn) {
         guard (error as? MailClientError) == .authenticationFailed else { return }
+        uses.pendingDrop = true
         reportAuthenticationRejection(for: signIn)
     }
 
@@ -85,14 +94,14 @@ final class MailPageSession {
     }
 
     func releaseSoon() {
-        isReleased = true
-        if inFlight == 0 { armClose() }
+        uses.isReleased = true
+        if uses.inFlight == 0 { armClose() }
     }
 
     func close() async {
         idleClose.cancel()
-        isReleased = false
-        pendingDrop = false
+        uses.isReleased = false
+        uses.pendingDrop = false
         let current = client
         client = nil
         await current?.logout()
@@ -100,8 +109,8 @@ final class MailPageSession {
 
     func invalidateForSignOut() {
         idleClose.cancel()
-        isReleased = false
-        pendingDrop = false
+        uses.isReleased = false
+        uses.pendingDrop = false
         opening = nil
         let stale = client
         client = nil
@@ -109,11 +118,11 @@ final class MailPageSession {
     }
 
     private func endUse() async {
-        inFlight -= 1
-        guard inFlight == 0 else { return }
-        if pendingDrop {
+        uses.inFlight -= 1
+        guard uses.inFlight == 0 else { return }
+        if uses.pendingDrop {
             await close()
-        } else if isReleased || idleClose.afterEveryUse {
+        } else if uses.isReleased || idleClose.afterEveryUse {
             armClose()
         }
     }
@@ -139,7 +148,7 @@ final class MailPageSession {
 
     private func cancelClose() {
         idleClose.cancel()
-        isReleased = false
+        uses.isReleased = false
     }
 
     private func armClose() {
@@ -147,8 +156,14 @@ final class MailPageSession {
     }
 
     private func fireClose() async {
-        guard inFlight == 0 else { return }
+        guard uses.inFlight == 0 else { return }
         await close()
+    }
+
+    private struct Uses {
+        var inFlight = 0
+        var isReleased = false
+        var pendingDrop = false
     }
 }
 #endif

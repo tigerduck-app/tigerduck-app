@@ -24,6 +24,7 @@ actor MailChecker {
         openSession: { try await MailAccountManager.shared.openSession() },
         onAuthFailure: { await MailAccountManager.shared.handleAuthFailure(for: $0) },
         cache: .shared,
+        seenQueue: .shared,
         notificationsDenied: { await MailNotificationPermission.isDenied() }
     )
 
@@ -34,6 +35,7 @@ actor MailChecker {
     private let onAuthFailure: @Sendable (SignIn) async -> Void
     private let now: @Sendable () -> Date
     private let cache: MailCache?
+    private let seenQueue: MailSeenQueue
     private let notificationsDenied: @Sendable () async -> Bool
     private var isRunning = false
 
@@ -45,6 +47,7 @@ actor MailChecker {
         onAuthFailure: @escaping @Sendable (SignIn) async -> Void,
         now: @escaping @Sendable () -> Date = { Date() },
         cache: MailCache? = nil,
+        seenQueue: MailSeenQueue? = nil,
         notificationsDenied: @escaping @Sendable () async -> Bool = { false }
     ) {
         self.prefs = prefs
@@ -54,6 +57,7 @@ actor MailChecker {
         self.onAuthFailure = onAuthFailure
         self.now = now
         self.cache = cache
+        self.seenQueue = seenQueue ?? MailSeenQueue(prefs: prefs)
         self.notificationsDenied = notificationsDenied
     }
 
@@ -120,6 +124,7 @@ actor MailChecker {
 
     private func checkInbox(for signIn: SignIn, client: any MailClient) async throws -> InboxCheck? {
         let cursor = MailInboxCursor(prefs: prefs)
+        try await seenQueue.send(using: client, for: signIn, waitsForOthers: false)
         let status = try await client.status(folder: MailConstants.inbox)
         guard signIn.isCurrent else { return nil }
         guard let marker = cursor.marker(for: status) else {
@@ -129,7 +134,8 @@ actor MailChecker {
         guard status.uidNext > marker else { return InboxCheck(outcome: .noNewMail, uidValidity: status.uidValidity) }
 
         // `marker:*` always includes the last message, even when its UID is below marker.
-        let fetched = try await client.summaries(folder: MailConstants.inbox, fromUID: marker)
+        let answered = try await client.summaries(folder: MailConstants.inbox, fromUID: marker)
+        let fetched = seenQueue.applied(to: answered, folder: MailConstants.inbox, uidValidity: status.uidValidity)
             .filter { $0.uid >= marker }
         let mute = prefs.muteSettings
         let checkedAt = now()

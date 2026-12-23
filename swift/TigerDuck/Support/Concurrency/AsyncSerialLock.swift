@@ -34,6 +34,13 @@ actor AsyncSerialLock {
         }
     }
 
+    /// Takes the lock unless someone holds it, and says whether it did.
+    func acquireIfFree() -> Bool {
+        guard !isHeld else { return false }
+        isHeld = true
+        return true
+    }
+
     func release() {
         if !waiters.isEmpty {
             waiters.removeFirst().resume()

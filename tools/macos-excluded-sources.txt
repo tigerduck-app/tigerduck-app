@@ -502,6 +502,8 @@ MailBackgroundRefresh.swift
 MailChecker.swift
 MailIndexer.swift
 MailNotifier.swift
+MailSeenQueue.swift
+MailSeenSender.swift
 
 # Mail/Transport — School Mail's IMAP/SMTP transport; iOS-only, see
 # Features/SchoolMail above

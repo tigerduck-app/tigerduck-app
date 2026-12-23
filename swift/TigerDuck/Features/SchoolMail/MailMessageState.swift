@@ -52,6 +52,8 @@ struct MailMessageContent {
     var loadState: MailMessageViewModel.LoadState = .loading
     var detail: MailMessageDetail?
     var cachedSummary: MailSummary?
+    /// How the mail was marked since `load` began to read it from the server.
+    var markedSeen: Bool?
     var sanitized: SanitizedHTML?
     var linkedDocument: LinkedHTML?
     var pages: MailFormattedPages?
