@@ -107,7 +107,8 @@ final class PenPalRefresh: AccountScoped {
                 replaced[copy.id] = penPal.id
                 people[index] = ImportedPerson(
                     id: penPal.id, studentId: penPal.studentId, nickname: copy.nickname, importedAt: copy.importedAt,
-                    sharedAt: copy.sharedAt, terms: copy.terms, placement: copy.placement, penPal: ImportedPerson.PenPal(penPal)
+                    sharedAt: copy.sharedAt, terms: copy.terms, placement: copy.placement, penPal: ImportedPerson.PenPal(penPal),
+                    importID: copy.id
                 )
             } else {
                 var person = ImportedPerson(

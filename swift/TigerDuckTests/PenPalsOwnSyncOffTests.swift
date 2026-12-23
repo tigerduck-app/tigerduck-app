@@ -37,6 +37,7 @@ struct PenPalsOwnSyncOffTests {
         store.show(penPal.id)
         #expect(store.shownPersonID == penPal.id)
         #expect(!store.listsPenPalsAsPaused)
+        #expect(store.takesShareCode(penPal))
         #expect(penPal.listMark(ownSyncOff: false) == nil)
         let revision = store.revision
         let redrawn = Flag()
@@ -51,6 +52,7 @@ struct PenPalsOwnSyncOffTests {
         #expect(store.shownPersonID == nil)
         #expect(store.shownTable.personID == nil)
         #expect(store.listsPenPalsAsPaused)
+        #expect(!store.takesShareCode(penPal))
         #expect(penPal.listMark(ownSyncOff: true) == .paused)
         #expect(copy.listMark(ownSyncOff: true) == nil)
         let listed = ClassTableSwitcherEntry.sections(in: store, userName: "B11300000").joined().map(\.id)

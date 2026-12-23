@@ -531,11 +531,11 @@ struct ClassTableSwitchingTests {
                 return answers.removeFirst()
             }
 
-            await viewModel.refreshShownPerson()
+            await viewModel.refreshShownPerson(for: testSignIn)
             #expect(lookups.isEmpty, "the user's own class table refreshes from the school as before")
 
             Self.show(people.ming.id, in: people, on: viewModel)
-            await viewModel.refreshShownPerson()
+            await viewModel.refreshShownPerson(for: testSignIn)
 
             #expect(lookups.map(\.semester) == ["1151"])
             #expect(lookups.first?.courseNos == ["CS1010001"])
@@ -547,7 +547,7 @@ struct ClassTableSwitchingTests {
             #expect(stored.courses(in: "1151").map(\.classroom) == ["TR-313"])
             #expect(stored.courses(in: "1142").map(\.courseName) == ["Circuits"])
 
-            await viewModel.refreshShownPerson()
+            await viewModel.refreshShownPerson(for: testSignIn)
 
             #expect(lookups.count == 2)
             #expect(viewModel.people.failures.showsLookupFailed)
@@ -567,7 +567,7 @@ struct ClassTableSwitchingTests {
             Self.show(people.ming.id, in: people, on: viewModel)
             var readWhileCancelled: Bool?
 
-            let pull = Task { await viewModel.refreshShownPerson { readWhileCancelled = Task.isCancelled } }
+            let pull = Task { await viewModel.refreshShownPerson(for: testSignIn) { readWhileCancelled = Task.isCancelled } }
             pull.cancel()
             await pull.value
 
@@ -575,6 +575,71 @@ struct ClassTableSwitchingTests {
             #expect(!viewModel.people.failures.showsLookupFailed)
             #expect(viewModel.courses.map(\.classroom) == ["TR-313"])
         }
+    }
+
+    @Test("a pull looks up whom it was pulled on, for the sign-in it began with", arguments: [true, false])
+    func aPullKeepsItsTarget(signsOut: Bool) async throws {
+        let people = try Self.people(Folder())
+        people.store.show(people.ming.id)
+        var lookups: [[String]] = []
+        let model = ShownPersonModel(store: people.store) { _, courseNos, current in
+            lookups.append(courseNos)
+            return current
+        }
+        let gate = TestGate()
+        let account = TestSignIn()
+        let pull = Task { await model.refresh(semester: "1142", for: account.signIn) { await gate.wait() } }
+        try await waitUntil { gate.isWaiting }
+
+        people.store.show(people.hua.id)
+        model.showStoredPerson()
+        if signsOut { account.signOut() }
+        gate.open()
+
+        #expect(await pull.value == .nothingToShow)
+        #expect(lookups == (signsOut ? [] : [["EE1010002"]]))
+    }
+
+    @Test("a pull goes on for an imported class table that became a pen pal's while it read")
+    func aPullFollowsAnImportThatBecameAPenPal() async throws {
+        let people = try Self.people(Folder())
+        people.store.show(people.ming.id)
+        var lookups = 0
+        let model = ShownPersonModel(store: people.store) { _, _, current in
+            lookups += 1
+            return current
+        }
+        let pairing = UUID()
+
+        let refreshed = await model.refresh(semester: "1142", for: testSignIn) {
+            people.store.update(for: testSignIn) { stored in
+                stored = stored.map { person in
+                    guard person.id == people.ming.id else { return person }
+                    return ImportedPerson(
+                        id: pairing, studentId: person.studentId, nickname: person.nickname, importedAt: person.importedAt,
+                        sharedAt: nil, terms: person.terms, importID: person.id
+                    )
+                }
+            }
+            people.store.show(pairing)
+            model.showStoredPerson()
+        }
+
+        #expect(refreshed == .lookedUpWhileShown)
+        #expect(lookups == 1)
+    }
+
+    @Test("a lookup that fails for a class table no longer shown shows no alert")
+    func aFailedLookupOfAnotherPersonIsSilent() async throws {
+        let people = try Self.people(Folder())
+        people.store.show(people.ming.id)
+        let model = ShownPersonModel(store: people.store) { _, _, _ in
+            people.store.show(people.hua.id)
+            return nil
+        }
+
+        #expect(await model.refresh(semester: "1142", for: testSignIn) {} == .nothingToShow)
+        #expect(!model.failures.showsLookupFailed)
     }
 
     @Test("a lookup that fails for a person removed while it ran shows no alert")
@@ -587,7 +652,7 @@ struct ClassTableSwitchingTests {
             }
             Self.show(people.ming.id, in: people, on: viewModel)
 
-            await viewModel.refreshShownPerson()
+            await viewModel.refreshShownPerson(for: testSignIn)
 
             #expect(!viewModel.people.failures.showsLookupFailed)
         }
@@ -616,7 +681,7 @@ struct ClassTableSwitchingTests {
             viewModel.people.startDeletingPerson()
             viewModel.people.deletePersonInAlert()
         default:
-            await viewModel.refreshShownPerson()
+            await viewModel.refreshShownPerson(for: testSignIn)
         }
 
         #expect(viewModel.people.failures.showsSaveFailed)
@@ -644,7 +709,7 @@ struct ClassTableSwitchingTests {
         Self.show(people.ming.id, in: people, on: viewModel)
         viewModel.pickSemester("1151", for: await AccountSession.school.startingSignIn)
 
-        await viewModel.refreshShownPerson()
+        await viewModel.refreshShownPerson(for: testSignIn)
 
         #expect(people.store.shownPerson?.courses(in: "1151").map(\.courseName) == ["New import"])
         #expect(viewModel.courses.map(\.courseName) == ["New import"])

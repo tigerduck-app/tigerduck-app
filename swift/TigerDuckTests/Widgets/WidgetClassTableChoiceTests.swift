@@ -98,6 +98,25 @@ struct WidgetClassTableChoiceTests {
         #expect(store.readSnapshot(of: hua.id.uuidString) == store.readSnapshot())
     }
 
+    @Test func aWidgetSetToAnImportShowsThePenPalWhoTookItsPlace() async throws {
+        let (store, suite) = Self.store()
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "WidgetClassTableChoiceTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "imported.json")
+        let imported = UUID()
+        var penPal = Self.person("Ming", courses: [SDCourse(courseNo: "ZZ1001", courseName: "Synthetic Course", schedule: [2: ["3"]])])
+        penPal.importID = imported
+        ImportedClassTableStore(fileURL: file, signedInStudentId: { nil }).update(for: testSignIn) { $0 = [penPal] }
+        let people = People()
+        people.list = ImportedClassTableStore(fileURL: file, signedInStudentId: { nil }).people
+
+        Self.writer(store: store, people: people).regenerate()
+
+        #expect(store.readPerson(imported.uuidString)?.id == penPal.id.uuidString)
+        #expect(store.readSnapshot(of: imported.uuidString)?.courses.map(\.courseNo) == ["ZZ1001"])
+    }
+
     @Test func aRenameReachesTheWidgetsChoice() throws {
         let (store, suite) = Self.store()
         defer { UserDefaults().removePersistentDomain(forName: suite) }

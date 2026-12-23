@@ -90,20 +90,24 @@ final class ShownPersonModel {
 
     /// SwiftUI cancels a `refreshable` action when the view it belongs to updates during it, and
     /// `read` updates the view, so the refresh runs in a task of its own.
-    func refresh(semester: String, after read: @escaping @MainActor () async -> Void) async -> TermRefresh {
-        await Task {
+    func refresh(
+        semester: String, for signIn: SignIn, after read: @escaping @MainActor () async -> Void
+    ) async -> TermRefresh {
+        let pulled = shownPerson?.id
+        return await Task {
             await read()
-            return await AccountSession.school.withSignIn { await refresh(semester: semester, for: $0) }
+            guard signIn.isCurrent, let pulled else { return .nothingToShow }
+            return await refresh(pulled, semester: semester, for: signIn)
         }.value
     }
 
-    private func refresh(semester: String, for signIn: SignIn) async -> TermRefresh {
-        guard !signIn.isDemo, !isRefreshing, let person = shownPerson,
+    private func refresh(_ id: UUID, semester: String, for signIn: SignIn) async -> TermRefresh {
+        guard !signIn.isDemo, !isRefreshing, let person = store.people.first(where: { $0.id == id || $0.importID == id }),
               let term = person.terms.first(where: { $0.semester == semester }) else { return .nothingToShow }
         isRefreshing = true
         defer { isRefreshing = false }
         guard let refreshed = await lookUpTerm(term.semester, term.courseNos, term.courses) else {
-            failures.showsLookupFailed = store.people.contains { $0.id == person.id }
+            failures.showsLookupFailed = store.shownPersonID == person.id
             return .nothingToShow
         }
         let change = store.updateCourses(
