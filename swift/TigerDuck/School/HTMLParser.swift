@@ -3,6 +3,23 @@ import SwiftSoup
 
 nonisolated enum HTMLParser {
 
+    /// SwiftSoup throws on HTML with more than 512 elements open at once, so such HTML is parsed
+    /// again without its innermost elements. A table opens elements its source leaves out, which
+    /// can take the first retry over that limit too.
+    static func parse(_ html: String, by parse: (String) throws -> Document = { try SwiftSoup.parse($0) }) throws -> Document {
+        do {
+            return try parse(html)
+        } catch {
+            let depth = AppConstants.maximumHTMLDepth
+            if let document = try? parse(HTMLNesting.droppingElements(of: html, nestedPast: depth + 1)) { return document }
+            return try parse(HTMLNesting.droppingElements(of: html, nestedPast: depth / 2))
+        }
+    }
+
+    static func parseFragment(_ html: String) throws -> Document {
+        try parse(html) { try SwiftSoup.parseBodyFragment($0) }
+    }
+
     struct FormData {
         let action: String
         let inputs: [(name: String, value: String)]
@@ -20,7 +37,7 @@ nonisolated enum HTMLParser {
     /// to `.empty`.
     static func looksLikeSSOLoginBody(_ html: String) -> Bool {
         guard html.contains("loginForm") || html.range(of: "username", options: .caseInsensitive) != nil,
-              let doc = try? SwiftSoup.parse(html) else { return false }
+              let doc = try? parse(html) else { return false }
 
         return (try? doc.select("form#loginForm").first()) != nil ||
             ((try? doc.select("input[name=Username]").first()) != nil &&
@@ -30,7 +47,7 @@ nonisolated enum HTMLParser {
     /// Check if a response landed on the NetIQ sign-in form of the other SSO host, ssoam. It
     /// submits through an invisible reCAPTCHA, so only a browser can sign in there.
     static func isNetIQLoginPage(html: String, url: URL) -> Bool {
-        guard url.host == "ssoam.ntust.edu.tw", let doc = try? SwiftSoup.parse(html) else { return false }
+        guard url.host == "ssoam.ntust.edu.tw", let doc = try? parse(html) else { return false }
 
         return (try? doc.select("form#IDPLogin").first()) != nil ||
             ((try? doc.select("input[name=Ecom_User_ID]").first()) != nil &&
@@ -38,7 +55,7 @@ nonisolated enum HTMLParser {
     }
 
     static func findFormById(_ html: String, id: String) -> FormData? {
-        guard let doc = try? SwiftSoup.parse(html),
+        guard let doc = try? parse(html),
               let forms = try? doc.select("form") else {
             return nil
         }
@@ -53,7 +70,7 @@ nonisolated enum HTMLParser {
     }
 
     static func findOIDCBridgeForm(_ html: String) -> FormData? {
-        guard let doc = try? SwiftSoup.parse(html),
+        guard let doc = try? parse(html),
               let forms = try? doc.select("form") else {
             return nil
         }
@@ -91,7 +108,7 @@ nonisolated enum HTMLParser {
     private static let wrongPasswordMessages = ["帳號或密碼輸入錯誤", "username or password is incorrect"]
 
     static func loginErrorMessage(in html: String) -> String? {
-        guard let doc = try? SwiftSoup.parse(html) else { return nil }
+        guard let doc = try? parse(html) else { return nil }
         for className in loginErrorClassNames {
             for element in (try? doc.getElementsByClass(className).array()) ?? [] {
                 if let text = try? element.text(), !text.isEmpty { return text }
@@ -129,9 +146,7 @@ nonisolated enum HTMLParser {
     }
 
     /// Replaces each element nested deeper than `AppConstants.maximumHTMLDepth` inside `root` with
-    /// its `visibleText`. SwiftSoup finds a node's document by recursing once per ancestor on every
-    /// change, so a tree must be this shallow before it is changed
-    /// (https://github.com/tigerduck-app/tigerduck-app/issues/758).
+    /// its `visibleText`.
     static func flattenPastTheDepthCap(
         _ root: Element, skipping skipped: Set<String>, separating separates: (String) -> Bool
     ) throws {

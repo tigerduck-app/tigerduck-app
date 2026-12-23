@@ -7,7 +7,7 @@ nonisolated enum NTUSTPortalParser {
     /// Nil for a page with no `#service` block, which a lapsed session or a redesigned page
     /// serves, unlike a portal with no links.
     static func links(in html: String, pageURL: URL) -> [PortalLink]? {
-        guard let document = try? SwiftSoup.parse(html),
+        guard let document = try? HTMLParser.parse(html),
               let service = try? document.getElementById("service") else { return nil }
         return service.children().array().flatMap { group -> [PortalLink] in
             guard let category = PortalCategory(rawValue: group.id()) else { return [] }

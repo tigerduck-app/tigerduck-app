@@ -1,4 +1,5 @@
 import Foundation
+import SwiftSoup
 import Testing
 @testable import TigerDuck
 
@@ -213,6 +214,33 @@ struct HTMLParserTests {
         ]
         for html in noMessage {
             #expect(HTMLParser.loginErrorMessage(in: html) == nil)
+        }
+    }
+
+    private static let pastTheLimit: [String] = {
+        let text = "x<p>one</p> <b>t</b>wo 1 < 2 <3"
+        let (divs, ends) = (String(repeating: "<DIV>", count: 600), String(repeating: "</div>", count: 600))
+        let quoted = String(repeating: #"<div title="a > b" class=it's>"#, count: 600)
+        let fonts = (0..<600).map { "<p><font color=\($0)></p>" }.joined()
+        return [
+            quoted + "<script>hidden</script>" + text,
+            "<!-- " + ends + divs + " --!>" + divs + text + ends,
+            divs + #"<style>/* <div x=" <!-- */</STYLE>"# + text,
+            divs + #"<style>/* </styles><p title="> */</style>"# + text,
+            divs + "<noscript>" + ends + text,
+            String(repeating: "<title-x>", count: 600) + text,
+            fonts + text,
+            String(repeating: "<table><td>", count: 600) + text,
+            String(repeating: "<o:p><q>", count: 300) + text,
+        ]
+    }()
+
+    @Test("HTML with more elements open than SwiftSoup takes loses its innermost containers, not its text", arguments: pastTheLimit)
+    func pastTheParsersLimit(html: String) throws {
+        #expect(throws: (any Error).self) { try SwiftSoup.parse(html) }
+        for document in [try HTMLParser.parse(html), try HTMLParser.parseFragment(html)] {
+            let text = try document.body()?.text()
+            #expect(text == "x one two 1 < 2 <3")
         }
     }
 }

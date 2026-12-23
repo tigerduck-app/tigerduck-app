@@ -100,7 +100,7 @@ nonisolated enum MailHTMLSanitizer {
 
     static func sanitize(_ html: String, allowRemoteImages: Bool) -> SanitizedHTML {
         do {
-            let dirty = try SwiftSoup.parse(html, "")
+            let dirty = try HTMLParser.parse(html)
             if let body = dirty.body() {
                 try HTMLParser.flattenPastTheDepthCap(
                     body, skipping: Set(removedWithContent), separating: { $0 == "br" || blockTags.contains($0) }
@@ -221,7 +221,7 @@ nonisolated enum MailHTMLSanitizer {
     }
 
     static func plainText(fromHTML html: String) -> String {
-        guard let document = try? SwiftSoup.parse(html, ""), let body = document.body() else { return html }
+        guard let document = try? HTMLParser.parse(html), let body = document.body() else { return html }
         var output = ""
         appendText(of: body, depth: 0, to: &output)
         return output
