@@ -47,6 +47,7 @@ final class MailListSearch {
         }
         let selection = list.selection
         let signIn = await list.account.startingSignIn
+        let token = list.mailbox.lastEdit
         supersede()
         self.query = query
         let generation = generations.latest
@@ -63,9 +64,10 @@ final class MailListSearch {
             let validity = matched.uidValidity
             let newest = Array(matched.uids.prefix(MailConstants.pageSize))
             do {
-                let summaries = try await list.session.use { client in
+                let answered = try await list.session.use { client in
                     try await client.summaries(folder: folder, uids: newest, expectedUIDValidity: validity)
                 }
+                let summaries = list.session.seenQueue.applied(to: answered, folder: folder, uidValidity: validity)
                 guard list.isCurrent(selection, signIn), generation == generations.latest else { return }
                 known.noteGone(newest, summaries, folder: folder)
                 found += summaries.filter { !$0.isDeleted }.map { MailListRow(folder: folder, uidValidity: validity, summary: $0) }
@@ -85,7 +87,7 @@ final class MailListSearch {
         }
         guard list.isCurrent(selection, signIn), generation == generations.latest else { return }
         if serverFailed { list.status.serverStatus = .failed }
-        results = list.ordered(found)
+        results = list.ordered(list.mailbox.replayingEdits(onto: found, madeAfter: token))
         generations.displayed = generation
         known.unfetched = unfetched
         usedLocalFallback = usedFallback
@@ -168,10 +170,12 @@ final class MailListSearch {
         selection: MailFolderSelection, signIn: SignIn, generation: Int
     ) async -> Fetch {
         guard let list else { return .stopped }
+        let token = list.mailbox.lastEdit
         do {
-            let summaries = try await list.session.use { client in
+            let answered = try await list.session.use { client in
                 try await client.summaries(folder: folder, uids: batch, expectedUIDValidity: uidValidity)
             }
+            let summaries = list.session.seenQueue.applied(to: answered, folder: folder, uidValidity: uidValidity)
             guard list.isCurrent(selection, signIn), generation == generations.latest, let current = results else {
                 return .stopped
             }
@@ -180,7 +184,7 @@ final class MailListSearch {
             let shown = Set(current.map(\.id))
             let rows = summaries.filter { !$0.isDeleted }.map { MailListRow(folder: folder, uidValidity: uidValidity, summary: $0) }
                 .filter { !shown.contains($0.id) }
-            if !rows.isEmpty { results = list.ordered(current + rows) }
+            if !rows.isEmpty { results = list.ordered(current + list.mailbox.replayingEdits(onto: rows, madeAfter: token)) }
             return .shown
         } catch MailClientError.folderChanged {
             guard list.isCurrent(selection, signIn), generation == generations.latest else { return .stopped }

@@ -54,14 +54,14 @@ nonisolated enum MailIMAPErrors {
         }
     }
 
+    private static let temporaryResponseCodes = ["[unavailable]", "[inuse]"]
+
     /// SwiftMail turns every tagged NO/BAD reply to LOGIN into `IMAPError.loginFailed(text)`
     /// (`LoginHandler.handleTaggedErrorResponse`), with no distinction between a wrong password
     /// and the server temporarily refusing new sessions.
     static func classifyLoginFailure(_ text: String) -> MailClientError {
         let lowered = text.lowercased()
-        let busyResponseCodes = ["[unavailable]", "[limit]", "[inuse]"]
-        if busyResponseCodes.contains(where: lowered.contains) { return .serverBusy }
-        let temporary = ["too many connections", "try again later", "temporar"]
+        let temporary = temporaryResponseCodes + ["[limit]", "too many connections", "try again later", "temporar"]
         if temporary.contains(where: lowered.contains) { return .serverBusy }
         return .authenticationFailed
     }
@@ -71,7 +71,8 @@ nonisolated enum MailIMAPErrors {
     static func classify(_ text: String, fallback: MailClientError) -> MailClientError {
         let lowered = text.lowercased()
         if lowered.contains("certificate") { return .certificateRejected }
-        if lowered.contains("too many") || lowered.contains("busy") || lowered.contains("try again later") { return .serverBusy }
+        let temporary = temporaryResponseCodes + ["too many", "busy", "try again later"]
+        if temporary.contains(where: lowered.contains) { return .serverBusy }
         if lowered.contains("authenticationfailed") || lowered.contains("login failed") { return .authenticationFailed }
         return fallback
     }

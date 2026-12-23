@@ -24,7 +24,9 @@ enum MailListLoader {
             if list.loads.inFlight?.id == load.id { list.loads.inFlight = nil }
         }
         let token = list.mailbox.lastEdit
-        if await paintFromCache(list: list) {
+        let isPainted = await paintFromCache(for: signIn, list: list)
+        guard signIn.isCurrent else { return }
+        if isPainted {
             list.status.loadState = .loaded
         } else if list.rows.isEmpty {
             list.status.loadState = .loading
@@ -44,7 +46,7 @@ enum MailListLoader {
                     selection = list.selection
                     list.loads.inFlight?.selection = selection
                 }
-                if await paintFromCache(list: list) { list.status.loadState = .loaded }
+                if await paintFromCache(for: signIn, list: list) { list.status.loadState = .loaded }
             }
             guard list.isCurrent(selection, signIn) else { return }
             let fetched = try await newestPages(of: list.targets, session: list.session)
@@ -93,11 +95,11 @@ enum MailListLoader {
         return true
     }
 
-    private static func paintFromCache(list: MailListViewModel) async -> Bool {
+    private static func paintFromCache(for signIn: SignIn, list: MailListViewModel) async -> Bool {
         var painted = false
         for folder in list.targets where list.mailbox[folder] == nil {
-            if let cached = await list.writer.cachedPage(folder: folder) {
-                list.mailbox[folder] = cached
+            if let cached = await list.writer.cachedPage(folder: folder), signIn.isCurrent {
+                list.mailbox[folder] = list.session.seenQueue.applied(to: cached)
                 list.mailbox.cachedNotRefreshed.insert(folder)
                 painted = true
             }
@@ -123,7 +125,7 @@ enum MailListLoader {
         }
         let fetchedAt = Date()
         let pages = fetched.pages.map { folder, page in
-            var fresh = page
+            var fresh = session.seenQueue.applied(to: page)
             fresh.fetchedAt = fetchedAt
             return (folder, fresh)
         }
@@ -146,7 +148,7 @@ enum MailListLoader {
             guard list.isCurrent(selection, signIn), older.uidValidity == current.uidValidity else { break }
             current = list.mailbox.replayingEdits(onto: MailFolderPage(
                 folder: current.folder, uidValidity: current.uidValidity, messageCount: current.messageCount,
-                summaries: older.summaries.sorted { $0.uid > $1.uid },
+                summaries: list.session.seenQueue.applied(to: older).summaries.sorted { $0.uid > $1.uid },
                 oldestLoadedSequence: older.oldestLoadedSequence, uidNext: current.uidNext,
                 fetchedAt: current.fetchedAt
             ), madeAfter: token)
@@ -177,7 +179,7 @@ enum MailListLoader {
                         return
                     }
                     let lowest = page.summaries.map(\.uid).min()
-                    let merged = MailboxPages.mergeOlder(next, into: page)
+                    let merged = MailboxPages.mergeOlder(list.session.seenQueue.applied(to: next), into: page)
                     list.setPage(list.mailbox.replayingEdits(onto: merged, madeAfter: token), folder: folder)
                     let addedOlder = lowest.map { lowest in merged.summaries.contains { $0.uid < lowest } } ?? !merged.summaries.isEmpty
                     if addedOlder || extraPages == MailConstants.emptyWindowWalkbackPages {

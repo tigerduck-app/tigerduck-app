@@ -50,10 +50,11 @@ struct MailListViewModelTests {
         let seen = SeenLog()
         let session = MailPageSession(idleClose: .milliseconds(10), open: open ?? { fake },
                                       onAuthFailure: { _ in seen.authFailures += 1 }, signOutEvents: signOutEvents,
-                                      account: account)
+                                      account: account, seenQueue: MailSeenQueue(prefs: InMemoryMailPreferences()))
         let model = MailListViewModel(session: session, account: account, cache: cache, sendHold: sendHold,
                                       noteSeenByPage: { status, _ in seen.noted.append(status) },
                                       signOutEvents: signOutEvents, warmDelay: warmDelay, catchUpDelay: catchUpDelay)
+        model.showRefusedReadMarks()
         return Harness(model: model, fake: fake, cache: cache, seen: seen, account: account)
     }
 
@@ -125,6 +126,19 @@ struct MailListViewModelTests {
 
         h.model.resetForAccountChange()
         #expect(h.model.syncedAt == nil)
+    }
+
+    @Test func aCachedPageReadAcrossASignOutIsNotShown() async {
+        let h = Self.harness()
+        h.cache.savePage(MailFolderPage(folder: "INBOX", uidValidity: 1, messageCount: 1,
+                                        summaries: [SchoolMailTestDoubles.summary(uid: 9)], oldestLoadedSequence: nil))
+        let load = Task { await h.model.load() }
+        while h.model.loads.inFlight == nil { await Task.yield() }
+        h.account.endSignIn()
+        h.model.resetForAccountChange()
+        await load.value
+        #expect(h.model.mailbox["INBOX"] == nil)
+        #expect(!h.model.status.isRefreshing)
     }
 
     @Test func theCachedListKeepsItsTimeWhenOffline() async throws {
@@ -525,6 +539,21 @@ struct MailListViewModelTests {
         #expect(h.model.displayedRows.last?.uid == 1)
     }
 
+    @Test(arguments: [nil, "公告"])
+    func everyPageReadWhileMarksWaitShowsThem(searching query: String?) async throws {
+        let h = await Self.indexedHarness()
+        h.model.session.seenQueue.mark(true, folder: "INBOX", uidValidity: 1, uids: [1, 59], for: h.account.currentSignIn)
+        await h.fake.update { $0.setFlagError = .serverBusy }
+        if let query {
+            h.model.searchText = query
+            await h.model.submitSearch()
+        } else {
+            await h.model.load()
+        }
+        await h.model.loadMoreIfNeeded(after: try #require(h.model.displayedRows.last))
+        #expect(h.model.displayedRows.filter { [1, 3, 57, 59].contains($0.uid) }.map(\.summary.isSeen) == [true, false, false, true])
+    }
+
     @Test func aFolderRecreatedBeforeTheNextSearchPageIsNotListedAsMatches() async throws {
         let h = await Self.indexedHarness()
         h.model.searchText = "公告"
@@ -603,16 +632,34 @@ struct MailListViewModelTests {
         await h.model.markAllRead(for: await h.account.startingSignIn)
         #expect(h.model.displayedRows.isEmpty)
         #expect(h.model.rows.allSatisfy { $0.summary.isSeen })
-        #expect(await h.fake.calls.filter { $0.hasPrefix("setFlag") } == ["setFlag seen true \(unread)"])
+        #expect(await h.fake.calls.filter { $0.hasPrefix("setFlag") } == ["setFlag seen true \(unread.sorted())"])
         try await waitUntil { h.cache.loadPage(folder: "INBOX")?.summaries.allSatisfy { $0.isSeen } == true }
     }
 
     @Test func markingAllReadPutsTheRowsBackWhenTheServerRefuses() async throws {
         let h = Self.harness(inboxCount: 6)
         await h.model.load()
-        await h.fake.update { $0.setFlagError = .unreachable }
+        await h.fake.update { $0.setFlagError = .protocolError("NO") }
         await h.model.markAllRead(for: await h.account.startingSignIn)
         #expect(h.model.rows.filter { !$0.summary.isSeen }.map(\.uid) == [5, 3, 1])
+        #expect(h.model.status.actionError != nil)
+    }
+
+    @Test func markingAllReadWithNoConnectionStaysAndIsSentBeforeTheNextRequest() async throws {
+        let h = Self.harness(inboxCount: 6)
+        await h.model.load()
+        await h.fake.update { $0.setFlagError = .unreachable }
+        await h.model.markAllRead(for: await h.account.startingSignIn)
+        #expect(h.model.rows.allSatisfy { $0.summary.isSeen })
+        #expect(h.model.status.actionError == nil)
+
+        await h.model.load()
+        #expect(h.model.rows.allSatisfy { $0.summary.isSeen }, "a page read while marks wait shows them")
+
+        await h.fake.update { $0.setFlagError = nil }
+        await h.model.load()
+        #expect(h.model.rows.allSatisfy { $0.summary.isSeen })
+        #expect(await h.fake.folders["INBOX"]?.allSatisfy { $0.summary.isSeen } == true)
     }
 
     @Test func markingAllReadStopsAtTheNextFolderOnceTheSignInEnds() async throws {
@@ -632,7 +679,7 @@ struct MailListViewModelTests {
     @Test func aRefusalAfterTheSignInEndsPutsNothingBack() async throws {
         let h = Self.harness(inboxCount: 6)
         await h.model.load()
-        await h.fake.update { $0.setFlagError = .unreachable }
+        await h.fake.update { $0.setFlagError = .protocolError("NO") }
         await h.fake.holdNext("setFlag")
         let signIn = await h.account.startingSignIn
         let marking = Task { await h.model.markAllRead(for: signIn) }
@@ -648,6 +695,7 @@ struct MailListViewModelTests {
         await h.model.load()
         await h.fake.update { $0.folders["INBOX"]?.append(FakeMailClient.message(uid: 4)) }
         await h.model.pollOnce()
+        await h.model.waitForCacheWrites()
         #expect(await h.fake.calls.filter { $0 == "page INBOX" }.count == 2)
         #expect(h.model.rows.first?.uid == 4)
         #expect(h.seen.noted.map(\.uidNext) == [5])
@@ -820,7 +868,8 @@ struct MailListViewModelTests {
         let unread = try #require(h.model.rows.first { !$0.summary.isSeen })
         await h.fake.update { $0.setFlagError = .folderChanged }
         await MailListFlags.toggle(.seen, of: unread, list: h.model)
-        #expect(h.model.rows.first { $0.uid == unread.uid }?.summary.isSeen == unread.summary.isSeen)
+        try await waitUntil { h.model.rows.first { $0.uid == unread.uid }?.summary.isSeen == unread.summary.isSeen }
+        await h.model.waitForCacheWrites()
         #expect(await h.fake.calls.filter { $0 == "page INBOX" }.count == 2)
         #expect(h.cache.loadPage(folder: "INBOX")?.summaries.count == h.model.rows.count)
     }
@@ -836,7 +885,7 @@ struct MailListViewModelTests {
             $0.pageError = .unreachable
         }
         await MailListFlags.toggle(.seen, of: unread, list: h.model)
-        #expect(h.cache.loadPage(folder: "INBOX") == nil)
+        try await waitUntil { h.cache.loadPage(folder: "INBOX") == nil }
     }
 
     @Test func authFailureShowsTheErrorAndNeverLoops() async {

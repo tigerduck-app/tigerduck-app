@@ -21,6 +21,7 @@ nonisolated protocol MailPreferences: AnyObject, Sendable {
     var lastCheckAt: Date? { get }
     var muteSettings: MailMuteSettings { get }
     var inboxMutedUIDs: MailMutedUIDs? { get }
+    var seenMarks: [MailSeenMarks] { get }
     var cacheWipePending: Bool { get set }
 
     func ownedDeleted(folder: String, uidValidity: UInt32) -> OwnedDeleted
@@ -41,6 +42,7 @@ nonisolated protocol MailPreferenceFields: MailPreferences {
     var lastCheckAt: Date? { get set }
     var muteSettings: MailMuteSettings { get set }
     var inboxMutedUIDs: MailMutedUIDs? { get set }
+    var seenMarks: [MailSeenMarks] { get set }
 
     func setOwnedDeleted(_ owned: OwnedDeleted)
 }

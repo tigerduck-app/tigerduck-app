@@ -40,10 +40,11 @@ final class MailAccountManager {
     @ObservationIgnored private(set) var lastRejectedPassword: String?
     @ObservationIgnored var listeners: MailAccountListeners
     @ObservationIgnored let prefs: any MailPreferences
-    @ObservationIgnored private let signIn: MailSignInParts
+    @ObservationIgnored private var signIn: MailSignInParts
     @ObservationIgnored let cacheWipe: MailCacheWipe
     @ObservationIgnored let session: AccountSession
 
+    var isOpeningSession: Bool { signIn.openingSessions > 0 }
     var isLoggingIn: Bool { signInStatus.isLoggingIn }
     var loginError: LoginError? { signInStatus.error }
 
@@ -121,6 +122,7 @@ final class MailAccountManager {
         let signedIn = session.endSignIn()
 
         lastRejectedPassword = nil
+        if !isStoredStudent(id) { MailSeenQueue.forgetAll(in: prefs, for: signedIn) }
         prefs.change(for: signedIn) {
             $0.studentID = id
             $0.demoActive = client.demo
@@ -156,6 +158,7 @@ final class MailAccountManager {
         }
         do {
             try await client.login(studentID: id, password: password)
+            let signedOut = await signOutAnother(than: id, during: signedOut)
             guard signedOut.isCurrent else {
                 await client.logout()
                 return nil
@@ -169,6 +172,19 @@ final class MailAccountManager {
             return nil
         }
         return (client, demo)
+    }
+
+    private func signOutAnother(than id: String, during signedOut: SignIn) async -> SignIn {
+        guard signedOut.isCurrent, prefs.studentID != nil, !isStoredStudent(id) else { return signedOut }
+        logout()
+        let next = await session.startingSignIn
+        await cacheWipe.pending?.value
+        if next.isCurrent { cacheWipe.forgetFinished() }
+        return next
+    }
+
+    private func isStoredStudent(_ id: String) -> Bool {
+        prefs.studentID.map(MailConstants.address(forStudentID:)) == MailConstants.address(forStudentID: id)
     }
 
     // RFC 5321 §2.3.11 lets a server treat an address's local part as case-sensitive.
@@ -187,6 +203,8 @@ final class MailAccountManager {
             throw MailClientError.protocolError("credentials unavailable")
         }
         let client = try signIn.client(demo: prefs.demoActive)
+        signIn.openingSessions += 1
+        defer { signIn.openingSessions -= 1 }
         return try await session.withSignIn { signedIn in
             do {
                 try await client.login(studentID: id, password: password) { !signedIn.isCurrent }

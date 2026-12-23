@@ -19,6 +19,7 @@ nonisolated final class MailSettingsStore: MailPreferenceFields, @unchecked Send
         let cacheWipePending: Defaults.Key<Bool>
         let muteSettings: Defaults.Key<Data?>
         let inboxMutedUIDs: Defaults.Key<Data?>
+        let seenMarks: Defaults.Key<Data?>
 
         init(defaults: UserDefaults) {
             studentID = Defaults.Key<String?>("school_mail_student_id", suite: defaults)
@@ -33,6 +34,7 @@ nonisolated final class MailSettingsStore: MailPreferenceFields, @unchecked Send
             cacheWipePending = Defaults.Key<Bool>("school_mail_cache_wipe_pending", default: false, suite: defaults)
             muteSettings = Defaults.Key<Data?>("school_mail_mute_settings", suite: defaults)
             inboxMutedUIDs = Defaults.Key<Data?>("school_mail_inbox_muted_uids", suite: defaults)
+            seenMarks = Defaults.Key<Data?>("school_mail_seen_marks", suite: defaults)
         }
     }
 
@@ -91,6 +93,10 @@ nonisolated final class MailSettingsStore: MailPreferenceFields, @unchecked Send
         get { Defaults[keys.inboxMutedUIDs].flatMap { try? JSONDecoder().decode(MailMutedUIDs.self, from: $0) } }
         set { Defaults[keys.inboxMutedUIDs] = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
+    var seenMarks: [MailSeenMarks] {
+        get { Defaults[keys.seenMarks].flatMap { try? JSONDecoder().decode([MailSeenMarks].self, from: $0) } ?? [] }
+        set { Defaults[keys.seenMarks] = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
+    }
 
     private var ownedDeletedRecords: [OwnedDeleted] {
         get {
@@ -120,7 +126,7 @@ nonisolated final class MailSettingsStore: MailPreferenceFields, @unchecked Send
             keys.studentID, keys.displayName, keys.notificationsEnabled,
             keys.inboxUIDValidity, keys.inboxNextUID, keys.authFailed,
             keys.demoActive, keys.lastCheckAt, keys.ownedDeleted, keys.muteSettings,
-            keys.inboxMutedUIDs
+            keys.inboxMutedUIDs, keys.seenMarks
         )
     }
 }

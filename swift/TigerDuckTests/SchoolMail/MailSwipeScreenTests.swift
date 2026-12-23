@@ -29,7 +29,8 @@ struct MailSwipeScreenTests {
     private static func list() async -> (MailListViewModel, MailRowActions) {
         let fake = FakeMailClient(folders: ["INBOX": messages(), MailFolderRole.trash.imapName: []])
         let account = AccountSession()
-        let session = MailPageSession(idleClose: .milliseconds(10), open: { fake }, account: account)
+        let session = MailPageSession(idleClose: .milliseconds(10), open: { fake }, account: account,
+                                      seenQueue: MailSeenQueue(prefs: InMemoryMailPreferences()))
         let list = MailListViewModel(session: session, account: account, cache: SchoolMailTestDoubles.temporaryCache(),
                                      noteSeenByPage: { _, _ in }, signOutEvents: NotificationCenter(),
                                      warmDelay: { try? await Task.sleep(for: .seconds(86_400)) },

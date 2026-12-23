@@ -43,7 +43,7 @@ struct MailboxPages {
         case removed
     }
 
-    private enum Field { case seen, flagged, removed }
+    private enum Field: CaseIterable { case seen, flagged, removed }
 
     private struct EditKey: Hashable {
         var folder: String
@@ -106,6 +106,19 @@ struct MailboxPages {
         case .removed: .removed
         }
         edits[EditKey(folder: folder, uid: uid, field: field)] = (lastEdit, edit)
+    }
+
+    func replayingEdits(onto rows: [MailListRow], madeAfter token: EditToken) -> [MailListRow] {
+        let newer = edits.filter { $0.value.token > token }
+        return newer.isEmpty ? rows : rows.compactMap { row in
+            var row = row
+            for field in Field.allCases {
+                guard let entry = newer[EditKey(folder: row.folder, uid: row.uid, field: field)] else { continue }
+                if case .removed = entry.edit { return nil }
+                row.summary.apply(entry.edit)
+            }
+            return row
+        }
     }
 
     func replayingEdits(onto page: MailFolderPage, madeAfter token: EditToken) -> MailFolderPage {

@@ -35,7 +35,8 @@ struct MailRowActionsTests {
         }
         let cache = SchoolMailTestDoubles.temporaryCache()
         let account = AccountSession()
-        let session = MailPageSession(idleClose: .milliseconds(10), open: { fake }, account: account)
+        let session = MailPageSession(idleClose: .milliseconds(10), open: { fake }, account: account,
+                                      seenQueue: MailSeenQueue(prefs: InMemoryMailPreferences()))
         let list = MailListViewModel(session: session, account: account, cache: cache, noteSeenByPage: { _, _ in },
                                      signOutEvents: NotificationCenter(),
                                      warmDelay: { try? await Task.sleep(for: .seconds(86_400)) },
@@ -45,6 +46,7 @@ struct MailRowActionsTests {
             await list.load()
             await list.background.flagStorage.wait()
         }
+        list.showRefusedReadMarks()
         return Harness(list: list, actions: actions, fake: fake, cache: cache, account: account)
     }
 
@@ -205,6 +207,7 @@ struct MailRowActionsTests {
         let h = await Self.harness()
         h.actions.perform(.toggleRead, on: try h.row(3), in: h.list)
         try await waitUntil { (try? h.row(3).summary.isSeen) == true }
+        await h.fake.waitForArrival("setFlag")
         #expect(await h.fake.calls.contains("setFlag seen true [3]"))
     }
 

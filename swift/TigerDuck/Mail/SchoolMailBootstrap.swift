@@ -13,6 +13,7 @@ enum SchoolMailBootstrap {
         SchoolMailCharsetHook.install()
         Task { _ = await MailNotificationPermission.isDenied() }
         account.resumeInterruptedCacheWipe()
+        _ = MailSeenSender.shared
         account.listeners.signedIn = {
             MailBackgroundRefresh.schedule()
             Task { await MailNotificationPermission.requestIfNeeded() }
@@ -39,6 +40,7 @@ enum SchoolMailBootstrap {
         guard SchoolMailAvailability.isEnabled else { return }
         Task { _ = await MailNotificationPermission.isDenied() }
         Task { await MailForegroundCheck.runIfDue() }
+        MailSeenSender.shared.send()
     }
 
     /// iOS expects the next refresh to be requested as the app leaves the foreground, and can
