@@ -1,5 +1,6 @@
 """Tests for the release-bump skill's tag-release.sh: python3 -m unittest discover -s tools -p 'test_*.py'"""
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -26,6 +27,7 @@ echo "${statuses}" | jq -r "$4"
 }
 
 
+@unittest.skipUnless(shutil.which("jq"), "jq is not installed")
 class TagReleaseTests(unittest.TestCase):
     def release(self, build_at: int = 9, down_at: int = 9) -> tuple[int, list[str]]:
         with tempfile.TemporaryDirectory() as folder:
