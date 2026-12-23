@@ -13,7 +13,9 @@ nonisolated enum TLSPinFixtures {
     static let day: TimeInterval = 24 * 60 * 60
 
     static let ntustLeafSPKI = "Nz3wUtBXZ+2HPXuSyx4enXs62i/PH4MKtayV9N4X0PE="
-    static let secureSSLCASPKI = "9VZ7Yd685RTXsE6rL/puuMbnejYaXwaZasGL7c+Uolc="
+    static let sslCASPKI = "U929WYCt4Eyee5O4OmNy6C2zYeDv9FiwFpXegRq8874="
+    static let cyberRootG3SPKI = "7Nuk/HjaEDXEWiFmVBeLb1mM/1xy3wXBNwsRwvjCOO0="
+    static let cyberRootSPKI = "BmALlMAxi7aWfwx3h8yKEDKhecTpXjxXYLMuKQ9/7Js="
     static let globalRootSPKI = "xES1tmzl1x4bXkDyc4XJXL/SSgW1b3DKwJkvD1DDN5w="
     static let unknownSPKI = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 

@@ -48,8 +48,10 @@ Pins are CA-only: intermediates and roots, never a leaf.
    `swift/TigerDuckTests/SchoolMail/MailTLSVerifierTests.swift`, and `servedChains` in
    `TLSPinningDelegateTests`. Each set needs chains its hosts served, with a date inside their
    validity, whose CAs cover every pin in the set. Add a chain as base64 DER, one certificate each
-   (`openssl x509 -outform der | openssl enc -base64 -A`). A root no host serves yet, such as
-   Sectigo R46, goes in `renewalRoots` instead.
+   (`openssl x509 -outform der | openssl enc -base64 -A`). A pinned CA no host serves
+   now, such as Sectigo R46, goes in `unservedCAs` instead. These tests also fail once a CA in a
+   stored chain is revoked, on each machine as its revocation data updates: replace that chain
+   with the one its host serves now.
 5. Make the same change in `tigerduck-app-android`'s built-in table and `PIN_EXPIRY_EPOCH`, the
    earliest expiration in epoch milliseconds. Both apps must ship the same sets, expirations and
    `baselineSerial`.

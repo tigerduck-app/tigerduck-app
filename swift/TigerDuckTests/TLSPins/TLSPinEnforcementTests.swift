@@ -10,7 +10,7 @@ struct TLSPinEnforcementTests {
 
     static let host = "www.ntust.edu.tw"
     static let wwwChain = TLSPinningDelegateTests.wwwChain
-    static let date = TLSPinningDelegateTests.capturedDate
+    static let date = TLSPinningDelegateTests.novemberDate
 
     /// A document that moves the `ntust` set off every certificate NTUST serves.
     static func movedPins(promptRoots: [String], serial: Int64 = 100) -> Data {
@@ -52,15 +52,16 @@ struct TLSPinEnforcementTests {
         #expect(mismatch.host == Self.host)
         #expect(mismatch.domains == ["ntust.edu.tw"])
         #expect(mismatch.issuerOrganization == "TAIWAN-CA")
-        #expect(mismatch.certificates.count == 3)
+        #expect(mismatch.certificates.count == 5)
         let leaf = try #require(mismatch.certificates.first)
-        #expect(leaf.issuer == "TWCA Secure SSL Certification Authority")
-        #expect(leaf.notBefore == ISO8601DateFormatter().date(from: "2026-01-21T05:27:05Z"))
+        #expect(leaf.issuer == "TWCA SSL Certification Authority")
+        #expect(leaf.notBefore == ISO8601DateFormatter().date(from: "2026-11-01T01:15:41Z"))
         #expect(leaf.notAfter == ISO8601DateFormatter().date(from: "2027-02-18T15:59:59Z"))
-        #expect(leaf.sha256Fingerprint.hasPrefix("F8 E5 97 C6 AA 14"))
+        #expect(leaf.sha256Fingerprint.hasPrefix("58 DC 34 13 75 13"))
         #expect(mismatch.certificates.last?.name == "TWCA Global Root CA")
-        #expect(mismatch.acceptedSPKIs == [F.ntustLeafSPKI, F.secureSSLCASPKI])
-        #expect(mismatch.chainSPKIs == [F.ntustLeafSPKI, F.secureSSLCASPKI, F.globalRootSPKI])
+        let belowAnchor: Set = [F.ntustLeafSPKI, F.sslCASPKI, F.cyberRootG3SPKI, F.cyberRootSPKI]
+        #expect(mismatch.acceptedSPKIs == belowAnchor)
+        #expect(mismatch.chainSPKIs == belowAnchor.union([F.globalRootSPKI]))
         #expect(mismatch.anchorSPKI == F.globalRootSPKI)
         #expect(engine.isRefusing(host: Self.host))
         #expect(engine.isPromptable(mismatch))
@@ -136,7 +137,7 @@ struct TLSPinEnforcementTests {
         let engine = F.engine(builtIn: [stale], now: Self.date)
         let server = TLSPinDocumentFetcherTests.Server()
         server.body = F.envelope(F.payload(
-            serial: 101, sets: [F.set("ntust", domain: "ntust.edu.tw", pins: [F.secureSSLCASPKI])]
+            serial: 101, sets: [F.set("ntust", domain: "ntust.edu.tw", pins: [F.sslCASPKI])]
         ))
         engine.installAppHooks(fetcher: TLSPinDocumentFetcher(
             engine: engine, send: { try server.answer($0) }, clock: { Self.date }
@@ -183,7 +184,7 @@ struct TLSPinEnforcementTests {
     func aRefreshFixesTheChainSilently() async throws {
         let engine = engine(document: Self.movedPins(promptRoots: [F.globalRootSPKI]))
         let fixed = F.envelope(F.payload(
-            serial: 101, sets: [F.set("ntust", domain: "ntust.edu.tw", pins: [F.secureSSLCASPKI])]
+            serial: 101, sets: [F.set("ntust", domain: "ntust.edu.tw", pins: [F.sslCASPKI])]
         ))
         let reports = TLSPinReports()
         reports.install(on: engine, refresh: { _ = engine.acceptDocument(fixed) })

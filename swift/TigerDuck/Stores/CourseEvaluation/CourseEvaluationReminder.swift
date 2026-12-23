@@ -58,6 +58,14 @@ enum CourseEvaluationReminder {
         Defaults[.courseEvaluationCheck, for: signIn] = CourseEvaluationCheck(list, readStartedAt: readStartedAt)
     }
 
+    /// The school may refuse its entry page while no evaluation is open, so a refusal counts as no
+    /// list, except against a dot whose list was read within the last day.
+    static func recordRefusal(readStartedAt: Date, for signIn: SignIn, now: Date = Date()) {
+        if let stored = Defaults[.courseEvaluationCheck], stored.showsDot,
+           !CourseEvaluationCheck.noListLifetime.isDue(after: stored.readStartedAt, now: now) { return }
+        record(nil, readStartedAt: readStartedAt, for: signIn, now: now)
+    }
+
     static func check(auth: AuthService, for signIn: SignIn, manual: Bool, now: Date = Date()) {
         guard signIn.isCurrent, mayCheck(auth: auth, signIn: signIn),
               let studentId = auth.storedStudentId, let password = auth.storedPassword else { return }
@@ -75,6 +83,8 @@ enum CourseEvaluationReminder {
             do {
                 let list = try await site.openList()
                 record(list, readStartedAt: started, for: signIn)
+            } catch CourseEvaluationError.entryRefused {
+                recordRefusal(readStartedAt: started, for: signIn)
             } catch {}
         }
         running = (id, task)

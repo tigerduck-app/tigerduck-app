@@ -88,6 +88,41 @@ struct CourseEvaluationReminderTests {
         }
     }
 
+    @Test("the entry page leads to the open list; another page there means none is open, and an error page says neither")
+    func entryPage() throws {
+        func openTerm(_ path: String, _ status: Int) throws -> CourseEvaluationTerm? {
+            let url = try #require(URL(string: CourseEvaluationTerm.origin + path))
+            return try CourseEvaluationSite.openTerm(
+                at: try #require(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
+            )
+        }
+        #expect(try openTerm(CourseEvaluationTerm.final.listPath, 200) == .final)
+        #expect(try openTerm("/JudgeCourseServ/", 200) == nil)
+        for status in [403, 404] {
+            #expect(throws: CourseEvaluationError.entryRefused) { try openTerm("/JudgeCourseServ/", status) }
+        }
+        #expect(throws: CourseEvaluationError.serverError) { try openTerm("/JudgeCourseServ/", 503) }
+    }
+
+    @Test("a refused entry page counts as no list, except against a dot whose list was read within the last day")
+    func refusedEntry() async {
+        await withExclusiveRealDefaults {
+            let saved = Defaults[.courseEvaluationCheck]
+            defer { Defaults[.courseEvaluationCheck, for: testSignIn] = saved }
+            @MainActor func afterRefusal(of list: CourseEvaluationList?, hours: Double) -> CourseEvaluationCheck.Outcome? {
+                let now = Self.start.addingTimeInterval(hours * 3600)
+                Defaults[.courseEvaluationCheck, for: testSignIn] = list.map { CourseEvaluationCheck($0, readStartedAt: Self.start) }
+                CourseEvaluationReminder.recordRefusal(readStartedAt: now, for: testSignIn, now: now)
+                return Defaults[.courseEvaluationCheck]?.outcome
+            }
+
+            #expect(afterRefusal(of: Self.list(done: [false]), hours: 23) == .pending(1))
+            #expect(afterRefusal(of: Self.list(done: [false]), hours: 24) == .noList)
+            #expect(afterRefusal(of: Self.list(done: [true]), hours: 73) == .noList)
+            #expect(afterRefusal(of: nil, hours: 0) == .noList)
+        }
+    }
+
     @Test("no check while the page is open, a post or a sign-in is under way, the password was refused, onboarding is unfinished or on the demo")
     func skips() async {
         await withExclusiveRealDefaults {

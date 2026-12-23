@@ -1,3 +1,4 @@
+import Defaults
 import Testing
 @testable import TigerDuck
 
@@ -105,6 +106,21 @@ struct SignOutUnsyncedDataTests {
     @Test("a course name that never syncs is lost however the switches stand")
     func localOnlyNamesAreLost() {
         #expect(Self.deletes(Held(localOnlyCourseNames: true)))
+    }
+
+    @MainActor
+    @Test("an unsent club change is lost, and the demo account's, which no server takes, is not")
+    func unsentClubChangesAreLost() async {
+        await withExclusiveRealDefaults {
+            defer { Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending) }
+            let demo = AccountSession().startDemoSignIn()
+
+            Defaults[.clubSubscriptionsPushPending, for: testSignIn] = false
+            #expect(!SignOutCheck.clubChangesAreUnsent(for: testSignIn))
+            Defaults[.clubSubscriptionsPushPending, for: testSignIn] = true
+            #expect(SignOutCheck.clubChangesAreUnsent(for: testSignIn))
+            #expect(!SignOutCheck.clubChangesAreUnsent(for: demo))
+        }
     }
 
     @MainActor
