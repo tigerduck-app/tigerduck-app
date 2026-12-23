@@ -1188,5 +1188,21 @@
         { "symbol": "calendar", "title": "Next term's timetable", "body": "Fixes this term's courses showing up" }
       ]
     }
+  },
+  "4.2.11": {
+    "zh-TW": {
+      "title": "4.2.11 更新內容",
+      "items": [
+        { "symbol": "calendar", "title": "課表", "body": "修正二次退選的顯示" },
+        { "symbol": "wifi", "title": "連線", "body": "修正有網路卻無法連線" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.11",
+      "items": [
+        { "symbol": "calendar", "title": "Class table", "body": "Fixes how withdrawn courses show" },
+        { "symbol": "wifi", "title": "Connection", "body": "Fixes being unable to connect while online" }
+      ]
+    }
   }
 }
