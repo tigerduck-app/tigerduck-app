@@ -51,7 +51,6 @@ struct ImportedClassTableFile {
         do {
             var contents = try JSONDecoder().decode(Contents.self, from: data)
             if contents.writtenBy != AppVersion.bundleVersionAndBuild {
-                // The next refresh reads every pen pal in full again.
                 contents.penPalsETag = nil
                 for index in contents.people.indices { contents.people[index].penPal?.applied = .init() }
             }
