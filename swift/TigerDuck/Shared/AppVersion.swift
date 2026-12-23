@@ -45,6 +45,10 @@ struct AppVersion: Comparable, Equatable {
         Bundle.main.infoDictionary?["CFBundleVersion"] as? String
     }
 
+    nonisolated static var bundleVersionAndBuild: String? {
+        bundleShortVersion.map { "\($0)+\(bundleBuild ?? "")" }
+    }
+
     static var current: AppVersion {
         if let raw = bundleShortVersion, let parsed = AppVersion(raw) {
             return parsed

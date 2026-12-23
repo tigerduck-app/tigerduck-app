@@ -266,6 +266,25 @@ struct PenPalRefreshTests {
         }
     }
 
+    @Test("clubs kept from another build are dropped when their read is refused")
+    func clubsAnotherBuildReadAreRefused() async throws {
+        try await Self.withSyncOn { world in
+            world.list([Self.listed(allows: ["clubs": true], versions: Versions(clubs: "b1"))], etag: "\"v1\"")
+            world.answer(world.path(Self.ming, "/class-table"), Self.classTable())
+            world.answer(world.path(Self.ming, "/clubs"), ##"{"clubs": [{"id": 93, "color": null}], "version": "b1"}"##)
+            await world.refresh.refresh(for: testSignIn)
+            world.list.update(for: testSignIn) { $0[0].penPal?.applied = .init() }
+
+            world.answer("/pen-pals", status: 304)
+            world.answer(world.path(Self.ming, "/class-table"), Self.classTable())
+            world.answer(world.path(Self.ming, "/clubs"), status: 403, #"{"error": "not_allowed", "message": "Not allowed."}"#)
+            await world.refresh.refresh(for: testSignIn)
+
+            #expect(world.penPal?.applied.classTable == "a1")
+            #expect(world.penPal?.clubs.isEmpty == true)
+        }
+    }
+
     @Test("paused or frozen keeps the class table last read and drops the clubs and the assignments")
     func pausedAndFrozen() async throws {
         try await Self.withSyncOn { world in
