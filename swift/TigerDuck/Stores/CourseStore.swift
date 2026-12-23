@@ -151,6 +151,9 @@ final class CourseStore {
         guard !courseNos.isEmpty else { return }
         recordRoster(.withdrawn(courseNos), semester: semester, for: signIn)
         removeCourses(courseNos, semester: semester, for: signIn)
+        let userAdded = files.loadUserAddedCourses()
+        let kept = userAdded.filter { !CourseServerRows.isDroppedMerge($0, semester: semester, dropped: courseNos) }
+        if kept.count != userAdded.count { saveUserAddedCourses(kept, for: signIn) }
     }
 
     func forgetServerDrops(listedIn liveRoster: [String], semester: String, for signIn: SignIn) {

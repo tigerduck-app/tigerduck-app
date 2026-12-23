@@ -181,11 +181,14 @@ struct SelectionDropsTests {
         ) == ["D"])
     }
 
-    @Test("A withdrawn course leaves the term, and the server's row does not bring it back, beside an earlier drop and a hand-add")
+    @Test("A withdrawn course leaves the term with its copy merged from the server, whose row does not bring it back, beside an earlier drop and a hand-add")
     @MainActor
     func withdrawnCourseLeavesTheTerm() {
         let addedHere = SDCourse(courseNo: "GE1010001", courseName: "Added here", semester: "1151")
-        let courses = Self.makeCache(fetched: ["CS1001301", "MA1010003"], userAdded: [addedHere]).courses
+        let merged = ["1142", "1151"].map { term in
+            SDCourse(courseNo: "MA1010003", courseName: "Merged", moodleIdNumber: "\(term)MA1010003", semester: term)
+        }
+        let courses = Self.makeCache(fetched: ["CS1001301", "MA1010003"], userAdded: [addedHere] + merged).courses
         courses.saveSelectionDroppedNos(["1151": ["PH1010004"]], for: testSignIn)
 
         courses.dropWithdrawn(["MA1010003"], semester: "1151", for: testSignIn)
@@ -197,6 +200,7 @@ struct SelectionDropsTests {
             courses: courses
         )
         #expect(courses.loadCourses(semester: "1151").map(\.courseNo) == ["CS1001301"])
+        #expect(courses.loadUserAddedCourses().map(\.semester) == ["1151", "1142"])
         #expect(dropped == ["MA1010003", "PH1010004"])
         #expect(term.serverNos == ["CS1001301", "GE1010001"])
     }
