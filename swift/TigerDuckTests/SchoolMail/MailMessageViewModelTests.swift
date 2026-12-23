@@ -47,7 +47,7 @@ struct MailMessageViewModelTests {
             folderRoles: [.inbox: "INBOX", .trash: Self.trash],
             cache: cache, prefs: prefs, notifier: MailNotifier(center: center)
         )
-        session.seenQueue.onRefused = { [events = model.events] in $0.forEach(events.post) }
+        session.seenQueue.onServerRefusal = { [events = model.events] in $0.forEach(events.post) }
         return Harness(model: model, fake: fake, prefs: prefs, center: center, cache: cache, session: session,
                        account: account, folder: folder)
     }

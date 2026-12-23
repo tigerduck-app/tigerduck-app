@@ -48,8 +48,7 @@ final class MailPageSession {
         }
     }
 
-    /// Sends the read marks that wait. Any the server cannot take now go with the next request.
-    func sendReadMarks(for signIn: SignIn? = nil) async {
+    func sendWaitingReadMarks(for signIn: SignIn? = nil) async {
         guard !seenQueue.isEmpty else { return }
         try? await use(for: signIn) { _ in }
     }

@@ -39,11 +39,8 @@ enum SchoolMailBootstrap {
     static func sceneDidBecomeActive() {
         guard SchoolMailAvailability.isEnabled else { return }
         Task { _ = await MailNotificationPermission.isDenied() }
-        // One after the other: the check sends the read marks too, so a wrong password fails once.
-        Task {
-            await MailForegroundCheck.runIfDue()
-            MailSeenSender.shared.send()
-        }
+        Task { await MailForegroundCheck.runIfDue() }
+        MailSeenSender.shared.send()
     }
 
     /// iOS expects the next refresh to be requested as the app leaves the foreground, and can

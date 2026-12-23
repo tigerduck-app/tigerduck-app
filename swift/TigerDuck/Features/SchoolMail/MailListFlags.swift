@@ -24,7 +24,7 @@ enum MailListFlags {
             list.session.seenQueue.mark(isSeen, folder: folder, uidValidity: rows[0].uidValidity, uids: uids, for: signIn)
             mark(.seen(isSeen), folder: folder, uids: uids, list: list)
         }
-        await list.session.sendReadMarks(for: signIn)
+        await list.session.sendWaitingReadMarks(for: signIn)
     }
 
     private static func flagRow(_ row: MailListRow, _ isFlagged: Bool, for signIn: SignIn, list: MailListViewModel) async {

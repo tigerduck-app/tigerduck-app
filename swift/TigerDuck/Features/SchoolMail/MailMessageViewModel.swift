@@ -143,7 +143,7 @@ final class MailMessageViewModel: Identifiable {
                 if detail?.summary.isSeen == false { mark(isSeen: true, uidValidity: validity) }
             }
         }
-        content.markedSeen = nil
+        content.markSinceServerRead = nil
         do {
             let (answered, freshValidity) = try await session.use(for: signIn) { client in
                 let current = if let validity { validity } else { try await client.status(folder: folder).uidValidity }
@@ -155,9 +155,9 @@ final class MailMessageViewModel: Identifiable {
             if let validity, signIn.isCurrent {
                 await Task.detached { cache.saveDetail(fresh, folder: folder, uidValidity: validity, unlessWipedSince: wipeCount) }.value
             }
-            if !fresh.summary.isSeen, content.markedSeen == nil, detail != nil {
+            if !fresh.summary.isSeen, content.markSinceServerRead == nil, detail != nil {
                 mark(isSeen: true, uidValidity: freshValidity)
-                await session.sendReadMarks(for: signIn)
+                await session.sendWaitingReadMarks(for: signIn)
             }
         } catch {
             guard signIn.isCurrent else { return }
@@ -186,7 +186,7 @@ final class MailMessageViewModel: Identifiable {
     func toggleSeen() async {
         guard let seen = detail?.summary.isSeen, let pageUIDValidity, signIn.isCurrent else { return }
         mark(isSeen: !seen, uidValidity: pageUIDValidity)
-        await session.sendReadMarks(for: signIn)
+        await session.sendWaitingReadMarks(for: signIn)
     }
 
     private func mark(isSeen: Bool, uidValidity: UInt32) {
@@ -253,7 +253,7 @@ final class MailMessageViewModel: Identifiable {
         guard let rendered = try? await render(html: detail.htmlBody, textBody: detail.textBody,
                                           allowImages: allowRemoteImages) else { return }
         content.detail = detail
-        if let markedSeen = content.markedSeen { content.detail?.summary.isSeen = markedSeen }
+        if let mark = content.markSinceServerRead { content.detail?.summary.isSeen = mark }
         content.sanitized = rendered.sanitized
         content.linkedDocument = rendered.linked
         content.pages = rendered.pages

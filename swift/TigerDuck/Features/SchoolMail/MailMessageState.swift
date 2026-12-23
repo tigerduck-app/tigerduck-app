@@ -52,8 +52,7 @@ struct MailMessageContent {
     var loadState: MailMessageViewModel.LoadState = .loading
     var detail: MailMessageDetail?
     var cachedSummary: MailSummary?
-    /// How the mail was marked since `load` began to read it from the server.
-    var markedSeen: Bool?
+    var markSinceServerRead: Bool?
     var sanitized: SanitizedHTML?
     var linkedDocument: LinkedHTML?
     var pages: MailFormattedPages?
@@ -63,7 +62,7 @@ struct MailMessageContent {
     var hasNothingRenderable = false
 
     mutating func mark(isSeen: Bool) {
-        markedSeen = isSeen
+        markSinceServerRead = isSeen
         detail?.summary.isSeen = isSeen
     }
 }

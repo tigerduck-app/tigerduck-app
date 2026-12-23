@@ -28,7 +28,7 @@ final class MailSeenSender {
         guard network.isConnected, !session.seenQueue.isEmpty else { return }
         Task {
             repeat { await delay() } while isLoggingIn()
-            await session.sendReadMarks()
+            await session.sendWaitingReadMarks()
         }
     }
 }

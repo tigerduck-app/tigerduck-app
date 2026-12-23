@@ -65,7 +65,7 @@ struct MailSeenQueueTests {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)
         h.mark(false, 1)
-        await h.session.sendReadMarks()
+        await h.session.sendWaitingReadMarks()
         #expect(await h.flagCalls() == ["setFlag seen false [1]"])
     }
 
@@ -73,12 +73,12 @@ struct MailSeenQueueTests {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)
         await h.fake.holdNext("setFlag")
-        let sending = Task { await h.session.sendReadMarks() }
+        let sending = Task { await h.session.sendWaitingReadMarks() }
         await h.fake.waitForArrival("setFlag")
         h.mark(false, 1)
         await h.fake.release("setFlag")
         await sending.value
-        await h.session.sendReadMarks()
+        await h.session.sendWaitingReadMarks()
         #expect(await h.fake.folders["INBOX"]?.first?.summary.isSeen == false)
         #expect(h.queue.isEmpty)
     }
@@ -88,7 +88,7 @@ struct MailSeenQueueTests {
         h.mark(true, 1)
         h.mark(false, 2)
         await h.fake.holdNext("setFlag")
-        let sending = Task { await h.session.sendReadMarks() }
+        let sending = Task { await h.session.sendWaitingReadMarks() }
         await h.fake.waitForArrival("setFlag")
         h.mark(true, 2)
         await h.fake.release("setFlag")
@@ -160,7 +160,7 @@ struct MailSeenQueueTests {
         h.prefs.inboxNextUID = 3
         h.mark(true, 3)
         await h.fake.holdNext("setFlag")
-        let sending = Task { await h.session.sendReadMarks() }
+        let sending = Task { await h.session.sendWaitingReadMarks() }
         await h.fake.waitForArrival("setFlag")
         let center = RecordingNotificationCenter()
         let other = FakeMailClient(folders: ["INBOX": [FakeMailClient.message(uid: 3)]])
@@ -180,7 +180,7 @@ struct MailSeenQueueTests {
     @Test func aRefusedMarkIsDroppedAndAnswersWhatTheServerHolds() async throws {
         let h = Harness([FakeMailClient.message(uid: 1), FakeMailClient.message(uid: 2, seen: true)])
         var changes: [MailboxEvents.Event] = []
-        h.queue.onRefused = { changes += $0 }
+        h.queue.onServerRefusal = { changes += $0 }
         h.mark(true, 1, 2)
         await h.fake.update { $0.setFlagError = .protocolError("NO") }
         _ = try await h.session.use { try await $0.status(folder: "INBOX") }
@@ -191,11 +191,11 @@ struct MailSeenQueueTests {
     @Test func aRefusalSaysNothingOfAMailMarkedTheOtherWaySince() async {
         let h = Harness([FakeMailClient.message(uid: 1)])
         var changes: [MailboxEvents.Event] = []
-        h.queue.onRefused = { changes += $0 }
+        h.queue.onServerRefusal = { changes += $0 }
         h.mark(false, 1)
         await h.fake.update { $0.setFlagError = .protocolError("NO") }
         await h.fake.holdNext("setFlag")
-        let sending = Task { await h.session.sendReadMarks() }
+        let sending = Task { await h.session.sendWaitingReadMarks() }
         await h.fake.waitForArrival("setFlag")
         h.mark(true, 1)
         await h.fake.release("setFlag")
@@ -209,7 +209,7 @@ struct MailSeenQueueTests {
         h.queue.mark(true, folder: "Busy", uidValidity: 1, uids: [9], for: h.signIn)
         h.mark(true, 1)
         await h.fake.update { $0.setFlagErrors = ["Busy": .serverBusy] }
-        await h.session.sendReadMarks()
+        await h.session.sendWaitingReadMarks()
         #expect(h.prefs.seenMarks == [MailSeenMarks(folder: "Busy", uidValidity: 1, seen: [9: true])])
     }
 
@@ -242,7 +242,7 @@ struct MailSeenQueueTests {
             $0.summariesError = .protocolError("not logged in")
             $0.statusError = .protocolError("not logged in")
         }
-        await h.session.sendReadMarks()
+        await h.session.sendWaitingReadMarks()
         #expect(h.prefs.seenMarks == [MailSeenMarks(folder: "INBOX", uidValidity: 1, seen: [1: true])])
     }
 
@@ -253,14 +253,14 @@ struct MailSeenQueueTests {
             $0.setFlagError = .protocolError("no such mailbox")
             $0.summariesError = .protocolError("no such mailbox")
         }
-        await h.session.sendReadMarks()
+        await h.session.sendWaitingReadMarks()
         #expect(h.queue.isEmpty)
     }
 
     @Test func manyMarksGoInSeveralCommands() async {
         let h = Harness([])
         h.queue.mark(true, folder: "INBOX", uidValidity: 1, uids: Array(1...150), for: h.signIn)
-        await h.session.sendReadMarks()
+        await h.session.sendWaitingReadMarks()
         #expect(await h.flagCalls() == ["setFlag seen true \(Array(1...100))", "setFlag seen true \(Array(101...150))"])
         #expect(h.queue.isEmpty)
     }
@@ -271,7 +271,7 @@ struct MailSeenQueueTests {
         h.prefs.inboxNextUID = 3
         h.mark(true, 3)
         await h.fake.holdNext("setFlag")
-        let sending = Task { await h.session.sendReadMarks() }
+        let sending = Task { await h.session.sendWaitingReadMarks() }
         await h.fake.waitForArrival("setFlag")
         let center = RecordingNotificationCenter()
         let other = FakeMailClient(folders: ["INBOX": [FakeMailClient.message(uid: 3)]])
@@ -309,7 +309,7 @@ struct MailSeenQueueTests {
         #expect(h.prefs.seenMarks == [MailSeenMarks(folder: "INBOX", uidValidity: 1, seen: [5: true])])
 
         await h.fake.update { $0.setFlagError = nil }
-        await h.session.sendReadMarks()
+        await h.session.sendWaitingReadMarks()
         #expect(await h.fake.folders["INBOX"]?.first?.summary.isSeen == true)
     }
 
@@ -323,7 +323,7 @@ struct MailSeenQueueTests {
         #expect(model.actionError == nil)
 
         await h.fake.update { $0.setFlagError = nil }
-        await h.session.sendReadMarks()
+        await h.session.sendWaitingReadMarks()
         #expect(model.detail?.summary.isSeen == false)
         #expect(await h.fake.folders["INBOX"]?.first?.summary.isSeen == false)
     }

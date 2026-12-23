@@ -176,7 +176,7 @@ final class MailListViewModel {
 
     /// Called by the list on screen only: SwiftUI can also create models it never shows.
     func showRefusedReadMarks() {
-        session.seenQueue.onRefused = { [weak self] changes in changes.forEach { self?.events.post($0) } }
+        session.seenQueue.onServerRefusal = { [weak self] changes in changes.forEach { self?.events.post($0) } }
     }
 
     func stopPolling() {

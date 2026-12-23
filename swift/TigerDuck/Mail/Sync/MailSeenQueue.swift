@@ -2,7 +2,6 @@
 import Foundation
 import os
 
-/// The read marks made in one folder that the server has not taken yet.
 nonisolated struct MailSeenMarks: Codable, Equatable, Sendable {
     let folder: String
     let uidValidity: UInt32
@@ -24,8 +23,7 @@ nonisolated struct MailSeenMarks: Codable, Equatable, Sendable {
 nonisolated final class MailSeenQueue: Sendable {
     static let shared = MailSeenQueue(prefs: MailSettingsStore.shared)
 
-    /// Told what changes on screen for marks the server refused, whichever connection sent them.
-    @MainActor var onRefused: (([MailboxEvents.Event]) -> Void)?
+    @MainActor var onServerRefusal: (([MailboxEvents.Event]) -> Void)?
 
     private let prefs: any MailPreferences
     private let sending = AsyncSerialLock()
@@ -126,7 +124,7 @@ nonisolated final class MailSeenQueue: Sendable {
     @MainActor
     private func announce(_ refused: [MailboxEvents.Event], in marks: MailSeenMarks) {
         let markedAgain = waiting(in: marks.folder, uidValidity: marks.uidValidity).seen
-        onRefused?(refused.filter { event in
+        onServerRefusal?(refused.filter { event in
             guard case let .seenRefused(_, uid, _) = event else { return true }
             return markedAgain[uid] == nil
         })
