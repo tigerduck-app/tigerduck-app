@@ -17,6 +17,8 @@ final class CourseEvaluationDraft {
     /// Shown once the backend could not read the captcha: the student types it.
     private(set) var captchaImage: Data?
     var captchaCode = ""
+    /// Why nothing was sent, while no captcha image came. The answers stay for another Send.
+    var sendFailure: LocalizedStringResource?
     /// Reading a new image replaces the code at the school, so nothing is sent meanwhile.
     private(set) var isRenewingCaptcha = false
 
@@ -70,7 +72,7 @@ final class CourseEvaluationDraft {
     }
 
     /// Sends the answers once. True when the course is done or left for the student, and the page
-    /// can close; false while a typed code is still needed.
+    /// can close; false while a typed code is still needed or no captcha came.
     func send() async -> Bool {
         guard let form, canSend, owner.hold(course.courseNo) else { return false }
         let typedCode = captchaCode
@@ -98,14 +100,19 @@ final class CourseEvaluationDraft {
             if captchaImage != nil {
                 code = typedCode
             } else {
-                let solved = await CourseEvaluationCaptchaSolver(site: site, reader: owner.captchaReader).solve()
+                let solved: CourseEvaluationCaptchaSolver.Solved
+                do {
+                    solved = try await CourseEvaluationCaptchaSolver(site: site, reader: owner.captchaReader).solve()
+                } catch {
+                    guard owner.owns(site) else { return true }
+                    sendFailure = TransientRetry.isOffline(error) ? "error_network_unavailable" : "course_evaluation_load_failed"
+                    return false
+                }
                 guard owner.owns(site) else { return true }
                 switch solved {
-                case .code(let read)?: code = read
-                case .typed(let image)?:
+                case .code(let read): code = read
+                case .typed(let image):
                     captchaImage = image
-                    return false
-                case nil:
                     return false
                 }
             }
@@ -155,18 +162,19 @@ struct CourseEvaluationCaptchaSolver {
     let site: CourseEvaluationSite
     let reader: CourseEvaluationCaptchaClient
 
-    func solve() async -> Solved? {
-        var image: Data?
-        for _ in 0..<3 {
-            guard let png = try? await site.captcha() else { return image.map(Solved.typed) }
-            image = png
+    /// Throws when not even the first image came.
+    func solve() async throws -> Solved {
+        var image = try await site.captcha()
+        for attempt in 1...3 {
             do {
-                if let code = try await reader.read(png, for: site.signIn) { return .code(code) }
+                if let code = try await reader.read(image, for: site.signIn) { return .code(code) }
             } catch {
-                return .typed(png)
+                return .typed(image)
             }
+            guard attempt < 3, let next = try? await site.captcha() else { break }
+            image = next
         }
-        return image.map(Solved.typed)
+        return .typed(image)
     }
 
     enum Answer {
@@ -178,7 +186,7 @@ struct CourseEvaluationCaptchaSolver {
     /// For one tap: a code the student types goes through `request`, asked only while `owner` still
     /// holds once the backend has answered.
     func code(asking request: CourseEvaluationCodeRequest, while owner: () -> Bool) async -> Answer {
-        let solved = await solve()
+        let solved = try? await solve()
         guard owner() else { return .cancelled }
         switch solved {
         case .code(let code)?: return .code(code)

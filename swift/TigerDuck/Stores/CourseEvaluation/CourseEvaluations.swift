@@ -86,7 +86,7 @@ final class CourseEvaluations {
     /// Nil credentials mean no stored sign-in, or a Keychain the device has not unlocked yet.
     /// False when the read failed, so the page can show it while it keeps the list it has.
     @discardableResult
-    func load(studentId: String?, password: String?, signIn: SignIn) async -> Bool {
+    func load(studentId: String?, password: String?, signIn: SignIn, session: URLSession = NTUSTSessionManager.shared.session) async -> Bool {
         guard let studentId, let password else {
             reset(for: nil)
             return true
@@ -99,7 +99,7 @@ final class CourseEvaluations {
             return true
         }
         let site = CourseEvaluationSite(
-            session: NTUSTSessionManager.shared.session, studentId: studentId, password: password, signIn: signIn
+            session: session, studentId: studentId, password: password, signIn: signIn
         )
         source = .school(site)
         if list == nil, phase != .closed { phase = .loading }
