@@ -1621,6 +1621,7 @@
 					HomeGreetingText.swift,
 					HomeLayoutDocument.swift,
 					HomeSection.swift,
+					HTMLNesting.swift,
 					HTMLParser.swift,
 					ICSFormat.swift,
 					ImportedClassTableFile.swift,
@@ -2307,6 +2308,7 @@
 					HomeGreetingText.swift,
 					HomeLayoutDocument.swift,
 					HomeSection.swift,
+					HTMLNesting.swift,
 					HTMLParser.swift,
 					ICSFormat.swift,
 					ImportedClassTableFile.swift,
@@ -3375,7 +3377,7 @@
 			repositoryURL = "https://github.com/scinfu/SwiftSoup";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.14.5;
+				minimumVersion = 2.15.1;
 			};
 		};
 		60A0A10430AA000100000001 /* XCRemoteSwiftPackageReference "Defaults" */ = {

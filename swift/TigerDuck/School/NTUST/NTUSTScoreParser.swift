@@ -25,7 +25,7 @@ nonisolated enum NTUSTScoreParser {
     }()
 
     static func parse(html: String) -> ScoreReport {
-        guard let doc = try? SwiftSoup.parse(html) else {
+        guard let doc = try? HTMLParser.parse(html) else {
             return .empty
         }
         return ScoreReport(

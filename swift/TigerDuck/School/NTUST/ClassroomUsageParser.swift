@@ -40,7 +40,7 @@ nonisolated enum ClassroomUsageParser {
     }
 
     static func page(_ html: String) -> Page {
-        guard let doc = try? SwiftSoup.parse(html) else {
+        guard let doc = try? HTMLParser.parse(html) else {
             return Page(fields: [], calendarDays: [], monthSteps: [], grid: nil, buildingNames: [:])
         }
         let calendar = calendarLinks(in: doc)
