@@ -154,7 +154,7 @@ struct CourseEvaluationSite {
             return (.accepted, after, afterStartedAt)
         case .rejected:
             // A rejection counts only once a later read still shows the course pending.
-            try? await AppClock.sleep(until: .now + .seconds(3))
+            await TransientRetry.policy.sleep(.seconds(3))
             let againStartedAt = Date()
             guard let again = try? await list(form.term) else { return (.unknown, after, afterStartedAt) }
             guard again.courses.first(where: { $0.courseNo == form.courseNo })?.isDone == false else {
