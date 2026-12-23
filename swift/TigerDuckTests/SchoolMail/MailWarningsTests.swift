@@ -318,8 +318,12 @@ struct MailWarningsTests {
     }
 
     @Test(arguments: ["page.xht", "page.xhtm", "page.shtm", "page.webarchive", "diagram.svgz"])
-    func everyKindOfWebPageAndDrawingIsNeverRenderedInApp(filename: String) {
+    func everyKindOfWebPageAndDrawingIsNeverRenderedInAppAndWarnedOf(filename: String) {
         #expect(MailAttachmentRisk.neverRenderedInApp(filename: filename))
+        #expect(
+            MailAttachmentRisk.attachmentRisk(filename: filename, contentType: "application/octet-stream", subjectAndBody: "")
+                == .dangerousExtension
+        )
     }
 
     @Test(arguments: ["application/xhtml+xml", "Multipart/Related; boundary=x", "image/svg+xml"])
