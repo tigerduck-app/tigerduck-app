@@ -321,6 +321,17 @@ struct MoodleFileTransferTests {
         }
     }
 
+    @Test("a file name that only begins as a dot segment loads; a whole dot segment does not, at any depth of encoding")
+    func dotSegments() throws {
+        for (name, unsafe) in [
+            ("..;rubric.pdf", false), (".;a", false), ("...", false), ("%2e%2e%3Brubric.pdf", false),
+            (".", true), ("..", true), (".;", true), ("..;", true), ("%2e%2e%3b", true), ("%252e%252e%253b", true),
+        ] {
+            let url = try #require(URL(string: "https://moodle2.ntust.edu.tw/pluginfile.php/37/\(name)/b.png"))
+            #expect(MoodleFileTransfer.hasUnsafeSegment(url) == unsafe, "\(name)")
+        }
+    }
+
     @Test("a redirect carrying a credential, a split or dot segment, or a trailing-dot host is not followed", arguments: [false, true])
     func inlineImageRedirectRefusals(posts: Bool) async throws {
         for target in [
