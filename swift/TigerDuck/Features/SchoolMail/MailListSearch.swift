@@ -64,9 +64,10 @@ final class MailListSearch {
             let validity = matched.uidValidity
             let newest = Array(matched.uids.prefix(MailConstants.pageSize))
             do {
-                let summaries = try await list.session.use { client in
+                let answered = try await list.session.use { client in
                     try await client.summaries(folder: folder, uids: newest, expectedUIDValidity: validity)
                 }
+                let summaries = list.session.seenQueue.applied(to: answered, folder: folder, uidValidity: validity)
                 guard list.isCurrent(selection, signIn), generation == generations.latest else { return }
                 known.noteGone(newest, summaries, folder: folder)
                 found += summaries.filter { !$0.isDeleted }.map { MailListRow(folder: folder, uidValidity: validity, summary: $0) }
@@ -171,9 +172,10 @@ final class MailListSearch {
         guard let list else { return .stopped }
         let token = list.mailbox.lastEdit
         do {
-            let summaries = try await list.session.use { client in
+            let answered = try await list.session.use { client in
                 try await client.summaries(folder: folder, uids: batch, expectedUIDValidity: uidValidity)
             }
+            let summaries = list.session.seenQueue.applied(to: answered, folder: folder, uidValidity: uidValidity)
             guard list.isCurrent(selection, signIn), generation == generations.latest, let current = results else {
                 return .stopped
             }

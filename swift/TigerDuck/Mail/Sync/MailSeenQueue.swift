@@ -58,6 +58,12 @@ nonisolated final class MailSeenQueue: Sendable {
         return page
     }
 
+    func applied(to detail: MailMessageDetail, folder: String, uidValidity: UInt32) -> MailMessageDetail {
+        var detail = detail
+        detail.summary = applied(to: [detail.summary], folder: folder, uidValidity: uidValidity)[0]
+        return detail
+    }
+
     /// Sends every mark that waits, or none while another connection sends them and this one does
     /// not wait. A mark the server refuses is dropped, as it would refuse it again. It throws when
     /// the connection answers nothing else either, which says nothing about the marks.

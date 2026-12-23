@@ -146,7 +146,7 @@ enum MailListLoader {
             guard list.isCurrent(selection, signIn), older.uidValidity == current.uidValidity else { break }
             current = list.mailbox.replayingEdits(onto: MailFolderPage(
                 folder: current.folder, uidValidity: current.uidValidity, messageCount: current.messageCount,
-                summaries: older.summaries.sorted { $0.uid > $1.uid },
+                summaries: list.session.seenQueue.applied(to: older).summaries.sorted { $0.uid > $1.uid },
                 oldestLoadedSequence: older.oldestLoadedSequence, uidNext: current.uidNext,
                 fetchedAt: current.fetchedAt
             ), madeAfter: token)
@@ -177,7 +177,7 @@ enum MailListLoader {
                         return
                     }
                     let lowest = page.summaries.map(\.uid).min()
-                    let merged = MailboxPages.mergeOlder(next, into: page)
+                    let merged = MailboxPages.mergeOlder(list.session.seenQueue.applied(to: next), into: page)
                     list.setPage(list.mailbox.replayingEdits(onto: merged, madeAfter: token), folder: folder)
                     let addedOlder = lowest.map { lowest in merged.summaries.contains { $0.uid < lowest } } ?? !merged.summaries.isEmpty
                     if addedOlder || extraPages == MailConstants.emptyWindowWalkbackPages {

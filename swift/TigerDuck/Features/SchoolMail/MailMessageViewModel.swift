@@ -143,19 +143,19 @@ final class MailMessageViewModel: Identifiable {
         if detail == nil, let validity {
             let cached = await Task.detached { cache.loadDetail(folder: folder, uidValidity: validity, uid: uid) }.value
             if var cached {
-                let summary = content.cachedSummary ?? cached.summary
-                cached.summary.isSeen = session.seenQueue.applied(to: [summary], folder: folder, uidValidity: validity)[0].isSeen
-                await apply(cached)
+                cached.summary.isSeen = (content.cachedSummary ?? cached.summary).isSeen
+                await apply(session.seenQueue.applied(to: cached, folder: folder, uidValidity: validity))
                 if detail?.summary.isSeen == false { mark(isSeen: true, uidValidity: validity) }
             }
         }
         content.markedSeen = nil
         do {
-            let (fresh, freshValidity) = try await session.use(for: signIn) { client in
+            let (answered, freshValidity) = try await session.use(for: signIn) { client in
                 let current = if let validity { validity } else { try await client.status(folder: folder).uidValidity }
                 return (try await client.detail(folder: folder, uid: uid, expectedUIDValidity: current), current)
             }
             pageUIDValidity = freshValidity
+            let fresh = session.seenQueue.applied(to: answered, folder: folder, uidValidity: freshValidity)
             await apply(fresh)
             if let validity, signIn.isCurrent {
                 await Task.detached { cache.saveDetail(fresh, folder: folder, uidValidity: validity, unlessWipedSince: wipeCount) }.value

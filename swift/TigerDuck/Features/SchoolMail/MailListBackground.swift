@@ -163,9 +163,10 @@ final class MailListBackground {
                     break
                 }
                 do {
-                    var page = try await list.session.use { client in
+                    let answered = try await list.session.use { client in
                         try await client.page(folder: folder, olderThanSequence: nil, pageSize: MailConstants.warmPageSize)
                     }
+                    var page = list.session.seenQueue.applied(to: answered)
                     page.fetchedAt = Date()
                     guard !Task.isCancelled else { return }
                     guard signIn.isCurrent else {

@@ -526,6 +526,21 @@ struct MailListViewModelTests {
         #expect(h.model.displayedRows.last?.uid == 1)
     }
 
+    @Test(arguments: [nil, "公告"])
+    func everyPageReadWhileMarksWaitShowsThem(searching query: String?) async throws {
+        let h = await Self.indexedHarness()
+        h.model.session.seenQueue.mark(true, folder: "INBOX", uidValidity: 1, uids: [1, 59], for: h.account.currentSignIn)
+        await h.fake.update { $0.setFlagError = .serverBusy }
+        if let query {
+            h.model.searchText = query
+            await h.model.submitSearch()
+        } else {
+            await h.model.load()
+        }
+        await h.model.loadMoreIfNeeded(after: try #require(h.model.displayedRows.last))
+        #expect(h.model.displayedRows.filter { [1, 3, 57, 59].contains($0.uid) }.map(\.summary.isSeen) == [true, false, false, true])
+    }
+
     @Test func aFolderRecreatedBeforeTheNextSearchPageIsNotListedAsMatches() async throws {
         let h = await Self.indexedHarness()
         h.model.searchText = "公告"
