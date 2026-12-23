@@ -37,7 +37,6 @@ extension Array where Element == SDAssignment {
         partitionedByDueDate(\.dueDate, title: \.displayTitle, now: now)
     }
 
-    /// The order Home lists the assignments `filter` shows in.
     func homeOrdered(now: Date, filter: AssignmentFilter) -> [SDAssignment] {
         guard filter != .ignored else { return self }
         let isPinned = { (assignment: SDAssignment) in assignment.listedDate == nil && assignment.status(now: now) == .pending }
