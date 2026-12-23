@@ -39,26 +39,70 @@ extension SSOServiceLoginTests {
         )
     }
 
-    @Test("a form the school asked to sign in for again is opened with the token of the list read after it")
-    func evaluationFormTakesTheNewListsToken() async throws {
-        SSOServerStub.reset()
-        defer { SSOServerStub.reset() }
-        let page = try Self.evaluationPage("CourseEvaluationList")
+    private static let evaluationListURL = URL(string: CourseEvaluationTerm.origin + CourseEvaluationTerm.final.listPath)!
+    private static let evaluationFormURL = URL(string: CourseEvaluationTerm.origin + CourseEvaluationTerm.final.formPath)!
+
+    private static func evaluationListWithFormA() throws -> (page: String, list: CourseEvaluationList, course: CourseEvaluationCourse) {
+        let page = try evaluationPage("CourseEvaluationList")
         let list = try CourseEvaluationList.parse(page, term: .final)
         let bodies = try #require(Bundle(for: SSOServerStub.self).url(forResource: "CourseEvaluationBodies", withExtension: "json"))
         let courseNo = try #require(
             try JSONDecoder().decode([String: FormBody].self, from: Data(contentsOf: bodies))["CourseEvaluationFormA.html"]
         ).course_no
-        let course = try #require(list.courses.first { $0.courseNo == courseNo })
-        let listURL = try #require(URL(string: CourseEvaluationTerm.origin + CourseEvaluationTerm.final.listPath))
-        let formURL = try #require(URL(string: CourseEvaluationTerm.origin + CourseEvaluationTerm.final.formPath))
+        return (page, list, try #require(list.courses.first { $0.courseNo == courseNo }))
+    }
+
+    @Test("a form the school asked to sign in for again is opened with the token of the list read after it")
+    func evaluationFormTakesTheNewListsToken() async throws {
+        SSOServerStub.reset()
+        defer { SSOServerStub.reset() }
+        let (page, list, course) = try Self.evaluationListWithFormA()
+        let (listURL, formURL) = (Self.evaluationListURL, Self.evaluationFormURL)
         SSOServerStub.enqueue(.page("", status: 400), for: formURL)
         SSOServerStub.enqueue(.page(page.replacingOccurrences(of: list.token, with: "RENEWED")), for: listURL)
         SSOServerStub.enqueue(.page(try Self.evaluationPage("CourseEvaluationFormA")), for: formURL)
 
         let form = try await Self.evaluationSite().form(for: course, in: list)
-        #expect(form.courseNo == courseNo)
+        #expect(form.courseNo == course.courseNo)
         #expect(posts.map { $0.body.contains("__RequestVerificationToken=RENEWED") } == [false, true])
+    }
+
+    @Test("a form whose captcha never comes says so, posts nothing and keeps its answers for another Send")
+    func evaluationWithoutACaptchaImage() async throws {
+        let (listPage, list, course) = try Self.evaluationListWithFormA()
+        let (listURL, formURL) = (Self.evaluationListURL, Self.evaluationFormURL)
+        let formPage = try Self.evaluationPage("CourseEvaluationFormA")
+
+        try await withExclusiveRealDefaults {
+            let saved = (
+                Defaults[.courseEvaluationCheck], Defaults[.courseEvaluationCheckAttemptedAt], Defaults[.appLanguage]
+            )
+            Defaults[.appLanguage] = "zh-Hant"
+            defer {
+                Defaults[.courseEvaluationCheck, for: testSignIn] = saved.0
+                Defaults[.courseEvaluationCheckAttemptedAt, for: testSignIn] = saved.1
+                Defaults[.appLanguage] = saved.2
+                SSOServerStub.reset()
+            }
+            SSOServerStub.reset()
+            let owner = CourseEvaluations(claims: CourseEvaluationClaims())
+            // Its sign-in finds no server, so the list is applied below.
+            await owner.load(
+                studentId: "B00000000", password: "not-a-password", signIn: testSignIn, session: SSOServerStub.session()
+            )
+            owner.apply(list)
+            SSOServerStub.enqueue(.page(formPage), for: formURL)
+            SSOServerStub.enqueue(.page(listPage), for: listURL)
+            let draft = CourseEvaluationDraft(course: course, in: owner)
+            await draft.load()
+            draft.fillBest()
+            let answers = draft.answers
+
+            #expect(await draft.send() == false)
+            #expect(draft.sendFailure != nil)
+            #expect(draft.answers == answers && draft.captchaImage == nil && draft.canSend && !owner.isBusy)
+            #expect(posts.map(\.url) == [formURL])
+        }
     }
 
     @Test("a list read and a post's list each count as an attempt and keep their result for the red dot")

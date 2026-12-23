@@ -36,6 +36,12 @@ struct CourseEvaluationFormView: View {
             } message: {
                 Text(String(localized: "course_evaluation_send_message"))
             }
+            .alert(
+                model.sendFailure.map { String(localized: $0) } ?? "",
+                isPresented: Binding(get: { model.sendFailure != nil }, set: { if !$0 { model.sendFailure = nil } })
+            ) {
+                Button(String(localized: "action_ok")) {}
+            }
             .alert(String(localized: "course_evaluation_replace_answers_title"), isPresented: $confirmingFill) {
                 Button(String(localized: "action_cancel"), role: .cancel) {}
                 Button(String(localized: "action_replace"), role: .destructive) { model.fillBest() }
