@@ -35,9 +35,9 @@ struct UpcomingAssignmentsView: View {
         } else {
             switch policy.assignmentRowStyle {
             case .card:
-                cardLayout(rows: rows, policy: policy, now: now)
+                cardLayout(rows: rows, policy: policy)
             case .groupedList:
-                groupedListLayout(rows: rows, policy: policy, now: now)
+                groupedListLayout(rows: rows, policy: policy)
             }
         }
     }
@@ -51,11 +51,11 @@ struct UpcomingAssignmentsView: View {
             let gap = isCard ? TigerDuckTheme.Spacing.sm / 2 : 0
             Button { onOpen(assignment) } label: {
                 if isCard {
-                    assignmentRow(assignment: assignment, now: now, policy: policy)
+                    assignmentRow(assignment, policy: policy)
                         .cardPadding()
                         .glassCard()
                 } else {
-                    groupedRow(assignment: assignment, now: now, policy: policy, isFirst: isFirst, isLast: isLast)
+                    groupedRow(assignment: assignment, policy: policy, isFirst: isFirst, isLast: isLast)
                 }
             }
             .buttonStyle(.plain)
@@ -84,13 +84,12 @@ struct UpcomingAssignmentsView: View {
     /// top and bottom edges where a neighbour continues it, and the row clips it there.
     private func groupedRow(
         assignment: AssignmentStore.Assignment,
-        now: Date,
         policy: VisualStylePolicy,
         isFirst: Bool,
         isLast: Bool
     ) -> some View {
         let overhang = TigerDuckTheme.CornerRadius.lg
-        return assignmentRow(assignment: assignment, now: now, policy: policy)
+        return assignmentRow(assignment, policy: policy)
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             .padding(.vertical, TigerDuckTheme.Spacing.md)
             .background(
@@ -138,10 +137,10 @@ struct UpcomingAssignmentsView: View {
         .tint(action.tint)
     }
 
-    private func cardLayout(rows: [AssignmentStore.Assignment], policy: VisualStylePolicy, now: Date) -> some View {
+    private func cardLayout(rows: [AssignmentStore.Assignment], policy: VisualStylePolicy) -> some View {
         VStack(spacing: TigerDuckTheme.Spacing.sm) {
             ForEach(rows, id: \.assignmentId) { assignment in
-                assignmentRow(assignment: assignment, now: now, policy: policy)
+                assignmentRow(assignment, policy: policy)
                     .cardPadding()
                     .glassCard()
                     .padding(.horizontal, TigerDuckTheme.Spacing.lg)
@@ -149,10 +148,10 @@ struct UpcomingAssignmentsView: View {
         }
     }
 
-    private func groupedListLayout(rows: [AssignmentStore.Assignment], policy: VisualStylePolicy, now: Date) -> some View {
+    private func groupedListLayout(rows: [AssignmentStore.Assignment], policy: VisualStylePolicy) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.assignmentId) { index, assignment in
-                assignmentRow(assignment: assignment, now: now, policy: policy)
+                assignmentRow(assignment, policy: policy)
                     .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                     .padding(.vertical, TigerDuckTheme.Spacing.md)
 
@@ -182,10 +181,11 @@ struct UpcomingAssignmentsView: View {
         return (trailing, leading)
     }
 
-    private func assignmentRow(
-        assignment: AssignmentStore.Assignment, now: Date, policy: VisualStylePolicy
-    ) -> UpcomingAssignmentRow {
-        UpcomingAssignmentRow(assignment: assignment, course: courseByNo[assignment.courseNo], now: now, policy: policy)
+    private func assignmentRow(_ assignment: AssignmentStore.Assignment, policy: VisualStylePolicy) -> some View {
+        let course = courseByNo[assignment.courseNo]
+        return TimelineView(DueDateSchedule(dueDates: [assignment.dueDate].compactMap { $0.map(AppClock.realTime(forApp:)) })) { _ in
+            UpcomingAssignmentRow(assignment: assignment, course: course, now: AppClock.now(), policy: policy)
+        }
     }
 }
 

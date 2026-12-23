@@ -22,6 +22,8 @@ final class ClassTableImportModel: Identifiable {
         /// A pairing code read on the Mac, which shows shared class tables and pairs no one.
         case noPairing
         case ownCode
+        /// A pen pal's class table is the one they share now, which a code does not replace.
+        case alreadyPenPal
         case replace(Job)
         case lookupFailed(Job)
         case saveFailed(Job)
@@ -192,7 +194,8 @@ final class ClassTableImportModel: Identifiable {
                 return
             }
             if let person = account.store.person(withStudentId: studentId) {
-                prompt = .replace(Job(code: code, nickname: person.nickname, updatesImport: person.importedAt))
+                let update = Job(code: code, nickname: person.nickname, updatesImport: person.importedAt)
+                prompt = account.store.takesShareCode(person) ? .replace(update) : .alreadyPenPal
                 return
             }
         }
@@ -291,6 +294,8 @@ extension ClassTableImportModel.Prompt {
             String(format: String(localized: "class_table_import_replace_title"), job.nickname)
         case .lookupFailed:
             String(localized: "class_table_import_lookup_failed")
+        case .alreadyPenPal:
+            String(localized: "pen_pal_already")
         case .noPairing:
             String(localized: "pen_pal_unavailable_mac")
         }
@@ -303,7 +308,7 @@ extension ClassTableImportModel.Prompt {
         case .needsUpdate: String(localized: "share_code_needs_update_message")
         case .ownCode: String(localized: "class_table_import_own_code_message")
         case .replace: String(localized: "class_table_import_replace_message")
-        case .lookupFailed, .saveFailed, .noPairing: nil
+        case .lookupFailed, .saveFailed, .noPairing, .alreadyPenPal: nil
         }
     }
 }
