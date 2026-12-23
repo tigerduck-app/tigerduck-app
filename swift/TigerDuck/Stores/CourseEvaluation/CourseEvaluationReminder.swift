@@ -60,7 +60,6 @@ enum CourseEvaluationReminder {
     }
 
     static func check(auth: AuthService, for signIn: SignIn, manual: Bool, now: Date = Date()) {
-        forgetPendingIfPasswordRefused(for: signIn)
         guard signIn.isCurrent, mayCheck(auth: auth, signIn: signIn),
               let studentId = auth.storedStudentId, let password = auth.storedPassword else { return }
         let attempted = Defaults[.courseEvaluationCheckAttemptedAt]
@@ -77,14 +76,13 @@ enum CourseEvaluationReminder {
             do {
                 let list = try await site.openList()
                 record(list, readStartedAt: started, for: signIn)
-            } catch {
-                forgetPendingIfPasswordRefused(for: signIn)
-            }
+            } catch {}
         }
         running = (id, task)
     }
 
-    /// No check runs until the school takes the password again, so nothing else would clear the dot.
+    /// No check runs until the school takes the password again, so nothing else would clear the dot of
+    /// a read made before the refusal.
     static func forgetPendingIfPasswordRefused(for signIn: SignIn) {
         guard let refusedAt = SchoolPasswordPosts.storedPasswordRefusals.last, let stored = Defaults[.courseEvaluationCheck],
               case .pending = stored.outcome, stored.readStartedAt < refusedAt else { return }
