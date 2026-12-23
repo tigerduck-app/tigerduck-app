@@ -183,7 +183,7 @@ final class FullSyncRunner {
         let assignments = AssignmentStore.shared
         let localArchived = assignments.loadArchivedAssignmentIds()
         let localCompleted = assignments.loadLocallyCompletedAssignmentIds()
-        let syncsMarks = Defaults[.syncAssignments]
+        let syncsMarks = SyncPolicy.syncsAssignments
         let isMigrating = syncsMarks && sendLocalMarksIfFirstSync(
             server: marks, serverIgnoredCourses: serverIgnoredCourses,
             localArchived: localArchived, localCompleted: localCompleted, for: signIn
@@ -207,7 +207,7 @@ final class FullSyncRunner {
         let policy = settled.policy
 
         let marksLeftFor = SyncPolicy.reasonToLeaveMarks(
-            syncsMarks: syncsMarks && Defaults[.syncAssignments],
+            syncsMarks: syncsMarks && SyncPolicy.syncsAssignments,
             conflictCheckPending: policy.pendingChecks.contains(.assignments),
             uploadedLocalMarks: isMigrating,
             editedDuringFetch: app.localEdits.overrideEditGeneration != editGenerationAtFetch

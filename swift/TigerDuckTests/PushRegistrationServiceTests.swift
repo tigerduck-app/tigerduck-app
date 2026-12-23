@@ -171,6 +171,13 @@ struct PushRegistrationServiceTests {
         """.utf8)
     }
 
+    private static func activityToken(_ scenario: LiveActivityScenarioKind, id: String) -> LiveActivityUpdateTokenRegistration {
+        LiveActivityUpdateTokenRegistration(activityId: id, updateTokenHex: "abcd", snapshot: LiveActivitySnapshot(
+            scenario: scenario, title: "Course", subtitle: "09:10", locationText: nil, instructor: nil,
+            countdownTarget: nil, progressStart: nil, accentHex: 0, deepLink: nil, sourceId: "c_1"
+        ))
+    }
+
     private static func expectAttempt(_ baseURL: URL, registrations: Int) {
         SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data("{}".utf8)), for: announceURL(baseURL))
         for _ in 0..<registrations {
@@ -291,14 +298,8 @@ struct PushRegistrationServiceTests {
         let signIns = SignInSeries()
         signIns.startDemo()
         let service = Self.makeService(baseURL: baseURL, signIns: signIns)
-        let snapshot = LiveActivitySnapshot(
-            scenario: .inClass, title: "Course", subtitle: "09:10", locationText: nil, instructor: nil,
-            countdownTarget: nil, progressStart: nil, accentHex: 0, deepLink: nil, sourceId: "c_1"
-        )
 
-        await service.registerLiveActivityUpdateToken(
-            LiveActivityUpdateTokenRegistration(activityId: "demo-activity", updateTokenHex: "abcd", snapshot: snapshot)
-        )
+        await service.registerLiveActivityUpdateToken(Self.activityToken(.inClass, id: "demo-activity"))
         signIns.end()
         Self.expectAttempt(baseURL, registrations: 1)
         await service.update(deviceToken: Data([0xAB, 0xCD, 0xEF]))
@@ -306,6 +307,60 @@ struct PushRegistrationServiceTests {
 
         #expect(SettingsAPIStub.requests(for: Self.registerURL(baseURL)).count == 1)
         #expect(SettingsAPIStub.requests(for: baseURL.appendingPathComponent("live-activities/register")).isEmpty)
+    }
+
+    @Test("a Live Activity token the backend did not take is not sent again once its content no longer syncs")
+    func aHeldActivityTokenFollowsTheSwitches() async throws {
+        try await Self.withSyncPreferences {
+            Defaults[.cloudSyncEnabled, for: testSignIn] = true
+            Defaults[.syncCourses] = true
+            Defaults[.syncAssignments] = true
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let service = Self.makeService(baseURL: baseURL)
+            Self.expectAttempt(baseURL, registrations: 1)
+            await service.update(deviceToken: Data([0xAB, 0xCD, 0xEF]))
+            await service.awaitPendingRegistration()
+            func sent() -> Int {
+                SettingsAPIStub.requests(for: baseURL.appendingPathComponent("live-activities/register")).count
+            }
+
+            await service.registerLiveActivityUpdateToken(Self.activityToken(.assignmentUrgent, id: "assignment"))
+            await service.registerLiveActivityUpdateToken(Self.activityToken(.inClass, id: "class"))
+            #expect(sent() == 2)
+
+            Defaults[.syncAssignments] = false
+            await ActivityTokenRegistration.flushPending(on: service)
+            #expect(sent() == 3)
+            Defaults[.syncCourses] = false
+            await ActivityTokenRegistration.flushPending(on: service)
+            #expect(sent() == 3)
+            #expect(await service.activities.pending.isEmpty)
+        }
+    }
+
+    @Test("Live Activity tokens still waiting in a resend are not sent once their account signed out")
+    func aResendStopsAtASignOut() async throws {
+        try await Self.withSyncPreferences {
+            Defaults[.cloudSyncEnabled, for: testSignIn] = true
+            Defaults[.syncCourses] = true
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let url = baseURL.appendingPathComponent("live-activities/register")
+            let service = Self.makeService(baseURL: baseURL)
+            for id in ["first", "second"] {
+                await service.registerLiveActivityUpdateToken(Self.activityToken(.inClass, id: id))
+            }
+            await service.awaitPendingRegistration()
+            let held = SettingsAPIStub.ReplyGate()
+            SettingsAPIStub.enqueue(.init(statusCode: 500, body: Data(), gate: held), for: url)
+
+            let resend = Task { await ActivityTokenRegistration.flushPending(on: service) }
+            try await waitUntil { SettingsAPIStub.requests(for: url).count == 1 }
+            await service.unregister()
+            held.open()
+            await resend.value
+
+            #expect(SettingsAPIStub.requests(for: url).count == 1)
+        }
     }
 
     @Test("a sync-preferences PATCH that fails is sent again once a registration goes through")

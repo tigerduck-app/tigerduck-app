@@ -151,15 +151,13 @@ struct KeptValues {
     var assignments: AssignmentStore = .shared
 
     func colorKept(_ hex: String?, courseNo: String, for signIn: SignIn) {
-        let policy = policy()
-        guard policy.switchedOn.contains(.courseColors), policy.sendsCourseOverride(.courseColors),
+        guard policy().sendsCourseOverride(.courseColors),
               let hex, let value = UInt32(hex.dropFirst(), radix: 16) else { return }
         colors.applyColors([(courseNo, value)], palette: TigerDuckTheme.coursePaletteHexes, for: signIn)
     }
 
     func nameKept(_ name: String?, courseNo: String, locale: String, for signIn: SignIn) {
-        let policy = policy()
-        guard policy.switchedOn.contains(.courseNames), policy.sendsCourseOverride(.courseNames) else { return }
+        guard policy().sendsCourseOverride(.courseNames) else { return }
         let names = courses.loadCourseCustomNames()
         var updated = names
         var forCourse = updated[courseNo] ?? [:]

@@ -250,7 +250,7 @@ struct LiveActivityScenarioResolverTests {
             courses: courses(c.courseNos, skipped: c.skipped),
             assignments: c.dues.map { assignment($0, now: c.now) },
             preferences: store,
-            cloudSyncEnabled: true,
+            syncsCourses: true,
             accentHex: 0x007AFF,
             now: c.now,
             calendar: calendar(for: c),

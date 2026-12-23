@@ -50,20 +50,18 @@ final class ScheduleSyncService {
         self.horizonSeconds = horizonHours * 3600
     }
 
-    /// Builds the list now and sends it for the sign-in it was built in.
-    func sync(building build: @MainActor () -> Inputs) {
+    /// Builds the list once the one before it is out, so it holds nothing a switch turned off
+    /// meanwhile, and sends it only while the sign-in it was asked for in is current.
+    func sync(building build: @escaping @MainActor () -> Inputs) {
         let signIn = signIns.currentSignIn
-        sync(inputs: build(), for: signIn)
-    }
-
-    func sync(inputs: Inputs, for signIn: SignIn, now: Date = AppClock.now()) {
-        let end = now.addingTimeInterval(horizonSeconds)
-        let events = Self.buildEvents(inputs: inputs, now: now, horizonEnd: end)
-        let request = PushAPI.ScheduleSyncRequest(events: events)
-        let fingerprint = SendLedger.fingerprint(of: request)
         let previous = inflight
-        inflight = Task { [apiClient, ledger, logger] in
+        inflight = Task { [apiClient, ledger, logger, horizonSeconds] in
             await previous?.value
+            guard signIn.isCurrent else { return }
+            let now = AppClock.now()
+            let events = Self.buildEvents(inputs: build(), now: now, horizonEnd: now.addingTimeInterval(horizonSeconds))
+            let request = PushAPI.ScheduleSyncRequest(events: events)
+            let fingerprint = SendLedger.fingerprint(of: request)
             do {
                 let outcome = try await ledger.send(
                     SendLedger.Channel.schedule, fingerprint: fingerprint, resend: .never
@@ -218,7 +216,7 @@ extension ScheduleSyncService.Inputs {
         courses: (_ term: String) -> [SDCourse],
         assignments: [SDAssignment],
         preferences: LiveActivityPreferencesStore,
-        cloudSyncEnabled: Bool,
+        policy: SyncPolicy,
         accentHex: Int,
         accentGradient: AccentGradient? = nil,
         calendar: AcademicCalendar,
@@ -233,10 +231,10 @@ extension ScheduleSyncService.Inputs {
             assignmentLeadTime: preferences.assignmentLiveActivityLeadTime,
             showClassPreparing: preferences.showClassPreparingScenario,
             showInClass: preferences.showInClassScenario,
-            showAssignmentScenario: preferences.showAssignmentScenario,
+            showAssignmentScenario: preferences.showAssignmentScenario && policy.uploadsAssignments,
             liveActivityAvailable: effectiveLiveActivityEnabled(
                 isLiveActivityEnabled: preferences.isLiveActivityEnabled,
-                cloudSyncEnabled: cloudSyncEnabled
+                syncsCourses: policy.uploadsCourses
             ),
             term: term,
             calendar: calendar,

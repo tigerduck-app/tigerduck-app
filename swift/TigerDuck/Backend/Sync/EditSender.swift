@@ -110,7 +110,7 @@ final class EditSender {
         semester: String? = nil,
         thenLocally resetLocally: @MainActor () -> Void = {}
     ) async -> Bool {
-        guard Defaults[.cloudSyncEnabled] else {
+        guard SyncPolicy.current.uploadsCourses else {
             resetLocally()
             return true
         }

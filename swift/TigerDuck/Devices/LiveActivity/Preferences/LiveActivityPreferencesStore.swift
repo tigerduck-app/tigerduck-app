@@ -3,8 +3,8 @@ import Defaults
 
 /// The demo account's sync is off because no server knows it, so its activities are only the ones
 /// this device starts.
-func effectiveLiveActivityEnabled(isLiveActivityEnabled: Bool, cloudSyncEnabled: Bool, isDemo: Bool = false) -> Bool {
-    isLiveActivityEnabled && (cloudSyncEnabled || isDemo)
+func effectiveLiveActivityEnabled(isLiveActivityEnabled: Bool, syncsCourses: Bool, isDemo: Bool = false) -> Bool {
+    isLiveActivityEnabled && (syncsCourses || isDemo)
 }
 
 @Observable

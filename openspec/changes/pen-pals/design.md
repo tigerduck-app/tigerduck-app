@@ -257,9 +257,8 @@ an attachment is.
 A pairing is paused when either student's course sync is off, which is when none of that
 student's devices that are not deleted has both `cloud_sync_enabled` and `sync_courses` on, or
 when either account is not active. A phone a student stopped using without signing out keeps
-counting, as it does for every other sync rule. Paused is answered before frozen. It is read from the devices' switches, not from which rows exist: the iPhone app
-uploads the roster for reminders with course sync off (`SyncPolicy.uploadsCourses`), and the
-backend deletes courses when a device's switches change (`_cleanup_orphaned_sync_data`) or an
+counting, as it does for every other sync rule. Paused is answered before frozen. It is read from the devices' switches, not from which rows exist: iPhone
+apps up to 4.2.11 upload the roster for reminders with course sync off, and the backend deletes courses when a device's switches change (`_cleanup_orphaned_sync_data`) or an
 operator deletes a student's synced data, so rows can be there while the student shares nothing,
 and missing while they do. It is a fact about the student, not about one device. The list says so and
 the three data routes answer 409 `paused`, never rows kept for another purpose and never an empty

@@ -7,27 +7,27 @@ nonisolated struct SyncPolicy: Equatable, Sendable {
     let pendingChecks: Set<SyncCategory>
 
     static var current: SyncPolicy {
-        var switchedOn: Set<SyncCategory> = []
-        if Defaults[.syncCourses] { switchedOn.insert(.courses) }
-        if Defaults[.syncCourseColors] { switchedOn.insert(.courseColors) }
-        if Defaults[.syncCourseNames] { switchedOn.insert(.courseNames) }
-        if Defaults[.syncAssignments] { switchedOn.insert(.assignments) }
-        return SyncPolicy(
+        SyncPolicy(
             cloudSyncEnabled: Defaults[.cloudSyncEnabled],
-            switchedOn: switchedOn,
+            switchedOn: switchedOnNow,
             pendingChecks: Defaults[.pendingConflictCategories]
         )
     }
 
-    var uploadsCourses: Bool {
-        cloudSyncEnabled && (Self.backendRemindersNeedTheRoster || switchedOn.contains(.courses))
+    /// The other categories hang on the class table: without it none is on, whatever its stored choice.
+    static var switchedOnNow: Set<SyncCategory> {
+        Defaults[.syncCourses] ? Set(SyncCategory.allCases.filter { Defaults[$0.choice] }) : []
     }
 
-    #if os(macOS)
-    private static let backendRemindersNeedTheRoster = false
-    #else
-    private static let backendRemindersNeedTheRoster = true
-    #endif
+    static var syncsAssignments: Bool { switchedOnNow.contains(.assignments) }
+
+    var uploadsCourses: Bool {
+        cloudSyncEnabled && switchedOn.contains(.courses)
+    }
+
+    var uploadsAssignments: Bool {
+        uploadsCourses && switchedOn.contains(.assignments)
+    }
 
     var sendsAssignmentMarks: Bool {
         switchedOn.contains(.assignments) && !pendingChecks.contains(.assignments)
@@ -38,7 +38,7 @@ nonisolated struct SyncPolicy: Equatable, Sendable {
     }
 
     func sendsCourseOverride(_ category: SyncCategory) -> Bool {
-        !pendingChecks.contains(category)
+        switchedOn.contains(category) && !pendingChecks.contains(category)
     }
 
     func categoriesTaken(marksLeftFor reason: MarksLeftReason?) -> Set<SyncCategory> {

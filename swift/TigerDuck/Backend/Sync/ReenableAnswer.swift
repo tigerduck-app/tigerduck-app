@@ -66,7 +66,10 @@ enum ReenableAnswer {
                 CourseStore.shared.recordSemesterReset(semester, clock: resetClocks[semester], for: signIn)
             }
         }
-        try await keepLocalCourses(terms, hiding: Set(CourseStore.shared.loadDeletedCourseNos()), on: push, for: signIn) {
+        try await keepLocalCourses(
+            terms, hiding: Set(CourseStore.shared.loadDeletedCourseNos()), on: push, for: signIn,
+            while: { SyncPolicy.current.uploadsCourses }
+        ) {
             resetClocks[$0] = $1
         }
     }
@@ -159,9 +162,10 @@ enum ReenableAnswer {
         hiding deletedNos: Set<String>,
         on backend: some CourseSyncBackend,
         for signIn: SignIn,
+        while syncs: () -> Bool = { true },
         noteReset: (_ semester: String, _ resetClock: Int64?) -> Void = { _, _ in }
     ) async throws {
-        for (semester, fetched, userAdded) in terms {
+        for (semester, fetched, userAdded) in terms where syncs() {
             let courses = fetched + userAdded
             let hiddenNos = CourseTombstone.courseNos(hiddenIn: semester, in: deletedNos)
             let stubs = hiddenNos.subtracting(courses.map(\.courseNo)).sorted()
