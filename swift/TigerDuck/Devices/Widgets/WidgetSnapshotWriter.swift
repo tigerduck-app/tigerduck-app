@@ -112,7 +112,8 @@ final class WidgetSnapshotWriter {
             friend.customNames = [:]
             friend.quietDayKeys = Self.quietDayKeys(calendar: calendar, optedIn: [], now: now)
             return WidgetPersonSnapshot(
-                id: person.id.uuidString, name: person.nickname, snapshot: WidgetSnapshotBuilder.build(friend)
+                id: person.id.uuidString, name: person.nickname, snapshot: WidgetSnapshotBuilder.build(friend),
+                importID: person.importID?.uuidString
             )
         }
         let storedPeople = store.readPeople()

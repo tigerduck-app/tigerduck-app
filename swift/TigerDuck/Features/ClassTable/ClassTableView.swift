@@ -92,7 +92,7 @@ struct ClassTableView: View {
             .pullToRefresh(pull) {
                 let signIn = app.authService.session.currentSignIn
                 guard viewModel.shownPerson == nil else {
-                    await viewModel.refreshShownPerson { await SchoolRefresh.penPalsRead(for: signIn) }
+                    await viewModel.refreshShownPerson(for: signIn) { await SchoolRefresh.penPalsRead(for: signIn) }
                     return
                 }
                 SchoolRefresh.penPals(for: signIn)

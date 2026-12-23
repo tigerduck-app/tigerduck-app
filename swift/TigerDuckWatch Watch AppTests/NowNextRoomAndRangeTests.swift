@@ -45,6 +45,13 @@ struct NowNextRoomAndRangeTests {
         #expect(RectangularView(entry: entry(next: course(), day: .tomorrow, languageTag: "zh-Hant")).spokenSubhead == "明天 10:20 至 12:10")
     }
 
+    @Test(arguments: [("TR-412", "10:20–12:10 · TR-412", "10:20 至 12:10, TR-412"), ("", "10:20–12:10", "10:20 至 12:10")])
+    func todayJoinsTheRangeOnlyToARoom(room: String, shown: String, spoken: String) {
+        let row = TodayRow(course: course(room: room), policy: policy, language: zh)
+        #expect(row.detail == shown)
+        #expect(row.spokenDetail == spoken)
+    }
+
     @Test func voiceOverHearsTheRoomAndTheRangeOnTheCornerAndCircular() throws {
         #expect(entry(current: course(), languageTag: "zh-Hant").spokenSummary == "TR-412, 10:20 至 12:10")
         #expect(entry(next: course(), day: .tomorrow, languageTag: "zh-Hant").spokenSummary == "TR-412, 明天 10:20 至 12:10")

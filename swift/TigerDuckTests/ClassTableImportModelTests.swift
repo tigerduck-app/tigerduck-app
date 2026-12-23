@@ -247,6 +247,58 @@ struct ClassTableImportModelTests {
         #expect(lookup.calls.isEmpty)
     }
 
+    private func addPenPal(live: Bool) -> ImportedPerson {
+        let allows = PenPalAPI.Allows(liveClassTable: live, clubs: false, assignments: false)
+        var record = ImportedPerson.PenPal(name: nil, pairedAt: Self.sharedAt, allowsMe: allows, iAllow: allows)
+        record.listed = PenPalAPI.Versions(classTable: "a1", clubs: "0", assignments: "0")
+        record.applied.classTable = "a1"
+        let penPal = ImportedPerson(
+            id: UUID(), studentId: "B11300001", nickname: "小明", importedAt: Self.sharedAt, sharedAt: nil,
+            terms: [.init(semester: "1142", courseNos: ["EE1010002"], courses: [])], placement: .other, penPal: record
+        )
+        store.update(for: testSignIn) { $0.append(penPal) }
+        return penPal
+    }
+
+    @Test("a pen pal's code says they are one while their class table is live")
+    func aLivePenPalsCodeReplacesNothing() throws {
+        let penPal = addPenPal(live: true)
+        let model = makeModel()
+
+        #expect(model.scanned(try Self.code("B11300001")))
+
+        #expect(model.prompt == .alreadyPenPal)
+        #expect(model.prompt?.title == String(localized: "pen_pal_already"))
+        #expect(model.pending == nil)
+        let code = try ClassTableShareCode.decode(try Self.code("B11300001"))
+        #expect(store.add(code, nickname: "", courses: [:], for: testSignIn)?.id == penPal.id)
+        #expect(store.people.first?.terms.map(\.semester) == ["1142"])
+    }
+
+    @Test("a pen pal who turned the live class table off takes a code's, until their live one is read again")
+    func aFrozenPenPalTakesACode() async throws {
+        let penPal = addPenPal(live: false)
+        lookup.courses["1151"] = [Self.course("CS1010001", "Data Structures", semester: "1151")]
+        let model = makeModel()
+        #expect(model.scanned(try Self.code("B11300001")))
+        guard case .replace(let job) = model.prompt else {
+            Issue.record("expected the replace prompt, got \(String(describing: model.prompt))")
+            return
+        }
+
+        model.lookUp(job)
+        await model.lookupTask?.value
+
+        let updated = try #require(store.people.first)
+        #expect(store.people.count == 1)
+        #expect((updated.id, updated.nickname, updated.placement) == (penPal.id, "小明", .other))
+        #expect(updated.terms.map(\.semester) == ["1151"])
+        #expect(updated.courses(in: "1151").map(\.courseName) == ["Data Structures"])
+        #expect(updated.sharedAt == Self.sharedAt)
+        #expect(updated.penPal?.applied.classTable == nil)
+        #expect(store.shownPersonID == penPal.id)
+    }
+
     @Test("a chosen photo reserves the import before loading starts, so a camera code cannot replace it")
     func photoReadWinsOverCamera() async throws {
         let image = try Self.qrImage(try Self.code("B11300001"))
