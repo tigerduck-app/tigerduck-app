@@ -340,6 +340,8 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     private func openClassTableMenu() {
         openClassTable()
+        // A menu opened while the page still settles rests some pixels lower.
+        sleep(1)
         driver.tap(app.buttons[driver.text("class_table_more_actions")].firstMatch)
         XCTAssertTrue(driver.wait { self.driver.shownButton("class_table_share") != nil })
     }
@@ -368,15 +370,30 @@ final class ScreenCheckTests: XCTestCase {
         let row = list.buttons.matching(NSPredicate(
             format: "label == %@ OR label BEGINSWITH %@ OR label BEGINSWITH %@", title, title + "、", title + ", "
         )).firstMatch
-        // The floating tab bar covers the lowest rows, and a tap while the page still slides in is lost.
-        let reachable = app.frame.height * 0.7
-        for _ in 0..<12 where !(row.exists && row.isHittable && row.frame.maxY < reachable) {
-            list.swipeUp(velocity: .slow)
-        }
+        bring(row, clearOfTheBarsIn: list)
+        // A tap while the page still slides in is lost.
         sleep(1)
         driver.tap(row)
         XCTAssertTrue(driver.wait { !row.isHittable })
         shoot(name)
+    }
+
+    /// The bars cover the highest and lowest rows: a tap there scrolls to the top or opens a tab.
+    @MainActor
+    private func bring(_ row: XCUIElement, clearOfTheBarsIn list: XCUIElement) {
+        let height = app.frame.height
+        let reachable = height * 0.2...height * 0.7
+        for _ in 0..<12 where !(row.exists && row.isHittable && reachable.contains(row.frame.midY)) {
+            guard row.exists, row.frame.midY < reachable.lowerBound else {
+                list.swipeUp(velocity: .slow)
+                continue
+            }
+            // One swipe moves the list further than the bars leave free, so it can pass the row by.
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+            let distance = min(height * 0.45 - row.frame.midY, height * 0.45)
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
+                        withVelocity: .default, thenHoldForDuration: 0.3)
+        }
     }
 
     /// Light, then dark, once the page has settled. `<name>.test` names the test, so the script can
