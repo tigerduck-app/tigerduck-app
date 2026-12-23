@@ -158,6 +158,7 @@ final class MailAccountManager {
         }
         do {
             try await client.login(studentID: id, password: password)
+            let signedOut = await signOutAnother(than: id, during: signedOut)
             guard signedOut.isCurrent else {
                 await client.logout()
                 return nil
@@ -171,6 +172,15 @@ final class MailAccountManager {
             return nil
         }
         return (client, demo)
+    }
+
+    private func signOutAnother(than id: String, during signedOut: SignIn) async -> SignIn {
+        guard signedOut.isCurrent, let current = prefs.studentID, current != id else { return signedOut }
+        logout()
+        let next = await session.startingSignIn
+        await cacheWipe.pending?.value
+        cacheWipe.forgetFinished()
+        return next
     }
 
     // RFC 5321 §2.3.11 lets a server treat an address's local part as case-sensitive.

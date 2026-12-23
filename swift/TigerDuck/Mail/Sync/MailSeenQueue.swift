@@ -69,8 +69,8 @@ nonisolated final class MailSeenQueue: Sendable {
     }
 
     /// Sends every mark that waits, or none while another connection sends them and this one does
-    /// not wait. A mark the server refuses is dropped, as it would refuse it again. It throws when
-    /// the connection answers nothing else either, which says nothing about the marks.
+    /// not wait. A mark the server refuses is dropped, as it would refuse it again. Only a refused
+    /// password or a cancellation throws: marks the server cannot take now never fail the request.
     func send(using client: any MailClient, for signIn: SignIn, waitsForOthers: Bool = true) async throws {
         guard !isEmpty else { return }
         if waitsForOthers {
@@ -80,8 +80,8 @@ nonisolated final class MailSeenQueue: Sendable {
         }
         do {
             for marks in prefs.seenMarks {
-                guard try await send(true, marks, using: client, for: signIn) else { continue }
-                _ = try await send(false, marks, using: client, for: signIn)
+                guard try await send(true, marks, using: client, for: signIn),
+                      try await send(false, marks, using: client, for: signIn) else { break }
             }
             await sending.release()
         } catch {
@@ -90,7 +90,7 @@ nonisolated final class MailSeenQueue: Sendable {
         }
     }
 
-    /// False when the server takes no marks of this folder now: they wait, and the request goes on.
+    /// False once the connection is lost.
     private func send(
         _ isSeen: Bool, _ marks: MailSeenMarks, using client: any MailClient, for signIn: SignIn
     ) async throws -> Bool {
@@ -99,41 +99,55 @@ nonisolated final class MailSeenQueue: Sendable {
             let now = waiting(in: marks.folder, uidValidity: marks.uidValidity).seen
             let uids = all[start..<min(start + MailConstants.seenMarksPerCommand, all.count)].filter { now[$0] == isSeen }
             guard !uids.isEmpty else { continue }
-            var refused: [MailboxEvents.Event] = []
+            let refused: [MailboxEvents.Event]
             do {
                 try await client.setFlag(.seen, on: isSeen, folder: marks.folder, uids: uids, expectedUIDValidity: marks.uidValidity)
+                refused = []
             } catch where Self.endsTheRequest(error) {
                 throw error
+            } catch MailClientError.serverBusy {
+                return true
+            } catch where MailErrorClass(error)?.closesConnection == true {
+                return false
             } catch MailClientError.folderChanged {
                 refused = [.folderChanged(marks.folder)]
-            } catch where MailErrorClass(error)?.endsTheRun == true {
-                _ = try await client.status(folder: MailConstants.inbox)
-                return false
             } catch {
                 AppLogger.mail.error("Read marks refused: \(String(describing: error), privacy: .private)")
-                refused = try await stateOfRefused(uids, wanted: isSeen, in: marks, client: client)
+                guard let state = try await stateOfRefused(uids, wanted: isSeen, in: marks, client: client) else { return false }
+                refused = state
             }
             forgetUnlessChanged(uids, marked: isSeen, in: marks, for: signIn)
-            if !refused.isEmpty, signIn.isCurrent { await onRefused?(refused) }
+            if !refused.isEmpty, signIn.isCurrent { await announce(refused, in: marks) }
         }
         return true
     }
 
+    /// A mail marked again since keeps what its newer mark shows.
+    @MainActor
+    private func announce(_ refused: [MailboxEvents.Event], in marks: MailSeenMarks) {
+        let newer = waiting(in: marks.folder, uidValidity: marks.uidValidity).seen
+        onRefused?(refused.filter { event in
+            guard case let .seenRefused(_, uid, _) = event else { return true }
+            return newer[uid] == nil
+        })
+    }
+
+    /// Nil when the connection answers nothing, which says nothing about the marks.
     private func stateOfRefused(
         _ uids: [UInt32], wanted isSeen: Bool, in marks: MailSeenMarks, client: any MailClient
-    ) async throws -> [MailboxEvents.Event] {
+    ) async throws -> [MailboxEvents.Event]? {
         var read: [MailSummary] = []
         do {
-            read = try await client.summaries(folder: marks.folder, uids: uids, expectedUIDValidity: marks.uidValidity)
-        } catch where Self.endsTheRequest(error) {
-            throw error
-        } catch {
-            _ = try await client.status(folder: MailConstants.inbox)
+            do {
+                read = try await client.summaries(folder: marks.folder, uids: uids, expectedUIDValidity: marks.uidValidity)
+            } catch where !Self.endsTheRequest(error) {
+                _ = try await client.status(folder: MailConstants.inbox)
+            }
+        } catch where !Self.endsTheRequest(error) {
+            return nil
         }
         let seen = Dictionary(read.map { ($0.uid, $0.isSeen) }) { $1 }
-        let now = waiting(in: marks.folder, uidValidity: marks.uidValidity).seen
-        return uids.filter { now[$0] == isSeen }
-            .map { .seenRefused(folder: marks.folder, uid: $0, isSeen: seen[$0] ?? !isSeen) }
+        return uids.map { .seenRefused(folder: marks.folder, uid: $0, isSeen: seen[$0] ?? !isSeen) }
     }
 
     private static func endsTheRequest(_ error: any Error) -> Bool {

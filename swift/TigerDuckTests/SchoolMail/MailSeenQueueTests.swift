@@ -101,14 +101,14 @@ struct MailSeenQueueTests {
         #expect(h.queue.isEmpty)
     }
 
-    @Test(arguments: [MailClientError.unreachable, .serverBusy])
-    func aRequestGoesOnWhileTheServerTakesNoMarks(error: MailClientError) async throws {
+    @Test(arguments: [(MailClientError.unreachable, 1), (.serverBusy, 2)])
+    func aRequestGoesOnWhileTheServerTakesNoMarks(error: MailClientError, commands: Int) async throws {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)
         h.mark(false, 2)
-        await h.fake.update { $0.setFlagError = error }
+        await h.fake.update { ($0.setFlagError, $0.statusError) = (error, error) }
         _ = try await h.session.use { try await $0.page(folder: "INBOX", olderThanSequence: nil, pageSize: 10) }
-        #expect(await h.flagCalls() == ["setFlag seen true [1]"])
+        #expect(await h.flagCalls() == Array(["setFlag seen true [1]", "setFlag seen false [2]"].prefix(commands)))
         #expect(h.prefs.seenMarks == [MailSeenMarks(folder: "INBOX", uidValidity: 1, seen: [1: true, 2: false])])
     }
 
@@ -116,7 +116,7 @@ struct MailSeenQueueTests {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)
         await h.fake.update { ($0.setFlagError, $0.statusError) = (.unreachable, .unreachable) }
-        await #expect(throws: MailClientError.unreachable) { try await h.session.use { _ in } }
+        await #expect(throws: MailClientError.unreachable) { try await h.session.use { try await $0.status(folder: "INBOX") } }
         #expect(!h.queue.isEmpty)
     }
 

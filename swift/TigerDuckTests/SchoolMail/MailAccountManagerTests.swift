@@ -58,6 +58,28 @@ struct MailAccountManagerTests {
         #expect(h.prefs.seenMarks.count == waiting)
     }
 
+    @Test func anotherStudentWhoSignsInReplacesTheFirst() async {
+        let h = Self.harness()
+        await h.manager.login(studentID: "B10000000", password: "pw")
+        h.cache.savePage(MailFolderPage(folder: "INBOX", uidValidity: 1, messageCount: 1,
+                                        summaries: [FakeMailClient.message(uid: 1).summary], oldestLoadedSequence: nil))
+        #expect(h.prefs.displayName == "王大明")
+
+        await h.fake.update { $0.loginError = .authenticationFailed }
+        await h.manager.login(studentID: "B10000001", password: "wrong")
+        #expect(h.manager.studentID == "B10000000")
+        #expect(h.hooks.signedOut == 0)
+        #expect(h.cache.loadPage(folder: "INBOX") != nil)
+
+        await h.fake.update { $0.loginError = nil }
+        await h.manager.login(studentID: "B10000001", password: "right")
+        #expect(h.manager.studentID == "B10000001")
+        #expect(h.hooks.signedOut == 1)
+        #expect(h.cache.loadPage(folder: "INBOX") == nil)
+        #expect(h.prefs.displayName == nil)
+        #expect(MailCredentialStore(storage: h.secrets).password() == "right")
+    }
+
     @Test func theAuthFailedBannerStaysClosedUntilTheNextFailure() async {
         let h = Self.harness()
         await h.manager.login(studentID: "B10000000", password: "pw")
