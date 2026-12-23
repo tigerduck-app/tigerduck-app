@@ -24,7 +24,9 @@ enum MailListLoader {
             if list.loads.inFlight?.id == load.id { list.loads.inFlight = nil }
         }
         let token = list.mailbox.lastEdit
-        if await paintFromCache(list: list) {
+        let isPainted = await paintFromCache(for: signIn, list: list)
+        guard signIn.isCurrent else { return }
+        if isPainted {
             list.status.loadState = .loaded
         } else if list.rows.isEmpty {
             list.status.loadState = .loading
@@ -44,7 +46,7 @@ enum MailListLoader {
                     selection = list.selection
                     list.loads.inFlight?.selection = selection
                 }
-                if await paintFromCache(list: list) { list.status.loadState = .loaded }
+                if await paintFromCache(for: signIn, list: list) { list.status.loadState = .loaded }
             }
             guard list.isCurrent(selection, signIn) else { return }
             let fetched = try await newestPages(of: list.targets, session: list.session)
@@ -93,10 +95,10 @@ enum MailListLoader {
         return true
     }
 
-    private static func paintFromCache(list: MailListViewModel) async -> Bool {
+    private static func paintFromCache(for signIn: SignIn, list: MailListViewModel) async -> Bool {
         var painted = false
         for folder in list.targets where list.mailbox[folder] == nil {
-            if let cached = await list.writer.cachedPage(folder: folder) {
+            if let cached = await list.writer.cachedPage(folder: folder), signIn.isCurrent {
                 list.mailbox[folder] = list.session.seenQueue.applied(to: cached)
                 list.mailbox.cachedNotRefreshed.insert(folder)
                 painted = true

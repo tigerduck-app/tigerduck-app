@@ -128,6 +128,19 @@ struct MailListViewModelTests {
         #expect(h.model.syncedAt == nil)
     }
 
+    @Test func aCachedPageReadAcrossASignOutIsNotShown() async {
+        let h = Self.harness()
+        h.cache.savePage(MailFolderPage(folder: "INBOX", uidValidity: 1, messageCount: 1,
+                                        summaries: [SchoolMailTestDoubles.summary(uid: 9)], oldestLoadedSequence: nil))
+        let load = Task { await h.model.load() }
+        while h.model.loads.inFlight == nil { await Task.yield() }
+        h.account.endSignIn()
+        h.model.resetForAccountChange()
+        await load.value
+        #expect(h.model.mailbox["INBOX"] == nil)
+        #expect(!h.model.status.isRefreshing)
+    }
+
     @Test func theCachedListKeepsItsTimeWhenOffline() async throws {
         let h = Self.harness(open: { throw MailClientError.unreachable })
         let fetchedAt = Date().addingTimeInterval(-3600)
