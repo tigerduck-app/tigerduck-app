@@ -28,6 +28,39 @@ extension SSOServiceLoginTests {
         #expect(posts.isEmpty)
     }
 
+    private static func evaluationPage(_ name: String) throws -> String {
+        let url = try #require(Bundle(for: SSOServerStub.self).url(forResource: name, withExtension: "html"))
+        return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    private static func evaluationSite() -> CourseEvaluationSite {
+        CourseEvaluationSite(
+            session: SSOServerStub.session(), studentId: "B00000000", password: "not-a-password", signIn: testSignIn, english: false
+        )
+    }
+
+    @Test("a form the school asked to sign in for again is opened with the token of the list read after it")
+    func evaluationFormTakesTheNewListsToken() async throws {
+        SSOServerStub.reset()
+        defer { SSOServerStub.reset() }
+        let page = try Self.evaluationPage("CourseEvaluationList")
+        let list = try CourseEvaluationList.parse(page, term: .final)
+        let bodies = try #require(Bundle(for: SSOServerStub.self).url(forResource: "CourseEvaluationBodies", withExtension: "json"))
+        let courseNo = try #require(
+            try JSONDecoder().decode([String: FormBody].self, from: Data(contentsOf: bodies))["CourseEvaluationFormA.html"]
+        ).course_no
+        let course = try #require(list.courses.first { $0.courseNo == courseNo })
+        let listURL = try #require(URL(string: CourseEvaluationTerm.origin + CourseEvaluationTerm.final.listPath))
+        let formURL = try #require(URL(string: CourseEvaluationTerm.origin + CourseEvaluationTerm.final.formPath))
+        SSOServerStub.enqueue(.page("", status: 400), for: formURL)
+        SSOServerStub.enqueue(.page(page.replacingOccurrences(of: list.token, with: "RENEWED")), for: listURL)
+        SSOServerStub.enqueue(.page(try Self.evaluationPage("CourseEvaluationFormA")), for: formURL)
+
+        let form = try await Self.evaluationSite().form(for: course, in: list)
+        #expect(form.courseNo == courseNo)
+        #expect(posts.map { $0.body.contains("__RequestVerificationToken=RENEWED") } == [false, true])
+    }
+
     @Test("a list read and a post's list each count as an attempt and keep their result for the red dot")
     func courseEvaluationReadsAreRecorded() async throws {
         try await withExclusiveRealDefaults {

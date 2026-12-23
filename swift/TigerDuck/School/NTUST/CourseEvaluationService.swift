@@ -6,6 +6,7 @@ nonisolated enum CourseEvaluationError: Error, Equatable {
     case invalidResponse
     case pageChanged
     case serverError
+    case entryRefused
 }
 
 struct CourseEvaluationSite {
@@ -29,12 +30,18 @@ struct CourseEvaluationSite {
         let rules = Task { await CourseEvaluationRulesStore.refresh() }
         let (html, http) = try await signedInPage(URLRequest(url: Self.entryURL))
         await rules.value
-        // A server error at the entry page says nothing about whether an evaluation is open.
-        guard http.statusCode < 500 else { throw CourseEvaluationError.serverError }
-        guard let path = http.url?.path, let term = CourseEvaluationTerm(listPath: path) else { return nil }
+        guard let term = try Self.openTerm(at: http) else { return nil }
         return try await parsed(.list, term: term, page: html, status: http.statusCode) {
             try CourseEvaluationList.parse(html, term: term, rules: $0)
         }
+    }
+
+    /// The term whose list the entry page led to, or nil while no evaluation is open. An error page
+    /// says neither.
+    static func openTerm(at entry: HTTPURLResponse) throws -> CourseEvaluationTerm? {
+        guard entry.statusCode < 500 else { throw CourseEvaluationError.serverError }
+        guard (200..<300).contains(entry.statusCode) else { throw CourseEvaluationError.entryRefused }
+        return entry.url.flatMap { CourseEvaluationTerm(listPath: $0.path) }
     }
 
     func list(_ term: CourseEvaluationTerm) async throws -> CourseEvaluationList {
@@ -47,17 +54,19 @@ struct CourseEvaluationSite {
 
     /// Opens a course's form as the list's own link does. Opening one records nothing.
     func form(for course: CourseEvaluationCourse, in list: CourseEvaluationList) async throws -> CourseEvaluationForm {
-        guard let opening = course.opening else { throw CourseEvaluationError.invalidResponse }
-        var request = URLRequest(url: Self.url(list.term.formPath))
-        request.httpMethod = "POST"
-        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.setValue(CourseEvaluationTerm.origin, forHTTPHeaderField: "Origin")
-        request.setValue(CourseEvaluationTerm.origin + list.term.listPath, forHTTPHeaderField: "Referer")
-        request.httpBody = Data(SSOForms.formBody([
-            ("courseNo", course.courseNo), ("subKind", opening.subKind),
-            ("givelessonteach", opening.givelessonteach), ("__RequestVerificationToken", list.token),
-        ]).utf8)
-        let (html, http) = try await signedInPage(request)
+        var course = course
+        var opened = try await page(formRequest(for: course, in: list))
+        if isBounced(opened) {
+            // The list's token ended with its session.
+            let renewed = try await self.list(list.term)
+            guard let listed = renewed.courses.first(where: { $0.courseNo == course.courseNo }) else {
+                throw CourseEvaluationError.invalidResponse
+            }
+            course = listed
+            opened = try await page(formRequest(for: course, in: renewed))
+            if isBounced(opened) { throw CourseEvaluationError.notAuthenticated }
+        }
+        let (html, http) = opened
         guard http.statusCode < 500 else { throw CourseEvaluationError.serverError }
         guard http.url?.path == list.term.formPath else { throw CourseEvaluationError.pageChanged }
         let rules = CourseEvaluationRulesStore.current
@@ -68,6 +77,20 @@ struct CourseEvaluationSite {
             report(.unknownForm, term: list.term, problems: form.unlisted, page: html, rulesEtag: rules.etag)
         }
         return form
+    }
+
+    private func formRequest(for course: CourseEvaluationCourse, in list: CourseEvaluationList) throws -> URLRequest {
+        guard let opening = course.opening else { throw CourseEvaluationError.invalidResponse }
+        var request = URLRequest(url: Self.url(list.term.formPath))
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.setValue(CourseEvaluationTerm.origin, forHTTPHeaderField: "Origin")
+        request.setValue(CourseEvaluationTerm.origin + list.term.listPath, forHTTPHeaderField: "Referer")
+        request.httpBody = Data(SSOForms.formBody([
+            ("courseNo", course.courseNo), ("subKind", opening.subKind),
+            ("givelessonteach", opening.givelessonteach), ("__RequestVerificationToken", list.token),
+        ]).utf8)
+        return request
     }
 
     /// The forms that opened, by course number, a few at a time: the school once took a burst from
