@@ -31,10 +31,12 @@ nonisolated struct ServerTombstone {
 
 enum CourseServerRows {
     static func droppedMerges(_ userAdded: [SDCourse], semester: String, dropped: Set<String>) -> Set<String> {
-        Set(userAdded.filter {
-            $0.userAddedOrigin == .mergedFromServer && dropped.contains($0.courseNo)
-                && CourseStore.userAddedCourse($0, belongsTo: semester)
-        }.map(\.courseNo))
+        Set(userAdded.filter { isDroppedMerge($0, semester: semester, dropped: dropped) }.map(\.courseNo))
+    }
+
+    static func isDroppedMerge(_ course: SDCourse, semester: String, dropped: Set<String>) -> Bool {
+        course.userAddedOrigin == .mergedFromServer && dropped.contains(course.courseNo)
+            && CourseStore.userAddedCourse(course, belongsTo: semester)
     }
 
     static func holdsAnyCourse(_ rows: [[String: Any]], listing listed: Set<String>) -> Bool {

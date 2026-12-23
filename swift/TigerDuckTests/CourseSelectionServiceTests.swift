@@ -18,7 +18,31 @@ struct CourseSelectionServiceTests {
         <tr><td>12</td><td>總學分</td></tr>
         </table>
         """
-        #expect(CourseSelectionService.courseNos(inListPage: html) == ["CS1010001", "3CS1010002", "3N1010003", "3T1010004"])
+        #expect(CourseSelectionService.courses(inListPage: html).enrolled == ["CS1010001", "3CS1010002", "3N1010003", "3T1010004"])
+    }
+
+    @Test("a course is withdrawn from only when a cell of its row is the note, not when a remark, a link, a comment or the menu names the round",
+          arguments: [
+              ("二次退選", true), ("\n    <span class=\"text-danger\">&#20108;次退選</span>&nbsp;\n", true), ("", false),
+              ("本課程不得二次退選", false), ("<a href=\"/TwoSub/E01\">二次退選</a>", false), ("<A HREF=\"/TwoSub/E01\">二次退選</A>", false), ("<!-- 二次退選 -->", false),
+          ])
+    func withdrawnCourseInTheList(note: String, isWithdrawn: Bool) {
+        let html = """
+        <li> <a Style="font-size:18px;" href="/TwoSub/E01/Announcement">二次退選</a></li>
+        <table>
+        <tr><td align="center">課碼</td><td align="center">課程名稱</td><td align="center">備註</td></tr>
+        <tr>
+            <td>CS1010001 </td><td> 程式設計 </td><td></td>
+        </tr>
+        <tr>
+            <td>MA1010002 </td><td> 微積分 </td><td>\(note)</td>
+        </tr>
+        <tr><td>EE1010003 </td><td> 電路學 </td><td></td></tr>
+        </table>
+        """
+        let courses = CourseSelectionService.courses(inListPage: html)
+        #expect(courses.enrolled == (isWithdrawn ? ["CS1010001", "EE1010003"] : ["CS1010001", "MA1010002", "EE1010003"]))
+        #expect(courses.withdrawn == (isWithdrawn ? ["MA1010002"] : []))
     }
 
     @Test("a course number is a head of 3 and two letters, two letters, or 3 and one letter, then 6 or 7 letters or digits",

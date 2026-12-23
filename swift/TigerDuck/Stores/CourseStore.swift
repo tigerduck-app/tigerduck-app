@@ -147,6 +147,15 @@ final class CourseStore {
         write(signIn) { $0.recordRoster(source, semester: semester) }
     }
 
+    func dropWithdrawn(_ courseNos: Set<String>, semester: String, for signIn: SignIn) {
+        guard !courseNos.isEmpty else { return }
+        recordRoster(.withdrawn(courseNos), semester: semester, for: signIn)
+        removeCourses(courseNos, semester: semester, for: signIn)
+        let userAdded = files.loadUserAddedCourses()
+        let kept = userAdded.filter { !CourseServerRows.isDroppedMerge($0, semester: semester, dropped: courseNos) }
+        if kept.count != userAdded.count { saveUserAddedCourses(kept, for: signIn) }
+    }
+
     func forgetServerDrops(listedIn liveRoster: [String], semester: String, for signIn: SignIn) {
         write(signIn) { $0.saveServerDroppedNos($0.loadServerDroppedNos(semester: semester).subtracting(liveRoster), semester: semester) }
     }
