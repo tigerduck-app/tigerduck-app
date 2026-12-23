@@ -54,6 +54,7 @@ private final class LineServer: @unchecked Sendable {
     private let lock = NSLock()
     private let answer: @Sendable (String) -> String
     private var text = ""
+    private var unread = ""
 
     var received: String { lock.withLock { text } }
 
@@ -85,9 +86,14 @@ private final class LineServer: @unchecked Sendable {
                 connection.cancel()
                 return
             }
-            let line = String(decoding: data, as: UTF8.self)
-            lock.withLock { self.text += line }
-            connection.send(content: Data((answer(line) + "\r\n").utf8), completion: .idempotent)
+            let read = String(decoding: data, as: UTF8.self)
+            lock.withLock { self.text += read }
+            unread += read
+            while let end = unread.range(of: "\r\n") {
+                let line = String(unread[..<end.lowerBound])
+                unread.removeSubrange(..<end.upperBound)
+                connection.send(content: Data((answer(line) + "\r\n").utf8), completion: .idempotent)
+            }
             receive(on: connection)
         }
     }
