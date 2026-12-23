@@ -31,7 +31,6 @@ final class NotificationSettingsSyncer {
         guard let client = await client(signIn), stillQueued() else { return .unsettled }
 
         let local = NotificationSettingsSync.LocalPreferences(from: preferences)
-        let turnOns = NotificationSettingsSync.sectionTurnOns
         var sent: [String: Any] = [:]
         do {
             let result = try await NotificationSettingsSync.push(
@@ -39,13 +38,11 @@ final class NotificationSettingsSyncer {
                 base: NotificationSettingsSync.pushBase(local: local),
                 client: client,
                 cloudSyncEnabled: Defaults[.cloudSyncEnabled],
-                syncAssignmentRemindersEnabled: Defaults[.syncAssignmentReminders],
-                syncLiveActivityEnabled: Defaults[.syncLiveActivity],
                 isCurrent: stillQueued,
                 recordOnServer: { sent = $0 }
             )
             guard result == .landed, stillQueued() else { return .unsettled }
-            NotificationSettingsSync.mergeSentFields(sent, of: local, turnOnsAtStart: turnOns, for: signIn)
+            NotificationSettingsSync.mergeSentFields(sent, of: local, for: signIn)
             if NotificationSettingsSync.canClearPendingMarker(
                 result,
                 sent: local,
@@ -72,21 +69,16 @@ final class NotificationSettingsSyncer {
             guard let self, Defaults[.cloudSyncEnabled] else { return .finished }
             let signIn = await AccountSession.school.startingSignIn
             guard let client = await self.client(signIn), stillQueued() else { return .finished }
-            let turnOns = NotificationSettingsSync.sectionTurnOns
 
             do {
                 let outcome = try await NotificationSettingsReconcile.reconcile(
                     store: self.preferences,
                     client: client,
                     cloudSyncEnabled: Defaults[.cloudSyncEnabled],
-                    syncAssignmentRemindersEnabled: Defaults[.syncAssignmentReminders],
-                    syncLiveActivityEnabled: Defaults[.syncLiveActivity],
                     isPushPending: { Defaults[.notificationSettingsPushPending] },
                     isCurrent: stillQueued,
                     source: NotificationSettingsPushQueue.source(snapshot, linksBeforeSnapshot: linksBeforeSnapshot),
-                    recordSynced: {
-                        NotificationSettingsSync.recordSyncedSections($1, of: $0, turnOnsAtStart: turnOns, for: signIn)
-                    }
+                    recordSynced: { NotificationSettingsSync.recordSynced($0, for: signIn) }
                 )
                 switch outcome {
                 case .settled:
@@ -128,15 +120,6 @@ final class NotificationSettingsSyncer {
         } else if owesReconcile {
             reconcile()
         }
-    }
-
-    func adoptSection(_ section: NotificationSettingsSync.OwnedSection, for signIn: SignIn) {
-        NotificationSettingsSync.sectionTurnedOn(section, local: .init(from: preferences), for: signIn)
-        reconcile()
-    }
-
-    func deviceSwitchChanged(_ section: NotificationSettingsSync.OwnedSection, old: Bool, new: Bool, for signIn: SignIn) {
-        if NotificationSettingsSync.shouldAdoptOnDeviceSwitchChange(old: old, new: new) { adoptSection(section, for: signIn) }
     }
 
     func cancelPushes() {

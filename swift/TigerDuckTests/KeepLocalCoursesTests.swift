@@ -126,6 +126,20 @@ struct KeepLocalCoursesTests {
         #expect(server.rows == ["client:1151:CS1", "client:1142:CS9"])
     }
 
+    @Test("Use Local finishes the term it is on and sends no other once the class table stops syncing")
+    func stopsAfterTheSwitchGoesOff() async throws {
+        let server = FakeCourseServer(rows: ["client:1151:CS1", "client:1142:CS9"])
+        var syncs = true
+        server.afterSend = { syncs = false }
+
+        try await ReenableAnswer.keepLocalCourses(
+            [("1151", Self.roster("CS1", "CS2"), []), ("1142", Self.roster("CS8"), [])], hiding: [], on: server,
+            for: testSignIn, while: { syncs }
+        )
+
+        #expect(server.rows == ["client:1151:CS1", "client:1151:CS2", "client:1142:CS9"])
+    }
+
     @Test("Use Local sends nothing more once the sign-in it was answered under is gone")
     func stopsAfterASignOut() async {
         let server = FakeCourseServer(rows: ["client:1151:CS1", "client:1142:CS9"])

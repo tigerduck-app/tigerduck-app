@@ -107,7 +107,7 @@ struct SyncedDisplayStoreTests {
         try await Self.withEmptyStores {
             let home = HomeArrangement()
             let layout = HomeLayout()
-            layout.loadSavedLayoutAddingNewSections()
+            layout.loadSavedLayout()
             let initial = layout.sections
             try #require(initial.count == 2)
 
@@ -127,7 +127,7 @@ struct SyncedDisplayStoreTests {
     func theHomePageFollowsTheStore() async throws {
         try await Self.withEmptyStores {
             let layout = HomeLayout()
-            layout.loadSavedLayoutAddingNewSections()
+            layout.loadSavedLayout()
             let initial = layout.sections
             var other = HomeLayoutDocument()
             other.set(.layout, to: initial.reversed().map(HomeSectionWire.init), at: Self.at(1))
@@ -146,7 +146,7 @@ struct SyncedDisplayStoreTests {
     func theHomePageKeepsItsOwnEdits() async throws {
         try await Self.withEmptyStores {
             let layout = HomeLayout()
-            layout.loadSavedLayoutAddingNewSections()
+            layout.loadSavedLayout()
             let first = try #require(layout.sections.first)
 
             layout.removeSection(first)
@@ -159,6 +159,29 @@ struct SyncedDisplayStoreTests {
             HomeArrangement.shared.setTabs([.home, .calendar], for: testSignIn)
             layout.showSavedLayout()
             #expect(layout.sections.map(\.id) == unsaved)
+        }
+    }
+
+    @Test("sections removed, removed and added again, or all removed are the same after a relaunch")
+    func aRelaunchShowsWhatWasSaved() async throws {
+        func relaunched() -> [HomeSection.HomeSectionType] {
+            let layout = HomeLayout()
+            layout.loadSavedLayout()
+            return layout.sections.map(\.type)
+        }
+        try await Self.withEmptyStores {
+            let layout = HomeLayout()
+            layout.loadSavedLayout()
+            let classes = try #require(layout.sections.first { $0.type == .todayCourses })
+
+            layout.removeSection(classes)
+            #expect(relaunched() == [.upcomingAssignments])
+
+            layout.addSection(type: classes.type, title: classes.title)
+            #expect(relaunched() == [.upcomingAssignments, .todayCourses])
+
+            for section in layout.sections { layout.removeSection(section) }
+            #expect(relaunched().isEmpty)
         }
     }
 

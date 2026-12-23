@@ -46,18 +46,14 @@ struct NotificationSettingsReconcileTests {
         _ store: LiveActivityPreferencesStore,
         client: SettingsDocumentClient,
         cloudSyncEnabled: Bool = true,
-        syncAssignments: Bool = true,
-        syncLiveActivity: Bool = true,
         isPushPending: () -> Bool = { false },
         source: NotificationSettingsSync.DocumentSource = .read,
-        recordSynced: (NotificationSettingsSync.LocalPreferences, Set<NotificationSettingsSync.OwnedSection>) -> Void = { _, _ in }
+        recordSynced: (NotificationSettingsSync.LocalPreferences) -> Void = { _ in }
     ) async throws -> NotificationSettingsSync.ReconcileOutcome {
         try await NotificationSettingsReconcile.reconcile(
             store: store,
             client: client,
             cloudSyncEnabled: cloudSyncEnabled,
-            syncAssignmentRemindersEnabled: syncAssignments,
-            syncLiveActivityEnabled: syncLiveActivity,
             isPushPending: isPushPending,
             source: source,
             recordSynced: recordSynced
@@ -251,43 +247,6 @@ struct NotificationSettingsReconcileTests {
         }
     }
 
-    @Test("a section whose device switch is off is neither adopted nor written")
-    func unsyncedSectionIsLeftAlone() async throws {
-        try await Fixtures.withStore { store in
-            Self.setDeviceValues(store)
-
-            let baseURL = SettingsAPIStub.uniqueBaseURL()
-            let url = Fixtures.documentURL(baseURL)
-            SettingsAPIStub.enqueue(try Fixtures.found(Self.serverDocument(), revision: 1), for: url)
-            SettingsAPIStub.enqueue(try Fixtures.written(revision: 2), for: url)
-
-            let outcome = try await Self.reconcile(
-                store, client: SettingsAPIStub.makeClient(baseURL: baseURL), syncLiveActivity: false
-            )
-
-            #expect(outcome == .settled(adopted: [.assignments], seeded: []))
-            #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
-            #expect(store.isAssignmentReminderEnabled == true)
-            #expect(store.showInClassScenario == true)
-            #expect(store.assignmentLiveActivityLeadTime == 5400)
-
-            let missingBaseURL = SettingsAPIStub.uniqueBaseURL()
-            let missingURL = Fixtures.documentURL(missingBaseURL)
-            SettingsAPIStub.enqueue(
-                try Fixtures.found(["assignments": Self.serverAssignments(), "courses": Self.serverCourses()], revision: 1),
-                for: missingURL
-            )
-            SettingsAPIStub.enqueue(try Fixtures.written(revision: 2), for: missingURL)
-
-            let missingOutcome = try await Self.reconcile(
-                store, client: SettingsAPIStub.makeClient(baseURL: missingBaseURL), syncLiveActivity: false
-            )
-
-            #expect(missingOutcome == .settled(adopted: [.assignments], seeded: []))
-            #expect(SettingsAPIStub.requests(for: missingURL).map(\.httpMethod) == ["GET"])
-        }
-    }
-
     @Test("with course sync off, nothing is requested at all")
     func nothingToSyncRequestsNothing() async throws {
         try await Fixtures.withStore { store in
@@ -302,28 +261,6 @@ struct NotificationSettingsReconcileTests {
 
             #expect(outcome == .skipped)
             #expect(SettingsAPIStub.requests(for: url).isEmpty)
-        }
-    }
-
-    @Test("with both device switches off, nothing is adopted or written")
-    func bothDeviceSwitchesOffSettleNothing() async throws {
-        try await Fixtures.withStore { store in
-            Self.setDeviceValues(store)
-            let baseURL = SettingsAPIStub.uniqueBaseURL()
-            let url = Fixtures.documentURL(baseURL)
-            SettingsAPIStub.enqueue(try Fixtures.found(["assignments": Self.serverAssignments()], revision: 2), for: url)
-            SettingsAPIStub.enqueue(try Fixtures.written(revision: 3), for: url)
-
-            let outcome = try await Self.reconcile(
-                store,
-                client: SettingsAPIStub.makeClient(baseURL: baseURL),
-                syncAssignments: false,
-                syncLiveActivity: false
-            )
-
-            #expect(outcome == .settled(adopted: [], seeded: []))
-            #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
-            #expect(store.isAssignmentReminderEnabled == false)
         }
     }
 
@@ -476,53 +413,13 @@ struct NotificationSettingsReconcileTests {
             })
             var recorded: NotificationSettingsSync.LocalPreferences?
 
-            let outcome = try await Self.reconcile(store, client: client, recordSynced: { copy, _ in recorded = copy })
+            let outcome = try await Self.reconcile(store, client: client, recordSynced: { recorded = $0 })
 
             #expect(outcome == .settled(adopted: [.assignments], seeded: [.liveActivity]))
             #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET", "PUT"])
             #expect(store.classPreparingLeadTime == 600)
             #expect(recorded?.classPreparingLeadTime == 1800)
             #expect(recorded?.isAssignmentReminderEnabled == true)
-        }
-    }
-
-    @Test("a reconcile records only the sections it synced, so a section turned on during its write keeps its new copy")
-    func reconcileRecordsOnlyItsSections() async throws {
-        try await Fixtures.withStore { store in
-            let savedCopy = Defaults[.notificationSettingsSyncedPreferences]
-            defer { Defaults[.notificationSettingsSyncedPreferences, for: testSignIn] = savedCopy }
-            Self.setDeviceValues(store)
-            NotificationSettingsSync.forget()
-            NotificationSettingsSync.seedSyncedCopyOnSignIn(from: .init(from: store), for: testSignIn)
-            store.isAssignmentReminderEnabled = true
-            let baseURL = SettingsAPIStub.uniqueBaseURL()
-            let url = Fixtures.documentURL(baseURL)
-            SettingsAPIStub.enqueue(try Fixtures.found(["courses": Self.serverCourses()], revision: 3), for: url)
-            SettingsAPIStub.enqueue(try Fixtures.written(revision: 4), for: url)
-            let client = SettingsAPIStub.makeClient(baseURL: baseURL, authHeaderProvider: {
-                await MainActor.run {
-                    if SettingsAPIStub.requests(for: url).count == 1 {
-                        store.classPreparingLeadTime = 600
-                        NotificationSettingsSync.sectionTurnedOn(.liveActivity, local: .init(from: store), for: testSignIn)
-                    }
-                }
-                return nil
-            })
-            let turnOns = NotificationSettingsSync.sectionTurnOns
-
-            let outcome = try await Self.reconcile(
-                store,
-                client: client,
-                syncLiveActivity: false,
-                recordSynced: {
-                    NotificationSettingsSync.recordSyncedSections($1, of: $0, turnOnsAtStart: turnOns, for: testSignIn)
-                }
-            )
-
-            #expect(outcome == .settled(adopted: [], seeded: [.assignments]))
-            #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET", "PUT"])
-            #expect(NotificationSettingsSync.lastSyncedPreferences?.classPreparingLeadTime == 600)
-            #expect(NotificationSettingsSync.lastSyncedPreferences?.isAssignmentReminderEnabled == true)
         }
     }
 

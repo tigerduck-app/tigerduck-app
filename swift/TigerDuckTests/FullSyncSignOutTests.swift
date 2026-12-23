@@ -404,7 +404,7 @@ struct ReenableMarkTests {
         }
     }
 
-    @Test("A full sync with a category's switch off takes none of its data, so switching it back on checks nothing for it",
+    @Test("A full sync with a category's switch off takes none of its data, nor any with the class table off, so switching it back on checks nothing for it",
           arguments: SyncCategory.allCases)
     func aSyncWithASwitchOffLeavesItsCategoryUnchecked(category: SyncCategory) async {
         await Self.withSyncProgress {
@@ -416,7 +416,8 @@ struct ReenableMarkTests {
 
             for name in Self.categories { SyncConflicts.markForReenableCheck(name, signedIn: true, for: testSignIn) }
 
-            #expect(Defaults[.pendingConflictCategories] == Self.categories.subtracting([category]))
+            let off = category == .courses ? Self.categories : [category]
+            #expect(Defaults[.pendingConflictCategories] == Self.categories.subtracting(off))
         }
     }
 

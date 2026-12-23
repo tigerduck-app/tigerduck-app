@@ -23,7 +23,7 @@ final class EditSender {
 
     @discardableResult
     func syncAssignmentOverride(moodleId: String, status: String, for signIn: SignIn) -> Task<Void, Never>? {
-        guard Defaults[.cloudSyncEnabled], Defaults[.syncAssignments] else { return nil }
+        guard Defaults[.cloudSyncEnabled], SyncPolicy.syncsAssignments else { return nil }
         AppLogger.sync.debug("override enqueue: \(moodleId, privacy: .private) → \(status, privacy: .public)")
         guard let moodleAssignmentId = Int(moodleId) else { return nil }
         localEdits.overrideEditGeneration &+= 1
@@ -110,7 +110,7 @@ final class EditSender {
         semester: String? = nil,
         thenLocally resetLocally: @MainActor () -> Void = {}
     ) async -> Bool {
-        guard Defaults[.cloudSyncEnabled] else {
+        guard SyncPolicy.current.uploadsCourses else {
             resetLocally()
             return true
         }
@@ -141,14 +141,6 @@ final class EditSender {
         resetLocally()
         await coordinator.discardCourseIgnores(semester: semester)
         await coordinator.discardCourseDeletes(semester: semester, madeBeforeAction: serverResetLandedAt)
-    }
-
-    nonisolated static func courseColorsAfterCoursesChange(coursesNowOn: Bool) -> Bool {
-        coursesNowOn
-    }
-
-    func syncsCourseColors(coursesNowOn: Bool) -> Bool {
-        Self.courseColorsAfterCoursesChange(coursesNowOn: coursesNowOn)
     }
 
     func reassignAllCourseColors(for signIn: SignIn) {

@@ -5,6 +5,8 @@ struct LiveActivitySettingsView: View {
     @Bindable var store: LiveActivityPreferencesStore
     @Environment(AppEnvironment.self) private var app
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.settingsState) private var state
+    @Environment(\.turnOnWithSync) private var turnOnWithSync
     @State private var showResetConfirmation = false
     @State private var resetFeedbackTrigger = 0
     @State private var liveActivitiesEnabled = true
@@ -48,7 +50,8 @@ struct LiveActivitySettingsView: View {
                     .settingsItem(inClass, section: scenarios)
                 Toggle(preparing, isOn: $store.showClassPreparingScenario)
                     .settingsItem(preparing, section: scenarios)
-                Toggle(assignment, isOn: $store.showAssignmentScenario)
+                Toggle(assignment, isOn: syncsAssignments
+                    ? $store.showAssignmentScenario : turnOnWithSync.toggleShownOff(.liveActivityAssignments))
                     .settingsItem(assignment, section: scenarios)
             }
             .disabled(!store.isLiveActivityEnabled)
@@ -71,6 +74,7 @@ struct LiveActivitySettingsView: View {
                         step: 1800
                     )
                 }
+                .disabled(!syncsAssignments)
                 .settingsItem(warning, section: timing)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -114,6 +118,7 @@ struct LiveActivitySettingsView: View {
             }
         }
         .navigationTitle(String(localized: "live_activity_settings_nav_title"))
+        .reenableConflictAlert()
         .task {
             app.notificationSettings.reconcile()
             refreshLiveActivityAuthorization()
@@ -127,6 +132,8 @@ struct LiveActivitySettingsView: View {
             }
         }
     }
+
+    private var syncsAssignments: Bool { SyncedFeature.liveActivityAssignments.missing(in: state).isEmpty }
 
     private func refreshLiveActivityAuthorization() {
         liveActivitiesEnabled = ActivityAuthorizationInfo().areActivitiesEnabled

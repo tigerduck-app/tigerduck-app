@@ -36,7 +36,7 @@ final class SchoolDataUploader {
         let request = Self.courseUploadRequest(courses, semester: semester, rosterTerms: asRoster ? [semester] : nil)
         let backend = backend
         Task { [weak self] in
-            await self?.sendUpload("uploadCourses \(semester)", for: signIn) { wanted in
+            await self?.sendUpload("uploadCourses \(semester)", allowedBy: \.uploadsCourses, for: signIn) { wanted in
                 try await backend.uploadCoursesIfChanged(
                     request, semester: semester, resend: resend, addedAt: nil, for: signIn, while: wanted
                 )
@@ -53,10 +53,10 @@ final class SchoolDataUploader {
     }
 
     func uploadAssignments(_ request: PushAPI.AssignmentUploadRequest, for signIn: SignIn) {
-        guard policy().cloudSyncEnabled else { return }
+        guard policy().uploadsAssignments else { return }
         let backend = backend
         Task { [weak self] in
-            await self?.sendUpload("uploadAssignments", for: signIn) { wanted in
+            await self?.sendUpload("uploadAssignments", allowedBy: \.uploadsAssignments, for: signIn) { wanted in
                 try await backend.uploadAssignmentsIfChanged(request, for: signIn, while: wanted)
             }
         }
@@ -64,10 +64,11 @@ final class SchoolDataUploader {
 
     private func sendUpload(
         _ label: String,
+        allowedBy switches: KeyPath<SyncPolicy, Bool>,
         for signIn: SignIn,
         _ send: (_ wanted: @escaping @MainActor () -> Bool) async throws -> Bool
     ) async {
-        let wanted: @MainActor () -> Bool = { [weak self] in self?.policy().cloudSyncEnabled == true }
+        let wanted: @MainActor () -> Bool = { [weak self] in self?.policy()[keyPath: switches] == true }
         guard signIn.isCurrent, wanted(), await target.waitForPull(signIn) == .pulled, wanted() else { return }
         do {
             let sent = try await send(wanted)

@@ -14,9 +14,9 @@ struct ScheduleSyncServiceTests {
         return try! ModelContainer(for: schema, configurations: config)
     }()
 
-    private static func context() -> ModelContext { ModelContext(container) }
+    static func context() -> ModelContext { ModelContext(container) }
 
-    private static func tuesdayAt(_ hour: Int, minute: Int = 0, secondsFromNow: TimeInterval = 0) -> Date {
+    static func tuesdayAt(_ hour: Int, minute: Int = 0, secondsFromNow: TimeInterval = 0) -> Date {
         var comps = DateComponents()
         comps.year = 2026
         comps.month = 4
@@ -27,7 +27,7 @@ struct ScheduleSyncServiceTests {
         return TaipeiTime.calendar.date(from: comps)!.addingTimeInterval(secondsFromNow)
     }
 
-    private static func makeCourse(
+    static func makeCourse(
         courseNo: String,
         name: String,
         weekdayToPeriods: [Int: [String]],
@@ -114,7 +114,12 @@ struct ScheduleSyncServiceTests {
         #expect(tinted.allSatisfy { $0.snapshot.accentGradient == gradient && $0.snapshot.accentHex == 0x4A90E2 })
     }
 
-    @Test func unavailableLiveActivity_uploadsNoEvents() async {
+    private static let everythingSyncs = SyncPolicy(
+        cloudSyncEnabled: true, switchedOn: [.courses, .assignments], pendingChecks: []
+    )
+
+    @Test("Classes are sent while Live Activity and course sync are on, assignments while they sync too")
+    func theSwitchesDecideWhatIsSent() async {
         let ctx = Self.context()
         let course = Self.makeCourse(
             courseNo: "CS201",
@@ -137,7 +142,13 @@ struct ScheduleSyncServiceTests {
             store.showClassPreparingScenario = true
             store.showInClassScenario = true
             store.showAssignmentScenario = true
-            for (userSwitch, cloudSync) in [(true, true), (true, false), (false, true), (false, false)] {
+            let policies = [
+                Self.everythingSyncs,
+                SyncPolicy(cloudSyncEnabled: true, switchedOn: [.courses], pendingChecks: []),
+                SyncPolicy(cloudSyncEnabled: true, switchedOn: [], pendingChecks: []),
+                SyncPolicy(cloudSyncEnabled: false, switchedOn: [.courses, .assignments], pendingChecks: []),
+            ]
+            for (userSwitch, policy) in [true, false].flatMap({ on in policies.map { (on, $0) } }) {
                 store.isLiveActivityEnabled = userSwitch
                 let events = ScheduleSyncService.buildEvents(
                     inputs: ScheduleSyncService.Inputs(
@@ -145,7 +156,7 @@ struct ScheduleSyncServiceTests {
                         courses: { _ in [course] },
                         assignments: [assignment],
                         preferences: store,
-                        cloudSyncEnabled: cloudSync,
+                        policy: policy,
                         accentHex: 0x4A90E2,
                         calendar: .empty,
                         optedInHolidayIDs: []
@@ -153,11 +164,9 @@ struct ScheduleSyncServiceTests {
                     now: now,
                     horizonEnd: end
                 )
-                if userSwitch && cloudSync {
-                    #expect(!events.isEmpty)
-                } else {
-                    #expect(events.isEmpty, "Live Activity switch \(userSwitch), course sync \(cloudSync)")
-                }
+                let scenarios = Set(events.map(\.scenario))
+                #expect(scenarios.contains(.inClass) == (userSwitch && policy.uploadsCourses), "\(userSwitch) \(policy)")
+                #expect(scenarios.contains(.assignmentUrgent) == (userSwitch && policy.uploadsAssignments), "\(userSwitch) \(policy)")
             }
         }
     }
@@ -265,7 +274,7 @@ struct ScheduleSyncServiceTests {
                     courses: { $0 == "1151" ? [new] : [old] },
                     assignments: [],
                     preferences: store,
-                    cloudSyncEnabled: true,
+                    policy: Self.everythingSyncs,
                     accentHex: 0x4A90E2,
                     calendar: Self.termStartingTuesday(),
                     optedInHolidayIDs: []

@@ -41,22 +41,6 @@ nonisolated struct NotificationSettingsLocalPreferences: Equatable, Sendable, Co
         )
     }
 
-    func replacing(_ section: NotificationSettingsSync.OwnedSection, from other: NotificationSettingsLocalPreferences) -> NotificationSettingsLocalPreferences {
-        var copy = self
-        switch section {
-        case .assignments:
-            copy.isAssignmentReminderEnabled = other.isAssignmentReminderEnabled
-            copy.assignmentReminderOffsets = other.assignmentReminderOffsets
-        case .liveActivity:
-            copy.showClassPreparingScenario = other.showClassPreparingScenario
-            copy.showInClassScenario = other.showInClassScenario
-            copy.showAssignmentScenario = other.showAssignmentScenario
-            copy.classPreparingLeadTime = other.classPreparingLeadTime
-            copy.assignmentLiveActivityLeadTime = other.assignmentLiveActivityLeadTime
-        }
-        return copy
-    }
-
     func mergeSentFields(_ fields: [String: Any], of other: NotificationSettingsLocalPreferences) -> NotificationSettingsLocalPreferences {
         let sent = { (section: NotificationSettingsSync.OwnedSection) in
             Set((fields[section.rawValue] as? [String: Any] ?? [:]).keys)

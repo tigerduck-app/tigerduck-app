@@ -40,6 +40,8 @@ activities from a schedule uploaded earlier.
   - assignment activities whose assignment is in the assignment cache and no longer outstanding
     by `LiveActivityScenarioResolver.isOutstanding` (submitted, ignored or marked done), looked
     up by `snapshot.sourceId`; one missing from the cache stays;
+  - every assignment activity while assignments are not synced, since registering its update token
+    sends its content to the backend; class activities stay;
   - every activity while Live Activity is unavailable, with no update token registered.
 - The rules are static functions over `RunningActivityFacts`, testable without ActivityKit:
   `endReason` (`instanceIdsToEnd` is its batch form) and `duplicateInstanceIdsToEnd`. `apply`

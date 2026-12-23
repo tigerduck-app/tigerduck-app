@@ -176,7 +176,3 @@ extension PushRegistrationService {
         )
     }
 }
-
-extension ScheduleSyncService {
-    func sync(inputs: Inputs) { sync(inputs: inputs, for: testSignIn) }
-}

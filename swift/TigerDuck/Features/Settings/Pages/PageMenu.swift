@@ -13,10 +13,14 @@ extension EnvironmentValues {
 private struct PageMenuHost: ViewModifier {
     let page: PageSettings
     @State private var showsSettings = false
+    @State private var showsConflict = false
 
     func body(content: Content) -> some View {
         content
             .environment(\.openPageSettings) { showsSettings = true }
+            .syncOnQuestion { showsConflict = true }
+            .reenableConflictAlert(when: showsConflict)
+            .onDisappear { showsConflict = false }
             .settingsEnvironment()
             .sheet(isPresented: $showsSettings) {
                 PageSettingsSheet(page: page)
@@ -77,15 +81,23 @@ struct PageMenuToggle: View {
     @Binding var isOn: Bool
     var onTurnOn: () -> Void = {}
     @Environment(\.settingsState) private var state
+    @Environment(\.turnOnWithSync) private var turnOnWithSync
 
     var body: some View {
         let closedReason = row.closedReason(in: state)
-        Toggle(isOn: Self.turningOn($isOn, then: onTurnOn)) {
+        Toggle(isOn: closedReason == nil ? openToggle : $isOn) {
             Text(row.label)
             // A menu shows a toggle label's second Text as the item's subtitle.
             if let closedReason { Text(closedReason) }
         }
         .disabled(closedReason != nil)
+    }
+
+    private var openToggle: Binding<Bool> {
+        if let feature = row.syncedFeature, !feature.missing(in: state).isEmpty {
+            return turnOnWithSync.toggleShownOff(feature, then: onTurnOn)
+        }
+        return Self.turningOn($isOn, then: onTurnOn)
     }
 
     static func turningOn(_ isOn: Binding<Bool>, then onTurnOn: @escaping () -> Void) -> Binding<Bool> {

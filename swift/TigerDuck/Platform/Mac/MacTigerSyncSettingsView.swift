@@ -1,20 +1,13 @@
 #if os(macOS)
 import SwiftUI
-import Defaults
 
 struct MacTigerSyncSettingsView: View {
     @Environment(AppEnvironment.self) private var app
-    @Default(.syncCourses) private var syncCourses
-    @Default(.syncCourseColors) private var syncCourseColors
-    @Default(.syncCourseNames) private var syncCourseNames
-    @Default(.syncAssignments) private var syncAssignments
     @State private var snapshot: PushDiagnostic?
     @State private var asksToSignInAgain = false
     @State private var showSignIn = false
     @State private var refreshTimer: Timer?
     @State private var syncOff = SyncOffQuestion()
-
-    private static let childIndent: CGFloat = 16
 
     var body: some View {
         @Bindable var state = app
@@ -29,47 +22,17 @@ struct MacTigerSyncSettingsView: View {
             }
 
             Section {
-                Toggle(String(localized: "sync_courses_toggle"), isOn: syncOff.binding(.tigerSync, app.cloudSyncSwitch, for: signIn))
-                    .disabled(syncOff.isSending)
-                    .onChange(of: state.cloudSyncEnabled) { old, newValue in
-                        if newValue && !old {
-                            if syncCourses { app.conflicts.markCategoryReenabled(.courses) }
-                            if syncCourseColors { app.conflicts.markCategoryReenabled(.courseColors) }
-                            if syncCourseNames { app.conflicts.markCategoryReenabled(.courseNames) }
-                            if syncAssignments { app.conflicts.markCategoryReenabled(.assignments) }
-                            app.conflicts.checkPendingConflicts()
-                        }
-                    }
+                Toggle(String(localized: "sync_courses_toggle"), isOn: syncOff.binding(
+                    .tigerSync, SyncSwitches(app: app, signIn: signIn).tigerSync, for: signIn
+                ))
+                .disabled(syncOff.isSending)
             } footer: {
                 Text(String(localized: "sync_courses_footer"))
             }
 
             if state.cloudSyncEnabled {
-                Section {
-                    Toggle(String(localized: "sync_content_nav_label"), isOn: syncCourses
-                        ? syncOff.binding(.courses, syncedContent, named: "sync_content_nav_label", for: signIn) : syncedContent)
-
-                    if syncedContentOn {
-                        Text(String(localized: "cloud_sync_class_table"))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        Toggle(String(localized: "sync_content_class_table_all"), isOn: syncOff.binding(.courses, Binding(
-                            get: { syncCourses },
-                            set: { setCourses($0); commit() }
-                        ), for: signIn))
-                        .padding(.leading, Self.childIndent)
-                        Toggle(String(localized: "cloud_sync_course_colours"), isOn: Binding(
-                            get: { syncCourseColors },
-                            set: { setCourseColors($0); commit() }
-                        ))
-                        .padding(.leading, Self.childIndent)
-                        .disabled(!syncCourses)
-                        Toggle(String(localized: "cloud_sync_custom_course_names"), isOn: Binding(
-                            get: { syncCourseNames },
-                            set: { setCourseNames($0); commit() }
-                        ))
-                        .padding(.leading, Self.childIndent)
-                    }
+                Section(String(localized: "sync_content_nav_label")) {
+                    SyncContentToggles(question: syncOff, signIn: signIn) { SyncSwitches(app: app, signIn: signIn).set($0, to: $1) }
                 }
             }
 
@@ -131,42 +94,6 @@ struct MacTigerSyncSettingsView: View {
             syncEnabled: app.cloudSyncEnabled, after: current.registration
         )
         snapshot = current
-    }
-
-    private var syncedContentOn: Bool { syncCourses || syncCourseColors || syncCourseNames }
-
-    private var syncedContent: Binding<Bool> {
-        Binding(
-            get: { syncedContentOn },
-            set: { on in
-                setCourses(on)
-                setCourseColors(on)
-                setCourseNames(on)
-                commit()
-            }
-        )
-    }
-
-    private func setCourses(_ on: Bool) {
-        if on && !syncCourses { app.conflicts.markCategoryReenabled(.courses) }
-        syncCourses = on
-        setCourseColors(EditSender.courseColorsAfterCoursesChange(coursesNowOn: on))
-    }
-
-    private func setCourseColors(_ on: Bool) {
-        if on && !syncCourseColors { app.conflicts.markCategoryReenabled(.courseColors) }
-        syncCourseColors = on
-    }
-
-    private func setCourseNames(_ on: Bool) {
-        if on && !syncCourseNames { app.conflicts.markCategoryReenabled(.courseNames) }
-        syncCourseNames = on
-    }
-
-    private func commit() {
-        let sent = app.pushSchedule.pushSyncPreferences()
-        SyncOffQuestion.readPenPals(after: sent, for: app.authService.session.currentSignIn)
-        app.conflicts.checkPendingConflicts()
     }
 }
 #endif

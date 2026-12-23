@@ -28,8 +28,9 @@ final class LiveActivityRefresher {
         coordinator.setQuietDayProvider { day in
             !AcademicCalendarStore.shared.isClassDay(day)
         }
-        coordinator.setAssignmentOutstandingProvider { id in
-            LiveActivityScenarioResolver.isOutstanding(
+        coordinator.setAssignmentOutstandingProvider { [weak self] id in
+            guard self?.showsAssignments == true else { return false }
+            return LiveActivityScenarioResolver.isOutstanding(
                 assignmentId: id,
                 in: AssignmentStore.shared.loadAssignments()
             )
@@ -75,12 +76,13 @@ final class LiveActivityRefresher {
     var isAvailable: Bool {
         effectiveLiveActivityEnabled(
             isLiveActivityEnabled: preferences.isLiveActivityEnabled,
-            cloudSyncEnabled: app.cloudSyncEnabled,
+            syncsCourses: SyncPolicy.current.uploadsCourses,
             isDemo: isDemo
         )
     }
 
     private var isDemo: Bool { app.authService.session.currentSignIn.isDemo }
+    private var showsAssignments: Bool { isDemo || SyncPolicy.current.uploadsAssignments }
 
     func refresh() async {
         let now = AppClock.now()
@@ -90,7 +92,8 @@ final class LiveActivityRefresher {
             courses: courses,
             assignments: assignments,
             preferences: preferences,
-            cloudSyncEnabled: app.cloudSyncEnabled,
+            syncsCourses: SyncPolicy.current.uploadsCourses,
+            showsAssignments: showsAssignments,
             isDemo: isDemo,
             accentHex: app.preferences.accentColorHex,
             now: now,

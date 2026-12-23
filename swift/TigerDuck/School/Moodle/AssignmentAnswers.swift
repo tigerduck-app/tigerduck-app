@@ -1,4 +1,3 @@
-import Defaults
 import Foundation
 
 enum AssignmentAnswers {
@@ -30,7 +29,7 @@ enum AssignmentAnswers {
 
     static func uploadForReminders(_ assignments: [SDAssignment], for signIn: SignIn) {
         #if os(iOS)
-        guard let upload = assignmentUploader, Defaults[.cloudSyncEnabled] else { return }
+        guard let upload = assignmentUploader, SyncPolicy.current.uploadsAssignments else { return }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime]
         let entries = assignments.compactMap { a -> PushAPI.AssignmentUploadEntry? in

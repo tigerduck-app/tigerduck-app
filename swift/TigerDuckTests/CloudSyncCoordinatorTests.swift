@@ -178,6 +178,17 @@ struct CloudSyncCoordinatorTests {
         #expect(await coordinator.outbox.pendingCount() == 0)
     }
 
+    @Test("A colour or name edit goes only while its category syncs and its re-enable check is settled")
+    func colourAndNameEditsNeedTheirCategory() {
+        func sends(on: Set<SyncCategory>, pending: Set<SyncCategory> = []) -> [Bool] {
+            let policy = SyncPolicy(cloudSyncEnabled: true, switchedOn: on, pendingChecks: pending)
+            return [policy.sendsCourseOverride(.courseColors), policy.sendsCourseOverride(.courseNames)]
+        }
+        #expect(sends(on: []) == [false, false])
+        #expect(sends(on: [.courses, .courseNames]) == [false, true])
+        #expect(sends(on: [.courses, .courseColors, .courseNames], pending: [.courseNames]) == [true, false])
+    }
+
     @Test("A colour or name edit waits in the outbox while its re-enable check is pending, and goes once that is settled")
     func colourAndNameEditsWaitForTheirReenableCheck() async {
         let backend = Backend()

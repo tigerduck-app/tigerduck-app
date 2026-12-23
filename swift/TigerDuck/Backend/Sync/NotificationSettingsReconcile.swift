@@ -17,16 +17,11 @@ nonisolated enum NotificationSettingsReconcile {
         store: LiveActivityPreferencesStore,
         client: SettingsDocumentClient,
         cloudSyncEnabled: Bool,
-        syncAssignmentRemindersEnabled: Bool,
-        syncLiveActivityEnabled: Bool,
         isPushPending: () -> Bool,
         isCurrent: () -> Bool = { true },
         source: DocumentSource = .read,
-        recordSynced: (LocalPreferences, Set<OwnedSection>) -> Void = { _, _ in }
+        recordSynced: (LocalPreferences) -> Void = { _ in }
     ) async throws -> ReconcileOutcome {
-        var synced: Set<OwnedSection> = []
-        if syncAssignmentRemindersEnabled { synced.insert(.assignments) }
-        if syncLiveActivityEnabled { synced.insert(.liveActivity) }
         guard cloudSyncEnabled else { return .skipped }
         guard !isPushPending() else { return .deferredToPendingPush }
 
@@ -51,16 +46,16 @@ nonisolated enum NotificationSettingsReconcile {
                 return .deferredToPendingPush
             }
 
-            let present = synced.filter { existing[$0.rawValue] is [String: Any] }
+            let present = Set(OwnedSection.allCases).filter { existing[$0.rawValue] is [String: Any] }
             if !present.isEmpty {
                 apply(Self.document(from: existing, sections: present), to: store)
                 adopted.formUnion(present)
                 expected = LocalPreferences(from: store)
             }
 
-            let missing = synced.subtracting(present)
+            let missing = Set(OwnedSection.allCases).subtracting(present)
             guard !missing.isEmpty else {
-                recordSynced(expected, synced)
+                recordSynced(expected)
                 return .settled(adopted: adopted, seeded: [])
             }
             let updates = try expected.documentUpdates(
@@ -74,7 +69,7 @@ nonisolated enum NotificationSettingsReconcile {
             )
             switch try await client.write(namespace: NotificationSettingsSync.namespace, document: body, mode: mode) {
             case .written:
-                if isCurrent() { recordSynced(expected, synced) }
+                if isCurrent() { recordSynced(expected) }
                 return .settled(adopted: adopted, seeded: missing)
             case .conflict(let serverDocument, let serverRevision):
                 attempt += 1

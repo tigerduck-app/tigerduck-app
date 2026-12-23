@@ -17,7 +17,7 @@ nonisolated enum LiveActivityEndRules {
         case expired = "countdown expired"
         case quietDay = "classes do not meet that day"
         case skippedClass = "class skipped that day"
-        case assignmentDone = "assignment submitted, ignored or marked done"
+        case assignmentDone = "assignment submitted, ignored, marked done or not synced"
     }
 
     @MainActor
