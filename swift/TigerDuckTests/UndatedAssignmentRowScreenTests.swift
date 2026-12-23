@@ -74,5 +74,22 @@ struct UndatedAssignmentRowScreenTests {
             )
         }
     }
+
+    @Test("a row counts its last seconds down and turns overdue as its due date passes")
+    func theLastSecondsPass() async throws {
+        try await withAccessibilityAutomation {
+            let due = Date() + 4
+            let assignment = SDAssignment(assignmentId: "704", courseNo: "CS3105301", courseName: "Data Structures", title: "HW 9", dueDate: due)
+            let page = UpcomingAssignmentsView(assignments: [assignment], policy: VisualStylePolicy(preset: .default))
+            let window = try ClubScreensTests.show(page, look: Self.looks[0], height: 812)
+            defer { window.isHidden = true }
+            let suffix = String(localized: "assignment_time_suffix_later")
+            try await waitUntil { Self.row("HW 9", in: window)?.accessibilityLabel?.contains(suffix) == true }
+
+            try await waitUntil { Self.row("HW 9", in: window)?.accessibilityLabel?.contains(suffix) == false }
+
+            #expect(Date().timeIntervalSince(due) < 15)
+        }
+    }
 }
 #endif
