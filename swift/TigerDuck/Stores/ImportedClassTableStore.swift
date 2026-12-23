@@ -19,7 +19,7 @@ struct ImportedPerson: Identifiable {
     let studentId: String?
     var nickname: String
     var importedAt: Date
-    let sharedAt: Date?
+    var sharedAt: Date?
     var terms: [Term]
     var placement = Placement.rotation
     var penPal: PenPal?
@@ -110,6 +110,12 @@ final class ImportedClassTableStore: AccountScoped {
         people.first { $0.studentId == studentId }
     }
 
+    /// False for a pen pal whose class table is read live, or whom this device does not draw.
+    func takesShareCode(_ person: ImportedPerson) -> Bool {
+        guard let penPal = person.penPal else { return true }
+        return !listsPenPalsAsPaused && !penPal.mayRead(.classTable)
+    }
+
     @discardableResult
     func add(
         _ code: ClassTableShareCode,
@@ -120,19 +126,19 @@ final class ImportedClassTableStore: AccountScoped {
     ) -> ImportedPerson? {
         let account = signedInStudentId()
         if let account { accountDidSignIn(studentId: account, for: signIn) }
-        if let id = code.studentId, let penPal = people.first(where: { $0.penPal != nil && $0.studentId == id }) { return penPal }
         let terms = code.terms.map {
             ImportedPerson.Term(semester: $0.semester, courseNos: $0.courseNos, courses: courses[$0.semester] ?? [])
         }
 
         var updated = people
-        let person: ImportedPerson
+        var person: ImportedPerson
         if let studentId = code.studentId, let index = people.firstIndex(where: { $0.studentId == studentId }) {
-            let old = people[index]
-            person = ImportedPerson(
-                id: old.id, studentId: old.studentId, nickname: old.nickname,
-                importedAt: importedAt, sharedAt: code.sharedAt, terms: terms, placement: old.placement
-            )
+            person = people[index]
+            guard takesShareCode(person) else { return person }
+            person.importedAt = importedAt
+            person.sharedAt = code.sharedAt
+            person.terms = terms
+            person.penPal?.applied.classTable = nil
             updated[index] = person
         } else {
             let name = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -171,18 +177,12 @@ final class ImportedClassTableStore: AccountScoped {
         guard let index = people.firstIndex(where: { $0.id == id }), people[index].importedAt == importedAt,
               people[index].terms.contains(where: { $0.semester == semester && $0.courseNos == courseNos })
         else { return .skipped }
-        let old = people[index]
-        let terms = old.terms.map { term in
+        var updated = people
+        updated[index].terms = people[index].terms.map { term in
             term.semester == semester
                 ? ImportedPerson.Term(semester: semester, courseNos: courseNos, courses: courses)
                 : term
         }
-        var updated = people
-        updated[index] = ImportedPerson(
-            id: old.id, studentId: old.studentId, nickname: old.nickname,
-            importedAt: old.importedAt, sharedAt: old.sharedAt, terms: terms, placement: old.placement,
-            penPal: old.penPal
-        )
         guard save(people: updated, owner: owner, for: signIn) else { return .failed }
         people = updated
         picked.courseRevision += 1
