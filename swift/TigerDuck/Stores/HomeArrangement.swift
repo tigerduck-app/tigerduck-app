@@ -21,8 +21,8 @@ final class HomeArrangement {
 
     /// The sections the student arranged, or nil for the ones every account starts with.
     var sections: [HomeSection]? {
-        let wire = box.document.readable(.layout).flatMap { try? JSONDecoder().decode([HomeSectionWire].self, from: $0) } ?? []
-        return wire.isEmpty ? nil : wire.enumerated().map { $1.section(at: $0) }
+        box.document.readable(.layout).flatMap { try? JSONDecoder().decode([HomeSectionWire].self, from: $0) }?
+            .enumerated().map { $1.section(at: $0) }
     }
 
     /// `initial` is what the home page shows while nothing is saved; saving it changes nothing.
