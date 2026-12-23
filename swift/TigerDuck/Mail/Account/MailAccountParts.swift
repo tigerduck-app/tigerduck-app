@@ -15,6 +15,7 @@ struct MailSignInParts {
     let isDemoLogin: (String, String) -> Bool
     let makeClient: (Bool) -> any MailClient
     let schoolIsDemo: () -> Bool
+    var openingSessions = 0
 
     func client(demo: Bool) throws -> any MailClient {
         guard demo || !schoolIsDemo() else { throw MailClientError.unreachable }

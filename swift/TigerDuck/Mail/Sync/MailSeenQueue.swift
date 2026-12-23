@@ -98,7 +98,7 @@ nonisolated final class MailSeenQueue: Sendable {
             var refused: [MailboxEvents.Event] = []
             do {
                 try await client.setFlag(.seen, on: isSeen, folder: marks.folder, uids: uids, expectedUIDValidity: marks.uidValidity)
-            } catch where Task.isCancelled || error as? MailClientError == .authenticationFailed {
+            } catch where Self.endsTheRequest(error) {
                 throw error
             } catch MailClientError.folderChanged {
                 refused = [.folderChanged(marks.folder)]
@@ -118,10 +118,20 @@ nonisolated final class MailSeenQueue: Sendable {
     private func stateOfRefused(
         _ uids: [UInt32], wanted isSeen: Bool, in marks: MailSeenMarks, client: any MailClient
     ) async throws -> [MailboxEvents.Event] {
-        let read = try? await client.summaries(folder: marks.folder, uids: uids, expectedUIDValidity: marks.uidValidity)
-        if read == nil { _ = try await client.status(folder: MailConstants.inbox) }
-        let seen = Dictionary((read ?? []).map { ($0.uid, $0.isSeen) }) { $1 }
+        var read: [MailSummary] = []
+        do {
+            read = try await client.summaries(folder: marks.folder, uids: uids, expectedUIDValidity: marks.uidValidity)
+        } catch where Self.endsTheRequest(error) {
+            throw error
+        } catch {
+            _ = try await client.status(folder: MailConstants.inbox)
+        }
+        let seen = Dictionary(read.map { ($0.uid, $0.isSeen) }) { $1 }
         return uids.map { .seenRefused(folder: marks.folder, uid: $0, isSeen: seen[$0] ?? !isSeen) }
+    }
+
+    private static func endsTheRequest(_ error: any Error) -> Bool {
+        Task.isCancelled || error as? MailClientError == .authenticationFailed
     }
 
     private func forgetUnlessChanged(_ uids: [UInt32], marked isSeen: Bool, in marks: MailSeenMarks, for signIn: SignIn) {

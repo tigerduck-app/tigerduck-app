@@ -40,10 +40,11 @@ final class MailAccountManager {
     @ObservationIgnored private(set) var lastRejectedPassword: String?
     @ObservationIgnored var listeners: MailAccountListeners
     @ObservationIgnored let prefs: any MailPreferences
-    @ObservationIgnored private let signIn: MailSignInParts
+    @ObservationIgnored private var signIn: MailSignInParts
     @ObservationIgnored let cacheWipe: MailCacheWipe
     @ObservationIgnored let session: AccountSession
 
+    var isOpeningSession: Bool { signIn.openingSessions > 0 }
     var isLoggingIn: Bool { signInStatus.isLoggingIn }
     var loginError: LoginError? { signInStatus.error }
 
@@ -189,6 +190,8 @@ final class MailAccountManager {
             throw MailClientError.protocolError("credentials unavailable")
         }
         let client = try signIn.client(demo: prefs.demoActive)
+        signIn.openingSessions += 1
+        defer { signIn.openingSessions -= 1 }
         return try await session.withSignIn { signedIn in
             do {
                 try await client.login(studentID: id, password: password) { !signedIn.isCurrent }

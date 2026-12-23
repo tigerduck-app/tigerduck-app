@@ -4,7 +4,7 @@ import Foundation
 @MainActor
 final class MailPageSession {
     private let open: () async throws -> any MailClient
-    private var client: (any MailClient)?
+    private var opened: (client: any MailClient, signIn: SignIn)?
     /// The open under way and the sign-in it was started in; a later sign-in opens its own.
     private var opening: (task: Task<any MailClient, Error>, signIn: SignIn)?
     private let idleClose: MailIdleClose
@@ -102,8 +102,8 @@ final class MailPageSession {
         idleClose.cancel()
         uses.isReleased = false
         uses.pendingDrop = false
-        let current = client
-        client = nil
+        let current = opened?.client
+        opened = nil
         await current?.logout()
     }
 
@@ -112,8 +112,12 @@ final class MailPageSession {
         uses.isReleased = false
         uses.pendingDrop = false
         opening = nil
-        let stale = client
-        client = nil
+        dropClient()
+    }
+
+    private func dropClient() {
+        let stale = opened?.client
+        opened = nil
         if let stale { Task { await stale.logout() } }
     }
 
@@ -128,22 +132,23 @@ final class MailPageSession {
     }
 
     private func resolveClient(for signIn: SignIn) async throws -> any MailClient {
-        if let client { return client }
+        if let opened, opened.signIn.isCurrent { return opened.client }
+        dropClient()
         if let opening, opening.signIn.isCurrent {
-            let opened = try await opening.task.value
+            let client = try await opening.task.value
             guard signIn.isCurrent else { throw CancellationError() }
-            return opened
+            return client
         }
         let task = Task { try await open() }
         opening = (task, signIn)
         defer { if opening?.task == task { opening = nil } }
-        let opened = try await task.value
+        let client = try await task.value
         guard signIn.isCurrent else {
-            await opened.logout()
+            await client.logout()
             throw CancellationError()
         }
-        client = opened
-        return opened
+        opened = (client, signIn)
+        return client
     }
 
     private func cancelClose() {

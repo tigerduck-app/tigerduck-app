@@ -331,10 +331,12 @@ struct MailAccountManagerTests {
         await h.fake.holdNext("login")
         let session = Task { try await h.manager.openSession() }
         await h.fake.waitForArrival("login")
+        #expect(h.manager.isOpeningSession)
 
         h.manager.logout()
         await h.fake.release("login")
         await #expect(throws: (any Error).self) { _ = try await session.value }
+        #expect(!h.manager.isOpeningSession)
         #expect(await h.fake.loginsCalledOff == 1)
     }
 

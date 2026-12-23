@@ -47,6 +47,20 @@ struct MailPageSessionTests {
         #expect(await fake.calls.contains("logout") == false)
     }
 
+    @Test func aConnectionOfASignInThatEndedIsNotUsedForTheNext() async throws {
+        let account = AccountSession()
+        let first = FakeMailClient(folders: ["INBOX": []])
+        let second = FakeMailClient(folders: ["INBOX": []])
+        var unopened = [first, second]
+        let session = MailPageSession(idleClose: .seconds(30), open: { unopened.removeFirst() }, account: account)
+        _ = try await session.use { _ in }
+        account.endSignIn()
+        _ = try await session.use { try await $0.status(folder: "INBOX") }
+        #expect(await second.calls.contains("status INBOX"))
+        await first.waitForArrival("logout")
+        #expect(await !first.calls.contains("status INBOX"))
+    }
+
     @Test func aNetworkErrorDropsTheClient() async throws {
         var openCount = 0
         let fake = FakeMailClient(folders: ["INBOX": []])

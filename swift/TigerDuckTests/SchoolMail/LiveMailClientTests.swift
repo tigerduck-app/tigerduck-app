@@ -9,6 +9,8 @@ struct LiveMailClientTests {
         ("NIOSSLError.handshakeFailed(... CERTIFICATE_VERIFY_FAILED)", MailClientError.certificateRejected),
         ("NO [UNAVAILABLE] Too many connections", .serverBusy),
         ("server busy, try again later", .serverBusy),
+        ("no([UNAVAILABLE] Maintenance)", .serverBusy),
+        ("no([INUSE] Mailbox in use)", .serverBusy),
         ("NO [AUTHENTICATIONFAILED] Invalid credentials", .authenticationFailed),
         ("connection reset by peer", .unreachable),
         ("NIOSSLError.handshakeFailed(... PROTOCOL_VERSION alert)", .unreachable),
