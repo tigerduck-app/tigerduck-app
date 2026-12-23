@@ -11,7 +11,7 @@ struct TLSPinMismatchQueueTests {
         return TLSPinMismatch(
             setID: setID, host: library ? "api.lib.ntust.edu.tw" : "moodle2.ntust.edu.tw",
             domains: [library ? "api.lib.ntust.edu.tw" : "ntust.edu.tw"], issuerOrganization: "TAIWAN-CA",
-            certificates: [], acceptedSPKIs: [F.ntustLeafSPKI, F.secureSSLCASPKI], anchorSPKI: F.globalRootSPKI
+            certificates: [], acceptedSPKIs: [F.ntustLeafSPKI, F.sslCASPKI], anchorSPKI: F.globalRootSPKI
         )
     }
 
@@ -113,7 +113,7 @@ struct TLSPinMismatchQueueTests {
             serial: 100, sets: [F.set("ntust", domain: "ntust.edu.tw", pins: [F.unknownSPKI])], promptRoots: [F.globalRootSPKI]
         )))
         var mismatch = Self.mismatch()
-        mismatch.chainSPKIs = [F.ntustLeafSPKI, F.secureSSLCASPKI, F.globalRootSPKI]
+        mismatch.chainSPKIs = [F.ntustLeafSPKI, F.sslCASPKI, F.globalRootSPKI]
         let queue = queue(engine: engine)
         queue.isForeground = false
         queue.report(mismatch)
@@ -131,7 +131,7 @@ struct TLSPinMismatchQueueTests {
             serial: 100, sets: [F.set("ntust", domain: "ntust.edu.tw", pins: [F.unknownSPKI])], promptRoots: [F.globalRootSPKI]
         )))
         var mismatch = Self.mismatch()
-        mismatch.chainSPKIs = [F.ntustLeafSPKI, F.secureSSLCASPKI, F.globalRootSPKI]
+        mismatch.chainSPKIs = [F.ntustLeafSPKI, F.sslCASPKI, F.globalRootSPKI]
         let queue = queue(engine: engine)
         queue.report(mismatch)
         queue.isForeground = false
@@ -156,7 +156,7 @@ struct TLSPinMismatchQueueTests {
         #expect(refreshed == 1)
         let stored = try #require(engine.acceptances.first)
         #expect(stored.setID == "ntust")
-        #expect(stored.spkis == [F.ntustLeafSPKI, F.secureSSLCASPKI])
+        #expect(stored.spkis == [F.ntustLeafSPKI, F.sslCASPKI])
         guard case .pinned(let set) = engine.policy(forHost: "moodle2.ntust.edu.tw") else {
             Issue.record("moodle2.ntust.edu.tw is not pinned")
             return
