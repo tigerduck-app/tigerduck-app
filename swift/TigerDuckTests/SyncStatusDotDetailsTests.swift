@@ -73,6 +73,38 @@ struct SyncStatusDotDetailsTests {
         }
     }
 
+    @Test("signed out, a page of the servers shows its dot while it is pulled and no longer")
+    func signedOutAPullShows() async throws {
+        try await withAccessibilityAutomation {
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            let pull = PullRefresh()
+            let page = NavigationStack {
+                List { Text(verbatim: "row") }
+                    .listStyle(.plain)
+                    .pullToRefresh(pull) {}
+                    .toolbar { SyncStatusDot(servers: [.moodle, .backend], lastSynced: .schoolData, pull: pull) }
+            }
+            let host = UIHostingController(rootView: page)
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            var isShown: Bool { accessibilityElement(labeled: SyncStatusDot.statusText(.unknown), in: host.view) != nil }
+
+            try await waitUntil { accessibilityElement(labeled: "row", in: host.view) != nil }
+            #expect(!isShown)
+
+            let start = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
+            let end = CGPoint(x: start.x, y: start.y + 70)
+            let finger = try Finger(in: window)
+            try finger.down(at: start)
+            try await finger.slide(from: start, to: end, steps: 10)
+            try await waitUntil { isShown }
+            try finger.up(at: end)
+            try await waitUntil { !isShown }
+        }
+    }
+
     private static func labels(in node: NSObject) -> [String] {
         var found = node.accessibilityLabel.map { [$0] } ?? []
         var children = node.accessibilityElements ?? []

@@ -99,9 +99,7 @@ struct InformationSystemPage: View {
     #if os(iOS)
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if signedIn {
-            HeaderToolbarItem { statusDot }
-        }
+        HeaderToolbarItem { statusDot }
         if let request, !request.signIn.isDemo {
             HeaderToolbarItem { OpenInBrowserMenu(url: request.language.pageURL) }
         }
