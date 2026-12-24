@@ -54,6 +54,9 @@ struct LibraryWaitLayoutTests {
             #expect(button.accessibilityFrame.width > 0)
             #expect(button.accessibilityFrame.minX >= 0)
             #expect(button.accessibilityFrame.maxX <= 375)
+            let text = try #require(accessibilityElement(labeled: message, in: root)).accessibilityFrame
+            #expect(text.maxX <= button.accessibilityFrame.minX, "\(text) runs into \(button.accessibilityFrame)")
+            #expect(abs(text.midY - button.accessibilityFrame.midY) < 1)
             #expect(button.accessibilityActivate())
             #expect(taps.count == 1)
         }

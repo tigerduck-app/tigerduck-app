@@ -23,7 +23,7 @@ struct TouchAreaTests {
 struct TouchAreaScreenTests {
     private final class Taps { var names: [String] = [] }
 
-    @Test("a finger beside a banner's X closes it, and one on Sign In Again still signs in")
+    @Test("a finger beside a banner's X closes it, and one anywhere on Sign In Again signs in")
     func bannerClose() async throws {
         let taps = Taps()
         try await withAccessibilityAutomation {
@@ -33,9 +33,13 @@ struct TouchAreaScreenTests {
             defer { window.isHidden = true }
 
             try await Self.tap(String(localized: "action_close"), offBy: CGPoint(x: 14, y: -14), in: window) { taps.names.contains("close") }
-            taps.names = []
-            try await Self.tap(String(localized: "action_sign_in_again"), offBy: .zero, in: window) { !taps.names.isEmpty }
-            #expect(taps.names.allSatisfy { $0 == "again" })
+            let again = String(localized: "action_sign_in_again")
+            let width = try await CopyToastScreenTests.element(again, in: window).accessibilityFrame.width
+            for offset in [0, width / 2 - 1] {
+                taps.names = []
+                try await Self.tap(again, offBy: CGPoint(x: offset, y: 0), in: window) { !taps.names.isEmpty }
+                #expect(taps.names.allSatisfy { $0 == "again" }, "\(offset) of \(width)")
+            }
         }
     }
 

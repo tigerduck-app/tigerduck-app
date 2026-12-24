@@ -103,7 +103,6 @@ struct LibraryView: View {
         if let error = viewModel.errorMessage {
             let retry: (() -> Void)? = viewModel.isWaitingToRetry ? { viewModel.retryNow() } : nil
             WarningBanner(message: error, actionTitle: String(localized: "action_retry"), action: retry)
-                .lineLimit(2)
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         }
     }
