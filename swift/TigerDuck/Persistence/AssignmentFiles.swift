@@ -32,7 +32,6 @@ final class AssignmentFiles: AccountScoped {
     func assignmentMarks(semester: String) -> AssignmentMarks {
         AssignmentMarks(
             archivedIds: loadArchivedAssignmentIds(),
-            locallyCompletedIds: loadLocallyCompletedAssignmentIds(),
             ignoredCourses: loadIgnoredAssignmentCourses(),
             semester: semester
         )
@@ -83,43 +82,20 @@ final class AssignmentFiles: AccountScoped {
     func replaceArchivedAssignmentIds(_ ids: Set<String>) {
         persistent.save(Array(ids), to: "archived_assignments.json")
     }
-
-    func addLocallyCompletedAssignmentId(_ id: String) {
-        replaceLocallyCompletedAssignmentIds(loadLocallyCompletedAssignmentIds().union([id]))
-    }
-
-    func removeLocallyCompletedAssignmentId(_ id: String) {
-        replaceLocallyCompletedAssignmentIds(loadLocallyCompletedAssignmentIds().subtracting([id]))
-    }
-
-    func loadLocallyCompletedAssignmentIds() -> Set<String> {
-        let ids: [String] = persistent.load("locally_completed_assignments.json") ?? []
-        return Set(ids)
-    }
-
-    func replaceLocallyCompletedAssignmentIds(_ ids: Set<String>) {
-        persistent.save(Array(ids), to: "locally_completed_assignments.json")
-    }
 }
 
 struct AssignmentMarks {
     let archivedIds: Set<String>
-    let locallyCompletedIds: Set<String>
     let ignoredCourses: Set<String>
     let semester: String
 
-    /// A submitted assignment is neither ignored nor marked complete, whatever marks it kept from
-    /// before Moodle saw the submission; it still knows its course is ignored.
+    /// A submitted assignment is not ignored, whatever mark it kept from before Moodle saw the
+    /// submission; it still knows its course is ignored.
     func apply(to assignment: SDAssignment) -> SDAssignment {
         let term = assignment.semester ?? semester
         assignment.isIgnoredByCourse = ignoredCourses.contains(CourseTombstone.key(semester: term, courseNo: assignment.courseNo))
         guard !assignment.isCompleted else { return assignment }
-        if archivedIds.contains(assignment.assignmentId) { assignment.isArchived = true }
-        if locallyCompletedIds.contains(assignment.assignmentId) { assignment.isLocallyCompleted = true }
-        if assignment.isIgnoredByCourse {
-            assignment.isArchived = true
-            assignment.isLocallyCompleted = false
-        }
+        if assignment.isIgnoredByCourse || archivedIds.contains(assignment.assignmentId) { assignment.isArchived = true }
         return assignment
     }
 }

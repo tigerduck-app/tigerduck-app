@@ -7,7 +7,6 @@ enum AssignmentStatus: Sendable, nonisolated Equatable {
     case overdueAcceptable
     case overdueRejected
     case archived
-    case locallyCompleted
 }
 
 extension AssignmentStatus {
@@ -19,7 +18,6 @@ extension AssignmentStatus {
         case .overdueAcceptable: return String(localized: "assignment_status_overdue")
         case .overdueRejected: return String(localized: "assignment_status_overdue_rejected")
         case .archived: return String(localized: "assignment_filter_ignored")
-        case .locallyCompleted: return String(localized: "assignment_mark_complete")
         }
     }
 
@@ -30,7 +28,6 @@ extension AssignmentStatus {
         case .submittedLate: return .orange
         case .overdueAcceptable, .overdueRejected: return .badgeRed
         case .archived: return .secondary
-        case .locallyCompleted: return .green
         }
     }
 

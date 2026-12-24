@@ -46,11 +46,11 @@ struct SyncRaceTests {
 
     private static func sender(
         _ baseURL: URL, cache: TestCache, colors: CourseColorStore, switchedOn: Set<SyncCategory>,
-        signIns: SignInSeries = testSignIns
+        signIns: SignInSeries = testSignIns, isLocked: Bool = false
     ) -> OutboxSender {
         OutboxSender(
             push: push(baseURL, signIns: signIns), addedCourseUpload: { _, _ in nil }, uploadsCourses: { true },
-            isProtectedDataAvailable: { true }, courses: cache.courses,
+            isProtectedDataAvailable: { !isLocked }, courses: cache.courses,
             kept: KeptValues(
                 policy: policy(switchedOn), colors: colors, courses: cache.courses, assignments: cache.assignments
             )
@@ -106,24 +106,50 @@ struct SyncRaceTests {
         }
     }
 
-    @Test("A mark the backend kept over an older one from here replaces it in the assignment store")
-    func keptMarkGoesThroughTheAssignmentStore() async throws {
+    @Test(
+        "A mark the backend kept over an older one from here replaces it in the assignment store",
+        arguments: ["none", "ignored", "locally_completed"]
+    )
+    func keptMarkGoesThroughTheAssignmentStore(kept: String) async throws {
+        let ignored: Set<String> = kept == "none" ? [] : ["42"]
         let baseURL = SettingsAPIStub.uniqueBaseURL()
         let cache = Self.cache()
-        cache.assignments.replaceArchivedAssignmentIds(["42"], for: testSignIn)
+        cache.assignments.replaceArchivedAssignmentIds(ignored.isEmpty ? ["42"] : [], for: testSignIn)
         SettingsAPIStub.enqueue(
-            .init(statusCode: 200, body: Data(#"{"local_status":"locally_completed","local_status_hlc":2,"applied":false}"#.utf8)),
+            .init(statusCode: 200, body: Data(#"{"local_status":"\#(kept)","local_status_hlc":2,"applied":false}"#.utf8)),
             for: baseURL.appendingPathComponent("sync/assignments/42/override")
         )
         let op = SyncOp.assignmentOverride(
-            moodleCourseId: 7, moodleAssignmentId: 42, localStatus: "ignored", stamp: Date(timeIntervalSince1970: 1_790_000_000)
+            moodleCourseId: 7, moodleAssignmentId: 42, localStatus: ignored.isEmpty ? "ignored" : "none",
+            stamp: Date(timeIntervalSince1970: 1_790_000_000)
         )
 
         try await Self.sender(baseURL, cache: cache, colors: CourseColorStore(files: cache.colors), switchedOn: [.assignments])
             .send(op, for: testSignIn, hasNewerQueuedEdit: { _ in false })
 
-        #expect(cache.assignments.loadArchivedAssignmentIds().isEmpty)
-        #expect(cache.assignments.loadLocallyCompletedAssignmentIds() == ["42"])
+        #expect(cache.assignments.loadArchivedAssignmentIds() == ignored)
+    }
+
+    @Test("A mark the backend kept waits in the queue on a locked phone, where the store's file reads as empty")
+    func keptMarkOnALockedPhone() async throws {
+        let baseURL = SettingsAPIStub.uniqueBaseURL()
+        let cache = Self.cache()
+        cache.assignments.replaceArchivedAssignmentIds(["41"], for: testSignIn)
+        SettingsAPIStub.enqueue(
+            .init(statusCode: 200, body: Data(#"{"local_status":"ignored","local_status_hlc":2,"applied":false}"#.utf8)),
+            for: baseURL.appendingPathComponent("sync/assignments/42/override")
+        )
+        let op = SyncOp.assignmentOverride(
+            moodleCourseId: 7, moodleAssignmentId: 42, localStatus: "none", stamp: Date(timeIntervalSince1970: 1_790_000_000)
+        )
+
+        await #expect(throws: CancellationError.self) {
+            try await Self.sender(
+                baseURL, cache: cache, colors: CourseColorStore(files: cache.colors), switchedOn: [.assignments], isLocked: true
+            ).send(op, for: testSignIn, hasNewerQueuedEdit: { _ in false })
+        }
+
+        #expect(cache.assignments.loadArchivedAssignmentIds() == ["41"])
     }
 
     @Test("A value the backend kept is dropped when a sign-out lands while its reply waits")
@@ -132,7 +158,7 @@ struct SyncRaceTests {
         let cache = Self.cache()
         cache.assignments.replaceArchivedAssignmentIds(["42"], for: testSignIn)
         SettingsAPIStub.enqueue(
-            .init(statusCode: 200, body: Data(#"{"local_status":"locally_completed","local_status_hlc":2,"applied":false}"#.utf8)),
+            .init(statusCode: 200, body: Data(#"{"local_status":"none","local_status_hlc":2,"applied":false}"#.utf8)),
             for: baseURL.appendingPathComponent("sync/assignments/42/override")
         )
         let op = SyncOp.assignmentOverride(
@@ -150,7 +176,6 @@ struct SyncRaceTests {
         })
 
         #expect(cache.assignments.loadArchivedAssignmentIds() == ["42"])
-        #expect(cache.assignments.loadLocallyCompletedAssignmentIds().isEmpty)
     }
 
     private actor LateLanding {
@@ -589,25 +614,5 @@ struct SyncRaceTests {
         #expect(sent.count == 2)
         #expect(sent.first?.contains(olderID) == true)
         #expect(sent.last?.contains(newerID) == true)
-    }
-
-    @Test("Keeping the server's side of a conflict reads the server again, and a sign-out meanwhile writes nothing")
-    func keepingTheServerSideReadsItAgain() async {
-        let cache = Self.cache()
-        cache.assignments.replaceArchivedAssignmentIds(["1"], for: testSignIn)
-        cache.assignments.replaceLocallyCompletedAssignmentIds([], for: testSignIn)
-
-        await AssignmentMarksReconciler.keepServerSide(
-            rereadServer: { ServerMarks(archived: [], completed: ["2"]) }, protected: { [] }, for: testSignIn,
-            assignments: cache.assignments
-        )
-        #expect(cache.assignments.loadArchivedAssignmentIds().isEmpty)
-        #expect(cache.assignments.loadLocallyCompletedAssignmentIds() == ["2"])
-
-        await AssignmentMarksReconciler.keepServerSide(
-            rereadServer: { ServerMarks(archived: ["3"], completed: []) }, protected: { [] }, for: endedTestSignIn,
-            assignments: cache.assignments
-        )
-        #expect(cache.assignments.loadLocallyCompletedAssignmentIds() == ["2"])
     }
 }

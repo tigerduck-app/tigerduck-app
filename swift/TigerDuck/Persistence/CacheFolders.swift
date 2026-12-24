@@ -64,6 +64,20 @@ nonisolated struct JSONFiles: Sendable {
         }
     }
 
+    /// Nil only while the file exists but does not open, as on a locked phone; `empty` for a file
+    /// that is missing or does not decode.
+    func loadIfReadable<T: Decodable>(_ filename: String, empty: T) -> T? {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url(filename))
+        } catch CocoaError.fileReadNoSuchFile {
+            return empty
+        } catch {
+            return nil
+        }
+        return decode(data, from: filename) ?? empty
+    }
+
     func load<T: Decodable>(_ filename: String) -> T? {
         let data: Data
         do {
@@ -75,6 +89,10 @@ nonisolated struct JSONFiles: Sendable {
             }
             return nil
         }
+        return decode(data, from: filename)
+    }
+
+    private func decode<T: Decodable>(_ data: Data, from filename: String) -> T? {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {

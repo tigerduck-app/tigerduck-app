@@ -45,15 +45,7 @@ nonisolated final class CourseColorFiles: AccountScoped, Sendable {
     /// The per-course color map, or nil while its file exists but cannot be read, as behind the
     /// lock screen (`completeFileProtectionUnlessOpen`). A missing file is an empty map.
     func loadCourseColorMapIfReadable() -> [String: UInt32]? {
-        let data: Data
-        do {
-            data = try Data(contentsOf: persistent.url("course_color_map.json"))
-        } catch CocoaError.fileReadNoSuchFile {
-            return loadCourseColorMap()
-        } catch {
-            return nil
-        }
-        return (try? JSONDecoder().decode([String: UInt32].self, from: data)) ?? loadCourseColorMap()
+        persistent.loadIfReadable("course_color_map.json", empty: [:])
     }
 
     func loadCourseColorMap() -> [String: UInt32] {

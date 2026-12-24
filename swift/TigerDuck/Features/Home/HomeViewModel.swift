@@ -77,14 +77,6 @@ final class HomeViewModel {
         withAnimation(markAnimation) { assignments.unarchive(assignment) }
     }
 
-    func markAssignmentAsLocallyCompleted(_ assignment: AssignmentStore.Assignment) {
-        withAnimation(markAnimation) { assignments.markCompleted(assignment) }
-    }
-
-    func undoLocallyCompleted(_ assignment: AssignmentStore.Assignment) {
-        withAnimation(markAnimation) { assignments.undoCompleted(assignment) }
-    }
-
     func setIgnoresCourse(_ ignore: Bool, courseNo: String, for signIn: SignIn) {
         AssignmentStore.shared.apply(.ignoreCourse(courseNo: courseNo, semester: SchoolTerms.current, ignored: ignore), for: signIn)
         withAnimation(markAnimation) { reloadFromCache() }

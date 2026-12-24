@@ -57,8 +57,7 @@ struct SignOutCheck {
                 names, courses: userAdded + SemesterCatalog.availableSemesters().flatMap { cache.loadCourses(semester: $0) }
             ),
             courseColors: !CourseColorStore.shared.files.loadPickedCourseColors().isEmpty,
-            assignmentMarks: !marks.loadArchivedAssignmentIds().isEmpty
-                || !marks.loadLocallyCompletedAssignmentIds().isEmpty,
+            assignmentMarks: !marks.loadArchivedAssignmentIds().isEmpty,
             ignoredCourses: !marks.loadIgnoredAssignmentCourses().isEmpty,
             holidays: !AcademicCalendarStore.shared.optedInHolidayIDs.isEmpty
         )

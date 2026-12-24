@@ -119,7 +119,6 @@ struct PersistenceFormatTests {
             {"assignmentId":"2","courseNo":"EE2","courseName":"Circuits","title":"Lab","dueDate":800000000,"isCompleted":true}]
             """#, "cache/assignments.json")
         try write(#"["1"]"#, "persistent/archived_assignments.json")
-        try write(#"["2"]"#, "persistent/locally_completed_assignments.json")
         try write(#"["1151:EE2"]"#, "persistent/ignored_courses.json")
         try write(#"{"3":800000000}"#, "cache/closed_unsubmitted_assignments.json")
         try write(#"[{"eventId":"moodle-1","title":"HW 1","date":800000000,"sourceRaw":"moodle"}]"#, "cache/calendar_events.json")
@@ -131,7 +130,7 @@ struct PersistenceFormatTests {
         #expect(first.extensionDueDate == Date(timeIntervalSinceReferenceDate: 800_172_800))
         let second = try #require(assignments.first { $0.assignmentId == "2" })
         #expect(second.isIgnoredByCourse && second.isCompleted)
-        #expect(!second.isArchived && !second.isLocallyCompleted)
+        #expect(!second.isArchived)
         #expect(store.loadClosedUnsubmittedAssignments() == ["3": Date(timeIntervalSinceReferenceDate: 800_000_000)])
         #expect(store.loadCalendarEvents().map(\.eventId) == ["moodle-1"])
         #expect(store.loadCalendarEvents().first?.source == .moodle)

@@ -113,7 +113,6 @@ extension SignOutPlan {
                 AssignmentStore.shared.filesChangedElsewhere()
                 ImportedClassTableStore.shared.removeAll()
                 app.didSkipMacLogin = false
-                app.conflicts.syncConflicts = []
                 app.firstPullGate.signedOut()
                 app.conflicts.reenableConflict = nil
                 app.pushCoordinator.forgetUploads()

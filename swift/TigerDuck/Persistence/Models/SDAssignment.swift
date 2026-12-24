@@ -11,7 +11,6 @@ final class SDAssignment {
     var dueDate: Date?
     var isCompleted: Bool
     var isArchived: Bool
-    var isLocallyCompleted: Bool
     var moodleUrl: String?
     var cutoffDate: Date?
     var submittedAt: Date?
@@ -28,7 +27,6 @@ final class SDAssignment {
         dueDate: Date?,
         isCompleted: Bool = false,
         isArchived: Bool = false,
-        isLocallyCompleted: Bool = false,
         moodleUrl: String? = nil,
         cutoffDate: Date? = nil,
         submittedAt: Date? = nil,
@@ -42,7 +40,6 @@ final class SDAssignment {
         self.dueDate = dueDate
         self.isCompleted = isCompleted
         self.isArchived = isArchived
-        self.isLocallyCompleted = isLocallyCompleted
         self.moodleUrl = moodleUrl
         self.cutoffDate = cutoffDate
         self.submittedAt = submittedAt
@@ -66,11 +63,7 @@ final class SDAssignment {
     }
 
     func status(now: Date = AppClock.now()) -> AssignmentStatus {
-        if !isCompleted {
-            if isArchived { return .archived }
-            if isLocallyCompleted { return .locallyCompleted }
-        }
-        return moodleStatus(now: now)
+        isArchived && !isCompleted ? .archived : moodleStatus(now: now)
     }
 
     func moodleStatus(now: Date = AppClock.now()) -> AssignmentStatus {

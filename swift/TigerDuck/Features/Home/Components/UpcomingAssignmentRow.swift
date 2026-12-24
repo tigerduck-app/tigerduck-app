@@ -87,7 +87,7 @@ struct UpcomingAssignmentRow: View {
     }
 
     private func userMark(_ status: AssignmentStatus) -> String {
-        status == .archived || status == .locallyCompleted ? "*" : ""
+        status == .archived ? "*" : ""
     }
 
     private func spokenStatus(_ times: [String], status: AssignmentStatus) -> String {
@@ -112,9 +112,9 @@ struct UpcomingAssignmentRow: View {
         .accessibilityHidden(spoken.isEmpty)
     }
 
-    /// A marked or ignored row is drawn without the overdue color, so VoiceOver says it is overdue.
+    /// An ignored row is drawn without the overdue color, so VoiceOver says it is overdue.
     private func pastDueLabel(_ assignment: AssignmentStore.Assignment, status: AssignmentStatus, now: Date) -> String? {
-        guard status == .archived || status == .locallyCompleted, assignment.isPastDue(now: now) else { return nil }
+        guard status == .archived, assignment.isPastDue(now: now) else { return nil }
         let closed = assignment.cutoffDate.map { now > $0 } ?? false
         return (closed ? AssignmentStatus.overdueRejected : .overdueAcceptable).badgeLabel
     }
@@ -127,7 +127,7 @@ struct UpcomingAssignmentRow: View {
     private func timeColor(status: AssignmentStatus, policy: VisualStylePolicy) -> Color {
         switch status {
         case .pending: policy.primaryTextColor
-        case .submitted, .locallyCompleted: .green
+        case .submitted: .green
         case .submittedLate: .orange
         case .overdueAcceptable, .overdueRejected: .badgeRed
         case .archived: policy.secondaryTextColor
