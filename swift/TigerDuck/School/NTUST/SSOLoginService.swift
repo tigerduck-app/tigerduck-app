@@ -224,7 +224,7 @@ enum SSOLoginService {
         }
 
         let (currentHTML, currentURL) = try await SSOForms.resolveOIDCBridgeForms(
-            session: session, html: loginHTML, baseURL: loginResp.url ?? actionURL, signIn: signIn
+            session: session, html: loginHTML, baseURL: loginResp.url ?? actionURL, signIn: signIn, afterPassword: true
         )
 
         if HTMLParser.isSSOLoginPage(html: currentHTML, url: currentURL) {
@@ -296,6 +296,7 @@ private struct ServiceVisit {
             .forEach { jar?.deleteCookie($0) }
 
         let (data, response) = try await session.data(from: serviceURL)
+        try SchoolServerError.check(response)
         guard let http = response as? HTTPURLResponse,
               let html = SSOForms.decodeHTML(data, response: http) else {
             throw SSOLoginError.invalidResponse

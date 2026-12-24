@@ -53,6 +53,7 @@ struct NTUSTPortalService {
 
     private func read(_ url: URL) async throws -> [PortalLink]? {
         let (data, response) = try await load(url)
+        try SchoolServerError.check(response)
         guard let landed = response.url, landed.host() == url.host(),
               let html = SSOForms.decodeHTML(data, response: response),
               !HTMLParser.looksLikeSSOLoginBody(html) else { return nil }
