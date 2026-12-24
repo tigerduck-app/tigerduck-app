@@ -7,6 +7,7 @@ enum MailListLoader {
         var pages: [(String, MailFolderPage)]
         var failure: MailClientError?
         var rejectedPassword: Bool { failure == .authenticationFailed }
+        var lostSignIn: Bool { failure == .signInUnanswered }
     }
 
     /// Paints each covered folder's cached page first, then merges the newest page of each from
@@ -25,7 +26,6 @@ enum MailListLoader {
             list.isCurrent(selection, signIn) && list.loads.inFlight?.id == load.id
         }
         let lostSignIns = list.session.lostSignIns
-        /// Another read of this mailbox may lose the answer to a sign-in while this load waits.
         func checkMayAsk() throws {
             guard isCurrent() else { throw CancellationError() }
             guard list.session.lostSignIns == lostSignIns else { throw MailClientError.signInUnanswered }
@@ -64,7 +64,7 @@ enum MailListLoader {
                 let fetched = try await newestPages(of: list.targets, session: list.session)
                 guard isCurrent() else { throw CancellationError() }
                 for (folder, page) in fetched.pages {
-                    try await merge(page, folder: folder, since: token, while: isCurrent, list: list)
+                    try await merge(page, folder: folder, since: token, while: isCurrent, asking: checkMayAsk, list: list)
                     guard isCurrent() else { throw CancellationError() }
                 }
                 list.rebuildRows()
@@ -83,7 +83,8 @@ enum MailListLoader {
     }
 
     private static func merge(
-        _ fresh: MailFolderPage, folder: String, since token: EditToken, while isCurrent: () -> Bool, list: MailListViewModel
+        _ fresh: MailFolderPage, folder: String, since token: EditToken, while isCurrent: () -> Bool,
+        asking checkMayAsk: () throws -> Void, list: MailListViewModel
     ) async throws {
         if list.mailbox[folder]?.uidNext != fresh.uidNext { list.background.indexer.noteNewMail() }
         if let previous = list.mailbox[folder], previous.uidValidity != fresh.uidValidity {
@@ -95,7 +96,9 @@ enum MailListLoader {
         list.rebuildRows()
         if merged.summaries.isEmpty, merged.messageCount > 0 {
             merged = list.mailbox.replayingEdits(
-                onto: try await walkBack(from: merged, folder: folder, since: token, while: isCurrent, list: list),
+                onto: try await walkBack(
+                    from: merged, folder: folder, since: token, while: isCurrent, asking: checkMayAsk, list: list
+                ),
                 madeAfter: token
             )
         }
@@ -130,8 +133,6 @@ enum MailListLoader {
                 do {
                     pages.append((folder, try await client.page(folder: folder, olderThanSequence: nil,
                                                                 pageSize: MailConstants.pageSize)))
-                } catch MailClientError.signInUnanswered {
-                    throw MailClientError.signInUnanswered
                 } catch let error as MailClientError {
                     failure = error
                     if MailErrorClass(error).endsTheRun { break }
@@ -150,13 +151,15 @@ enum MailListLoader {
 
     /// The first page back from `start` that has mail to show, or the last one it could read.
     private static func walkBack(
-        from start: MailFolderPage, folder: String, since token: EditToken, while isCurrent: () -> Bool, list: MailListViewModel
+        from start: MailFolderPage, folder: String, since token: EditToken, while isCurrent: () -> Bool,
+        asking checkMayAsk: () throws -> Void, list: MailListViewModel
     ) async throws -> MailFolderPage {
         var current = start
         var fetched = 0
         while current.summaries.isEmpty, let cursor = current.oldestLoadedSequence,
               fetched < MailConstants.emptyWindowWalkbackPages {
             fetched += 1
+            try checkMayAsk()
             let older: MailFolderPage
             do {
                 older = try await list.session.use { client in

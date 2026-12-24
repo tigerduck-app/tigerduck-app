@@ -46,6 +46,7 @@ final class MailPageSession {
     ) async throws -> T {
         try await run(for: signIn, sendsReadMarks: sendsReadMarks, body) { result, signIn in
             if result.rejectedPassword { reportAuthenticationRejection(for: signIn) }
+            if result.lostSignIn { noteLostSignIn() }
         }
     }
 
@@ -86,9 +87,14 @@ final class MailPageSession {
     }
 
     private func reportIfAuthenticationRejected(_ error: any Error, for signIn: SignIn) {
-        if (error as? MailClientError) == .signInUnanswered { lostSignIns += 1 }
+        if (error as? MailClientError) == .signInUnanswered { noteLostSignIn() }
         guard (error as? MailClientError) == .authenticationFailed else { return }
         reportAuthenticationRejection(for: signIn)
+    }
+
+    private func noteLostSignIn() {
+        lostSignIns += 1
+        uses.pendingDrop = true
     }
 
     private func reportAuthenticationRejection(for signIn: SignIn) {

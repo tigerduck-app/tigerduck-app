@@ -102,7 +102,6 @@ import Testing
             }
         }
 
-        /// Pins TigerDuck change 15 (see `VENDORED.md`).
         @Test("A login inside a command that fails says so, and a server out of reach does not")
         func failedReauthentication() async throws {
             let maildir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

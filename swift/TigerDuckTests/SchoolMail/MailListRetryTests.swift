@@ -126,6 +126,20 @@ struct MailListRetryTests {
         #expect(await h.fake.pageRequests.count == asked)
     }
 
+    @Test("a sign-in lost at the second folder keeps the mail of the first")
+    func aLostSignInKeepsWhatCame() async {
+        let h = Fixture.harness(inboxCount: 2, sentUIDs: [1])
+        await h.fake.update { $0.pageErrors[Fixture.sent] = .signInUnanswered }
+        let sleeper = ManualSleeper()
+
+        await Self.load(h.model, waitingOn: sleeper).value
+
+        #expect(h.model.serverStatus == .failed)
+        #expect(h.model.rows.count == 2)
+        #expect(await sleeper.requestedDurations.isEmpty)
+        #expect(await h.fake.calls.contains("logout"), "the connection without a password is given up")
+    }
+
     private static func onlyOldMail(olderPageError: MailClientError) async -> Fixture.Harness {
         let h = Fixture.harness(inboxCount: 60)
         await h.fake.update { fake in

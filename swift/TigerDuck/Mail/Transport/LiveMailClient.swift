@@ -52,7 +52,7 @@ actor LiveMailClient: MailClient {
         } catch {
             credentials = nil
             try? await imap.disconnect()
-            throw MailIMAPErrors.mapSignIn(error)
+            throw MailIMAPErrors.mapFirstLogin(error)
         }
     }
 

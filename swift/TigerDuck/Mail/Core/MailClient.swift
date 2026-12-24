@@ -15,9 +15,15 @@ nonisolated enum MailClientError: Error, Equatable, Sendable {
     case protocolError(String)
 }
 
-/// A result whose work caught a rejected password instead of throwing it.
+/// A result whose work caught a rejected password, or a sign-in left unanswered, instead of
+/// throwing it.
 nonisolated protocol MailCaughtRejection {
     var rejectedPassword: Bool { get }
+    var lostSignIn: Bool { get }
+}
+
+extension MailCaughtRejection {
+    nonisolated var lostSignIn: Bool { false }
 }
 
 nonisolated enum MailFlag: String, Codable, Sendable {
