@@ -8,8 +8,12 @@ struct APIVersionGateTests {
     private static let ours = AppConstants.productionPushServerURL
     private static let another = URL(string: "https://backend.example/v4")!
 
-    private static func reported(onChange: @escaping (Bool) -> Void = { _ in }) -> APIVersionGate {
-        APIVersionGate(build: build, reportedBuild: build, storeReported: { _ in }, onChange: onChange)
+    private static func reported(
+        backendInUse: URL = ours, onChange: @escaping (Bool) -> Void = { _ in }
+    ) -> APIVersionGate {
+        APIVersionGate(
+            build: build, reportedBuild: build, storeReported: { _ in }, backendInUse: { backendInUse }, onChange: onChange
+        )
     }
 
     @Test("app_version_retired waits for this build's version to be stored, asks again then, and counts only for requests sent after the first store")
@@ -95,11 +99,22 @@ struct APIVersionGateTests {
         #expect(withoutCode.blocksApp)
     }
 
+    @Test("Our backend refusing the session a sign-out left there does not block an app that uses another one", arguments: APIVersionGate.retiringCodes)
+    func aSessionLeftBehindBlocksNothing(code: String) {
+        let gate = Self.reported(backendInUse: Self.another)
+
+        gate.note(statusCode: 410, code: code, from: Self.ours)
+
+        #expect(gate.isRetired && !gate.blocksApp)
+    }
+
     @Test("Only a device register the backend stored settles the gate; a busy or refused one does not")
     func theClientReportsThroughTheGate() async throws {
         let base = Self.ours.appending(path: UUID().uuidString)
         var stored: [String] = []
-        let gate = APIVersionGate(build: Self.build, reportedBuild: nil, storeReported: { stored.append($0) })
+        let gate = APIVersionGate(
+            build: Self.build, reportedBuild: nil, storeReported: { stored.append($0) }, backendInUse: { Self.ours }
+        )
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SettingsAPIStub.self]
         let client = PushAPIClient(

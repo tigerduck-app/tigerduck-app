@@ -30,6 +30,7 @@ final class APIVersionGate {
 
     private let build: String?
     private let storeReported: (String) -> Void
+    private let backendInUse: () -> URL
     private let onChange: (_ blocksApp: Bool) -> Void
     @ObservationIgnored private var reportedInEarlierLaunch: Bool
     @ObservationIgnored private var report = Report()
@@ -46,10 +47,12 @@ final class APIVersionGate {
         build: String? = AppVersion.bundleVersionAndBuild,
         reportedBuild: String? = Defaults[.versionReportedBuild],
         storeReported: @escaping (String) -> Void = { Defaults[.versionReportedBuild] = $0 },
+        backendInUse: @escaping () -> URL = PushServerConfig.serverURLInUse,
         onChange: @escaping (_ blocksApp: Bool) -> Void = { _ in }
     ) {
         self.build = build
         self.storeReported = storeReported
+        self.backendInUse = backendInUse
         self.onChange = onChange
         reportedInEarlierLaunch = build != nil && reportedBuild == build
     }
@@ -70,7 +73,7 @@ final class APIVersionGate {
             askForReport()
             return
         }
-        guard let code, Self.isOurs(backend) else {
+        guard let code, Self.isOurs(backend), Self.isOurs(backendInUse()) else {
             reasons.insert(.unconfirmed)
             return
         }
