@@ -35,12 +35,7 @@ struct BulletinCardView: View {
                 importanceBadge
             }
             if bulletin.isDeleted {
-                Text(String(localized: "bulletin_withdrawn_badge"))
-                    .font(TigerDuckTheme.Typography.caption2)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.textSecondary.opacity(0.2), in: Capsule())
-                    .foregroundStyle(Color.textSecondary)
+                TintBadge(text: String(localized: "bulletin_withdrawn_badge"), tint: TigerDuckTheme.Tint.grey)
             }
             Spacer()
             if let posted = bulletin.postedAt {

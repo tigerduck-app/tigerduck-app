@@ -52,7 +52,7 @@ struct LibraryLoginForm: View {
         }
         .cardPadding()
         .frame(maxWidth: .infinity)
-        .glassCard()
+        .presetCard()
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
     }
 }

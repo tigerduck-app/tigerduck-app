@@ -186,14 +186,11 @@ struct TigerDuckBrowserView: View {
                         Text(String(format: String(localized: "browser_error_certificate"), host))
                     }
                 case .unreachable(let host):
-                    ContentUnavailableView {
-                        Label(String(localized: "browser_error_title"), systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text(String(format: String(localized: "browser_error_message"), host))
-                    } actions: {
-                        Button(String(localized: "action_retry")) { page.reloadOrStop() }
-                            .buttonStyle(.bordered)
-                    }
+                    LoadFailureView(
+                        title: String(localized: "browser_error_title"),
+                        message: String(format: String(localized: "browser_error_message"), host),
+                        onRetry: page.reloadOrStop
+                    )
                 }
             }
         }

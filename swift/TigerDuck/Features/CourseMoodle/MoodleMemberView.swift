@@ -35,7 +35,7 @@ struct MoodleMemberView: View {
             VStack(spacing: TigerDuckTheme.Spacing.lg) {
                 #if os(iOS)
                 if let sentCopyNotice {
-                    MailWarningBanner(
+                    WarningBanner(
                         message: sentCopyNotice,
                         systemImage: "tray.and.arrow.down",
                         actionTitle: String(localized: "action_got_it"),
@@ -354,12 +354,7 @@ struct MoodleMemberProfile: View {
     private var interests: some View {
         FlowLayout(spacing: 6, lineSpacing: 6) {
             ForEach(Array(member.interests.enumerated()), id: \.offset) { _, interest in
-                Text(verbatim: "#\(interest)")
-                    .font(TigerDuckTheme.Typography.caption)
-                    .foregroundStyle(.tint)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(.tint.opacity(0.12), in: Capsule())
+                TintBadge(text: "#\(interest)", tint: .tint, size: .large)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

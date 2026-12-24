@@ -109,7 +109,8 @@ struct CourseEvaluationView: View {
             case .closed:
                 empty(String(localized: "course_evaluation_empty"))
             case .failed:
-                empty(String(localized: "course_evaluation_load_failed"))
+                LoadFailureView(title: String(localized: "course_evaluation_load_failed")) { Task { await load() } }
+                    .centeredListRow()
             case .open(let list):
                 if list.courses.isEmpty {
                     empty(String(localized: "course_evaluation_empty"))

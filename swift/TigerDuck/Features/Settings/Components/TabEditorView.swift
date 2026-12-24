@@ -103,7 +103,7 @@ struct TabEditorView: View {
                                 }
                             }
                         }
-                        .glassCard()
+                        .presetCard()
                         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                     }
 
@@ -138,7 +138,7 @@ struct TabEditorView: View {
                                                 .foregroundStyle(.tint)
                                         }
                                         .cardPadding()
-                                        .glassCard()
+                                        .presetCard()
                                     }
                                     .buttonStyle(.plain)
                                     .settingsItem(feature.displayName, section: Self.addableTitle, tile: true)

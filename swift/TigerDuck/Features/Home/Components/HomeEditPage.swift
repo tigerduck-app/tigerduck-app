@@ -176,7 +176,7 @@ private struct SectionPlaceholder: View {
             line
         }
         .cardPadding()
-        .glassCard()
+        .presetCard()
     }
 
     private var line: some View {

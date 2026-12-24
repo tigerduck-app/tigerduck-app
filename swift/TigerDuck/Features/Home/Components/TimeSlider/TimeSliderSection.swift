@@ -118,16 +118,7 @@ struct TimeSliderSection: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "checkmark.circle")
-                .font(.title)
-                .foregroundStyle(Color.textPrimary.opacity(0.4))
-            Text(String(localized: "home_time_slider_no_courses"))
-                .font(.subheadline)
-                .foregroundStyle(Color.textPrimary.opacity(0.5))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
+        EmptyStateView(icon: "book.closed", title: String(localized: "home_time_slider_no_courses"), isCompact: true)
     }
 
     private static let timeFormatter: DateFormatter = {

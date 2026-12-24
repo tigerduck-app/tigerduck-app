@@ -47,7 +47,7 @@ struct EventRowView: View {
             }
         }
         .cardPadding()
-        .glassCard()
+        .presetCard()
     }
 
     @ViewBuilder

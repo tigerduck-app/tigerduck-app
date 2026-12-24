@@ -50,6 +50,7 @@ struct PenPalCodeSheet: View {
                 }
             }
         }
+        .toastHost()
         .task {
             while !Task.isCancelled {
                 await model.poll()

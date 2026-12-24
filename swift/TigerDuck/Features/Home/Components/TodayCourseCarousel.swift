@@ -123,7 +123,7 @@ struct TodayCourseCarousel: View {
         }
         .frame(maxWidth: .infinity)
         .cardPadding()
-        .glassCard()
+        .presetCard()
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
     }
 
@@ -225,7 +225,7 @@ struct TodayCourseCard: View {
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .cardPadding()
         .background(course.color.opacity(0.15), in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg))
-        .glassCard()
+        .presetCard()
         .assignmentBadge(show: showBadge)
     }
 }

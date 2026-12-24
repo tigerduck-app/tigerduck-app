@@ -54,7 +54,7 @@ struct CourseEvaluationFormView: View {
         case .loading:
             ScrollView { LoadingSkeleton(layout: .rows(count: 6), policy: app.preferences.visualStylePolicy) }
         case .failed:
-            EmptyStateView(icon: AppFeature.courseEvaluation.iconName, title: String(localized: "course_evaluation_load_failed"))
+            LoadFailureView(title: String(localized: "course_evaluation_load_failed")) { Task { await model.load() } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ready(let form):
             Form {

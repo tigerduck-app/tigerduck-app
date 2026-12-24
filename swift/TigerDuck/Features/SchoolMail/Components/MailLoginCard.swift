@@ -90,7 +90,7 @@ struct MailLoginCard: View {
         }
         .cardPadding()
         .frame(maxWidth: .infinity)
-        .glassCard()
+        .presetCard()
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         .onAppear { seedFields() }
         #if DEBUG

@@ -7,28 +7,12 @@ struct MoodleFirstLoadView: View {
     let retry: () async -> Void
 
     @Environment(AppEnvironment.self) private var app: AppEnvironment?
-    @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 36
-
     var body: some View {
         Group {
             if let failure {
-                VStack(spacing: TigerDuckTheme.Spacing.md) {
-                    Image(systemName: Self.isNetworkError(failure) ? "wifi.slash" : "exclamationmark.triangle")
-                        .font(.system(size: iconSize))
-                        .foregroundStyle(Color.schoolOrange)
-                        .accessibilityHidden(true)
-                    Text(Self.message(for: failure))
-                        .font(TigerDuckTheme.Typography.body)
-                        .foregroundStyle(Color.textPrimary)
-                        .multilineTextAlignment(.center)
-                    Button(String(localized: "action_retry")) {
-                        Task { await retry() }
-                    }
-                    .buttonStyle(.bordered)
+                LoadFailureView(title: Self.message(for: failure), isOffline: Self.isNetworkError(failure)) {
+                    Task { await retry() }
                 }
-                .padding(.horizontal, TigerDuckTheme.Spacing.xl)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 60)
             } else {
                 LoadingSkeleton(
                     layout: layout, policy: app?.preferences.visualStylePolicy ?? VisualStylePolicy(preset: .default), inset: inset

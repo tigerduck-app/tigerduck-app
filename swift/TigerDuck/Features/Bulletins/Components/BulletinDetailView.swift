@@ -66,12 +66,7 @@ struct BulletinDetailView: View {
                 importanceBadge
             }
             if bulletin.isDeleted {
-                Text(String(localized: "bulletin_withdrawn_badge"))
-                    .font(TigerDuckTheme.Typography.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.textSecondary.opacity(0.2), in: Capsule())
-                    .foregroundStyle(Color.textSecondary)
+                TintBadge(text: String(localized: "bulletin_withdrawn_badge"), tint: TigerDuckTheme.Tint.grey, size: .large)
             }
             Spacer(minLength: 0)
             if let posted = bulletin.postedAt {
@@ -95,12 +90,7 @@ struct BulletinDetailView: View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
             Divider().background(Color.textSecondary.opacity(0.4))
             WrappingHStack(items: bulletin.contentTags, spacing: 6, lineSpacing: 6) { tag in
-                Text("#\(taxonomy.tagLabel(for: tag))")
-                    .font(TigerDuckTheme.Typography.caption)
-                    .foregroundStyle(.tint)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(.tint.opacity(0.12), in: Capsule())
+                TintBadge(text: "#\(taxonomy.tagLabel(for: tag))", tint: .tint, size: .large)
             }
         }
         .padding(.top, TigerDuckTheme.Spacing.md)
@@ -151,10 +141,7 @@ struct BulletinDetailView: View {
     }
 
     private var importanceBadge: some View {
-        TintBadge(
-            text: String(localized: "bulletin_importance_high_badge"), tint: TigerDuckTheme.Tint.orange,
-            font: TigerDuckTheme.Typography.caption, padding: EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8)
-        )
+        TintBadge(text: String(localized: "bulletin_importance_high_badge"), tint: TigerDuckTheme.Tint.orange, size: .large)
     }
 
     private var bulletinMarkdownTheme: Theme {

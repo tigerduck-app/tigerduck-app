@@ -82,9 +82,9 @@ struct MoodleRefreshFailureNote: ViewModifier {
             return Note(text: String(localized: "error_network_unavailable"), symbol: "wifi.slash")
         }
         if MoodleFailure.isSiteMaintenance(failure) {
-            return Note(text: String(localized: "error_moodle_site_maintenance"), symbol: "exclamationmark.triangle")
+            return Note(text: String(localized: "error_moodle_site_maintenance"), symbol: "exclamationmark.triangle.fill")
         }
-        return Note(text: String(localized: "course_moodle_refresh_failed"), symbol: "exclamationmark.triangle")
+        return Note(text: String(localized: "course_moodle_refresh_failed"), symbol: "exclamationmark.triangle.fill")
     }
 
     func body(content: Content) -> some View {
@@ -108,18 +108,10 @@ struct MoodleRefreshFailureNote: ViewModifier {
 
     private func noteButton(_ note: Note) -> some View {
         Button { model.close() } label: {
-            Label {
-                Text(note.text)
-                    .foregroundStyle(Color.textPrimary)
-                    .multilineTextAlignment(.leading)
-            } icon: {
-                Image(systemName: note.symbol).foregroundStyle(Color.schoolOrange)
-            }
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-            .padding(.vertical, TigerDuckTheme.Spacing.md)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg))
-            .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+            WarningBanner(message: note.text, systemImage: note.symbol)
+                .background {
+                    RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg).fill(.regularMaterial).glassCardShadow()
+                }
         }
         .buttonStyle(.plain)
         .padding(.top, TigerDuckTheme.Spacing.sm)

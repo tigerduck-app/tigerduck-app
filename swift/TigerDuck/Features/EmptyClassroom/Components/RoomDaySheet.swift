@@ -38,7 +38,7 @@ struct RoomDaySheet: View {
         HStack(alignment: .top, spacing: TigerDuckTheme.Spacing.md) {
             VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
                 Text(room.room)
-                    .font(.largeTitle.weight(.bold))
+                    .font(TigerDuckTheme.Typography.title)
                     .monospacedDigit()
                     .foregroundStyle(policy.primaryTextColor)
                     .lineLimit(1)

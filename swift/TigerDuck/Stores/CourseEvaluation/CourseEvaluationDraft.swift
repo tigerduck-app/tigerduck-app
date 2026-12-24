@@ -42,6 +42,7 @@ final class CourseEvaluationDraft {
 
     func load() async {
         guard form == nil else { return }
+        phase = .loading
         guard let site = owner.site else {
             phase = owner.isDemo ? .ready(CourseEvaluationDemo.form(for: course)) : .failed
             return

@@ -108,9 +108,9 @@ struct MoodleRefreshFailureNoteTests {
             for: MoodleWebserviceError.transientNetwork(underlying: "timed out"), hasContent: true, isShown: true
         ) == network)
         #expect(MoodleRefreshFailureNote.note(for: MoodleWebserviceError.siteMaintenance, hasContent: true, isShown: true)
-            == .init(text: String(localized: "error_moodle_site_maintenance"), symbol: "exclamationmark.triangle"))
+            == .init(text: String(localized: "error_moodle_site_maintenance"), symbol: "exclamationmark.triangle.fill"))
         #expect(MoodleRefreshFailureNote.note(for: Failure(), hasContent: true, isShown: true)
-            == .init(text: String(localized: "course_moodle_refresh_failed"), symbol: "exclamationmark.triangle"))
+            == .init(text: String(localized: "course_moodle_refresh_failed"), symbol: "exclamationmark.triangle.fill"))
     }
 
     @Test("no note without a failure, without content on the page, or off screen")

@@ -119,7 +119,7 @@ struct CourseTimeCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(14)
+        .cardPadding()
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(CourseCardSurfaceModifier(tint: tint, policy: policy))
         .opacity(contrast == .increased ? max(opacity, 0.8) : opacity)
@@ -190,7 +190,7 @@ struct CourseTimeCard: View {
 private struct CourseCardSurfaceModifier: ViewModifier {
     let tint: Color
     let policy: VisualStylePolicy
-    private let shape = RoundedRectangle(cornerRadius: 16)
+    private let shape = RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg)
 
     func body(content: Content) -> some View {
         switch policy.courseColorUsage {

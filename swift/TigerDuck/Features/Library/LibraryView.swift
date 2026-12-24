@@ -102,7 +102,9 @@ struct LibraryView: View {
     private var errorBanner: some View {
         if let error = viewModel.errorMessage {
             let retry: (() -> Void)? = viewModel.isWaitingToRetry ? { viewModel.retryNow() } : nil
-            LibraryErrorBanner(message: error, retry: retry)
+            WarningBanner(message: error, actionTitle: String(localized: "action_retry"), action: retry)
+                .lineLimit(2)
+                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         }
     }
 
@@ -144,33 +146,6 @@ struct LibraryMenuItems: View {
                 }
             }
         }
-    }
-}
-
-struct LibraryErrorBanner: View {
-    let message: String
-    var retry: (() -> Void)?
-
-    var body: some View {
-        HStack(spacing: TigerDuckTheme.Spacing.sm) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.yellow)
-            Text(message)
-                .font(TigerDuckTheme.Typography.caption)
-                .foregroundStyle(Color.textPrimary)
-                .lineLimit(2)
-            if let retry {
-                Spacer(minLength: TigerDuckTheme.Spacing.sm)
-                Button(String(localized: "action_retry"), action: retry)
-                    .font(.subheadline.weight(.semibold))
-                    .modifier(GlassTextButtonModifier())
-                    .fixedSize()
-            }
-        }
-        .cardPadding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
-        .padding(.horizontal, TigerDuckTheme.Spacing.lg)
     }
 }
 

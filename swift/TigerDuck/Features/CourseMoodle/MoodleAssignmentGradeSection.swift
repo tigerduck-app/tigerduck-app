@@ -38,13 +38,11 @@ struct MoodleAssignmentGradeSection: View {
     private func scoreRow(_ score: MoodleAssignmentDetails.Score) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: TigerDuckTheme.Spacing.sm) {
             Text(score.value)
-                .font(.system(size: scoreSize, weight: .bold))
-                .monospacedDigit()
+                .font(.system(size: scoreSize, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(accent)
             if let max = score.max {
                 Text(verbatim: "/ \(max)")
-                    .font(.title3)
-                    .monospacedDigit()
+                    .font(.system(.title3, design: .rounded).monospacedDigit())
                     .foregroundStyle(Color.textSecondary)
             }
         }

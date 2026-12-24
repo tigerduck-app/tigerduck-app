@@ -34,7 +34,7 @@ struct MailSendHoldScreenTests {
                 Text(verbatim: subject)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(TigerDuckTheme.Spacing.lg)
-                    .glassCard()
+                    .presetCard()
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }

@@ -1,35 +1,6 @@
 #if os(iOS)
 import SwiftUI
 
-struct MailWarningBanner: View {
-    let message: String
-    var systemImage = "exclamationmark.triangle.fill"
-    var actionTitle: String? = nil
-    var action: (() -> Void)? = nil
-
-    @Environment(AppEnvironment.self) private var app
-
-    var body: some View {
-        HStack(alignment: .top, spacing: TigerDuckTheme.Spacing.sm) {
-            Image(systemName: systemImage)
-                .foregroundStyle(Color.schoolOrange)
-            VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
-                Text(message)
-                    .font(TigerDuckTheme.Typography.caption)
-                    .foregroundStyle(Color.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let actionTitle, let action {
-                    Button(action: action) { Text(actionTitle).contentShape(TouchArea()) }
-                        .font(.caption.weight(.semibold))
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .cardPadding()
-        .presetCard(policy: app.preferences.visualStylePolicy)
-    }
-}
-
 struct MailLinkConfirmation: View {
     let target: MailLinkTarget
     let onOpen: () -> Void

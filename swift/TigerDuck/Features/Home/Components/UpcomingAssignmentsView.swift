@@ -50,7 +50,7 @@ struct UpcomingAssignmentsView: View {
                 if isCard {
                     assignmentRow(assignment, policy: policy)
                         .cardPadding()
-                        .glassCard()
+                        .presetCard()
                 } else {
                     groupedRow(assignment: assignment, policy: policy, isFirst: isFirst, isLast: isLast)
                 }
@@ -135,7 +135,7 @@ struct UpcomingAssignmentsView: View {
             ForEach(rows, id: \.assignmentId) { assignment in
                 assignmentRow(assignment, policy: policy)
                     .cardPadding()
-                    .glassCard()
+                    .presetCard()
                     .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             }
         }
