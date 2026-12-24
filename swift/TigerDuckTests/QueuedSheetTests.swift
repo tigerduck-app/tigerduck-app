@@ -44,7 +44,9 @@ struct QueuedSheetTests {
             Color.clear.queuedSheet(item: item, onDismiss: { model.dismissals += 1 }) {
                 Detail(name: $0.id, detent: $0.id == "large" ? .large : .medium)
             }
-            .queuedSheet(item: $model.itemOfAnotherSheet) { Detail(name: $0.id, detent: .medium) }
+            .queuedSheet(item: $model.itemOfAnotherSheet) {
+                Detail(name: $0.id, detent: $0.id == "large" ? .large : .medium)
+            }
         }
     }
 
@@ -136,6 +138,26 @@ struct QueuedSheetTests {
         #expect(root.presentedViewController === second && !second.isBeingDismissed)
         #expect(model[keyPath: sheet]?.id == picked)
         #expect(model.dismissals == 1)
+    }
+
+    @Test("an item picked in another sheet, which closes at the pick, opens at the medium detent and stays")
+    func pickedInAnotherSheet() async throws {
+        let model = Model()
+        let window = try Self.show(model)
+        defer { window.isHidden = true }
+        let root = try #require(window.rootViewController)
+
+        model.itemOfAnotherSheet = Item(id: "large")
+        let picker = try await Self.settled(root)
+        model.itemOfAnotherSheet = nil
+        model.item = Item(id: "other")
+
+        let second = try await Self.settled(root, otherThan: picker)
+        #expect(second.view.frame.height < window.bounds.height * 0.7)
+        try await Task.sleep(for: .seconds(1))
+        #expect(root.presentedViewController === second && !second.isBeingDismissed)
+        #expect(model.item?.id == "other" && model.itemOfAnotherSheet == nil)
+        #expect(model.dismissals == 0)
     }
 
     @Test("an item withdrawn before the sheet it waits for has closed leaves no sheet and reports one dismissal")
