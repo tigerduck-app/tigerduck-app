@@ -161,8 +161,7 @@ struct EmptyClassroomContent: View {
                 policy: policy
             ) {
                 Button(String(localized: "action_retry"), action: viewModel.retry)
-                    .font(.subheadline.weight(.semibold))
-                    .modifier(GlassTextButtonModifier())
+                    .buttonStyle(.bordered)
             }
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             .padding(.top, TigerDuckTheme.Spacing.xl)

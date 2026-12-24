@@ -50,19 +50,10 @@ struct MoodleOpenCapsule: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Button {
+        FloatingCapsuleButton(title: String(localized: "action_open_in_moodle"), systemImage: "arrow.up.right.square") {
             willOpen()
             Task { await openURL(page) }
-        } label: {
-            Label(String(localized: "action_open_in_moodle"), systemImage: "arrow.up.right.square")
-                .font(.callout.bold())
-                .foregroundStyle(.white)
-                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-                .padding(.vertical, TigerDuckTheme.Spacing.md)
-                .background(.tint, in: Capsule())
-                .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
         }
-        .buttonStyle(.plain)
     }
 }
 

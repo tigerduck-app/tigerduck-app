@@ -55,7 +55,7 @@ struct MailMessageToolbar: ToolbarContent {
                     .disabled(viewModel.isMoving)
                 }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(systemName: "ellipsis")
                     .accessibilityLabel(String(localized: "school_mail_message_actions"))
             }
         }

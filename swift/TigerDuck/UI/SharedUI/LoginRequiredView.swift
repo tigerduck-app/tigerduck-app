@@ -41,13 +41,7 @@ struct LoginRequiredView: View {
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
 
             VStack(spacing: TigerDuckTheme.Spacing.sm) {
-                Button(action: onPrimary) {
-                    Text(primaryTitle)
-                        .font(.body.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, TigerDuckTheme.Spacing.md)
-                }
-                .buttonStyle(.borderedProminent)
+                PrimaryButton(title: primaryTitle, action: onPrimary)
 
                 if let secondaryTitle, let onSecondary {
                     Button(action: onSecondary) {

@@ -155,7 +155,7 @@ private struct BrowserAddressView: View {
                     }
                     Spacer(minLength: 0)
                     Text(String(localized: "browser_certificate")).font(.subheadline).foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    ButtonDisclosureIndicator()
                 }
                 .padding(TigerDuckTheme.Spacing.lg)
                 .contentShape(.rect)

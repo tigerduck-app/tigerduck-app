@@ -78,7 +78,7 @@ struct BrowserMenu: View {
                 BrowserDownloadsIcon(share: share).frame(width: 24)
                 Text(String(localized: "browser_downloads"))
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                ButtonDisclosureIndicator()
             }
             .row()
             .contentShape(.rect)

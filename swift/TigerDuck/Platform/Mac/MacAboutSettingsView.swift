@@ -124,7 +124,7 @@ struct MacAboutSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Image(systemName: "arrow.up.right")
+                Image(systemName: "arrow.up.right.square")
                     .font(.caption)
                     .foregroundStyle(.tint)
             }

@@ -226,12 +226,10 @@ private struct TabPreviewItem: View {
         .frame(width: 56)
         .overlay(alignment: .topTrailing) {
             Button(action: onRemove) {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.white, .red)
-                    .font(.caption)
+                RemoveBadge(touchSide: 32)
             }
             .accessibilityLabel(String(localized: "action_remove"))
-            .offset(x: 4, y: -4)
+            .offset(x: 8, y: -8)
         }
         .reorderAccessibilityActions(
             feature.rawValue, shown: tabs.map(\.rawValue), currentIDs: { tabs.map(\.rawValue) },

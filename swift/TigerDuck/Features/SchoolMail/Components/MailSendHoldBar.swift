@@ -20,14 +20,13 @@ struct MailSendHoldBar: View {
 struct MailListBottomBar: View {
     let hold: MailSendHold
     let showsCompose: Bool
-    let accentColor: Color
     let onCompose: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
             MailSendHoldBar(hold: hold)
             if showsCompose {
-                MailComposeButton(accentColor: accentColor, action: onCompose)
+                MailComposeButton(action: onCompose)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .transition(.scale.combined(with: .opacity))
             }

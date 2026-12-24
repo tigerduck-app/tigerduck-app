@@ -294,10 +294,7 @@ struct MoodleMemberRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.textSecondary.opacity(0.5))
-                .accessibilityHidden(true)
+            ButtonDisclosureIndicator()
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         .padding(.vertical, TigerDuckTheme.Spacing.sm)

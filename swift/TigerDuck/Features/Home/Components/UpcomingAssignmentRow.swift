@@ -31,9 +31,7 @@ struct UpcomingAssignmentRow: View {
             }
 
             if policy.assignmentRowStyle == .groupedList {
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                ButtonDisclosureIndicator()
             }
         }
     }

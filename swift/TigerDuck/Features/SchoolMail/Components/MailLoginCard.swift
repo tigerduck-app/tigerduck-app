@@ -113,15 +113,9 @@ struct MailLoginCard: View {
         password = fields.password
     }
 
-    @ViewBuilder
     private var signInButton: some View {
-        let disabled = studentID.isEmpty || password.isEmpty || account.isLoggingIn
-        let label = LoadingButtonLabel(isLoading: account.isLoggingIn) {
-            Text(String(localized: "action_sign_in"))
-                .fontWeight(.semibold)
-                .frame(maxWidth: .infinity)
-        }
-        Button(action: submit) { label }.glassButtonStyle(prominent: true).disabled(disabled)
+        PrimaryButton(title: String(localized: "action_sign_in"), isLoading: account.isLoggingIn, action: submit)
+            .disabled(studentID.isEmpty || password.isEmpty || account.isLoggingIn)
     }
 
     private func submit() {

@@ -146,7 +146,7 @@ struct CourseDetailSheet: View {
 
             if showsMoodle, course.moodleOpenURL != nil {
                 Button(action: openMoodleCourse) {
-                    Image(systemName: "arrow.up.right.square.fill")
+                    Image(systemName: "arrow.up.right.square")
                         .font(.title2)
                         .foregroundStyle(.tint)
                 }

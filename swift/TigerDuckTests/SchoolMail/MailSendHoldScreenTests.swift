@@ -42,7 +42,7 @@ struct MailSendHoldScreenTests {
             .scrollContentBackground(.hidden)
             .background(Color.backgroundPrimary)
             .safeAreaInset(edge: .bottom, alignment: .trailing) {
-                MailListBottomBar(hold: hold, showsCompose: true, accentColor: AppPreferences().accentColor) {}
+                MailListBottomBar(hold: hold, showsCompose: true) {}
             }
         }
     }

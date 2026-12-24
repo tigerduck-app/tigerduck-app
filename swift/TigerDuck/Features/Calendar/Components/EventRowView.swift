@@ -43,10 +43,7 @@ struct EventRowView: View {
             }
 
             if showsDisclosure {
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(Color.textSecondary)
-                    .accessibilityHidden(true)
+                ButtonDisclosureIndicator()
             }
         }
         .cardPadding()

@@ -80,9 +80,7 @@ struct SettingsAboutSection: View {
                 Text(SettingsRow.whatsNew.label)
                     .foregroundStyle(.primary)
                 Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                ButtonDisclosureIndicator()
             }
         }
     }

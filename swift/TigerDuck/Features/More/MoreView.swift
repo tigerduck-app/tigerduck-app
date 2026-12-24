@@ -111,39 +111,19 @@ struct MoreHome<Settings: View>: View {
         .toolbar { toolbar }
     }
 
-    private static var gearSize: CGFloat { HeaderMenuButton<EmptyView>.height }
-
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if #available(iOS 26, *) {
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(destination: settings) {
-                    Image(systemName: "gearshape.fill")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.primary)
-                        .frame(width: Self.gearSize, height: Self.gearSize)
-                        .glassEffect(.regular.interactive(), in: .circle)
-                        .frame(width: 44, height: 44, alignment: .trailing)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "feature_settings"))
+        HeaderToolbarItem {
+            NavigationLink(destination: settings) {
+                Image(systemName: "gearshape.fill")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .headerCircle()
+                    .frame(width: 44, height: 44, alignment: .trailing)
+                    .contentShape(.rect)
             }
-            .sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(destination: settings) {
-                    Image(systemName: "gearshape.fill")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Color.textPrimary)
-                        .frame(width: Self.gearSize, height: Self.gearSize)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .frame(width: 44, height: 44, alignment: .trailing)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "feature_settings"))
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "feature_settings"))
         }
     }
 }

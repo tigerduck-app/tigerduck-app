@@ -60,9 +60,7 @@ struct WidgetGridView: View {
                 )
                 .overlay(alignment: .topLeading) {
                     Button { onRemove?(widget) } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.white, .red)
-                            .font(.title3)
+                        RemoveBadge()
                     }
                     .accessibilityLabel(String(localized: "action_remove"))
                     .accessibilityValue(widget.feature.displayName)

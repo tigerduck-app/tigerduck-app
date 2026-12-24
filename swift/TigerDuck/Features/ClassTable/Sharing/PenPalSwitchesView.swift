@@ -55,9 +55,9 @@ struct PenPalSwitchesView: View {
                     Button(String(localized: "pen_pal_end"), role: .destructive) { model.asksToEnd = true }
                         .frame(maxWidth: .infinity)
                         .disabled(model.isBusy)
-                        .confirmationDialog(
+                        .alert(
                             String(format: String(localized: "pen_pal_end_confirm"), person.nickname),
-                            isPresented: $model.asksToEnd, titleVisibility: .visible
+                            isPresented: $model.asksToEnd
                         ) {
                             Button(String(localized: "action_remove"), role: .destructive) {
                                 model.end(id, for: AccountSession.school.currentSignIn)

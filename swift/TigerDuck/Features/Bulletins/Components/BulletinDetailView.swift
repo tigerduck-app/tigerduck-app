@@ -144,18 +144,9 @@ struct BulletinDetailView: View {
     @ViewBuilder
     private var sourceLinkButton: some View {
         if let url = URL(string: bulletin.sourceUrl) {
-            Button {
+            FloatingCapsuleButton(title: String(localized: "bulletin_source_link_label"), systemImage: "safari") {
                 openURL(url)
-            } label: {
-                Label(String(localized: "bulletin_source_link_label"), systemImage: "safari")
-                    .font(.callout.bold())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .background(.tint, in: Capsule())
-                    .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
             }
-            .buttonStyle(.plain)
         }
     }
 

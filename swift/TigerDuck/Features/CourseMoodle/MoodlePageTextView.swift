@@ -75,10 +75,7 @@ struct MoodleTextRow: View {
             content
                 .frame(maxWidth: .infinity, alignment: .leading)
             if opens {
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.textSecondary.opacity(0.5))
-                    .accessibilityHidden(true)
+                ButtonDisclosureIndicator()
             }
         }
         .padding(.leading, TigerDuckTheme.Spacing.lg)
