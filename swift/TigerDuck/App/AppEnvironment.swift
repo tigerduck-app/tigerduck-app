@@ -192,7 +192,6 @@ final class AppEnvironment {
     private func runPendingMigrations() {
         SemesterAttributionCacheMigration.runIfNeeded()
         SyncedAccountSeedMigration.runIfNeeded(signedIn: authService.hasStoredCredentials)
-        CourseOverrideSwitchRemovalMigration.runIfNeeded(signedIn: authService.hasStoredCredentials)
         HolidayEditTimeMoveMigration.runIfNeeded()
         SemesterResetClockSeedMigration.runIfNeeded()
         CourseColorPickSeedMigration.runIfNeeded()
