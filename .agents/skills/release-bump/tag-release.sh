@@ -7,7 +7,6 @@ set -u
 version="${1:?version}"
 tag="v${version}"
 repo=tigerduck-app/tigerduck-app
-url="https://github.com/${repo}.git"
 
 stop() {
   echo "$*" >&2
@@ -15,7 +14,8 @@ stop() {
 }
 
 github() {
-  git -c credential.helper= -c 'credential.helper=!gh auth git-credential' "$@"
+  git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+    -c 'url.https://github.com/.insteadOf=git@github.com:' "$@"
 }
 
 # The commit status appears seconds after a build is queued, the check runs up to a minute later.
@@ -24,7 +24,7 @@ builds() {
     '.[] | select(.target_url // "" | startswith("https://appstoreconnect.apple.com/")) | "\(.context): \(.description), \(.created_at)"'
 }
 
-github fetch -q "${url}" main || exit 2
+github fetch -q origin main || exit 2
 commit="$(git rev-parse -q --verify "${2:?merge commit}^{commit}")" || stop "no commit $2"
 git rev-list --first-parent FETCH_HEAD | grep -qx "${commit}" || stop "${commit} is not a merge commit on main"
 git show "${commit}:swift/TigerDuck.xcodeproj/project.pbxproj" | grep -qF "MARKETING_VERSION = ${version};" ||
@@ -38,9 +38,9 @@ git verify-tag "${tag}" 2> /dev/null || stop "${tag} has no valid signature"
 
 for push in 1 2 3; do
   if ((push > 1)); then
-    github push -q "${url}" ":refs/tags/${tag}" || exit 2
+    github push -q origin ":refs/tags/${tag}" || exit 2
   fi
-  github push -q "${url}" "refs/tags/${tag}" || stop "${tag} is not on GitHub: run this again"
+  github push -q origin "refs/tags/${tag}" || stop "${tag} is not on GitHub: run this again"
   echo "${tag}: push ${push}"
   for _ in {1..12}; do
     sleep 5
