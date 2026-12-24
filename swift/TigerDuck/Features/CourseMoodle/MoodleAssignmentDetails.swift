@@ -49,8 +49,8 @@ enum MoodleAssignmentDetails {
         var tint: Color {
             switch self {
             case .notSubmitted: Color.textSecondary
-            case .submitted, .early: .green
-            case .late: AssignmentStatus.submittedLate.tint
+            case .submitted, .early: AssignmentStatus.submitted.textColor
+            case .late: AssignmentStatus.submittedLate.textColor
             }
         }
 
@@ -74,7 +74,7 @@ enum MoodleAssignmentDetails {
 
         var tint: Color {
             switch self {
-            case .left(_, urgent: true): .orange
+            case .left(_, urgent: true): TigerDuckTheme.Tint.orange
             case .left, .passed: Color.textSecondary
             case .overdue: Color.badgeRedText
             }

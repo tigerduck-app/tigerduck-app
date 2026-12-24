@@ -301,7 +301,6 @@ FirstTriggerPrompt.swift
 PasswordField.swift
 
 # UI/SharedUI — iOS-only shared components
-EmptyStateView.swift
 GlassTextButtonModifier.swift
 HeaderMenuButton.swift
 HostScreenReader.swift

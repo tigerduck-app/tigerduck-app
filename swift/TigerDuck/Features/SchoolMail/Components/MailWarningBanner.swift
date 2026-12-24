@@ -19,7 +19,7 @@ struct MailWarningBanner: View {
                     .foregroundStyle(Color.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let actionTitle, let action {
-                    Button(actionTitle, action: action)
+                    Button(action: action) { Text(actionTitle).contentShape(TouchArea()) }
                         .font(.caption.weight(.semibold))
                 }
             }
@@ -44,7 +44,7 @@ struct MailLinkConfirmation: View {
                         .textSelection(.enabled)
                     ForEach(Array(target.issues.enumerated()), id: \.offset) { _, issue in
                         Label(Self.text(for: issue), systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(TigerDuckTheme.Tint.red)
                     }
                 }
                 if target.canOpen {

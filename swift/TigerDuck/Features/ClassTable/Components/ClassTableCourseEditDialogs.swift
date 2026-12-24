@@ -31,7 +31,7 @@ struct ClassTableCourseEditDialogs: ViewModifier {
                     ),
                     presenting: editor.dialogs.tripleConflictError
                 ) { _ in
-                    Button(String(localized: "action_confirm"), role: .cancel) {
+                    Button(String(localized: "action_got_it"), role: .cancel) {
                         editor.dialogs.tripleConflictError = nil
                     }
                 } message: { err in
@@ -62,6 +62,22 @@ struct ClassTableCourseEditDialogs: ViewModifier {
                 if let course = editor.dialogs.courseToRename {
                     Text(String(format: String(localized: "class_table_rename_default_label"), course.courseName))
                 }
+            }
+            .alert(
+                String(
+                    format: String(localized: "class_table_delete_confirm"),
+                    editor.dialogs.courseToDelete?.course.displayName ?? ""
+                ),
+                isPresented: Binding(
+                    get: { editor.dialogs.courseToDelete != nil },
+                    set: { if !$0 { editor.dialogs.courseToDelete = nil } }
+                ),
+                presenting: editor.dialogs.courseToDelete
+            ) { asked in
+                Button(String(localized: "class_table_delete"), role: .destructive) {
+                    editor.confirmDelete(asked)
+                }
+                Button(String(localized: "action_cancel"), role: .cancel) {}
             }
             .sheet(item: $editor.dialogs.courseToRecolor) { course in
                 ColorPickerSheet(

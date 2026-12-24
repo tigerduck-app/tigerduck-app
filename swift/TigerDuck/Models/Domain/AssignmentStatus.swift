@@ -31,6 +31,15 @@ extension AssignmentStatus {
         }
     }
 
+    var textColor: Color {
+        switch self {
+        case .pending, .archived: .secondary
+        case .submitted: TigerDuckTheme.Tint.green
+        case .submittedLate: TigerDuckTheme.Tint.orange
+        case .overdueAcceptable, .overdueRejected: .badgeRedText
+        }
+    }
+
     var usesEmphasis: Bool {
         self == .overdueRejected
     }

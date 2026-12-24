@@ -84,7 +84,7 @@ struct MacClassTableCourseCell: View {
             ]),
             ContextMenuSection(rows: [
                 ContextMenuRow(String(localized: "class_table_delete"), systemImage: "trash", isDestructive: true) {
-                    editor.deleteCourse(course, shownIn: term)
+                    editor.startDelete(course, shownIn: term)
                 },
             ]),
         ]

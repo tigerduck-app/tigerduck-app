@@ -78,7 +78,7 @@ struct OnboardingLoginPage: View {
             if let error = app.authService.loginError {
                 Text(error)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(TigerDuckTheme.Tint.red)
             }
 
             if app.authService.hasStoredCredentials {

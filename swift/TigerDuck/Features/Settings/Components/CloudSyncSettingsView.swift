@@ -87,7 +87,7 @@ struct CloudSyncSettingsView: View {
                         LabeledContent(String(localized: "push_server_latest_error")) {
                             Text(err)
                                 .font(.caption)
-                                .foregroundStyle(.red)
+                                .foregroundStyle(TigerDuckTheme.Tint.red)
                                 .textSelection(.enabled)
                         }
                     }

@@ -7,8 +7,7 @@ final class SettingsSheetState {
     var showingTabEditor = false
     var showingAccentEditor = false
     var showLibraryLogin = false
-    var confirmsSignOut = false
-    var signOutLines: [String] = []
+    var signOut: SignOutQuestion?
     var libIsLoggingIn = false
     var libLoginError: String?
     #if os(iOS)
@@ -32,15 +31,7 @@ struct SettingsSheets: ViewModifier {
             .sheet(isPresented: $state.showingAccentEditor) {
                 if let app { AccentGradientEditor(preferences: app.preferences) }
             }
-            .alert(String(localized: "action_sign_out"), isPresented: $state.confirmsSignOut) {
-                Button(String(localized: "action_sign_out"), role: .destructive) {
-                    guard let app else { return }
-                    SignOutPlan.school(app).run()
-                }
-                Button(String(localized: "action_cancel"), role: .cancel) {}
-            } message: {
-                Text(state.signOutLines.joined(separator: "\n"))
-            }
+            .signOutAlert($state.signOut)
             .sheet(isPresented: $state.showLibraryLogin) {
                 LoginSheet(
                     title: String(localized: "settings_account_library_system"),

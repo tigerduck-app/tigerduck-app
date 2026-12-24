@@ -141,7 +141,7 @@ struct MailListNotices: View {
 
     private func banner(_ message: String, systemImage: String, dismiss: @escaping () -> Void) -> some View {
         MailWarningBanner(message: message, systemImage: systemImage,
-                          actionTitle: String(localized: "settings_acknowledged"), action: dismiss)
+                          actionTitle: String(localized: "action_got_it"), action: dismiss)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
     }

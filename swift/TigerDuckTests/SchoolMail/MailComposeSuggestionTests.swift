@@ -142,7 +142,9 @@ struct MailComposeSuggestionScreenTests {
             _ = rows.first?.accessibilityActivate()
             try await waitUntil { model.to == "陳怡君 <yichun@mail.example.edu.tw>" }
             try await waitUntil { Self.rows(in: window).isEmpty }
-            #expect(accessibilityElement(labeled: "陳怡君 <yichun@mail.example.edu.tw> ×", in: window) != nil)
+            #expect(accessibilityElement(
+                labeled: "\(String(localized: "action_remove")), 陳怡君 <yichun@mail.example.edu.tw>", in: window
+            ) != nil)
             #expect(window.descendants(ofType: UITextField.self).first?.isFirstResponder == true)
             try await waitUntil { Self.cellsSettled(in: window) }
             window.saveSnapshot(as: "mail-picked-\(look.testDescription)-\(Self.language)")

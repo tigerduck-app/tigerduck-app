@@ -127,9 +127,7 @@ struct UpcomingAssignmentRow: View {
     private func timeColor(status: AssignmentStatus, policy: VisualStylePolicy) -> Color {
         switch status {
         case .pending: policy.primaryTextColor
-        case .submitted: .green
-        case .submittedLate: .orange
-        case .overdueAcceptable, .overdueRejected: .badgeRed
+        case .submitted, .submittedLate, .overdueAcceptable, .overdueRejected: status.textColor
         case .archived: policy.secondaryTextColor
         }
     }

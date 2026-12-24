@@ -82,7 +82,7 @@ struct SyncStatusDetails: View {
             if let errorMessage {
                 Text(errorMessage)
                     .font(.footnote)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(TigerDuckTheme.Tint.red)
             }
         }
         .font(.subheadline)

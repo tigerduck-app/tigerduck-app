@@ -111,7 +111,7 @@ private struct MoodleAssignmentRow: View {
                     if let status = row.status, let label = status.badgeLabel {
                         Text(label)
                             .font(TigerDuckTheme.Typography.caption.weight(.semibold))
-                            .foregroundStyle(status.tint)
+                            .foregroundStyle(status.textColor)
                     }
                     Text(row.entry.dueDate?.absoluteTimeString ?? "—")
                         .font(TigerDuckTheme.Typography.caption)

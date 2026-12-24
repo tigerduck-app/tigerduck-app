@@ -80,6 +80,7 @@ struct ClubSubscribeSheet: View {
                             colorTarget = .init(id: club.id, name: name)
                         } label: {
                             ColorSquare(color: Color(hex: UInt(subscriptions.color(of: club.id))), side: 22)
+                                .contentShape(TouchArea())
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(String(format: String(localized: "a11y_class_table_club_color"), name))

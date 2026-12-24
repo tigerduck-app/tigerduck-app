@@ -74,6 +74,7 @@ env:
     TigerDuckTests/CourseChangeScreensTests
     TigerDuckTests/ScoreCourseSheetScreenTests
     TigerDuckTests/SheetFlickTests
+    TigerDuckTests/TouchAreaScreenTests
     TigerDuckTests/CourseColorPickerSheetTests
     TigerDuckTests/CourseDetailRootBarTests
     TigerDuckTests/CourseSyllabusPageTests

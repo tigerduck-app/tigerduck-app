@@ -116,7 +116,7 @@ struct PageMenuScreenTests {
                 .pageMenu(.mail)
         case .library:
             VStack {
-                HStack { Spacer(); PageMenuButton(page: .library) { LibraryMenuItems() } }.padding()
+                HStack { Spacer(); PageMenuButton(page: .library) { LibraryMenuItems(signOut: .constant(nil)) } }.padding()
                 Spacer()
             }
             .pageMenu(.library)
@@ -253,7 +253,7 @@ struct PageMenuScreenTests {
             state.hasFlipToLibrary = false
             let title = String(localized: "feature_library")
             let header = VStack {
-                HStack { Text(title); Spacer(); PageMenuButton(page: .library) { LibraryMenuItems() } }.padding()
+                HStack { Text(title); Spacer(); PageMenuButton(page: .library) { LibraryMenuItems(signOut: .constant(nil)) } }.padding()
                 Spacer()
             }
             let (window, _) = try Self.show(header, state: state, preferences: preferences)

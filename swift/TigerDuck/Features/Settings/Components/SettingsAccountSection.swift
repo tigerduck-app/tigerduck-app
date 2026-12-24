@@ -33,7 +33,11 @@ struct SettingsAccountSection: View {
                     guard app.authService.hasStoredCredentials else { return }
                     ImportedClassTableStore.shared.requestSignOut(
                         unsyncedData: unsynced,
-                        confirm: { sheets.signOutLines = $0; sheets.confirmsSignOut = true },
+                        confirm: { lines in
+                            sheets.signOut = SignOutQuestion(title: String(localized: "action_sign_out"), lines: lines) {
+                                SignOutPlan.school(app).run()
+                            }
+                        },
                         signOut: { SignOutPlan.school(app).run() }
                     )
                 }
@@ -46,7 +50,7 @@ struct SettingsAccountSection: View {
             title: SettingsRow.libraryAccount.label,
             account: state.library,
             onLogin: { sheets.showLibraryLogin = true },
-            onLogout: { app?.library.logout() }
+            onLogout: { sheets.signOut = app.map { .library($0.library) } }
         )
     }
 
@@ -58,7 +62,11 @@ struct SettingsAccountSection: View {
             title: SettingsRow.mailAccount.label,
             account: mail,
             onLogin: { sheets.showSchoolMailLogin = true },
-            onLogout: { MailAccountManager.shared.logout() }
+            onLogout: {
+                sheets.signOut = SignOutQuestion(title: String(localized: "settings_mail_sign_out")) {
+                    MailAccountManager.shared.logout()
+                }
+            }
         )
     }
     #endif

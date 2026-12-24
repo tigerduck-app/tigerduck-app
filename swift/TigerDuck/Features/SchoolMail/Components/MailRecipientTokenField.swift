@@ -133,13 +133,13 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
                     .font(.caption2.weight(.bold))
                     .padding(.trailing, TigerDuckTheme.Spacing.sm)
                     .padding(.vertical, TigerDuckTheme.Spacing.xs)
-                    .contentShape(Rectangle())
+                    .contentShape(TouchArea(width: 30, height: 30))
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(Text(verbatim: "\(token) ×"))
+            .accessibilityLabel([String(localized: "action_remove"), token].joined(separator: ", "))
         }
         .font(TigerDuckTheme.Typography.caption)
-        .foregroundStyle(valid ? Color.textPrimary : Color.red)
+        .foregroundStyle(valid ? Color.textPrimary : TigerDuckTheme.Tint.red)
         .background(valid ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(Color.red.opacity(0.15)), in: Self.bubbleShape)
         .overlay { if !valid { Self.bubbleShape.strokeBorder(Color.red.opacity(0.6), lineWidth: 1) } }
     }

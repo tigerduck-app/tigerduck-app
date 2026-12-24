@@ -66,7 +66,7 @@ struct BulletinRows: View {
                     bottom: TigerDuckTheme.Spacing.xs,
                     trailing: TigerDuckTheme.Spacing.lg
                 ))
-                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                .swipeActions(edge: .leading) {
                     Button {
                         readState.toggleRead(bulletin.id)
                     } label: {

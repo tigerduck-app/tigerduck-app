@@ -315,7 +315,7 @@ private struct PeriodGridContent: View {
     private func cellView(_ slot: CourseSlot, size: CGSize) -> some View {
         let isSelected = selection.contains(slot)
         let isBusy = busy.contains(slot)
-        let fill = isSelected ? Color.accentColor : isBusy ? Color.secondary.opacity(0.35) : Color.emptyCellFill
+        let fill = isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(isBusy ? Color.secondary.opacity(0.35) : Color.emptyCellFill)
         return RoundedRectangle(cornerRadius: 8, style: .continuous)
             .fill(fill)
             .overlay {

@@ -28,8 +28,11 @@ struct NTUSTReauthErrorBanner: View {
                 Image(systemName: "xmark")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(Color.textSecondary)
+                    .contentShape(TouchArea())
             }
             .buttonStyle(.plain)
+            .padding(.leading, TigerDuckTheme.Spacing.sm)
+            .accessibilityLabel(String(localized: "action_close"))
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         .padding(.vertical, TigerDuckTheme.Spacing.md)

@@ -195,7 +195,7 @@ extension View {
                 .presentationDetents([.medium, .large])
         }
         .alert(String(localized: "class_table_export_failed"), isPresented: export.showsFailed) {
-            Button(String(localized: "action_confirm"), role: .cancel) {}
+            Button(String(localized: "action_got_it"), role: .cancel) {}
         }
     }
 }

@@ -40,9 +40,9 @@ struct MailAttachmentList: View {
                     if downloading.contains(part.section) {
                         ProgressView()
                     } else {
-                        Button { onOpen(part) } label: { Image(systemName: "eye") }
+                        Button { onOpen(part) } label: { Image(systemName: "eye").frame(minWidth: 44).contentShape(TouchArea()) }
                             .accessibilityLabel(String(localized: "school_mail_open"))
-                        Button { onShare(part) } label: { Image(systemName: "square.and.arrow.up") }
+                        Button { onShare(part) } label: { Image(systemName: "square.and.arrow.up").frame(minWidth: 44).contentShape(TouchArea()) }
                             .accessibilityLabel(String(localized: "school_mail_attachment_share"))
                     }
                 }

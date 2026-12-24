@@ -214,7 +214,7 @@ private struct BrowserCertificateView: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .listRowBackground(link.id == selected ? Color.accentColor.opacity(0.12) : nil)
+                .listRowBackground(link.id == selected ? Rectangle().fill(.tint.opacity(0.12)) : nil)
                 .accessibilityAddTraits(link.id == selected ? .isSelected : [])
             }
         }

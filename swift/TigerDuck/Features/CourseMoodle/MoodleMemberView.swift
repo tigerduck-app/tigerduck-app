@@ -38,7 +38,7 @@ struct MoodleMemberView: View {
                     MailWarningBanner(
                         message: sentCopyNotice,
                         systemImage: "tray.and.arrow.down",
-                        actionTitle: String(localized: "settings_acknowledged"),
+                        actionTitle: String(localized: "action_got_it"),
                         action: { self.sentCopyNotice = nil }
                     )
                 }

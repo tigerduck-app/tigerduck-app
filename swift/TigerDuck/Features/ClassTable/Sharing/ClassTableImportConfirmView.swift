@@ -75,7 +75,7 @@ private struct ClassTableImportPrompts: ViewModifier {
         ) { prompt in
             switch prompt {
             case .invalid, .noCode, .needsUpdate, .noPairing, .ownCode, .alreadyPenPal:
-                Button(String(localized: "action_confirm"), role: .cancel) {}
+                Button(String(localized: "action_got_it"), role: .cancel) {}
             case .replace(let job):
                 Button(String(localized: "action_cancel"), role: .cancel) {}
                 Button(String(localized: "action_update")) { model?.lookUp(job) }
