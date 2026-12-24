@@ -24,9 +24,9 @@ nonisolated struct SnowField {
     }
 
     static let depths = [
-        Depth(flakesPerPhoneWidthPerSecond: 12, pointsPerSecond: 26),
-        Depth(flakesPerPhoneWidthPerSecond: 8, pointsPerSecond: 44),
-        Depth(flakesPerPhoneWidthPerSecond: 2.5, pointsPerSecond: 78),
+        Depth(flakesPerPhoneWidthPerSecond: 6, pointsPerSecond: 26),
+        Depth(flakesPerPhoneWidthPerSecond: 4, pointsPerSecond: 44),
+        Depth(flakesPerPhoneWidthPerSecond: 1.25, pointsPerSecond: 78),
     ]
     static let dragSeconds: CGFloat = 0.9
     static let gravityTurnSeconds: CGFloat = 0.25
@@ -123,7 +123,7 @@ nonisolated struct SnowField {
                     swayHertz: .random(in: 0.15...0.45, using: &random),
                     swayPhase: .random(in: 0...(2 * .pi), using: &random),
                     sizeFactor: .random(in: 0.2...1.8, using: &random),
-                    alphaOffset: .random(in: -0.2...0.2, using: &random)
+                    alphaOffset: .random(in: -0.1...0.1, using: &random)
                 )
                 flake.velocity = terminalVelocity(of: flake)
                 flakes.append(flake)

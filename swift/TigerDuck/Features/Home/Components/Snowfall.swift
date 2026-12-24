@@ -112,9 +112,9 @@ private final class SnowScene: SKScene {
     /// Over a light page the flakes are fainter and the nearest smaller, since they cross dark text.
     private static func looks(dark: Bool) -> [Look] {
         [
-            Look(scale: 0.08, alpha: dark ? 0.35 : 0.5),
-            Look(scale: 0.15, alpha: dark ? 0.6 : 0.7),
-            Look(scale: dark ? 0.28 : 0.22, alpha: dark ? 0.9 : 0.8),
+            Look(scale: 0.08, alpha: dark ? 0.175 : 0.25),
+            Look(scale: 0.15, alpha: dark ? 0.3 : 0.35),
+            Look(scale: dark ? 0.28 : 0.22, alpha: dark ? 0.45 : 0.4),
         ]
     }
 
