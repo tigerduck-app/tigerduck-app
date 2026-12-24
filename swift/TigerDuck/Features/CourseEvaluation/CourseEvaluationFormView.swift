@@ -40,7 +40,7 @@ struct CourseEvaluationFormView: View {
                 model.sendFailure.map { String(localized: $0) } ?? "",
                 isPresented: Binding(get: { model.sendFailure != nil }, set: { if !$0 { model.sendFailure = nil } })
             ) {
-                Button(String(localized: "action_ok")) {}
+                Button(String(localized: "action_got_it")) {}
             }
             .alert(String(localized: "course_evaluation_replace_answers_title"), isPresented: $confirmingFill) {
                 Button(String(localized: "action_cancel"), role: .cancel) {}
@@ -137,7 +137,7 @@ struct CourseEvaluationFormView: View {
                     HStack {
                         Text(option.label).foregroundStyle(Color.textPrimary)
                         Spacer()
-                        if checked { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                        if checked { Image(systemName: "checkmark").foregroundStyle(.tint) }
                     }
                 }
                 .accessibilityAddTraits(checked ? .isSelected : [])

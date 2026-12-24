@@ -41,13 +41,13 @@ struct ClassTablePersonDialogs: ViewModifier {
                 Text(String(localized: "pen_pal_end_message"))
             }
             .alert(String(localized: penPal.failure.titleKey), isPresented: $penPal.showsFailed) {
-                Button(String(localized: "action_confirm"), role: .cancel) {}
+                Button(String(localized: "action_got_it"), role: .cancel) {}
             }
             .alert(String(localized: "class_table_import_lookup_failed"), isPresented: $people.failures.showsLookupFailed) {
-                Button(String(localized: "action_confirm"), role: .cancel) {}
+                Button(String(localized: "action_got_it"), role: .cancel) {}
             }
             .alert(String(localized: "bulletin_save_failed_title"), isPresented: $people.failures.showsSaveFailed) {
-                Button(String(localized: "action_confirm"), role: .cancel) {}
+                Button(String(localized: "action_got_it"), role: .cancel) {}
             }
     }
 }

@@ -30,7 +30,7 @@ struct ClassTableEditDialogs: ViewModifier {
                 ),
                 isPresented: $editor.dialogs.showResetConfirm
             ) {
-                Button(String(localized: "action_confirm"), role: .destructive) {
+                Button(String(localized: "action_reset"), role: .destructive) {
                     editor.resetCourses(authService: app.authService)
                 }
                 Button(String(localized: "action_cancel"), role: .cancel) {}
@@ -44,7 +44,7 @@ struct ClassTableEditDialogs: ViewModifier {
                 ),
                 isPresented: $editor.dialogs.showResetFailedAlert
             ) {
-                Button(String(localized: "action_confirm"), role: .cancel) {}
+                Button(String(localized: "action_got_it"), role: .cancel) {}
             } message: {
                 Text(String(localized: "error_network_unavailable"))
             }

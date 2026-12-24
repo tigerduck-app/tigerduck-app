@@ -47,11 +47,11 @@ struct MoodleFileRowTests {
         func line(_ name: String, _ bytes: Int64?, _ modified: Date?) -> String {
             MoodleFileRow.subline(name: name, size: bytes, modified: modified, now: Self.now)
         }
-        #expect(line("slides.pdf", 646_000, Self.october4) == "10/04 · \(size) · PDF")
+        #expect(line("slides.pdf", 646_000, Self.october4) == "10/4 · \(size) · PDF")
         #expect(line("lab4.tar.gz", 646_000, nil) == "\(size) · TGZ")
-        #expect(line("lab4.tar.gz", nil, Self.october4) == "10/04 · TGZ")
+        #expect(line("lab4.tar.gz", nil, Self.october4) == "10/4 · TGZ")
         #expect(line("lab4.tar.gz", nil, nil) == "TGZ")
-        #expect(line("Makefile", 646_000, Self.october4) == "10/04 · \(size)")
+        #expect(line("Makefile", 646_000, Self.october4) == "10/4 · \(size)")
         #expect(line("Makefile", nil, nil) == "")
     }
 }
@@ -104,7 +104,7 @@ struct MoodleFileRowScreenTests {
             window.saveSnapshot(as: "file-rows-\(look.testDescription)-\(Self.language)")
 
             let size = ByteCountFormatter.string(fromByteCount: 646_000, countStyle: .file)
-            #expect(accessibilityElement(labeled: Self.longName, in: window)?.accessibilityValue == "10/04 · \(size) · TGZ")
+            #expect(accessibilityElement(labeled: Self.longName, in: window)?.accessibilityValue == "10/4 · \(size) · TGZ")
             #expect(accessibilityElement(labeled: "Week 3 slides.pdf", in: window)?.accessibilityValue?.hasSuffix(" · PDF") == true)
             #expect(accessibilityElement(labeled: "Makefile", in: window)?.accessibilityValue
                 == ByteCountFormatter.string(fromByteCount: 812, countStyle: .file))

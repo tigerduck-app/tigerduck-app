@@ -75,7 +75,7 @@ struct BulletinNotificationSettingsView: View {
                 get: { saveErrorMessage != nil },
                 set: { if !$0 { saveErrorMessage = nil; store.clearSaveState() } }
             ),
-            actions: { Button(String(localized: "settings_acknowledged"), role: .cancel) {} },
+            actions: { Button(String(localized: "action_got_it"), role: .cancel) {} },
             message: {
                 if let msg = saveErrorMessage { Text(msg) }
             }

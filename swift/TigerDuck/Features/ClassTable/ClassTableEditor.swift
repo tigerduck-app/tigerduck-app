@@ -12,9 +12,16 @@ final class ClassTableEditor {
         var renameText = ""
         var showRenameAlert = false
         var courseToRecolor: CourseStore.Course?
+        var courseToDelete: CourseDeletion?
         var tripleConflictError: TripleConflictError?
         var showsClubSubscriptions = false
         var clubToRecolor: ClubColorTarget?
+    }
+
+    struct CourseDeletion {
+        let course: CourseStore.Course
+        let term: String?
+        let signIn: SignIn
     }
 
     struct ClubColorTarget: Identifiable {
@@ -56,6 +63,7 @@ final class ClassTableEditor {
         dialogs.showRenameAlert = false
         dialogs.courseToRename = nil
         dialogs.courseToRecolor = nil
+        dialogs.courseToDelete = nil
         dialogs.showsClubSubscriptions = false
         dialogs.clubToRecolor = nil
     }
@@ -114,7 +122,17 @@ final class ClassTableEditor {
     }
 
     /// `term` is the one the caller's menu showed: a menu can stay open while the table moves to
-    /// another term, and nothing is deleted then.
+    /// another term, and nothing is asked then.
+    func startDelete(_ course: CourseStore.Course, shownIn term: String?) {
+        guard isOwnTableShown, owner?.currentSemester == term else { return }
+        dialogs.courseToDelete = CourseDeletion(course: course, term: term, signIn: AccountSession.school.currentSignIn)
+    }
+
+    func confirmDelete(_ asked: CourseDeletion) {
+        guard asked.signIn.isCurrent else { return }
+        deleteCourse(asked.course, shownIn: asked.term)
+    }
+
     func deleteCourse(_ course: CourseStore.Course, shownIn term: String?) {
         guard let table = owner, table.shownPerson == nil, table.currentSemester == term else { return }
         let courseNo = course.courseNo

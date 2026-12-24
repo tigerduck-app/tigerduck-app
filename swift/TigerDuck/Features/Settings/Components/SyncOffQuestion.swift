@@ -130,7 +130,7 @@ extension View {
             Text(asked.message)
         }
         .alert(String(localized: "error_network_unavailable"), isPresented: $question.showsFailed) {
-            Button(String(localized: "action_confirm")) {}
+            Button(String(localized: "action_got_it")) {}
         }
     }
 }

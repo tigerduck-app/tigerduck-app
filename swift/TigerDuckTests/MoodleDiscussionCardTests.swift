@@ -13,18 +13,18 @@ struct MoodleDateFormatTests {
 
     private static let now = taipei(2026, 10, 13, 9, 41)
 
-    @Test("a list shows the time today, the zero-padded day this year, and the year before it")
+    @Test("a list shows the time today, the day this year, and the year before it")
     func listStamps() {
         #expect(Self.taipei(2026, 10, 13, 10, 24).moodleListDateString(now: Self.now) == "10:24")
         #expect(Self.taipei(2026, 10, 13, 0, 5).moodleListDateString(now: Self.now) == "00:05")
-        #expect(Self.taipei(2026, 9, 8, 7, 5).moodleListDateString(now: Self.now) == "09/08")
+        #expect(Self.taipei(2026, 9, 8, 7, 5).moodleListDateString(now: Self.now) == "9/8")
         #expect(Self.taipei(2025, 12, 30, 23, 59).moodleListDateString(now: Self.now) == "2025/12/30")
     }
 
-    @Test("a file's date is the zero-padded day, with the year when it is not this one, never the time")
+    @Test("a file's date is the day, with the year when it is not this one, never the time")
     func fileDates() {
         #expect(Self.taipei(2026, 10, 13, 10, 24).moodleDateString(now: Self.now) == "10/13")
-        #expect(Self.taipei(2026, 1, 2).moodleDateString(now: Self.now) == "01/02")
+        #expect(Self.taipei(2026, 1, 2).moodleDateString(now: Self.now) == "1/2")
         #expect(Self.taipei(2024, 3, 4).moodleDateString(now: Self.now) == "2024/03/04")
     }
 
@@ -36,7 +36,7 @@ struct MoodleDateFormatTests {
     @Test("a discussion's post shows its day and time, with the year when it is not this one")
     func postStamps() {
         #expect(Self.taipei(2026, 10, 13, 9, 30).moodlePostDateString(now: Self.now) == "10/13 09:30")
-        #expect(Self.taipei(2026, 1, 2, 23, 5).moodlePostDateString(now: Self.now) == "01/02 23:05")
+        #expect(Self.taipei(2026, 1, 2, 23, 5).moodlePostDateString(now: Self.now) == "1/2 23:05")
         #expect(Self.taipei(2025, 12, 31, 8, 0).moodlePostDateString(now: Self.now) == "2025/12/31 08:00")
     }
 }

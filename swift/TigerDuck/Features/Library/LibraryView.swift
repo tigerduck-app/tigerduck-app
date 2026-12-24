@@ -8,6 +8,7 @@ struct LibraryView: View {
     #endif
     @State private var viewModel = LibraryViewModel()
     @State private var presenceID = UUID()
+    @State private var signOut: SignOutQuestion?
 
     var body: some View {
         Group {
@@ -34,6 +35,7 @@ struct LibraryView: View {
         .pageHeading(String(localized: "feature_library"))
         .toolbar { toolbar }
         .pageMenu(.library)
+        .signOutAlert($signOut)
     }
 
     /// A wide canvas rotates freely, so anchor the QR to vertical center to keep
@@ -92,7 +94,7 @@ struct LibraryView: View {
             )
         }
         HeaderToolbarItem {
-            PageMenuButton(page: .library) { LibraryMenuItems() }
+            PageMenuButton(page: .library) { LibraryMenuItems(signOut: $signOut) }
         }
     }
 
@@ -116,6 +118,8 @@ struct LibraryView: View {
 }
 
 struct LibraryMenuItems: View {
+    @Binding var signOut: SignOutQuestion?
+
     @Environment(AppEnvironment.self) private var app: AppEnvironment?
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.settingsState) private var state
@@ -136,7 +140,7 @@ struct LibraryMenuItems: View {
         if state.library.isSignedIn {
             Section {
                 Button(String(localized: "settings_library_sign_out"), role: .destructive) {
-                    app?.library.logout()
+                    signOut = app.map { .library($0.library) }
                 }
             }
         }

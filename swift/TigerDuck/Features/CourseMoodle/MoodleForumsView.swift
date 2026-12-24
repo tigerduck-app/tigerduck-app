@@ -14,7 +14,12 @@ struct MoodleForumsView: View {
                     layout: .rows(leading: true),
                     retry: { await store.refreshForums() }
                 )
-            } else if !store.generalForums.isEmpty {
+            } else if store.generalForums.isEmpty {
+                EmptyStateView(
+                    icon: "bubble.left.and.bubble.right", title: String(localized: "course_moodle_forums_empty")
+                )
+                .padding(.top, TigerDuckTheme.Spacing.xxl)
+            } else {
                 forumCard(store.generalForums)
                     .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                     .padding(.vertical, TigerDuckTheme.Spacing.xs)

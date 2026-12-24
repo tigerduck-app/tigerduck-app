@@ -74,7 +74,7 @@ struct ReassignCourseColorsButton: View {
         }
         .settingsRow(.reassignCourseColors)
         .alert(String(localized: "settings_reset_course_colors_confirm_title"), isPresented: $isConfirming) {
-            Button(String(localized: "action_confirm"), role: .destructive) {
+            Button(String(localized: "action_reset"), role: .destructive) {
                 guard let app else { return }
                 app.edits.reassignAllCourseColors(for: app.authService.session.currentSignIn)
             }
