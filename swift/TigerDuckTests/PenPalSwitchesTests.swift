@@ -242,15 +242,17 @@ struct PenPalSwitchesTests {
 
         world.model.asksToEnd = true
 
-        try await waitUntil { window.rootViewController?.presentedViewController != nil }
+        try await waitUntil { window.rootViewController?.presentedViewController.map { !$0.isBeingPresented } ?? false }
         let dialog = try #require(window.rootViewController?.presentedViewController)
         window.saveSnapshot(as: "pen-pal-remove-confirmation-\(UIDevice.current.systemVersion)")
-        defer { window.rootViewController?.dismiss(animated: false) }
+        let popover = dialog.popoverPresentationController
+        let source = popover?.sourceView?.convert(popover?.sourceRect ?? .null, to: window)
+        world.model.asksToEnd = false
+        try await waitUntil { window.rootViewController?.presentedViewController == nil }
+
         // iOS 18 shows the dialog as a sheet, which has no source view.
         guard #available(iOS 26, *) else { return }
-        let popover = try #require(dialog.popoverPresentationController)
-        let source = try #require(popover.sourceView)
-        let anchor = source.convert(popover.sourceRect, to: window)
+        let anchor = try #require(source)
         #expect(anchor.height < window.bounds.height / 3, "\(anchor)")
     }
 }
