@@ -232,11 +232,12 @@ actor LiveMailClient: MailClient {
             lostSignInAnswer = mapped == .signInUnanswered
             // The commands that wait for this one, and SwiftMail's LOGOUT, would send the password again.
             let endsSignIn = lostSignInAnswer || mapped == .authenticationFailed
-            if lostSignInAnswer, credentials != nil { await onLostSignIn() }
+            let losesSignIn = lostSignInAnswer && credentials != nil
             if endsSignIn { credentials = nil }
             if endsSignIn || MailErrorClass(mapped).closesConnection {
                 try? await imap.disconnect()
             }
+            if losesSignIn { await onLostSignIn() }
             await commandLock.release()
             throw mapped
         }
