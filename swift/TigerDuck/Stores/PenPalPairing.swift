@@ -42,7 +42,9 @@ nonisolated struct PairedPenPal: Equatable, Identifiable, Sendable {
 }
 
 nonisolated enum PenPalPairingFailure: Equatable, Sendable {
-    case refused, codeGone, needsSync, otherSyncOff, already, limit, demo, ownCode, unreachable
+    case refused, codeGone, needsSync, otherSyncOff, already, limit, demo, ownCode, tooManyTries, unreachable
+
+    var mayPassByItself: Bool { self == .tooManyTries || self == .unreachable }
 
     /// `sync_off` is about the caller, `pen_pal_unavailable` about the other student.
     init(_ error: any Error) {
@@ -53,6 +55,7 @@ nonisolated enum PenPalPairingFailure: Equatable, Sendable {
         case .alreadyPenPals: .already
         case .penPalLimit: .limit
         case .ownCode: .ownCode
+        case .tooManyCodes: .tooManyTries
         default: .unreachable
         }
     }
@@ -115,7 +118,7 @@ final class PenPalCodeModel: Identifiable {
     var mayPairNow: Bool { world.blocked(signIn) == nil }
 
     func poll() async {
-        guard !isClosed, paired == nil, !isAnswering, failure == nil || failure == .unreachable else { return }
+        guard !isClosed, paired == nil, !isAnswering, failure?.mayPassByItself ?? true else { return }
         if signIn.isDemo {
             if (code?.expiresAt ?? .distantPast) <= AppClock.now() {
                 code = Code(id: UUID(), link: PenPalLink.demo, expiresAt: AppClock.now().addingTimeInterval(600))

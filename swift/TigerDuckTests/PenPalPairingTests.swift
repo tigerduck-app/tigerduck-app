@@ -227,6 +227,7 @@ struct PenPalPairingTests {
         for seconds in [4, 8, 16, 32, 32] {
             world.answer("", status: 429, Self.refusal("too_many_pen_pal_codes"))
             await model.poll()
+            #expect(model.failure == .tooManyTries)
             #expect(model.delayBeforeNextPoll == .seconds(seconds))
         }
         world.issues(UUID())
@@ -427,7 +428,7 @@ struct PenPalPairingTests {
     @Test("a code the backend refuses to show or to ask with says why", arguments: [
         ("look", 404, "code_not_found", PenPalPairingFailure.codeGone), ("look", 409, "own_code", .ownCode),
         ("ask", 404, "code_not_found", .codeGone), ("ask", 409, "already_pen_pals", .already), ("ask", 409, "sync_off", .needsSync),
-        ("ask", 409, "pen_pal_unavailable", .otherSyncOff), ("ask", 409, "pen_pal_limit", .limit), ("ask", 429, "too_many_pen_pal_codes", .unreachable),
+        ("ask", 409, "pen_pal_unavailable", .otherSyncOff), ("ask", 409, "pen_pal_limit", .limit), ("ask", 429, "too_many_pen_pal_codes", .tooManyTries),
     ])
     func theRequesterIsRefused(route: String, status: Int, refusal: String, failure: PenPalPairingFailure) async throws {
         let world = World()

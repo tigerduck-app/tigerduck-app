@@ -45,6 +45,7 @@ extension PenPalPairingFailure {
         case .limit: String(localized: "pen_pal_limit")
         case .demo: String(localized: "pen_pal_unavailable_demo")
         case .ownCode: ClassTableImportModel.Prompt.ownCode.title
+        case .tooManyTries: String(localized: "pen_pal_code_too_many")
         case .unreachable: String(localized: "error_network_unavailable")
         }
     }
