@@ -19,7 +19,6 @@ enum TigerDuckTheme {
         static let xxl: CGFloat = 32
     }
 
-    /// How strongly a course's color fills what stands for it.
     enum CourseFill {
         static let card = 0.3
         static let glass = 0.6

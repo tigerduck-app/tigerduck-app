@@ -195,8 +195,6 @@ extension TimeSliderLayout {
         }
     }
 
-    /// A night is drawn as wide as three quarters of an hour of class, so its marks stand for more
-    /// time each, far enough apart to be told from each other and from the first in the next class.
     private static func marks(from start: (time: Date, x: CGFloat), to end: (time: Date, x: CGFloat)) -> [Mark] {
         let minutes = end.time.timeIntervalSince(start.time) / 60
         guard minutes > 0 else { return [] }

@@ -136,7 +136,6 @@ struct PullToRevealSearchTests {
         func close() { window.isHidden = true }
     }
 
-    /// What a value is on each frame the screen draws.
     @MainActor
     private final class Frames: NSObject {
         private(set) var values: [CGFloat] = []
@@ -152,7 +151,6 @@ struct PullToRevealSearchTests {
 
         func stop() { link?.invalidate() }
 
-        /// The values without the frames that repeat the one before.
         var trace: [CGFloat] {
             values.reduce(into: []) { if $0.last != $1 { $0.append($1) } }
         }
