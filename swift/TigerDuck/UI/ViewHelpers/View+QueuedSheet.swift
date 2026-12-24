@@ -15,6 +15,7 @@ private struct QueuedSheet<Item: Identifiable, Sheet: View>: ViewModifier {
     @Binding var item: Item?
     let onDismiss: (() -> Void)?
     let sheet: (Item) -> Sheet
+    @State private var wanted: Item?
     @State private var shown: Item?
     @State private var openOrClosingID: Item.ID?
     #if canImport(UIKit)
@@ -27,6 +28,7 @@ private struct QueuedSheet<Item: Identifiable, Sheet: View>: ViewModifier {
                 sheet(item.flatMap { $0.id == presented.id ? $0 : nil } ?? presented)
             }
             .onChange(of: item?.id, initial: true) { _, id in
+                wanted = item
                 if openOrClosingID == nil, id != nil {
                     openOrClosingID = id
                     Task { await showItem() }
@@ -37,7 +39,12 @@ private struct QueuedSheet<Item: Identifiable, Sheet: View>: ViewModifier {
     }
 
     private func closed() {
-        if item?.id == openOrClosingID { item = nil }
+        if item?.id == openOrClosingID {
+            wanted = nil
+            item = nil
+        } else {
+            wanted = item
+        }
         Task {
             await closingSheetIsGone()
             onDismiss?()
@@ -47,8 +54,8 @@ private struct QueuedSheet<Item: Identifiable, Sheet: View>: ViewModifier {
 
     private func showItem() async {
         await closingSheetIsGone()
-        shown = item
-        openOrClosingID = item?.id
+        shown = wanted
+        openOrClosingID = wanted?.id
     }
 
     /// SwiftUI reports a sheet pulled away by a finger as dismissed at the release, half a second

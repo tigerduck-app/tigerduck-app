@@ -31,20 +31,28 @@ struct QueuedSheetTests {
 
     private struct Host: View {
         @Bindable var model: Model
+        /// As `EmptyClassroomView` makes its binding: the value of the update it was made in.
+        let readsOnce: Bool
+
+        private var item: Binding<Item?> {
+            guard readsOnce else { return $model.item }
+            let item = model.item
+            return Binding(get: { item }, set: { model.item = $0 })
+        }
 
         var body: some View {
-            Color.clear.queuedSheet(item: $model.item, onDismiss: { model.dismissals += 1 }) {
+            Color.clear.queuedSheet(item: item, onDismiss: { model.dismissals += 1 }) {
                 Detail(name: $0.id, detent: $0.id == "large" ? .large : .medium)
             }
             .queuedSheet(item: $model.itemOfAnotherSheet) { Detail(name: $0.id, detent: .medium) }
         }
     }
 
-    private static func show(_ model: Model) throws -> UIWindow {
+    private static func show(_ model: Model, readsOnce: Bool = false) throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
-        window.rootViewController = UIHostingController(rootView: Host(model: model))
+        window.rootViewController = UIHostingController(rootView: Host(model: model, readsOnce: readsOnce))
         window.makeKeyAndVisible()
         return window
     }
@@ -108,7 +116,7 @@ struct QueuedSheetTests {
           arguments: ["medium", "large"], ["other", "same", "another sheet"])
     func pickedAfterAPull(from detent: String, next: String) async throws {
         let model = Model()
-        let window = try Self.show(model)
+        let window = try Self.show(model, readsOnce: detent == "medium")
         defer { window.isHidden = true }
         let root = try #require(window.rootViewController)
 
@@ -152,16 +160,18 @@ struct QueuedSheetTests {
         #expect(model.dismissals == 1)
     }
 
-    @Test("closing the sheet clears the item")
-    func closingClearsTheItem() async throws {
+    @Test("closing the sheet clears the item and leaves the sheet closed", arguments: [false, true])
+    func closingClearsTheItem(readsOnce: Bool) async throws {
         let model = Model()
-        let window = try Self.show(model)
+        let window = try Self.show(model, readsOnce: readsOnce)
         defer { window.isHidden = true }
         let root = try #require(window.rootViewController)
 
         model.item = Item(id: "A")
         try await Self.tapAbove(try await Self.settled(root), in: window)
         try await waitUntil { model.item == nil && root.presentedViewController == nil && model.dismissals == 1 }
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(model.item == nil && root.presentedViewController == nil && model.dismissals == 1)
     }
 }
 #endif
