@@ -290,9 +290,7 @@ struct SSOServiceLoginTests {
     static func sessionSignedInToSSO() throws -> (session: URLSession, jar: HTTPCookieStorage) {
         let jar = HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier: "test.\(UUID().uuidString)")
         jar.cookieAcceptPolicy = .always
-        jar.setCookie(try #require(HTTPCookie(properties: [
-            .domain: "ssoam2.ntust.edu.tw", .path: "/", .name: "session", .value: "live",
-        ])))
+        jar.setCookie(try SchoolDeviceTests.ssoSession())
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SSOServerStub.self]
         config.httpCookieStorage = jar
