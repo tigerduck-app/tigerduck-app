@@ -4,10 +4,12 @@ import TigerDuckCore
 struct TimeSliderLayout {
     private(set) var lanes: [String: TimeSliderLane] = [:]
     private var anchors: [(time: Date, x: CGFloat)] = []
+    private(set) var marks: [Mark] = []
 
     init(items: [TimeSliderItem] = []) {
         lanes = Self.lanes(for: items)
         anchors = Self.anchors(for: items)
+        marks = Self.marks(along: anchors)
     }
 
     private static func anchors(for slots: [TimeSliderItem]) -> [(time: Date, x: CGFloat)] {
@@ -168,6 +170,50 @@ struct TimeSliderLayout {
         }
 
         return fallback
+    }
+}
+
+extension TimeSliderLayout {
+    struct Mark: Equatable {
+        let time: Date
+        let x: CGFloat
+        let isLong: Bool
+    }
+
+    func mark(atOrBefore time: Date) -> Mark? {
+        marks.last { $0.time <= time }
+    }
+
+    private static func marks(along anchors: [(time: Date, x: CGFloat)]) -> [Mark] {
+        guard let first = anchors.first, let last = anchors.last else { return [] }
+        let margin = TimeInterval(TimeSliderMetrics.timelineDayRadius) * 24 * 3600
+        let width = CGFloat(margin / 60) * TimeSliderMetrics.pointsPerMinute
+        let ends = [(time: first.time - margin, x: first.x - width)] + anchors + [(time: last.time + margin, x: last.x + width)]
+        return zip(ends, ends.dropFirst()).reduce(into: []) { result, ends in
+            let previous = result.last?.x ?? -.infinity
+            result += marks(from: ends.0, to: ends.1).drop { $0.x - previous < TimeSliderMetrics.minimumMarkerSpacing }
+        }
+    }
+
+    /// A night is drawn as wide as three quarters of an hour of class, so its marks stand for more
+    /// time each, far enough apart to be told from each other and from the first in the next class.
+    private static func marks(from start: (time: Date, x: CGFloat), to end: (time: Date, x: CGFloat)) -> [Mark] {
+        let minutes = end.time.timeIntervalSince(start.time) / 60
+        guard minutes > 0 else { return [] }
+        let pointsPerMinute = (end.x - start.x) / CGFloat(minutes)
+        let spacing = TimeSliderMetrics.minimumMarkerSpacing
+        let scales = TimeSliderMetrics.markerScales
+        guard let index = scales.firstIndex(where: { CGFloat($0.minutes) * pointsPerMinute >= spacing }) else { return [] }
+        let scale = scales[index]
+        let midnight = TaipeiTime.calendar.startOfDay(for: start.time)
+        let offset = start.time.timeIntervalSince(midnight) / 60
+        let first = (offset / scale.minutes).rounded(.up) * scale.minutes
+        let margin = index == 0 ? 0 : Double(spacing / pointsPerMinute)
+        return stride(from: first, to: offset + minutes - margin, by: scale.minutes).map { minute in
+            let distance = CGFloat(minute - offset) * pointsPerMinute
+            let isLong = minute.truncatingRemainder(dividingBy: scale.longMinutes) == 0
+            return Mark(time: midnight.addingTimeInterval(minute * 60), x: start.x + distance, isLong: isLong)
+        }
     }
 }
 
