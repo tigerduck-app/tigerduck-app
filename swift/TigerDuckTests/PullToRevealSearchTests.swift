@@ -18,11 +18,19 @@ struct PullToRevealSearchTests {
     @Observable
     final class Model {
         let search = SearchReveal()
+        let pull = PullRefresh()
+        var refreshes = 0
+        var holdsRefresh = false
         var isActive = false
         var pinsHeader = false
         var rows: Int
 
         init(rows: Int) { self.rows = rows }
+
+        func refresh() async {
+            refreshes += 1
+            while holdsRefresh { try? await Task.sleep(for: .milliseconds(10)) }
+        }
     }
 
     private struct Page: View {
@@ -48,6 +56,7 @@ struct PullToRevealSearchTests {
                 }
             }
             .pullToRevealSearch(model.search, isActive: model.isActive)
+            .pullToRefresh(model.pull) { await model.refresh() }
             .navigationTitle(Text(verbatim: "Page"))
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -87,6 +96,8 @@ struct PullToRevealSearchTests {
         }
         var isFolded: Bool { shown <= 0 && model.search.field.visibleShare == 0 && !scrollView.isDecelerating }
         var isOpen: Bool { shown >= field.bounds.height && model.search.field.visibleShare == 1 && !scrollView.isDecelerating }
+
+        var isAtTheTop: Bool { abs(scrollView.contentOffset.y + scrollView.safeAreaInsets.top) < 1 }
 
         /// Moves the page by `distance`, past the 10 points a drag takes to start, and calls `held`
         /// before the finger lifts.
@@ -135,6 +146,21 @@ struct PullToRevealSearchTests {
         try await screen.drag(-36)
         try await waitUntil { screen.isFolded }
         #expect(screen.isFolded)
+    }
+
+    @Test("a pull through the field refreshes once and leaves the field open", arguments: Layout.allCases)
+    func aLongPullRefreshes(layout: Layout) async throws {
+        let screen = try await Screen(layout)
+        defer { screen.close() }
+        screen.model.holdsRefresh = true
+
+        try await screen.drag(330) { #expect(screen.model.pull.progress == 1) }
+        try await waitUntil { screen.model.pull.isRefreshing && screen.isOpen && screen.isAtTheTop }
+        #expect(screen.isOpen && screen.isAtTheTop)
+
+        screen.model.holdsRefresh = false
+        try await waitUntil { !screen.model.pull.isRefreshing && screen.isOpen }
+        #expect(screen.isOpen && screen.isAtTheTop && screen.model.refreshes == 1)
     }
 
     @Test("a flick down the page folds the field, and coming back to the top leaves it folded", arguments: [Layout.list, .scrollView])

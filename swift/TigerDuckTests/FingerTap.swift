@@ -70,7 +70,6 @@ func fingerDrag(from start: CGPoint, to end: CGPoint, over duration: Duration, i
     try finger.up(at: end, time: mach_absolute_time() - late)
 }
 
-/// Pulls the search field of the page in `window` open and returns it.
 @MainActor
 func pullSearchOpen(in window: UIWindow) async throws -> UITextField {
     let start = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
