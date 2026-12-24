@@ -136,9 +136,7 @@ struct MailComposeView: View {
                 Text(viewModel.error ?? "")
             }
             .confirmationDialog(String(localized: "school_mail_leave_title"), isPresented: $showLeaveDialog, titleVisibility: .visible) {
-                Button(String(localized: "school_mail_save_draft")) {
-                    Task { if await viewModel.saveDraft() { dismiss() } }
-                }
+                Button(String(localized: "school_mail_save_draft")) { Task { if await viewModel.saveDraft() { dismiss() } } }
                 Button(String(localized: "school_mail_discard"), role: .destructive) {
                     viewModel.discard()
                     dismiss()
@@ -164,6 +162,7 @@ struct MailComposeView: View {
             .onChange(of: viewModel.shouldClose) { _, closes in
                 if closes { dismiss() }
             }
+            .onAppear { hold.composerAppeared(viewModel) }.onDisappear { hold.composerDisappeared(viewModel) }
             .task { await viewModel.prepare() }
             .task { await viewModel.contacts.load() }
             .interactiveDismissDisabled(viewModel.hasChanges || viewModel.isSending)

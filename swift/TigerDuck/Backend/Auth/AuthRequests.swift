@@ -61,12 +61,22 @@ nonisolated struct AuthRequests: Sendable {
     }
 
     func send(login request: BackendRequest) async throws -> LoginResponse {
+        let sentAt = ContinuousClock.now
         let response = try await backend.send(request)
         guard response.status == 200 else {
-            await APIVersionGate.shared.note(statusCode: response.status, code: BackendClient.errorCode(in: response.data))
+            await noteRefusal(response, of: request, sentAt: sentAt)
             throw AuthTokenManager.AuthError.loginFailed
         }
         return try JSONDecoder().decode(LoginResponse.self, from: response.data)
+    }
+
+    private func noteRefusal(
+        _ response: BackendResponse, of request: BackendRequest, sentAt: ContinuousClock.Instant
+    ) async {
+        await APIVersionGate.shared.note(
+            statusCode: response.status, code: BackendClient.errorCode(in: response.data), sentAt: sentAt,
+            from: request.baseURLOverride
+        )
     }
 
     struct RefreshSend {
@@ -103,8 +113,10 @@ nonisolated struct AuthRequests: Sendable {
         request.timeout = refreshTimeout
         request.baseURLOverride = baseURL
 
+        let sentAt = ContinuousClock.now
         do {
             let response = try await backend.send(request)
+            await noteRefusal(response, of: request, sentAt: sentAt)
             return RefreshSend(reply: (response.data, response.http), mayHaveUsed: !(400...499).contains(response.status))
         } catch {
             let unsent = (error as? URLError).map { Self.unsentErrors.contains($0.code) } ?? false

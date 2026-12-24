@@ -253,7 +253,7 @@ nonisolated final class BackendClient: Sendable {
         let snippet = String(data: data.prefix(512), encoding: .utf8) ?? ""
         let path = urlRequest.url?.path ?? ""
         logger.error("\(http.statusCode, privacy: .public) \(path, privacy: .private): \(snippet, privacy: .private)")
-        await gate.note(statusCode: http.statusCode, code: code, sentAt: sentAt)
+        await gate.note(statusCode: http.statusCode, code: code, sentAt: sentAt, from: urlRequest.url)
         throw PushAPIError.httpStatus(http.statusCode, body: snippet, accessToken: sent.map { .init(value: $0) })
     }
 

@@ -109,6 +109,32 @@ struct MailConnectingSignInTests {
 
         #expect(server.received.components(separatedBy: "not-a-password").count - 1 == 1)
     }
+
+    @Test("an app that has to be updated opens no mailbox, sends no mail and asks an open mailbox nothing more")
+    func blocked() async throws {
+        let server = try LineServer(greeting: "* OK [CAPABILITY IMAP4rev1] example.com") { line in
+            let tag = line.prefix { $0 != " " }
+            return line.contains("CAPABILITY") ? "* CAPABILITY IMAP4rev1\r\n\(tag) OK Done" : "\(tag) OK Done"
+        }
+        let config = try await server.start()
+        defer { server.stop() }
+        let isBlocked = OSAllocatedUnfairLock(initialState: false)
+        let client = LiveMailClient(config: config, isBlocked: { isBlocked.withLock { $0 } })
+        try await client.login(studentID: "B00000000", password: "not-a-password", unless: { false })
+        _ = try await client.listFolders()
+
+        isBlocked.withLock { $0 = true }
+        let before = server.received
+        await #expect(throws: MailClientError.unreachable) { try await client.listFolders() }
+        await #expect(throws: MailClientError.unreachable) {
+            try await client.send(Data(), from: "a@example.com", to: ["b@example.com"], unless: { false })
+        }
+        await #expect(throws: MailClientError.unreachable) {
+            try await client.login(studentID: "B00000000", password: "not-a-password", unless: { false })
+        }
+        await client.logout()
+        #expect(server.received == before)
+    }
 }
 
 private final class LoginCount: Sendable {

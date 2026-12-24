@@ -28,9 +28,11 @@ actor LiveMailClient: MailClient {
     private let commandLock = AsyncSerialLock()
 
     private let config: MailServerConfig
+    private let isBlocked: @Sendable () -> Bool
 
-    init(config: MailServerConfig = .effective) {
+    init(config: MailServerConfig = .effective, isBlocked: @escaping @Sendable () -> Bool = { APIVersionGate.blocksRequests }) {
         self.config = config
+        self.isBlocked = isBlocked
         imap = IMAPServer(
             host: config.imapHost,
             port: config.imapPort,
@@ -45,6 +47,7 @@ actor LiveMailClient: MailClient {
 
     func login(studentID: String, password: String, unless isCancelled: @escaping @MainActor () -> Bool) async throws {
         do {
+            if isBlocked() { throw MailClientError.unreachable }
             try await imap.connect()
             if await isCancelled() { throw CancellationError() }
             try await signIn(studentID: studentID, password: password)
@@ -57,6 +60,7 @@ actor LiveMailClient: MailClient {
     }
 
     private func signIn(studentID: String, password: String) async throws {
+        if isBlocked() { throw MailClientError.unreachable }
         do {
             try await imap.login(username: studentID, password: password)
         } catch {
@@ -65,14 +69,10 @@ actor LiveMailClient: MailClient {
     }
 
     func logout() async {
-        endSession()
-        if await imap.isConnected { try? await imap.logout() }
-        try? await imap.disconnect()
-    }
-
-    private func endSession() {
         connectionGeneration += 1
         credentials = nil
+        if await imap.isConnected, !isBlocked() { try? await imap.logout() }
+        try? await imap.disconnect()
     }
 
     func listFolders() async throws -> [String] {
@@ -199,11 +199,13 @@ actor LiveMailClient: MailClient {
     func send(
         _ message: Data, from sender: String, to recipients: [String], unless isCancelled: @escaping @MainActor () -> Bool
     ) async throws {
+        if isBlocked() { throw MailClientError.unreachable }
         guard let credentials else {
             throw lostSignInAnswer ? MailClientError.signInUnanswered : .authenticationFailed
         }
         try await MailSMTP.send(message, from: sender, to: recipients, studentID: credentials.studentID,
-                                password: credentials.password, config: config, unless: isCancelled)
+                                password: credentials.password, config: config,
+                                unless: { [isBlocked] in isCancelled() || isBlocked() })
     }
 
     @discardableResult
@@ -229,6 +231,7 @@ actor LiveMailClient: MailClient {
     }
 
     private func ensureLiveConnection() async throws {
+        if isBlocked() { throw MailClientError.unreachable }
         guard let credentials else {
             throw lostSignInAnswer ? MailClientError.signInUnanswered : .protocolError("not logged in")
         }
