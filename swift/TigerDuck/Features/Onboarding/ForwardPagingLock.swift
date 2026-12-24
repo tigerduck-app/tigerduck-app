@@ -28,18 +28,9 @@ struct ForwardPagingLock: UIViewRepresentable {
         }
 
         private func attachToPager() {
-            guard attachedPager == nil else { return }
-            var candidate = superview
-            while let view = candidate {
-                if let scrollView = view as? UIScrollView {
-                    attachedPager = scrollView
-                    scrollView.panGestureRecognizer.addTarget(
-                        self, action: #selector(pagerDidPan)
-                    )
-                    return
-                }
-                candidate = view.superview
-            }
+            guard attachedPager == nil, let pager = enclosing(UIScrollView.self) else { return }
+            attachedPager = pager
+            pager.panGestureRecognizer.addTarget(self, action: #selector(pagerDidPan))
         }
 
         @objc private func pagerDidPan(_ recognizer: UIPanGestureRecognizer) {

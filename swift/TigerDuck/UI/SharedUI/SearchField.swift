@@ -35,12 +35,4 @@ struct SearchField: View {
         .padding(.vertical, TigerDuckTheme.Spacing.sm)
         .background(Capsule().fill(.fill.tertiary))
     }
-
-    /// The field as a list's row under the page's title.
-    func listRow() -> some View {
-        padding(.horizontal, TigerDuckTheme.Spacing.lg)
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: TigerDuckTheme.Spacing.md, leading: 0, bottom: 0, trailing: 0))
-    }
 }

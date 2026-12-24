@@ -105,6 +105,42 @@ struct MoreHomeLayoutTests {
         }
     }
 
+    @Test("the longest greeting the portal takes gets two lines clear of Home's own trailing items",
+          arguments: Look.allCases, ["期末考週加油，寒假快到了，記得多喝水早點休息喔！", "Good luck on finals week, winter break is close!"])
+    func longGreetingFits(look: Look, greeting: String) async throws {
+        try await withAccessibilityAutomation {
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 375, height: 812)
+            window.overrideUserInterfaceStyle = look == .dark ? .dark : .light
+            if look == .largestText { window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge }
+            window.rootViewController = UIHostingController(rootView: NavigationStack {
+                List { Text("Row") }
+                    .pageHeading("Home", phoneWidth: HomeView.widestGreeting) { Text(greeting) }
+                    .toolbar {
+                        HeaderToolbarItem {
+                            SyncStatusDot(status: .ok, label: "Moodle", icon: "circle", text: "ok", isLoading: true, lastSynced: .hidden)
+                        }
+                        HeaderToolbarItem { OpenInBrowserMenu(url: CourseEvaluations.entryURL) }
+                    }
+            })
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            let top = { MoreScreen.top(in: window) }
+            try await waitUntil { top().contains { $0.accessibilityLabel == greeting } }
+            try await Task.sleep(for: .milliseconds(500))
+            window.saveSnapshot(as: "long-greeting-\(greeting.count)-\(look.rawValue)")
+
+            let heading = try #require(top().first { $0.accessibilityLabel == greeting }).accessibilityFrame
+            let trailing = top().filter { $0.accessibilityFrame.minX > heading.minX }
+            #expect(trailing.count >= 2, "\(trailing.map(\.accessibilityLabel))")
+            for item in trailing {
+                #expect(heading.maxX <= item.accessibilityFrame.minX, "\(heading) runs into \(item.accessibilityFrame)")
+            }
+            #expect(heading.minX >= 0 && heading.height > 30, "\(heading) is one line")
+        }
+    }
+
     @Test("a More row of a feature that is a tab switches to that tab, and any other row is pushed in More")
     func rowsOfTabsSwitchTabs() async throws {
         try await withAccessibilityAutomation {
