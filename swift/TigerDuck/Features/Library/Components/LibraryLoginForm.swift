@@ -45,7 +45,11 @@ struct LibraryLoginForm: View {
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.sm))
             }
 
-            PrimaryButton(title: String(localized: "library_sign_in_action"), isLoading: viewModel.isLoggingIn) {
+            PrimaryButton(
+                title: viewModel.isLoggingIn
+                    ? String(localized: "library_signing_in_label") : String(localized: "library_sign_in_action"),
+                isLoading: viewModel.isLoggingIn
+            ) {
                 viewModel.loginAndStart()
             }
             .disabled(viewModel.libUsername.isEmpty || viewModel.libPassword.isEmpty || viewModel.isLoggingIn)
