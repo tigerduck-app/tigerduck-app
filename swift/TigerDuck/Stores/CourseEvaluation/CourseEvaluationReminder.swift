@@ -57,6 +57,7 @@ enum CourseEvaluationReminder {
             return
         }
         Defaults[.courseEvaluationCheck, for: signIn] = CourseEvaluationCheck(list, readStartedAt: readStartedAt)
+        forgetPendingIfPasswordRefused(for: signIn)
     }
 
     static func check(auth: AuthService, for signIn: SignIn, manual: Bool, now: Date = Date()) {
