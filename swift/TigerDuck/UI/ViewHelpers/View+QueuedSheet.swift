@@ -1,9 +1,9 @@
 import SwiftUI
 
 extension View {
-    /// `sheet(item:)` for a sheet the page behind it can open again with another item. The next
-    /// item waits until the sheet before it has closed: one set while UIKit still dismisses the
-    /// last sheet opens at full height, whatever the sheet's detent selection says.
+    /// `sheet(item:)` for a sheet the page behind it can open again with another item, or open
+    /// another sheet over. The item waits until the sheet before it has closed: one set while UIKit
+    /// still dismisses a sheet opens at that sheet's height and closes with it.
     func queuedSheet<Item: Identifiable, Sheet: View>(
         item: Binding<Item?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (Item) -> Sheet
     ) -> some View {
@@ -17,6 +17,9 @@ private struct QueuedSheet<Item: Identifiable, Sheet: View>: ViewModifier {
     let sheet: (Item) -> Sheet
     @State private var shown: Item?
     @State private var openOrClosingID: Item.ID?
+    #if canImport(UIKit)
+    @Environment(\.hostWindow) private var hostWindow
+    #endif
 
     func body(content: Content) -> some View {
         content
@@ -24,26 +27,35 @@ private struct QueuedSheet<Item: Identifiable, Sheet: View>: ViewModifier {
                 sheet(item.flatMap { $0.id == presented.id ? $0 : nil } ?? presented)
             }
             .onChange(of: item?.id, initial: true) { _, id in
-                if openOrClosingID == nil {
-                    present(item)
+                if openOrClosingID == nil, id != nil {
+                    openOrClosingID = id
+                    Task { await showItem() }
                 } else if shown != nil, id != openOrClosingID {
                     shown = nil
                 }
             }
     }
 
-    private func present(_ next: Item?) {
-        shown = next
-        openOrClosingID = next?.id
+    private func closed() {
+        if item?.id == openOrClosingID { item = nil }
+        Task {
+            await closingSheetIsGone()
+            onDismiss?()
+            await showItem()
+        }
     }
 
-    private func closed() {
-        onDismiss?()
-        if item?.id == openOrClosingID {
-            item = nil
-            openOrClosingID = nil
-        } else {
-            present(item)
-        }
+    private func showItem() async {
+        await closingSheetIsGone()
+        shown = item
+        openOrClosingID = item?.id
+    }
+
+    /// SwiftUI reports a sheet pulled away by a finger as dismissed at the release, half a second
+    /// before UIKit has closed it.
+    private func closingSheetIsGone() async {
+        #if canImport(UIKit)
+        await hostWindow.closingPresentationIsGone()
+        #endif
     }
 }

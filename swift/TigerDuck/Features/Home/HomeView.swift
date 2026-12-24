@@ -95,9 +95,6 @@ struct HomeView: View {
                 slot: slot
             )
             .linkRouting()
-            .onDisappear {
-                if (viewModel.sheets.selectedCourse?.id ?? course.id) == course.id { viewModel.sheets.selectedCourseSlot = nil }
-            }
         }
         .queuedSheet(item: $viewModel.sheets.selectedClub) { club in
             ClubActivityDetailSheet(club: club, policy: app.preferences.visualStylePolicy)

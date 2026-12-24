@@ -12,18 +12,20 @@ struct QueuedSheetTests {
     @Observable
     final class Model {
         var item: Item?
+        var itemOfAnotherSheet: Item?
         var dismissals = 0
     }
 
     private struct Detail: View {
         let name: String
-        @State private var detent: PresentationDetent = .medium
+        @State var detent: PresentationDetent
 
         var body: some View {
             NavigationStack {
                 ScrollView { Text(name).frame(maxWidth: .infinity, minHeight: 1200) }
+                    .flickClosesSheet(at: detent)
             }
-            .presentationDetents([.medium, .large], selection: $detent)
+            .flickableDetents(selection: $detent)
         }
     }
 
@@ -31,7 +33,10 @@ struct QueuedSheetTests {
         @Bindable var model: Model
 
         var body: some View {
-            Color.clear.queuedSheet(item: $model.item, onDismiss: { model.dismissals += 1 }) { Detail(name: $0.id) }
+            Color.clear.queuedSheet(item: $model.item, onDismiss: { model.dismissals += 1 }) {
+                Detail(name: $0.id, detent: $0.id == "large" ? .large : .medium)
+            }
+            .queuedSheet(item: $model.itemOfAnotherSheet) { Detail(name: $0.id, detent: .medium) }
         }
     }
 
@@ -99,6 +104,54 @@ struct QueuedSheetTests {
         #expect(model.dismissals == 1)
     }
 
+    @Test("an item picked while a sheet pulled away by a finger still closes opens at the medium detent and stays",
+          arguments: ["medium", "large"], ["other", "same", "another sheet"])
+    func pickedAfterAPull(from detent: String, next: String) async throws {
+        let model = Model()
+        let window = try Self.show(model)
+        defer { window.isHidden = true }
+        let root = try #require(window.rootViewController)
+
+        model.item = Item(id: detent)
+        let first = try await Self.settled(root)
+        let start = CGPoint(x: 201, y: detent == "large" ? 300 : 520)
+        try await fingerDrag(from: start, to: CGPoint(x: 201, y: start.y + 300), over: .milliseconds(150), in: window)
+        try await waitUntil { model.item == nil }
+        #expect(first.isBeingDismissed)
+        let picked = next == "same" ? detent : "other"
+        let sheet = next == "another sheet" ? \Model.itemOfAnotherSheet : \Model.item
+        model[keyPath: sheet] = Item(id: picked)
+
+        let second = try await Self.settled(root, otherThan: first)
+        if picked != "large" { #expect(second.view.frame.height < window.bounds.height * 0.7) }
+        try await Task.sleep(for: .seconds(1))
+        #expect(root.presentedViewController === second && !second.isBeingDismissed)
+        #expect(model[keyPath: sheet]?.id == picked)
+        #expect(model.dismissals == 1)
+    }
+
+    @Test("an item withdrawn before the sheet it waits for has closed leaves no sheet and reports one dismissal")
+    func withdrawnWhileWaiting() async throws {
+        let model = Model()
+        let window = try Self.show(model)
+        defer { window.isHidden = true }
+        let root = try #require(window.rootViewController)
+
+        model.item = Item(id: "medium")
+        _ = try await Self.settled(root)
+        try await fingerDrag(from: CGPoint(x: 201, y: 520), to: CGPoint(x: 201, y: 820), over: .milliseconds(150), in: window)
+        try await waitUntil { model.item == nil }
+        model.item = Item(id: "other")
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(model.dismissals == 0)
+        model.item = nil
+
+        try await waitUntil { model.dismissals == 1 && root.presentedViewController == nil }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(root.presentedViewController == nil)
+        #expect(model.dismissals == 1)
+    }
+
     @Test("closing the sheet clears the item")
     func closingClearsTheItem() async throws {
         let model = Model()
@@ -108,8 +161,7 @@ struct QueuedSheetTests {
 
         model.item = Item(id: "A")
         try await Self.tapAbove(try await Self.settled(root), in: window)
-        try await waitUntil { model.item == nil && root.presentedViewController == nil }
-        #expect(model.dismissals == 1)
+        try await waitUntil { model.item == nil && root.presentedViewController == nil && model.dismissals == 1 }
     }
 }
 #endif

@@ -44,6 +44,18 @@ final class HostWindow {
         }
     }
 
+    func closingPresentationIsGone() async {
+        while let view = closingPresentation?.viewIfLoaded, view.window != nil, !Task.isCancelled {
+            await WindowChangeProbe.nextChange(of: view)
+        }
+    }
+
+    private var closingPresentation: UIViewController? {
+        var next = rootOrForegroundRoot?.presentedViewController
+        while let shown = next, !shown.isBeingDismissed { next = shown.presentedViewController }
+        return next
+    }
+
     var mayBeForeground: Bool {
         guard let window, let foreground = Self.foreground else { return true }
         return window === foreground
