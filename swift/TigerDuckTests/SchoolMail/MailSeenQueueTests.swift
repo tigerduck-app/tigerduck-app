@@ -139,18 +139,6 @@ struct MailSeenQueueTests {
         #expect(!h.queue.isEmpty)
     }
 
-    @Test func aLostSignInOnAnOpenConnectionIsReported() async {
-        let fake = FakeMailClient(folders: ["INBOX": []])
-        await fake.update { $0.statusError = .signInUnanswered }
-        var reports = 0
-        let session = MailPageSession(open: { fake }, onLostSignIn: { reports += 1 }, account: AccountSession(),
-                                      seenQueue: MailSeenQueue(prefs: InMemoryMailPreferences()))
-        await #expect(throws: MailClientError.signInUnanswered) {
-            try await session.use { try await $0.status(folder: "INBOX") }
-        }
-        #expect(reports == 1)
-    }
-
     @Test func aLostConnectionFailsTheRequestAndKeepsTheMarks() async {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)

@@ -9,11 +9,10 @@ final class MailPageSession {
     private var opening: (task: Task<any MailClient, Error>, signIn: SignIn)?
     private let idleClose: MailIdleClose
     private var uses = Uses()
-    var lostSignIns: Int { uses.lostSignIns }
+    private(set) var lostSignIns = 0
     // NTUST locks the account and its Wi-Fi after repeated failed sign-ins, so every rejection a
     // use sees, thrown or caught, reaches this.
     private let onAuthFailure: @MainActor (SignIn) -> Void
-    private let onLostSignIn: @MainActor () -> Void
     let account: AccountSession
     let seenQueue: MailSeenQueue
     private var signOutListener: MailNotificationListener?
@@ -23,7 +22,6 @@ final class MailPageSession {
         closesWhenIdle: Bool = false,
         open: @escaping () async throws -> any MailClient = { try await MailAccountManager.shared.openSession() },
         onAuthFailure: @escaping @MainActor (SignIn) -> Void = { MailAccountManager.shared.handleAuthFailure(for: $0) },
-        onLostSignIn: @escaping @MainActor () -> Void = { MailAccountManager.shared.noteUnansweredLogin() },
         sleep: @escaping @Sendable (Duration) async -> Void = { try? await AppClock.sleep(until: ContinuousClock.now + $0) },
         signOutEvents: NotificationCenter = .default,
         account: AccountSession? = nil,
@@ -34,7 +32,6 @@ final class MailPageSession {
         self.idleClose = MailIdleClose(delay: idleClose, sleep: sleep, afterEveryUse: closesWhenIdle)
         self.open = open
         self.onAuthFailure = onAuthFailure
-        self.onLostSignIn = onLostSignIn
         signOutListener = MailNotificationListener(center: signOutEvents, name: MailAccountManager.didSignOut) { [weak self] in self?.invalidateForSignOut() }
     }
 
@@ -96,9 +93,8 @@ final class MailPageSession {
     }
 
     private func noteLostSignIn() {
-        uses.lostSignIns += 1
+        lostSignIns += 1
         uses.pendingDrop = true
-        onLostSignIn()
     }
 
     private func reportAuthenticationRejection(for signIn: SignIn) {
@@ -183,7 +179,6 @@ final class MailPageSession {
         var inFlight = 0
         var isReleased = false
         var pendingDrop = false
-        var lostSignIns = 0
     }
 }
 #endif

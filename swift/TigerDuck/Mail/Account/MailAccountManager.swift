@@ -122,6 +122,7 @@ final class MailAccountManager {
         let signedIn = session.endSignIn()
 
         lastRejectedPassword = nil
+        signIn.logins.lastWentUnanswered = false
         if !isStoredStudent(id) { MailSeenQueue.forgetAll(in: prefs, for: signedIn) }
         prefs.change(for: signedIn) {
             $0.studentID = id
@@ -218,14 +219,13 @@ final class MailAccountManager {
                 handleAuthFailure(for: signedIn)
                 throw MailClientError.authenticationFailed
             } catch {
-                if (error as? MailClientError) == .signInUnanswered { noteUnansweredLogin() }
                 await client.logout()
                 throw error
             }
         }
     }
 
-    func noteUnansweredLogin() {
+    func noteLostSignIn() {
         signIn.logins.lastWentUnanswered = true
     }
 
