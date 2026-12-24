@@ -44,7 +44,7 @@ final class MailAccountManager {
     @ObservationIgnored let cacheWipe: MailCacheWipe
     @ObservationIgnored let session: AccountSession
 
-    var isOpeningSession: Bool { signIn.openingSessions > 0 }
+    var logins: MailLogins { signIn.logins }
     var isLoggingIn: Bool { signInStatus.isLoggingIn }
     var loginError: LoginError? { signInStatus.error }
 
@@ -203,21 +203,30 @@ final class MailAccountManager {
             throw MailClientError.protocolError("credentials unavailable")
         }
         let client = try signIn.client(demo: prefs.demoActive)
-        signIn.openingSessions += 1
-        defer { signIn.openingSessions -= 1 }
+        signIn.logins.underWay += 1
+        defer {
+            signIn.logins.underWay -= 1
+            signIn.logins.ended += 1
+        }
         return try await session.withSignIn { signedIn in
             do {
                 try await client.login(studentID: id, password: password) { !signedIn.isCurrent }
+                signIn.logins.lastWentUnanswered = false
                 return client
             } catch MailClientError.authenticationFailed {
                 await client.logout()
                 handleAuthFailure(for: signedIn)
                 throw MailClientError.authenticationFailed
             } catch {
+                if (error as? MailClientError) == .signInUnanswered { noteUnansweredLogin() }
                 await client.logout()
                 throw error
             }
         }
+    }
+
+    func noteUnansweredLogin() {
+        signIn.logins.lastWentUnanswered = true
     }
 
     func handleAuthFailure(for signIn: SignIn) {

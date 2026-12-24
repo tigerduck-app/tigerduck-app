@@ -139,6 +139,18 @@ struct MailSeenQueueTests {
         #expect(!h.queue.isEmpty)
     }
 
+    @Test func aLostSignInOnAnOpenConnectionIsReported() async {
+        let fake = FakeMailClient(folders: ["INBOX": []])
+        await fake.update { $0.statusError = .signInUnanswered }
+        var reports = 0
+        let session = MailPageSession(open: { fake }, onLostSignIn: { reports += 1 }, account: AccountSession(),
+                                      seenQueue: MailSeenQueue(prefs: InMemoryMailPreferences()))
+        await #expect(throws: MailClientError.signInUnanswered) {
+            try await session.use { try await $0.status(folder: "INBOX") }
+        }
+        #expect(reports == 1)
+    }
+
     @Test func aLostConnectionFailsTheRequestAndKeepsTheMarks() async {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)
@@ -371,26 +383,34 @@ struct MailSeenQueueTests {
         #expect(center.requests.isEmpty)
     }
 
-    @Test func marksWaitForAConnectionThatLogsIn() async throws {
+    @Test(arguments: [MailLogins(ended: 1), MailLogins(ended: 1, lastWentUnanswered: true)])
+    func marksOpenNoConnectionAfterAnotherOneLoggedInMeanwhile(end: MailLogins) async throws {
+        try await expectNoLogin(during: [MailLogins(underWay: 1), MailLogins(underWay: 1), end])
+    }
+
+    @Test func marksDoNotRepeatALoginWhoseAnswerWasLostBefore() async throws {
+        try await expectNoLogin(during: [MailLogins(ended: 1, lastWentUnanswered: true)])
+    }
+
+    private func expectNoLogin(during states: [MailLogins]) async throws {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)
-        var checksLeft = 3
-        var sentWhileLoggingIn: [String] = []
+        var waits = 0
         let network = NetworkMonitor(followsSystemPath: false) { .reached }
         network.pathChanged(satisfied: true)
-        let sender = MailSeenSender(network: network, session: h.session, delay: { sentWhileLoggingIn += await h.flagCalls() },
-                                    isLoggingIn: { checksLeft -= 1; return checksLeft > 0 })
-        sender.send()
-        try await waitUntil { h.queue.isEmpty }
-        #expect(checksLeft == 0)
-        #expect(sentWhileLoggingIn.isEmpty)
+        let sender = MailSeenSender(network: network, session: h.session, delay: { waits += 1 },
+                                    logins: { states[min(waits, states.count - 1)] })
+        await sender.send()?.value
+        #expect(waits == max(states.count - 1, 1))
+        #expect(await h.fake.calls.isEmpty)
+        #expect(!h.queue.isEmpty)
     }
 
     @Test func marksAreSentWhenTheNetworkComesBack() async throws {
         let h = Harness([FakeMailClient.message(uid: 1)])
         let network = NetworkMonitor(followsSystemPath: false) { .reached }
         network.pathChanged(satisfied: false)
-        let sender = MailSeenSender(network: network, session: h.session, delay: {})
+        let sender = MailSeenSender(network: network, session: h.session, delay: {}, logins: { MailLogins() })
         h.mark(true, 1)
         sender.send()
         #expect(await h.flagCalls().isEmpty)
