@@ -283,11 +283,16 @@ private struct ServiceVisit {
         return true
     }
 
+    /// ssoam2 keeps its session in `AuthServer`, on `.ntust.edu.tw` rather than its own host, and
+    /// skips its form on that alone.
+    private static func belongsToSSOSession(_ cookie: HTTPCookie) -> Bool {
+        cookie.name == "AuthServer" || (cookie.domain.contains(SchoolDevice.host) && !SchoolDevice.isIdentity(cookie))
+    }
+
     func endSSOSessionAndVisit() async throws -> (String, URL) {
-        // Keeping Moodle and service cookies avoids device-change warnings.
         let jar = session.configuration.httpCookieStorage
         jar?.cookies?
-            .filter { $0.domain.contains("ssoam2.ntust.edu.tw") }
+            .filter(Self.belongsToSSOSession)
             .forEach { jar?.deleteCookie($0) }
 
         let (data, response) = try await session.data(from: serviceURL)

@@ -16,8 +16,8 @@ school's pages and their parsers, and the TLS pins of the school's hosts.
 
 ## Anti-patterns
 
-- Keep the service cookies SSO flows hold; clearing every cookie makes the school warn about a
-  new device.
+- Keep the cookie ssoam2 knows the device by (`SchoolDevice`), a sign-out included, and the
+  service cookies SSO flows hold: the school mails the student about a sign-in from a new device.
 - Never invalidate `NTUSTSessionManager.session`: flows keep it, and a request on an invalidated
   session ends the app with an exception. Sign-out calls `cancelTasksAndForgetSignIn()` instead.
 - POST a password or a token through `swift/Shared/CredentialPost.swift`, its delegate for
