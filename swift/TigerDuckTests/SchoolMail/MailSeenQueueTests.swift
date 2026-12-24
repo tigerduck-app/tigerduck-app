@@ -371,27 +371,23 @@ struct MailSeenQueueTests {
         #expect(center.requests.isEmpty)
     }
 
-    @Test(arguments: [MailLogins(ended: 1), MailLogins(ended: 1, lastWentUnanswered: true)])
-    func marksOpenNoConnectionAfterAnotherOneLoggedInMeanwhile(end: MailLogins) async throws {
-        try await expectNoLogin(during: [MailLogins(underWay: 1), MailLogins(underWay: 1), end])
-    }
-
-    @Test func marksDoNotRepeatALoginWhoseAnswerWasLostBefore() async throws {
-        try await expectNoLogin(during: [MailLogins(ended: 1, lastWentUnanswered: true)])
-    }
-
-    private func expectNoLogin(during states: [MailLogins]) async throws {
+    @Test(arguments: [
+        ([MailLogins(underWay: 1), MailLogins(underWay: 1), MailLogins()], true),
+        ([MailLogins(underWay: 1), MailLogins(lastWentUnanswered: true)], false),
+        ([MailLogins(lastWentUnanswered: true)], false),
+    ])
+    func marksWaitForOtherLoginsAndDoNotRepeatOneThatWentUnanswered(logins: [MailLogins], areSent: Bool) async throws {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)
         var waits = 0
         let network = NetworkMonitor(followsSystemPath: false) { .reached }
         network.pathChanged(satisfied: true)
         let sender = MailSeenSender(network: network, session: h.session, delay: { waits += 1 },
-                                    logins: { states[min(waits, states.count - 1)] })
+                                    logins: { logins[min(waits, logins.count) - 1] })
         await sender.send()?.value
-        #expect(waits == max(states.count - 1, 1))
-        #expect(await h.fake.calls.isEmpty)
-        #expect(!h.queue.isEmpty)
+        #expect(waits == logins.count)
+        #expect(await h.flagCalls().isEmpty != areSent)
+        #expect(h.queue.isEmpty == areSent)
     }
 
     @Test func marksAreSentWhenTheNetworkComesBack() async throws {

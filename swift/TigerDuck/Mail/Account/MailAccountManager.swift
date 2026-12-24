@@ -205,10 +205,7 @@ final class MailAccountManager {
         }
         let client = try signIn.client(demo: prefs.demoActive)
         signIn.logins.underWay += 1
-        defer {
-            signIn.logins.underWay -= 1
-            signIn.logins.ended += 1
-        }
+        defer { signIn.logins.underWay -= 1 }
         return try await session.withSignIn { signedIn in
             do {
                 try await client.login(studentID: id, password: password) { !signedIn.isCurrent }

@@ -358,7 +358,7 @@ struct MailAccountManagerTests {
         h.manager.logout()
         await h.fake.release("login")
         await #expect(throws: (any Error).self) { _ = try await session.value }
-        #expect(h.manager.logins == MailLogins(ended: 1))
+        #expect(h.manager.logins == MailLogins())
         #expect(await h.fake.loginsCalledOff == 1)
     }
 
@@ -368,11 +368,11 @@ struct MailAccountManagerTests {
         h.manager.noteLostSignIn()
         await h.fake.update { $0.loginError = .unreachable }
         await #expect(throws: MailClientError.unreachable) { _ = try await h.manager.openSession() }
-        #expect(h.manager.logins == MailLogins(ended: 1, lastWentUnanswered: true))
+        #expect(h.manager.logins == MailLogins(lastWentUnanswered: true))
 
         await h.fake.update { $0.loginError = nil }
         _ = try await h.manager.openSession()
-        #expect(h.manager.logins == MailLogins(ended: 2))
+        #expect(h.manager.logins == MailLogins())
 
         h.manager.noteLostSignIn()
         await h.manager.login(studentID: "B10000000", password: "pw")

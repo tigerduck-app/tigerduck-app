@@ -13,8 +13,7 @@ final class MailSeenSender {
     private var networkChanges: StoreObservation?
 
     /// An open mail page and the background check connect at the same moments and take the marks
-    /// with them. NTUST counts each failed login towards a lockout, so this one waits for theirs, and
-    /// logs in only when none did meanwhile and the last one was answered.
+    /// with them. NTUST counts each failed login towards a lockout, so this one waits for theirs.
     init(network: NetworkMonitor = .shared, session: MailPageSession? = nil,
          delay: @escaping @MainActor () async -> Void = { try? await AppClock.sleep(until: ContinuousClock.now + MailConstants.seenMarksDelay) },
          logins: @escaping @MainActor () -> MailLogins = { MailAccountManager.shared.logins }) {
@@ -28,10 +27,9 @@ final class MailSeenSender {
     @discardableResult
     func send() -> Task<Void, Never>? {
         guard network.isConnected, !session.seenQueue.isEmpty else { return nil }
-        let endedBefore = logins().ended
         return Task {
             repeat { await delay() } while logins().underWay > 0
-            guard logins().ended == endedBefore, !logins().lastWentUnanswered else { return }
+            guard !logins().lastWentUnanswered else { return }
             await session.sendWaitingReadMarks()
         }
     }

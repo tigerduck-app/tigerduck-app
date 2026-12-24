@@ -27,7 +27,6 @@ struct MailSignInParts {
 /// leaves `lastWentUnanswered` as it was.
 struct MailLogins: Equatable {
     var underWay = 0
-    var ended = 0
     var lastWentUnanswered = false
 }
 
