@@ -284,10 +284,9 @@ private struct ServiceVisit {
     }
 
     func endSSOSessionAndVisit() async throws -> (String, URL) {
-        // Keeping Moodle and service cookies avoids device-change warnings.
         let jar = session.configuration.httpCookieStorage
         jar?.cookies?
-            .filter { $0.domain.contains("ssoam2.ntust.edu.tw") }
+            .filter { $0.domain.contains("ssoam2.ntust.edu.tw") && !SchoolDevice.isIdentity($0) }
             .forEach { jar?.deleteCookie($0) }
 
         let (data, response) = try await session.data(from: serviceURL)

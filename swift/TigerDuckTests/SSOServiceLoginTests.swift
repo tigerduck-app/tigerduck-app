@@ -355,6 +355,7 @@ struct SSOServiceLoginTests {
     func retryPostsPastALiveSession() async throws {
         let service = Self.serviceURL()
         let (session, jar) = try Self.sessionSignedInToSSO()
+        jar.setCookie(try SchoolDeviceTests.identity("known"))
         Self.enqueueLiveSessionThenSignIn(for: service)
 
         let (outcome, refusals) = await withRefusals(1, last: .distantPast) { () async -> (Result<SSOLoginService.SignInAgainOutcome, Error>, Int) in
@@ -367,7 +368,7 @@ struct SSOServiceLoginTests {
         }
         #expect(posts.map(\.url) == [Self.postURL])
         #expect(posts.first?.body.contains("Password=unused") == true)
-        #expect(jar.cookies?.isEmpty == true)
+        #expect(jar.cookies?.map(\.value) == ["known"], "the SSO session ends and the device stays")
         #expect(refusals == 1)
     }
 
