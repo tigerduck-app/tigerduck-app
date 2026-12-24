@@ -5,6 +5,9 @@ nonisolated enum MailClientError: Error, Equatable, Sendable {
     case authenticationFailed
     case certificateRejected
     case unreachable
+    /// The password went out and was neither accepted nor refused, so NTUST may have counted a
+    /// failed login.
+    case signInUnanswered
     case serverBusy
     case searchUnsupported
     case folderChanged

@@ -23,6 +23,7 @@ actor LiveMailClient: MailClient {
 
     private let imap: IMAPServer
     private var credentials: (studentID: String, password: String)?
+    private var lostSignInAnswer = false
     private var connectionGeneration = 0
     private let commandLock = AsyncSerialLock()
 
@@ -46,18 +47,26 @@ actor LiveMailClient: MailClient {
         do {
             try await imap.connect()
             if await isCancelled() { throw CancellationError() }
-            try await imap.login(username: studentID, password: password)
+            try await signIn(studentID: studentID, password: password)
             credentials = (studentID, password)
         } catch {
             credentials = nil
             try? await imap.disconnect()
-            throw MailIMAPErrors.map(error)
+            throw MailIMAPErrors.mapSignIn(error)
+        }
+    }
+
+    private func signIn(studentID: String, password: String) async throws {
+        do {
+            try await imap.login(username: studentID, password: password)
+        } catch {
+            throw IMAPReauthenticationError(underlying: error)
         }
     }
 
     func logout() async {
         endSession()
-        try? await imap.logout()
+        if await imap.isConnected { try? await imap.logout() }
         try? await imap.disconnect()
     }
 
@@ -190,7 +199,9 @@ actor LiveMailClient: MailClient {
     func send(
         _ message: Data, from sender: String, to recipients: [String], unless isCancelled: @escaping @MainActor () -> Bool
     ) async throws {
-        guard let credentials else { throw MailClientError.authenticationFailed }
+        guard let credentials else {
+            throw lostSignInAnswer ? MailClientError.signInUnanswered : .authenticationFailed
+        }
         try await MailSMTP.send(message, from: sender, to: recipients, studentID: credentials.studentID,
                                 password: credentials.password, config: config, unless: isCancelled)
     }
@@ -205,7 +216,11 @@ actor LiveMailClient: MailClient {
             return result
         } catch {
             let mapped = MailIMAPErrors.map(error)
-            if MailErrorClass(mapped).closesConnection {
+            lostSignInAnswer = mapped == .signInUnanswered
+            // The commands that wait for this one, and SwiftMail's LOGOUT, would send the password again.
+            let endsSignIn = lostSignInAnswer || mapped == .authenticationFailed
+            if endsSignIn { credentials = nil }
+            if endsSignIn || MailErrorClass(mapped).closesConnection {
                 try? await imap.disconnect()
             }
             await commandLock.release()
@@ -215,7 +230,7 @@ actor LiveMailClient: MailClient {
 
     private func ensureLiveConnection() async throws {
         guard let credentials else {
-            throw MailClientError.protocolError("not logged in")
+            throw lostSignInAnswer ? MailClientError.signInUnanswered : .protocolError("not logged in")
         }
         let generationAtStart = connectionGeneration
 
@@ -239,16 +254,8 @@ actor LiveMailClient: MailClient {
         do {
             try await imap.connect()
             guard connectionGeneration == generationAtStart else { throw MailClientError.protocolError("not logged in") }
+            try await signIn(studentID: credentials.studentID, password: credentials.password)
         } catch {
-            try? await imap.disconnect()
-            throw error
-        }
-        do {
-            try await imap.login(username: credentials.studentID, password: credentials.password)
-        } catch {
-            if MailIMAPErrors.map(error) == .authenticationFailed {
-                self.credentials = nil
-            }
             try? await imap.disconnect()
             throw error
         }

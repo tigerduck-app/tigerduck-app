@@ -100,6 +100,7 @@ final class MailListViewModel {
     func load() async { await MailListLoader.load(list: self) }
 
     func refresh(forcingIndex: Bool = false) async {
+        TransientRetry.hurry()
         await background.pausingWarm {
             await load()
             if forcingIndex { background.startIndexIfLoaded(for: .pull) }

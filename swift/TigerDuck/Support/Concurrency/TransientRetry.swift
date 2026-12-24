@@ -93,6 +93,10 @@ enum TransientRetry {
             return false
         case is SchoolServerError:
             return true
+        #if os(iOS)
+        case let error as MailClientError:
+            return error == .unreachable
+        #endif
         default:
             return false
         }

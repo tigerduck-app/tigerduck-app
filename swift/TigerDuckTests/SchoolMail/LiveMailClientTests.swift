@@ -58,8 +58,22 @@ struct LiveMailClientTests {
         #expect(MailIMAPErrors.mapSearchError(.loginFailed("NO")) == .authenticationFailed)
     }
 
+    @Test func aSignInWhoseAnswerIsLostIsNotTakenForAServerThatWasNeverReached() {
+        let busy = IMAPError.loginFailed("NO [UNAVAILABLE] Busy")
+        #expect(MailIMAPErrors.mapSignIn(IMAPError.timeout) == .unreachable)
+        #expect(MailIMAPErrors.mapSignIn(IMAPReauthenticationError(underlying: IMAPError.timeout)) == .signInUnanswered)
+        #expect(MailIMAPErrors.mapSignIn(IMAPReauthenticationError(underlying: URLError(.networkConnectionLost))) == .signInUnanswered)
+        #expect(MailIMAPErrors.mapSignIn(IMAPReauthenticationError(underlying: IMAPError.loginFailed("NO"))) == .authenticationFailed)
+        #expect(MailIMAPErrors.mapSignIn(IMAPReauthenticationError(underlying: busy)) == .serverBusy)
+        #expect(MailIMAPErrors.map(IMAPReauthenticationError(underlying: busy)) == .signInUnanswered)
+        #expect(MailIMAPErrors.map(IMAPReauthenticationError(underlying: IMAPError.timeout)) == .signInUnanswered)
+        #expect(MailIMAPErrors.map(IMAPReauthenticationError(underlying: IMAPError.loginFailed("NO"))) == .authenticationFailed)
+        #expect(MailAccountManager.LoginError(MailClientError.signInUnanswered) == .network)
+    }
+
     @Test func onlyNetworkAndCertificateFailuresCloseTheConnection() {
         #expect(MailErrorClass(MailClientError.unreachable).closesConnection)
+        #expect(MailErrorClass(MailClientError.signInUnanswered).closesConnection)
         #expect(MailErrorClass(MailClientError.certificateRejected).closesConnection)
         #expect(!MailErrorClass(MailClientError.authenticationFailed).closesConnection)
         #expect(!MailErrorClass(MailClientError.serverBusy).closesConnection)

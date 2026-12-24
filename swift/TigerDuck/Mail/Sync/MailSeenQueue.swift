@@ -70,7 +70,7 @@ nonisolated final class MailSeenQueue: Sendable {
 
     /// Sends every mark that waits, or none while another connection sends them and this one does
     /// not wait. A mark the server refuses is dropped, as it would refuse it again. Only a refused
-    /// password or a cancellation throws: marks the server cannot take now never fail the request.
+    /// or unanswered password or a cancellation throws: marks the server cannot take now never fail the request.
     func send(using client: any MailClient, for signIn: SignIn, waitsForOthers: Bool = true) async throws {
         guard !isEmpty else { return }
         if waitsForOthers {
@@ -148,7 +148,10 @@ nonisolated final class MailSeenQueue: Sendable {
     }
 
     private static func endsTheRequest(_ error: any Error) -> Bool {
-        Task.isCancelled || error as? MailClientError == .authenticationFailed
+        switch error as? MailClientError {
+        case .authenticationFailed, .signInUnanswered: true
+        default: Task.isCancelled
+        }
     }
 
     private func forgetUnlessChanged(_ uids: [UInt32], marked isSeen: Bool, in marks: MailSeenMarks, for signIn: SignIn) {

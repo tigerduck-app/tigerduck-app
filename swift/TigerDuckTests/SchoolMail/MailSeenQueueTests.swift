@@ -128,6 +128,17 @@ struct MailSeenQueueTests {
         #expect(h.prefs.seenMarks == [MailSeenMarks(folder: "INBOX", uidValidity: 1, seen: [1: true, 2: false])])
     }
 
+    @Test func aSignInWhoseAnswerWasLostIsNotRepeatedForTheRequest() async {
+        let h = Harness([FakeMailClient.message(uid: 1)])
+        h.mark(true, 1)
+        await h.fake.update { $0.setFlagError = .signInUnanswered }
+        await #expect(throws: MailClientError.signInUnanswered) {
+            try await h.session.use { try await $0.status(folder: "INBOX") }
+        }
+        #expect(await h.fake.calls.contains("status INBOX") == false)
+        #expect(!h.queue.isEmpty)
+    }
+
     @Test func aLostConnectionFailsTheRequestAndKeepsTheMarks() async {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)

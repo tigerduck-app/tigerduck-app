@@ -9,8 +9,6 @@ enum MailListLoader {
         var rejectedPassword: Bool { failure == .authenticationFailed }
     }
 
-    private enum Merge { case merged, superseded }
-
     /// Paints each covered folder's cached page first, then merges the newest page of each from
     /// the server into what is loaded: one round trip per covered folder however far the list was
     /// scrolled, since Mail2000 caps connections and answers "server busy" under load.
@@ -22,6 +20,15 @@ enum MailListLoader {
         list.loads.inFlight = load
         defer {
             if list.loads.inFlight?.id == load.id { list.loads.inFlight = nil }
+        }
+        func isCurrent() -> Bool {
+            list.isCurrent(selection, signIn) && list.loads.inFlight?.id == load.id
+        }
+        let lostSignIns = list.session.lostSignIns
+        /// Another read of this mailbox may lose the answer to a sign-in while this load waits.
+        func checkMayAsk() throws {
+            guard isCurrent() else { throw CancellationError() }
+            guard list.session.lostSignIns == lostSignIns else { throw MailClientError.signInUnanswered }
         }
         let token = list.mailbox.lastEdit
         let isPainted = await paintFromCache(for: signIn, list: list)
@@ -37,7 +44,10 @@ enum MailListLoader {
         }
         do {
             if list.folders.roles.isEmpty {
-                let available = try await list.session.use { client in try await client.listFolders() }
+                let available = try await TransientRetry.run {
+                    try checkMayAsk()
+                    return try await list.session.use(for: signIn) { client in try await client.listFolders() }
+                }
                 guard signIn.isCurrent else { return }
                 list.folders.roles = MailFolderMap.resolve(available: available)
                 list.folders.others = MailFolderMap.otherFolders(available: available)
@@ -48,45 +58,49 @@ enum MailListLoader {
                 }
                 if await paintFromCache(for: signIn, list: list) { list.status.loadState = .loaded }
             }
-            guard list.isCurrent(selection, signIn) else { return }
-            let fetched = try await newestPages(of: list.targets, session: list.session)
-            guard list.isCurrent(selection, signIn) else { return }
-            for (folder, page) in fetched.pages {
-                let merge = await merge(page, folder: folder, since: token, selection: selection, signIn: signIn, list: list)
-                guard merge == .merged else { return }
+            guard isCurrent() else { return }
+            try await TransientRetry.run {
+                try checkMayAsk()
+                let fetched = try await newestPages(of: list.targets, session: list.session)
+                guard isCurrent() else { throw CancellationError() }
+                for (folder, page) in fetched.pages {
+                    try await merge(page, folder: folder, since: token, while: isCurrent, list: list)
+                    guard isCurrent() else { throw CancellationError() }
+                }
+                list.rebuildRows()
+                if let failure = fetched.failure { throw failure }
             }
-            list.rebuildRows()
-            if let failure = fetched.failure { throw failure }
+            guard isCurrent() else { return }
             list.status.serverStatus = .ok
             list.status.loadState = .loaded
             list.background.startIndexIfLoaded()
             list.background.flagStorage.start(for: signIn)
         } catch {
-            guard list.isCurrent(selection, signIn) else { return }
+            guard isCurrent() else { return }
             list.status.serverStatus = .failed
             list.status.loadState = list.rows.isEmpty ? .failed(MailAccountManager.LoginError(error).message) : .loaded
         }
     }
 
     private static func merge(
-        _ fresh: MailFolderPage, folder: String, since token: EditToken, selection: MailFolderSelection, signIn: SignIn,
-        list: MailListViewModel
-    ) async -> Merge {
+        _ fresh: MailFolderPage, folder: String, since token: EditToken, while isCurrent: () -> Bool, list: MailListViewModel
+    ) async throws {
         if list.mailbox[folder]?.uidNext != fresh.uidNext { list.background.indexer.noteNewMail() }
         if let previous = list.mailbox[folder], previous.uidValidity != fresh.uidValidity {
             await list.writer.dropFolder(folder)
+            guard isCurrent() else { return }
             list.mailbox.drop(folder)
-            guard list.isCurrent(selection, signIn) else { return .superseded }
         }
         var merged = list.mailbox.mergeFresh(fresh, folder: folder, since: token)
         list.rebuildRows()
         if merged.summaries.isEmpty, merged.messageCount > 0 {
-            merged = list.mailbox.replayingEdits(onto: await walkBack(from: merged, folder: folder, since: token, list: list),
-                                                madeAfter: token)
+            merged = list.mailbox.replayingEdits(
+                onto: try await walkBack(from: merged, folder: folder, since: token, while: isCurrent, list: list),
+                madeAfter: token
+            )
         }
-        guard list.isCurrent(selection, signIn) else { return .superseded }
+        guard isCurrent() else { return }
         await list.writer.save(merged).value
-        return .merged
     }
 
     private static func adoptDefaultSelection(list: MailListViewModel) -> Bool {
@@ -116,6 +130,8 @@ enum MailListLoader {
                 do {
                     pages.append((folder, try await client.page(folder: folder, olderThanSequence: nil,
                                                                 pageSize: MailConstants.pageSize)))
+                } catch MailClientError.signInUnanswered {
+                    throw MailClientError.signInUnanswered
                 } catch let error as MailClientError {
                     failure = error
                     if MailErrorClass(error).endsTheRun { break }
@@ -132,20 +148,26 @@ enum MailListLoader {
         return Fetched(pages: pages, failure: fetched.failure)
     }
 
-    static func walkBack(
-        from start: MailFolderPage, folder: String, since token: EditToken, list: MailListViewModel
-    ) async -> MailFolderPage {
+    /// The first page back from `start` that has mail to show, or the last one it could read.
+    private static func walkBack(
+        from start: MailFolderPage, folder: String, since token: EditToken, while isCurrent: () -> Bool, list: MailListViewModel
+    ) async throws -> MailFolderPage {
         var current = start
         var fetched = 0
-        let selection = list.selection
-        let signIn = await list.account.startingSignIn
         while current.summaries.isEmpty, let cursor = current.oldestLoadedSequence,
               fetched < MailConstants.emptyWindowWalkbackPages {
             fetched += 1
-            guard let older = try? await list.session.use({ client in
-                try await client.page(folder: folder, olderThanSequence: cursor, pageSize: MailConstants.pageSize)
-            }) else { break }
-            guard list.isCurrent(selection, signIn), older.uidValidity == current.uidValidity else { break }
+            let older: MailFolderPage
+            do {
+                older = try await list.session.use { client in
+                    try await client.page(folder: folder, olderThanSequence: cursor, pageSize: MailConstants.pageSize)
+                }
+            } catch where MailErrorClass(error)?.endsTheRun == true {
+                throw error
+            } catch {
+                break
+            }
+            guard isCurrent(), older.uidValidity == current.uidValidity else { break }
             current = list.mailbox.replayingEdits(onto: MailFolderPage(
                 folder: current.folder, uidValidity: current.uidValidity, messageCount: current.messageCount,
                 summaries: list.session.seenQueue.applied(to: older).summaries.sorted { $0.uid > $1.uid },
