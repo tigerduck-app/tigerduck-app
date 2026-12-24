@@ -23,27 +23,29 @@ struct MoodleMaterialsView: View {
             // Not a List: a long press there lifts the whole row, here a week's card, rather than
             // the file under the finger.
             ScrollView {
-                if let materials = store.materials.value {
-                    searchRow
-                    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let sections = materials.sections(matching: needle)
-                    if sections.isEmpty, !needle.isEmpty {
-                        ContentUnavailableView.search(text: needle)
-                    }
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
-                            sectionView(section, isFirst: index == 0, isCurrentWeek: section.id == currentWeek)
-                                .revealsAfterLoading()
-                                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-                                .padding(.vertical, TigerDuckTheme.Spacing.xs)
+                VStack(spacing: 0) {
+                    if let materials = store.materials.value {
+                        searchRow
+                        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let sections = materials.sections(matching: needle)
+                        if sections.isEmpty, !needle.isEmpty {
+                            ContentUnavailableView.search(text: needle)
                         }
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+                                sectionView(section, isFirst: index == 0, isCurrentWeek: section.id == currentWeek)
+                                    .revealsAfterLoading()
+                                    .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+                                    .padding(.vertical, TigerDuckTheme.Spacing.xs)
+                            }
+                        }
+                    } else {
+                        MoodleFirstLoadView(
+                            failure: store.materials.isRefreshing ? nil : store.materials.failure,
+                            layout: .rows(leading: true),
+                            retry: { await store.refreshMaterials() }
+                        )
                     }
-                } else {
-                    MoodleFirstLoadView(
-                        failure: store.materials.isRefreshing ? nil : store.materials.failure,
-                        layout: .rows(leading: true),
-                        retry: { await store.refreshMaterials() }
-                    )
                 }
             }
             // A scrollTo before the scroll view's first layout does nothing, and a summary still
@@ -76,7 +78,8 @@ struct MoodleMaterialsView: View {
     private var searchRow: some View {
         SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-            .padding(.vertical, TigerDuckTheme.Spacing.xs)
+            .padding(.top, TigerDuckTheme.Spacing.xs)
+            .padding(.bottom, TigerDuckTheme.Spacing.md)
             #if os(iOS)
             .revealed(by: search)
             #endif
