@@ -353,13 +353,30 @@ struct MailAccountManagerTests {
         await h.fake.holdNext("login")
         let session = Task { try await h.manager.openSession() }
         await h.fake.waitForArrival("login")
-        #expect(h.manager.isOpeningSession)
+        #expect(h.manager.logins.underWay == 1)
 
         h.manager.logout()
         await h.fake.release("login")
         await #expect(throws: (any Error).self) { _ = try await session.value }
-        #expect(!h.manager.isOpeningSession)
+        #expect(h.manager.logins == MailLogins())
         #expect(await h.fake.loginsCalledOff == 1)
+    }
+
+    @Test func aLoginWhoseAnswerWasLostIsRememberedUntilOneIsAnswered() async throws {
+        let h = Self.harness()
+        await h.manager.login(studentID: "B10000000", password: "pw")
+        h.manager.noteLostSignIn()
+        await h.fake.update { $0.loginError = .unreachable }
+        await #expect(throws: MailClientError.unreachable) { _ = try await h.manager.openSession() }
+        #expect(h.manager.logins == MailLogins(lastWentUnanswered: true))
+
+        await h.fake.update { $0.loginError = nil }
+        _ = try await h.manager.openSession()
+        #expect(h.manager.logins == MailLogins())
+
+        h.manager.noteLostSignIn()
+        await h.manager.login(studentID: "B10000000", password: "pw")
+        #expect(!h.manager.logins.lastWentUnanswered)
     }
 
     @Test func aSignOutDuringTheWaitForAPendingWipeKeepsThatWipeAwaitable() async {

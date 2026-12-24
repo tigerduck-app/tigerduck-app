@@ -15,12 +15,19 @@ struct MailSignInParts {
     let isDemoLogin: (String, String) -> Bool
     let makeClient: (Bool) -> any MailClient
     let schoolIsDemo: () -> Bool
-    var openingSessions = 0
+    var logins = MailLogins()
 
     func client(demo: Bool) throws -> any MailClient {
         guard demo || !schoolIsDemo() else { throw MailClientError.unreachable }
         return makeClient(demo)
     }
+}
+
+/// The logins with the stored password, over every connection. One that never reached the server
+/// leaves `lastWentUnanswered` as it was.
+struct MailLogins: Equatable {
+    var underWay = 0
+    var lastWentUnanswered = false
 }
 
 struct MailLoginStatus: Equatable {

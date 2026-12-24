@@ -222,7 +222,7 @@ nonisolated enum MailClientFactory {
         #if DEBUG
         if let testStandIn { return testStandIn() }
         #endif
-        return LiveMailClient()
+        return LiveMailClient(onLostSignIn: { await MailAccountManager.shared.noteLostSignIn() })
     }
 }
 #endif

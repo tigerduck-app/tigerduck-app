@@ -54,12 +54,14 @@ struct MailConnectingSignInTests {
         let config = try await server.start()
         defer { server.stop() }
 
+        let lost = OSAllocatedUnfairLock(initialState: 0)
         await #expect(throws: MailClientError.signInUnanswered) {
-            try await LiveMailClient(config: config).login(
+            try await LiveMailClient(config: config, onLostSignIn: { lost.withLock { $0 += 1 } }).login(
                 studentID: "B00000000", password: "not-a-password", unless: { false }
             )
         }
         #expect(server.received.contains("not-a-password"))
+        #expect(lost.withLock { $0 } == 1)
     }
 
     @Test(
@@ -75,8 +77,10 @@ struct MailConnectingSignInTests {
         }
         let config = try await server.start()
         defer { server.stop() }
-        let client = LiveMailClient(config: config)
+        let lost = OSAllocatedUnfairLock(initialState: 0)
+        let client = LiveMailClient(config: config, onLostSignIn: { lost.withLock { $0 += 1 } })
         try await client.login(studentID: "B00000000", password: "not-a-password", unless: { false })
+        #expect(lost.withLock { $0 } == 0)
 
         await withTaskGroup(of: Void.self) { group in
             for _ in 0..<3 {
@@ -90,6 +94,7 @@ struct MailConnectingSignInTests {
         }
         await client.logout()
         #expect(server.received.components(separatedBy: "not-a-password").count - 1 == 2)
+        #expect(lost.withLock { $0 } == 1)
     }
 
     @Test("closing a mailbox whose connection broke on an unreadable answer does not sign in again to say so")

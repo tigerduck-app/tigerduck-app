@@ -18,6 +18,21 @@ nonisolated enum SchoolMailCharsetHook {
     }
 }
 
+private nonisolated extension MailServerConfig {
+    func makeIMAPServer() -> IMAPServer {
+        IMAPServer(
+            host: imapHost,
+            port: imapPort,
+            // `.custom` whatever the scheme: NIOSSL consults the callback only when there is a TLS
+            // handler, so it is the pinning check on implicit-TLS and STARTTLS connections and is
+            // unreachable on plaintext.
+            transportSecurity: imapScheme.swiftMailTransportSecurity,
+            certificateVerificationPolicy: .custom(MailTLSVerifier.swiftMailVerifier),
+            minimumTLSVersion: .tlsv12
+        )
+    }
+}
+
 actor LiveMailClient: MailClient {
     nonisolated static let summaryOptions: FetchMessageInfoOptions = [.envelope, .internalDate, .flags, .size, .bodyStructure]
 
@@ -29,20 +44,14 @@ actor LiveMailClient: MailClient {
 
     private let config: MailServerConfig
     private let isBlocked: @Sendable () -> Bool
+    private let onLostSignIn: @Sendable () async -> Void
 
-    init(config: MailServerConfig = .effective, isBlocked: @escaping @Sendable () -> Bool = { APIVersionGate.blocksRequests }) {
+    init(config: MailServerConfig = .effective, isBlocked: @escaping @Sendable () -> Bool = { APIVersionGate.blocksRequests },
+         onLostSignIn: @escaping @Sendable () async -> Void = {}) {
         self.config = config
         self.isBlocked = isBlocked
-        imap = IMAPServer(
-            host: config.imapHost,
-            port: config.imapPort,
-            // `.custom` whatever the scheme: NIOSSL consults the callback only when there is a TLS
-            // handler, so it is the pinning check on implicit-TLS and STARTTLS connections and is
-            // unreachable on plaintext.
-            transportSecurity: config.imapScheme.swiftMailTransportSecurity,
-            certificateVerificationPolicy: .custom(MailTLSVerifier.swiftMailVerifier),
-            minimumTLSVersion: .tlsv12
-        )
+        self.onLostSignIn = onLostSignIn
+        imap = config.makeIMAPServer()
     }
 
     func login(studentID: String, password: String, unless isCancelled: @escaping @MainActor () -> Bool) async throws {
@@ -55,7 +64,9 @@ actor LiveMailClient: MailClient {
         } catch {
             credentials = nil
             try? await imap.disconnect()
-            throw MailIMAPErrors.mapFirstLogin(error)
+            let mapped = MailIMAPErrors.mapFirstLogin(error)
+            if mapped == .signInUnanswered { await onLostSignIn() }
+            throw mapped
         }
     }
 
@@ -221,10 +232,12 @@ actor LiveMailClient: MailClient {
             lostSignInAnswer = mapped == .signInUnanswered
             // The commands that wait for this one, and SwiftMail's LOGOUT, would send the password again.
             let endsSignIn = lostSignInAnswer || mapped == .authenticationFailed
+            let losesSignIn = lostSignInAnswer && credentials != nil
             if endsSignIn { credentials = nil }
             if endsSignIn || MailErrorClass(mapped).closesConnection {
                 try? await imap.disconnect()
             }
+            if losesSignIn { await onLostSignIn() }
             await commandLock.release()
             throw mapped
         }

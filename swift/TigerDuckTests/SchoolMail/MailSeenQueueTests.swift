@@ -371,26 +371,30 @@ struct MailSeenQueueTests {
         #expect(center.requests.isEmpty)
     }
 
-    @Test func marksWaitForAConnectionThatLogsIn() async throws {
+    @Test(arguments: [
+        ([MailLogins(underWay: 1), MailLogins(underWay: 1), MailLogins()], true),
+        ([MailLogins(underWay: 1), MailLogins(lastWentUnanswered: true)], false),
+        ([MailLogins(lastWentUnanswered: true)], false),
+    ])
+    func marksWaitForOtherLoginsAndDoNotRepeatOneThatWentUnanswered(logins: [MailLogins], areSent: Bool) async throws {
         let h = Harness([FakeMailClient.message(uid: 1)])
         h.mark(true, 1)
-        var checksLeft = 3
-        var sentWhileLoggingIn: [String] = []
+        var waits = 0
         let network = NetworkMonitor(followsSystemPath: false) { .reached }
         network.pathChanged(satisfied: true)
-        let sender = MailSeenSender(network: network, session: h.session, delay: { sentWhileLoggingIn += await h.flagCalls() },
-                                    isLoggingIn: { checksLeft -= 1; return checksLeft > 0 })
-        sender.send()
-        try await waitUntil { h.queue.isEmpty }
-        #expect(checksLeft == 0)
-        #expect(sentWhileLoggingIn.isEmpty)
+        let sender = MailSeenSender(network: network, session: h.session, delay: { waits += 1 },
+                                    logins: { logins[min(waits, logins.count) - 1] })
+        await sender.send()?.value
+        #expect(waits == logins.count)
+        #expect(await h.flagCalls().isEmpty != areSent)
+        #expect(h.queue.isEmpty == areSent)
     }
 
     @Test func marksAreSentWhenTheNetworkComesBack() async throws {
         let h = Harness([FakeMailClient.message(uid: 1)])
         let network = NetworkMonitor(followsSystemPath: false) { .reached }
         network.pathChanged(satisfied: false)
-        let sender = MailSeenSender(network: network, session: h.session, delay: {})
+        let sender = MailSeenSender(network: network, session: h.session, delay: {}, logins: { MailLogins() })
         h.mark(true, 1)
         sender.send()
         #expect(await h.flagCalls().isEmpty)
