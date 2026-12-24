@@ -72,7 +72,7 @@ extension SettingsDestination {
     }
 
     private static func syncContentItems(in state: SettingsState) -> [SettingsItem] {
-        let shown: [SyncSwitch] = [.courses] + (state.isCourseSyncOn ? SyncSwitch.underCourses : [])
+        let shown: [SyncSwitch] = [.courses] + (state.isCourseSyncOn ? [.assignments] : [])
         return shown.map { SettingsItem(titleKey: $0.nameKey) }
     }
 }

@@ -2,17 +2,12 @@ import Defaults
 import SwiftUI
 
 nonisolated enum SyncSwitch: Sendable {
-    case tigerSync, courses, courseColors, courseNames, assignments
-
-    /// These hang on the class table and go with it, their own choices kept.
-    static let underCourses: [SyncSwitch] = [.courseColors, .courseNames, .assignments]
+    case tigerSync, courses, assignments
 
     var nameKey: LocalizedStringResource {
         switch self {
         case .tigerSync: "sync_courses_toggle"
         case .courses: "cloud_sync_class_table"
-        case .courseColors: "cloud_sync_course_colours"
-        case .courseNames: "cloud_sync_custom_course_names"
         case .assignments: "cloud_sync_assignments"
         }
     }
@@ -21,8 +16,6 @@ nonisolated enum SyncSwitch: Sendable {
         switch self {
         case .tigerSync: nil
         case .courses: .courses
-        case .courseColors: .courseColors
-        case .courseNames: .courseNames
         case .assignments: .assignments
         }
     }
@@ -31,7 +24,7 @@ nonisolated enum SyncSwitch: Sendable {
         switch self {
         case .tigerSync: .tigerSync
         case .courses: .courses
-        case .courseColors, .courseNames, .assignments: nil
+        case .assignments: nil
         }
     }
 }

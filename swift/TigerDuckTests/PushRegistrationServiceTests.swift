@@ -255,19 +255,15 @@ struct PushRegistrationServiceTests {
         try await withExclusiveRealDefaults {
             let saved = (
                 Defaults[.syncCourses],
-                Defaults[.syncCourseColors],
-                Defaults[.syncCourseNames],
                 Defaults[.syncAssignments],
                 Defaults[.syncPreferencesPushPending],
                 Defaults[.cloudSyncEnabled]
             )
             defer {
                 Defaults[.syncCourses] = saved.0
-                Defaults[.syncCourseColors] = saved.1
-                Defaults[.syncCourseNames] = saved.2
-                Defaults[.syncAssignments] = saved.3
-                Defaults[.syncPreferencesPushPending] = saved.4
-                Defaults[.cloudSyncEnabled, for: testSignIn] = saved.5
+                Defaults[.syncAssignments] = saved.1
+                Defaults[.syncPreferencesPushPending] = saved.2
+                Defaults[.cloudSyncEnabled, for: testSignIn] = saved.3
             }
             try await body()
         }
@@ -395,8 +391,6 @@ struct PushRegistrationServiceTests {
             let baseURL = SettingsAPIStub.uniqueBaseURL()
             Defaults[.syncCourses] = courses
             Defaults[.syncAssignments] = assignments
-            Defaults[.syncCourseColors] = true
-            Defaults[.syncCourseNames] = true
 
             await Self.makeService(baseURL: baseURL).updateSyncPreferences()
 
@@ -410,7 +404,6 @@ struct PushRegistrationServiceTests {
             #expect(sent["sync_assignments"] as? Bool == (courses && assignments))
             #expect(sent["sync_assignment_reminders"] as? Bool == (courses && assignments))
             #expect(Defaults[.syncAssignments] == assignments)
-            #expect(Defaults[.syncCourseColors] && Defaults[.syncCourseNames])
         }
     }
 

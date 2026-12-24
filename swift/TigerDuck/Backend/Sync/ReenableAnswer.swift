@@ -77,8 +77,7 @@ enum ReenableAnswer {
     static func queueLocalEdits(of conflict: Conflict, edits: EditSender, for signIn: SignIn) -> [Task<Void, Never>] {
         var queued: [Task<Void, Never>?] = []
         let resent = courseOverridesToResend(
-            for: Set(conflict.categories), syncsNames: SyncPolicy.current.switchedOn.contains(.courseNames),
-            terms: SemesterCatalog.availableSemesters(), courses: .shared, colors: TigerDuckTheme.courseColorMap
+            for: Set(conflict.categories), terms: SemesterCatalog.availableSemesters(), courses: .shared, colors: TigerDuckTheme.courseColorMap
         )
         for color in resent.colors {
             queued += edits.syncCourseOverride(moodleCourseId: color.identity, colorHex: color.colorHex, for: signIn)
@@ -116,11 +115,11 @@ enum ReenableAnswer {
     }
 
     static func courseOverridesToResend(
-        for categories: Set<SyncCategory>, syncsNames: Bool, terms: [String], courses: CourseStore, colors colorMap: [String: UInt32]
+        for categories: Set<SyncCategory>, terms: [String], courses: CourseStore, colors colorMap: [String: UInt32]
     ) -> (colors: [(identity: String, colorHex: String)], names: [(identity: String, name: String, locale: String)]) {
         let colors = categories.contains(.courseColors)
         // The term resets of Use Local for courses clear the backend's names as well.
-        let names = categories.contains(.courseNames) || (categories.contains(.courses) && syncsNames)
+        let names = !categories.isDisjoint(with: [.courseNames, .courses])
         guard colors || names else { return ([], []) }
         let identities = EditSender.courseIdentities(terms.flatMap { term in
             (courses.loadCourses(semester: term) + courses.loadUserAddedCourses(semester: term)).map { (semester: term, course: $0) }
