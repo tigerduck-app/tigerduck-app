@@ -14,7 +14,7 @@ struct MoodleMaterialsView: View {
     @State private var query = ""
     @FocusState private var isSearchFocused: Bool
     #if os(iOS)
-    @State private var isSearchRevealed = false
+    @State private var search = SearchReveal()
     #endif
 
     var body: some View {
@@ -50,7 +50,7 @@ struct MoodleMaterialsView: View {
             // loading can change the week: its format decides how the week is found.
             .onGeometryChange(for: Bool.self, of: { $0.size.height > 0 }) { isLaidOut = $0 }
             #if os(iOS)
-            .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !query.isEmpty)
+            .pullToRevealSearch(search, isActive: isSearchFocused || !query.isEmpty)
             #endif
             .onChange(of: isLaidOut && summaryIsSettled ? currentWeek : nil, initial: true) { _, section in
                 guard let section, !hasScrolledToWeek else { return }
@@ -73,18 +73,13 @@ struct MoodleMaterialsView: View {
         .moodleFilePresentation(files)
     }
 
-    @ViewBuilder
     private var searchRow: some View {
-        #if os(iOS)
-        let isShown = isSearchRevealed || !query.isEmpty
-        #else
-        let isShown = true
-        #endif
-        if isShown {
-            SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
-                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-                .padding(.vertical, TigerDuckTheme.Spacing.xs)
-        }
+        SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
+            .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+            .padding(.vertical, TigerDuckTheme.Spacing.xs)
+            #if os(iOS)
+            .revealed(by: search)
+            #endif
     }
 
     /// A cached course read before its summary could date the sections by another format.

@@ -97,14 +97,10 @@ struct MoodleCourseSearchPageTests {
         window.rootViewController = UIHostingController(rootView: NavigationStack { page })
         window.makeKeyAndVisible()
         try await waitUntil { window.descendants(ofType: UIScrollView.self).first.map { $0.contentSize.height > 0 } ?? false }
-        let list = try #require(window.descendants(ofType: UIScrollView.self).first)
-        list.contentOffset.y = -list.adjustedContentInset.top - 60
-        try await waitUntil { !window.descendants(ofType: UITextField.self).isEmpty }
-        let field = try #require(window.descendants(ofType: UITextField.self).first)
+        let field = try await pullSearchOpen(in: window)
         field.becomeFirstResponder()
         try await waitUntil { field.isFirstResponder }
         field.insertText(query)
-        list.contentOffset.y = -list.adjustedContentInset.top
         return window
     }
 

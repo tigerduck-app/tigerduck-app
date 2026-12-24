@@ -1,6 +1,7 @@
 #if os(iOS)
 import Testing
 import UIKit
+@testable import TigerDuck
 
 // UIKit has no public call that delivers a touch, so this hands it a digitizer event as the screen
 // does, through private IOKit, BackBoardServices and UIKit calls, the ones
@@ -67,6 +68,19 @@ func fingerDrag(from start: CGPoint, to end: CGPoint, over duration: Duration, i
     try finger.down(at: start)
     let late = try await finger.slide(from: start, to: end, steps: steps, pause: duration / steps, even: true)
     try finger.up(at: end, time: mach_absolute_time() - late)
+}
+
+/// Pulls the search field of the page in `window` open and returns it.
+@MainActor
+func pullSearchOpen(in window: UIWindow) async throws -> UITextField {
+    let start = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
+    try await fingerDrag(from: start, to: CGPoint(x: start.x, y: start.y + 90), over: .milliseconds(300), in: window)
+    let field = try #require(window.descendants(ofType: UITextField.self).first)
+    try await waitUntil {
+        let list = field.enclosing(UIScrollView.self)
+        return field.convert(field.bounds, to: window).minY > (list?.safeAreaInsets.top ?? .infinity) && list?.isDecelerating == false
+    }
+    return field
 }
 
 @MainActor

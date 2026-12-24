@@ -12,7 +12,7 @@ struct SchoolMailView: View {
     @State private var showLoginSheet = false
     @State private var openMessage = SignInBound<MailMessageRoute?>(empty: nil)
     @State private var compose: MailComposeContext?
-    @State private var isSearchRevealed = false
+    @State private var search = SearchReveal()
     @State private var isOnScreen = false
     @State private var pull = PullRefresh()
     @FocusState private var isSearchFocused: Bool
@@ -77,6 +77,11 @@ struct SchoolMailView: View {
 
     private var mailList: some View {
         List {
+            SearchField(
+                text: $viewModel.searchText, prompt: String(localized: "school_mail_search_prompt"),
+                isFocused: $isSearchFocused
+            ) { Task { await viewModel.submitSearch() } }
+                .listRow(revealedBy: search)
             #if DEBUG
             if isDeveloperServerOverridden {
                 MailDeveloperServerBanner()
@@ -85,13 +90,6 @@ struct SchoolMailView: View {
                     .listRowInsets(EdgeInsets())
             }
             #endif
-            if isSearchRevealed || !viewModel.searchText.isEmpty {
-                SearchField(
-                    text: $viewModel.searchText, prompt: String(localized: "school_mail_search_prompt"),
-                    isFocused: $isSearchFocused
-                ) { Task { await viewModel.submitSearch() } }
-                    .listRow()
-            }
             if account.showsAuthFailedBanner {
                 NTUSTReauthErrorBanner(
                     message: String(localized: "school_mail_auth_failed_banner"),
@@ -134,7 +132,7 @@ struct SchoolMailView: View {
                 compose = MailComposeContext(mode: .new)
             }
         }
-        .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !viewModel.searchText.isEmpty)
+        .pullToRevealSearch(search, isActive: isSearchFocused || !viewModel.searchText.isEmpty)
         .onChange(of: viewModel.searchText) { _, text in
             if text.isEmpty { viewModel.clearSearch() }
         }

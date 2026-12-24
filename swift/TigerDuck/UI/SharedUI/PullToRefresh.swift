@@ -42,7 +42,6 @@ private struct PullToRefresh: ViewModifier {
     @State private var offset: CGFloat = 0
     @State private var restingTop: CGFloat = 0
     @State private var phase = ScrollPhase.idle
-    @State private var isHeldBySystem = false
 
     /// `refreshable`'s spinner gives way to the dot's ring.
     private static let hidesSystemSpinner: Void = { UIRefreshControl.appearance().tintColor = .clear }()
@@ -53,12 +52,11 @@ private struct PullToRefresh: ViewModifier {
         // list instead of dismissing, and VoiceOver's and Switch Control's scrolls refresh through it.
         return content
             .refreshable { await systemRefresh() }
-            .onScrollGeometryChange(for: Geometry.self) { geometry in
-                Geometry(offset: geometry.contentOffset.y, top: geometry.contentInsets.top)
-            } action: { _, geometry in
-                offset = geometry.offset
-                // The system control insets the list while it runs; a pull counts from the list at rest.
-                if phase == .idle, !isHeldBySystem { restingTop = geometry.top }
+            // The system control insets the list while it runs, and a folded search field shortens the
+            // list's inset, so a pull counts from the page's own safe area.
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { restingTop = $0 }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, newOffset in
+                offset = newOffset
                 update()
             }
             .onScrollPhaseChange { oldPhase, newPhase in
@@ -89,11 +87,6 @@ private struct PullToRefresh: ViewModifier {
             .animation(.easeOut(duration: 0.2), value: pull.isPulledWhileRefreshing)
     }
 
-    private struct Geometry: Equatable {
-        let offset: CGFloat
-        let top: CGFloat
-    }
-
     private var pulled: CGFloat { max(0, -(offset + restingTop)) }
 
     private func update() {
@@ -108,9 +101,7 @@ private struct PullToRefresh: ViewModifier {
     private func systemRefresh() async {
         guard !voiceOverEnabled, !switchControlEnabled else { return await refresh() }
         guard phase == .interacting else { return }
-        isHeldBySystem = true
         await withCheckedContinuation { pull.releases.append($0) }
-        isHeldBySystem = false
     }
 
     private func releaseSystemControl() {

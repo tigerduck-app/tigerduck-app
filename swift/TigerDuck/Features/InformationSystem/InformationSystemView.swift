@@ -45,7 +45,9 @@ struct InformationSystemPage: View {
 
     @State private var viewModel: InformationSystemViewModel
     @State private var demoLink: PortalLink?
-    @State private var isSearchRevealed = false
+    #if os(iOS)
+    @State private var search = SearchReveal()
+    #endif
     @State private var pull = PullRefresh()
     @FocusState private var isSearchFocused: Bool
     @Environment(\.openURL) private var openURL
@@ -68,13 +70,11 @@ struct InformationSystemPage: View {
     var body: some View {
         List {
             #if os(iOS)
-            if isSearchRevealed || !viewModel.query.isEmpty {
-                SearchField(
-                    text: $viewModel.query, prompt: String(localized: "information_system_search_prompt"),
-                    isFocused: $isSearchFocused
-                )
-                .listRow()
-            }
+            SearchField(
+                text: $viewModel.query, prompt: String(localized: "information_system_search_prompt"),
+                isFocused: $isSearchFocused
+            )
+            .listRow(revealedBy: search)
             #endif
             content
         }
@@ -85,7 +85,7 @@ struct InformationSystemPage: View {
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .pageHeading(String(localized: "feature_information_system"))
         .toolbar { toolbar }
-        .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !viewModel.query.isEmpty)
+        .pullToRevealSearch(search, isActive: isSearchFocused || !viewModel.query.isEmpty)
         #else
         .navigationTitle(String(localized: "feature_information_system"))
         .searchable(text: $viewModel.query, prompt: String(localized: "information_system_search_prompt"))

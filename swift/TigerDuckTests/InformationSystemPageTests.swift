@@ -92,14 +92,10 @@ struct InformationSystemPageTests {
 
     private static func search(_ query: String, in window: UIWindow) async throws {
         try await waitUntil { window.descendants(ofType: UIScrollView.self).first.map { $0.contentSize.height > 0 } ?? false }
-        let list = try #require(window.descendants(ofType: UIScrollView.self).first)
-        list.contentOffset.y = -list.adjustedContentInset.top - 60
-        try await waitUntil { !window.descendants(ofType: UITextField.self).isEmpty }
-        let field = try #require(window.descendants(ofType: UITextField.self).first)
+        let field = try await pullSearchOpen(in: window)
         field.becomeFirstResponder()
         try await waitUntil { field.isFirstResponder }
         field.insertText(query)
-        list.contentOffset.y = -list.adjustedContentInset.top
     }
 
     private static func shows(_ text: String, in window: UIWindow) -> Bool {
@@ -146,7 +142,7 @@ struct InformationSystemPageTests {
             #expect(exposedAccessibilityElements(in: window).contains {
                 $0.accessibilityLabel == String(localized: "feature_information_system") && $0.accessibilityTraits.contains(.header)
             })
-            #expect(window.descendants(ofType: UITextField.self).isEmpty)
+            #expect(!exposedAccessibilityElements(in: window).contains { $0 is UITextField })
             #expect(school.loads.isEmpty)
             try Self.expectNoOverflow(in: window)
             try await Self.save(window, as: "infosys-list")
