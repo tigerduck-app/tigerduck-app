@@ -20,7 +20,6 @@ func carouselScrollTarget(isOngoing: [Bool], firstOngoingIndex: Int) -> CGFloat 
 struct TodayCourseCarousel: View {
     let courses: [CourseStore.Course]
     let hasAssignment: (String) -> Bool
-    var showProgress: Bool = true
     var ongoing: [OngoingCourseInfo] = []
     var changes: SchoolCalendar.Changes = .empty
     var onSelect: ((CourseStore.Course) -> Void)? = nil
@@ -71,8 +70,7 @@ struct TodayCourseCarousel: View {
                             TodayCourseCard(
                                 course: course,
                                 meetings: CourseTimeSlot.buildSlots(from: [course], weekday: today, on: AppClock.now(), changes: changes),
-                                showBadge: hasAssignment(course.courseNo),
-                                progress: showProgress ? courseProgress(course) : nil
+                                showBadge: hasAssignment(course.courseNo)
                             )
                         }
                         .buttonStyle(.plain)
@@ -82,6 +80,8 @@ struct TodayCourseCarousel: View {
             }
             .padding(.horizontal, carouselEdgeInset)
         }
+        // The cards' shadows fall outside the row.
+        .scrollClipDisabled()
 
         // Only iOS presents this view (the Mac uses MacClassTableView), and
         // ScrollPosition needs macOS 15 against a macOS 14 deployment target, so
@@ -180,15 +180,9 @@ struct TodayCourseCard: View {
     let course: CourseStore.Course
     var meetings: [CourseTimeSlot] = []
     var showBadge: Bool = false
-    var progress: Double? = nil
 
     private var times: (start: String, end: String)? {
         course.times(for: AppClock.now().scheduleWeekday)
-    }
-
-    private var isActive: Bool {
-        guard let p = progress else { return false }
-        return p > 0 && p < 1
     }
 
     private var changedRooms: String? {
@@ -210,11 +204,6 @@ struct TodayCourseCard: View {
                 .font(TigerDuckTheme.Typography.caption)
 
             Spacer(minLength: 0)
-
-            if let progress, isActive {
-                ProgressView(value: progress)
-                    .tint(course.color)
-            }
 
             Text(times.map { TimeRange.text($0.start, $0.end) } ?? "")
                 .accessibilityLabel(times.map { TimeRange.spoken($0.start, $0.end) } ?? "")

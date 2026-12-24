@@ -20,7 +20,7 @@ struct TodayCourseCardLayoutTests {
             window.frame = CGRect(x: 0, y: 0, width: 375, height: 812)
             window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
             window.rootViewController = UIHostingController(rootView: ScrollView {
-                TodayCourseCarousel(courses: [course], hasAssignment: { _ in false }, showProgress: false)
+                TodayCourseCarousel(courses: [course], hasAssignment: { _ in false })
             }.environment(\.locale, Locale(identifier: "zh-Hant-TW")))
             window.makeKeyAndVisible()
             defer { window.isHidden = true }
