@@ -7,28 +7,12 @@ struct MoodleFirstLoadView: View {
     let retry: () async -> Void
 
     @Environment(AppEnvironment.self) private var app: AppEnvironment?
-    @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 36
-
     var body: some View {
         Group {
             if let failure {
-                VStack(spacing: TigerDuckTheme.Spacing.md) {
-                    Image(systemName: Self.isNetworkError(failure) ? "wifi.slash" : "exclamationmark.triangle")
-                        .font(.system(size: iconSize))
-                        .foregroundStyle(Color.schoolOrange)
-                        .accessibilityHidden(true)
-                    Text(Self.message(for: failure))
-                        .font(TigerDuckTheme.Typography.body)
-                        .foregroundStyle(Color.textPrimary)
-                        .multilineTextAlignment(.center)
-                    Button(String(localized: "action_retry")) {
-                        Task { await retry() }
-                    }
-                    .buttonStyle(.bordered)
+                LoadFailureView(title: Self.message(for: failure), isOffline: Self.isNetworkError(failure)) {
+                    Task { await retry() }
                 }
-                .padding(.horizontal, TigerDuckTheme.Spacing.xl)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 60)
             } else {
                 LoadingSkeleton(
                     layout: layout, policy: app?.preferences.visualStylePolicy ?? VisualStylePolicy(preset: .default), inset: inset
@@ -50,19 +34,10 @@ struct MoodleOpenCapsule: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Button {
+        FloatingCapsuleButton(title: String(localized: "action_open_in_moodle"), systemImage: "arrow.up.right.square") {
             willOpen()
             Task { await openURL(page) }
-        } label: {
-            Label(String(localized: "action_open_in_moodle"), systemImage: "arrow.up.right.square")
-                .font(.callout.bold())
-                .foregroundStyle(.white)
-                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-                .padding(.vertical, TigerDuckTheme.Spacing.md)
-                .background(.tint, in: Capsule())
-                .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
         }
-        .buttonStyle(.plain)
     }
 }
 

@@ -26,7 +26,7 @@ struct StudentHeaderCard: View {
             }
             Spacer()
         }
-        .padding(TigerDuckTheme.Spacing.md)
+        .compactCardPadding()
         .presetCard(policy: policy)
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
     }

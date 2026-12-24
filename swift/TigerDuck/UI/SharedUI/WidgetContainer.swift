@@ -11,7 +11,7 @@ struct WidgetContainer<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardPadding()
-        .glassCard()
+        .presetCard()
     }
 }
 

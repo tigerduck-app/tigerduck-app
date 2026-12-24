@@ -97,9 +97,7 @@ struct MacMoreView: View {
             }
             Spacer()
             if feature.isImplemented {
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                ButtonDisclosureIndicator()
             }
         }
         .padding(.horizontal, 16)

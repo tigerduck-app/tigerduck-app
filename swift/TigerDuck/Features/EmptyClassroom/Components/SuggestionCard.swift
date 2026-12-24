@@ -37,7 +37,7 @@ struct SuggestionSection: View {
         }
         .padding(TigerDuckTheme.Spacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .presetCard(policy: policy, cornerRadius: TigerDuckTheme.CornerRadius.xl)
+        .presetCard(policy: policy)
         .scrollSafeTapAction { onRoom(best.room) }
     }
 

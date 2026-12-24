@@ -7,9 +7,7 @@ struct MailRowActionsSheet: View {
     let composing: MailComposeMode?
     let onAction: (MailRowAction) -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .body) private var closeSize: CGFloat = 30
 
     var body: some View {
         List {
@@ -44,15 +42,7 @@ struct MailRowActionsSheet: View {
             }
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
             Spacer(minLength: 0)
-            Button(action: { dismiss() }) {
-                Image(systemName: "xmark")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.textSecondary)
-                    .frame(width: closeSize, height: closeSize)
-                    .background(Circle().fill(Color.textPrimary.opacity(0.12)))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "action_close"))
+            SheetCloseButton()
         }
         .textCase(nil)
         .padding(.bottom, TigerDuckTheme.Spacing.sm)

@@ -41,7 +41,7 @@ struct CurrentClassCard: View {
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .cardPadding()
         .background(info.course.color.opacity(0.22), in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg))
-        .glassCard()
+        .presetCard()
         .assignmentBadge(show: hasAssignment)
 
         if let onTap {

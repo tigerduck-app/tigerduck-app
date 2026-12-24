@@ -64,8 +64,7 @@ struct MoodleAssignmentSummaryCard: View {
                 .font(TigerDuckTheme.Typography.caption.weight(.semibold))
                 .foregroundStyle(isOverdue ? Color.badgeRedText : accent)
             Text(verbatim: String(TaipeiTime.calendar.component(.day, from: due)))
-                .font(.title.bold())
-                .monospacedDigit()
+                .font(.system(.title, design: .rounded).bold().monospacedDigit())
                 .foregroundStyle(Color.textPrimary)
         }
         .fixedSize()

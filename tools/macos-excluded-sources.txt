@@ -444,7 +444,7 @@ MailRecipientTokenField.swift
 MailRowView.swift
 MailSendHoldBar.swift
 MailSourceTextView.swift
-MailWarningBanner.swift
+MailLinkConfirmation.swift
 MailWebViewFactory.swift
 
 # Mail/Account — School Mail's credential/session management;

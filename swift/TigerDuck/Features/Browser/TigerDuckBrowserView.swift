@@ -72,7 +72,10 @@ struct TigerDuckBrowserView: View {
                 presenting: page.outside
             ) { outside in
                 Button(String(localized: "browser_open_external")) { UIApplication.shared.open(outside) }
-                Button(String(localized: "browser_copy_link")) { UIPasteboard.general.url = outside }
+                Button(String(localized: "browser_copy_link")) {
+                    UIPasteboard.general.url = outside
+                    showCopied()
+                }
                 Button(String(localized: "action_cancel"), role: .cancel) {}
             } message: { outside in
                 Text(outside.host(percentEncoded: false) ?? outside.absoluteString)
@@ -137,7 +140,7 @@ struct TigerDuckBrowserView: View {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
                 Text(String(localized: "browser_sign_in_failed_short"))
                 Button(String(localized: "action_retry")) { page.signIn.retry() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
             }
         case .idle:
@@ -183,14 +186,11 @@ struct TigerDuckBrowserView: View {
                         Text(String(format: String(localized: "browser_error_certificate"), host))
                     }
                 case .unreachable(let host):
-                    ContentUnavailableView {
-                        Label(String(localized: "browser_error_title"), systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text(String(format: String(localized: "browser_error_message"), host))
-                    } actions: {
-                        Button(String(localized: "action_retry")) { page.reloadOrStop() }
-                            .buttonStyle(.borderedProminent)
-                    }
+                    LoadFailureView(
+                        title: String(localized: "browser_error_title"),
+                        message: String(format: String(localized: "browser_error_message"), host),
+                        onRetry: page.reloadOrStop
+                    )
                 }
             }
         }

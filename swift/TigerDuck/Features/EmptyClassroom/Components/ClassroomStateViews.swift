@@ -1,28 +1,16 @@
 import SwiftUI
 
 struct ClassroomStateCard<Action: View>: View {
-    let systemImage: String
     let title: String
     let policy: VisualStylePolicy
     @ViewBuilder let action: Action
 
-    @ScaledMetric(relativeTo: .largeTitle) private var glyphSize: CGFloat = 34
-
     var body: some View {
-        VStack(spacing: TigerDuckTheme.Spacing.md) {
-            Image(systemName: systemImage)
-                .font(.system(size: glyphSize))
-                .foregroundStyle(policy.secondaryTextColor)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(policy.primaryTextColor)
-                .multilineTextAlignment(.center)
+        VStack(spacing: 0) {
+            EmptyStateView(icon: "calendar", title: title, isCompact: true)
             action
         }
-        .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-        .padding(.vertical, TigerDuckTheme.Spacing.xl)
-        .frame(maxWidth: .infinity)
+        .padding(.vertical, TigerDuckTheme.Spacing.sm)
         .presetCard(policy: policy)
     }
 }

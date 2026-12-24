@@ -40,7 +40,7 @@ struct CourseDetailAssignments: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .glassCard()
+                .presetCard()
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             }
         }

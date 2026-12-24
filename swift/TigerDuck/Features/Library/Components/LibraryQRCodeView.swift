@@ -38,7 +38,7 @@ struct LibraryQRCodeView: View {
 
             if showsCountdown { countdownRow }
         }
-        .glassCard(cornerRadius: TigerDuckTheme.CornerRadius.xl)
+        .presetCard()
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
     }
 

@@ -5,7 +5,7 @@ struct CreditTypeBadge: View {
 
     var body: some View {
         if let payload = descriptor {
-            TintBadge(text: payload.label, tint: payload.color, font: .caption2.weight(.semibold))
+            TintBadge(text: payload.label, tint: payload.color)
         }
     }
 

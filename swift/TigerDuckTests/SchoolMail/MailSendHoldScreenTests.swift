@@ -34,7 +34,7 @@ struct MailSendHoldScreenTests {
                 Text(verbatim: subject)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(TigerDuckTheme.Spacing.lg)
-                    .glassCard()
+                    .presetCard()
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
@@ -42,7 +42,7 @@ struct MailSendHoldScreenTests {
             .scrollContentBackground(.hidden)
             .background(Color.backgroundPrimary)
             .safeAreaInset(edge: .bottom, alignment: .trailing) {
-                MailListBottomBar(hold: hold, showsCompose: true, accentColor: AppPreferences().accentColor) {}
+                MailListBottomBar(hold: hold, showsCompose: true) {}
             }
         }
     }

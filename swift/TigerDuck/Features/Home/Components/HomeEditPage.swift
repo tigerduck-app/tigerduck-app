@@ -69,9 +69,7 @@ struct HomeEditPage: View {
                     viewModel.layout.removeSection(section)
                 }
             } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.white, .red)
-                    .font(.title3)
+                RemoveBadge()
             }
             .accessibilityLabel(String(localized: "action_remove"))
             .accessibilityValue(section.displayTitle)
@@ -178,7 +176,7 @@ private struct SectionPlaceholder: View {
             line
         }
         .cardPadding()
-        .glassCard()
+        .presetCard()
     }
 
     private var line: some View {

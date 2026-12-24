@@ -23,7 +23,7 @@ struct TouchAreaTests {
 struct TouchAreaScreenTests {
     private final class Taps { var names: [String] = [] }
 
-    @Test("a finger beside a banner's X closes it, and one on Sign In Again still signs in")
+    @Test("a finger beside a banner's X closes it, and one anywhere on Sign In Again signs in")
     func bannerClose() async throws {
         let taps = Taps()
         try await withAccessibilityAutomation {
@@ -33,9 +33,38 @@ struct TouchAreaScreenTests {
             defer { window.isHidden = true }
 
             try await Self.tap(String(localized: "action_close"), offBy: CGPoint(x: 14, y: -14), in: window) { taps.names.contains("close") }
-            taps.names = []
-            try await Self.tap(String(localized: "action_sign_in_again"), offBy: .zero, in: window) { !taps.names.isEmpty }
-            #expect(taps.names.allSatisfy { $0 == "again" })
+            let again = String(localized: "action_sign_in_again")
+            let width = try await CopyToastScreenTests.element(again, in: window).accessibilityFrame.width
+            for offset in [0, width / 2 - 1] {
+                taps.names = []
+                try await Self.tap(again, offBy: CGPoint(x: offset, y: 0), in: window) { !taps.names.isEmpty }
+                #expect(taps.names.allSatisfy { $0 == "again" }, "\(offset) of \(width)")
+            }
+        }
+    }
+
+    @Test("on a narrow screen in the largest text a banner's button goes below its message, and each button takes its own finger")
+    func bannerStacks() async throws {
+        let taps = Taps()
+        let message = "The school did not answer."
+        try await withAccessibilityAutomation {
+            let window = try ClubScreensTests.show(NTUSTReauthErrorBanner(
+                message: message, onRetry: { taps.names.append("again") }, onDismiss: { taps.names.append("close") }
+            ), look: ClubScreensTests.Look(style: .light, textSize: .accessibilityExtraExtraExtraLarge), width: 320, height: 800)
+            defer { window.isHidden = true }
+            let again = String(localized: "action_sign_in_again"), close = String(localized: "action_close")
+            let text = try await CopyToastScreenTests.element(message, in: window).accessibilityFrame
+            let button = try await CopyToastScreenTests.element(again, in: window).accessibilityFrame
+            let cross = try await CopyToastScreenTests.element(close, in: window).accessibilityFrame
+
+            #expect(button.minY >= text.maxY, "\(button) is not below \(text)")
+            #expect(button.maxX <= cross.minX, "\(button) runs into \(cross)")
+            #expect(text.minX >= 0 && cross.maxX <= 320)
+            for (label, name) in [(again, "again"), (close, "close")] {
+                taps.names = []
+                try await Self.tap(label, offBy: .zero, in: window) { !taps.names.isEmpty }
+                #expect(taps.names.allSatisfy { $0 == name })
+            }
         }
     }
 

@@ -159,7 +159,7 @@ struct CourseChangeScreensTests {
                 OngoingCourseInfo(slot: CourseTimeSlot.buildSlots(from: [course], weekday: now.scheduleWeekday, on: now, changes: changes)[0], course: course)
             }
             let carousel = TodayCourseCarousel(
-                courses: courses, hasAssignment: { _ in false }, showProgress: false, ongoing: ongoing, changes: changes
+                courses: courses, hasAssignment: { _ in false }, ongoing: ongoing, changes: changes
             )
             let window = try ClubScreensTests.show(carousel, look: look.club, width: look.width, height: 260)
             defer { window.isHidden = true }

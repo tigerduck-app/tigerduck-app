@@ -29,7 +29,7 @@ struct FeatureCardView: View {
         // Every card in a row is as tall as its longest name.
         .frame(maxHeight: .infinity, alignment: .top)
         .cardPadding()
-        .glassCard()
+        .presetCard()
         .overlay(alignment: .topTrailing) {
             if showsDot {
                 UnreadDot(size: dotSize, style: AnyShapeStyle(Color.badgeRed))

@@ -179,7 +179,6 @@ struct ClassTableView: View {
             TodayCourseCarousel(
                 courses: viewModel.todayCourses,
                 hasAssignment: viewModel.hasAssignment,
-                showProgress: false,
                 ongoing: viewModel.ongoingCourses,
                 changes: viewModel.grid.courseChanges,
                 onSelect: { viewModel.selection.select(today: $0, now: AppClock.now()) },

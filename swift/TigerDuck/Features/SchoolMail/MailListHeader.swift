@@ -52,34 +52,15 @@ struct MailToolbar: ToolbarContent {
 }
 
 struct MailComposeButton: View {
-    let accentColor: Color
     let action: () -> Void
+    /// `square.and.pencil` draws its rounded square below the centre of its box (the pencil takes
+    /// the room above). Already centred on x.
     @ScaledMetric(relativeTo: .title2) private var glyphLift: CGFloat = 2
-    private static let size: CGFloat = 56
 
     var body: some View {
-        Button(action: action) {
-            let glyph = Image(systemName: "square.and.pencil")
-                .font(.title2)
-                // Optical centring, keep it: `square.and.pencil` draws its rounded square below
-                // the centre of its box (the pencil takes the room above). Already centred on x.
-                .offset(y: -glyphLift)
-                .frame(width: Self.size, height: Self.size)
-                .contentShape(.circle)
-            if #available(iOS 26, *) {
-                glyph.foregroundStyle(.white)
-                    .glassEffect(.regular.tint(accentColor).interactive(), in: .circle)
-            } else {
-                glyph.foregroundStyle(accentColor)
-                    .background(.regularMaterial, in: Circle())
-                    .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(String(localized: "school_mail_compose"))
-        .accessibilityShowsLargeContentViewer {
-            Label(String(localized: "school_mail_compose"), systemImage: "square.and.pencil")
-        }
+        FloatingCircleButton(
+            title: String(localized: "school_mail_compose"), systemImage: "square.and.pencil", glyphLift: glyphLift, action: action
+        )
         .padding(.trailing, TigerDuckTheme.Spacing.lg)
         .padding(.bottom, TigerDuckTheme.Spacing.sm)
     }

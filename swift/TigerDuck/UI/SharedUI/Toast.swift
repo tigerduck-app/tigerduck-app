@@ -63,7 +63,7 @@ private struct ToastView: View {
             .multilineTextAlignment(.center)
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             .padding(.vertical, TigerDuckTheme.Spacing.md)
-            .glassCard(cornerRadius: TigerDuckTheme.CornerRadius.xl)
+            .glassCard()
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             .padding(.bottom, TigerDuckTheme.Spacing.xl)
             .allowsHitTesting(false)

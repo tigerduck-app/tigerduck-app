@@ -45,53 +45,14 @@ struct LibraryLoginForm: View {
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.sm))
             }
 
-            loginButton
+            PrimaryButton(title: String(localized: "library_sign_in_action"), isLoading: viewModel.isLoggingIn) {
+                viewModel.loginAndStart()
+            }
+            .disabled(viewModel.libUsername.isEmpty || viewModel.libPassword.isEmpty || viewModel.isLoggingIn)
         }
         .cardPadding()
         .frame(maxWidth: .infinity)
-        .glassCard()
+        .presetCard()
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-    }
-
-    @ViewBuilder
-    private var loginButton: some View {
-        let disabled = viewModel.libUsername.isEmpty || viewModel.libPassword.isEmpty || viewModel.isLoggingIn
-
-        if #available(iOS 26, *) {
-            Button {
-                viewModel.loginAndStart()
-            } label: {
-                loginButtonLabel
-            }
-            .buttonStyle(.glassProminent)
-            .disabled(disabled)
-        } else {
-            Button {
-                viewModel.loginAndStart()
-            } label: {
-                loginButtonLabel
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(TigerDuckTheme.Spacing.md)
-                    .background(
-                        .tint.opacity(disabled ? 0.5 : 1),
-                        in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.md)
-                    )
-            }
-            .disabled(disabled)
-        }
-    }
-
-    private var loginButtonLabel: some View {
-        HStack(spacing: TigerDuckTheme.Spacing.sm) {
-            if viewModel.isLoggingIn {
-                ProgressView()
-                    .tint(.white)
-            }
-            Text(viewModel.isLoggingIn
-                ? String(localized: "library_signing_in_label")
-                : String(localized: "library_sign_in_action"))
-                .font(TigerDuckTheme.Typography.headline)
-        }
     }
 }

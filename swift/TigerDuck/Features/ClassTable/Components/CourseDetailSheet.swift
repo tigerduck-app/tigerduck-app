@@ -146,7 +146,7 @@ struct CourseDetailSheet: View {
 
             if showsMoodle, course.moodleOpenURL != nil {
                 Button(action: openMoodleCourse) {
-                    Image(systemName: "arrow.up.right.square.fill")
+                    Image(systemName: "arrow.up.right.square")
                         .font(.title2)
                         .foregroundStyle(.tint)
                 }
@@ -213,7 +213,7 @@ struct DetailSheetHeader<Trailing: View>: View {
             VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
                 HStack(alignment: .firstTextBaseline, spacing: TigerDuckTheme.Spacing.sm) {
                     Text(title)
-                        .font(.title.bold())
+                        .font(TigerDuckTheme.Typography.title)
                         .foregroundStyle(Color.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     trailing

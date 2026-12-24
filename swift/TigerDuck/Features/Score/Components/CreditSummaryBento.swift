@@ -46,7 +46,7 @@ struct CreditSummaryBento: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(TigerDuckTheme.Spacing.md)
+        .compactCardPadding()
         .presetCard(policy: policy)
         .frame(maxWidth: wide ? .infinity : nil)
     }

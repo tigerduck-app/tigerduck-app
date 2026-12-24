@@ -185,13 +185,3 @@ private struct SettingsSearchResults: View {
         }
     }
 }
-
-/// The chevron a `NavigationLink` row draws, for a button row that opens a page itself.
-struct ButtonDisclosureIndicator: View {
-    var body: some View {
-        Image(systemName: "chevron.forward")
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Color(uiColor: .tertiaryLabel))
-            .accessibilityHidden(true)
-    }
-}

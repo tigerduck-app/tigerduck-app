@@ -30,7 +30,7 @@ struct MailMessageHeader: View {
                     .textSelection(.enabled)
             }
             Text(summary.subject?.mailNonEmpty ?? String(localized: "school_mail_no_subject"))
-                .font(.title2.weight(.semibold))
+                .font(TigerDuckTheme.Typography.title)
                 .foregroundStyle(Color.textPrimary)
             let own = MailAccountManager.shared.address
             let to = MailRecipient.parse(summary.to, ownAddress: own)
@@ -61,10 +61,10 @@ struct MailMessageBanners: View {
 
     var body: some View {
         ForEach(Array(viewModel.warnings.enumerated()), id: \.offset) { _, warning in
-            MailWarningBanner(message: Self.text(for: warning))
+            WarningBanner(message: Self.text(for: warning))
         }
         if let blocked = viewModel.sanitized?.blockedRemoteImages, blocked > 0, viewModel.mode == .formatted {
-            MailWarningBanner(
+            WarningBanner(
                 message: String(localized: "school_mail_remote_images_blocked"),
                 systemImage: "photo",
                 actionTitle: String(localized: "school_mail_load_images"),
@@ -72,10 +72,10 @@ struct MailMessageBanners: View {
             )
         }
         if viewModel.hasNothingRenderable {
-            MailWarningBanner(message: String(localized: "school_mail_parse_failed"), systemImage: "doc.text.magnifyingglass")
+            WarningBanner(message: String(localized: "school_mail_parse_failed"), systemImage: "doc.text.magnifyingglass")
         }
         if let error = viewModel.actionError {
-            MailWarningBanner(message: error, systemImage: "xmark.octagon.fill")
+            WarningBanner(message: error, systemImage: "xmark.octagon.fill")
         }
     }
 
@@ -116,7 +116,7 @@ struct MailMessageContentView: View {
         if viewModel.detail == nil {
             switch viewModel.loadState {
             case .failed(let message):
-                MailWarningBanner(message: message, systemImage: "exclamationmark.triangle",
+                WarningBanner(message: message, systemImage: "exclamationmark.triangle",
                                   actionTitle: String(localized: "action_retry"),
                                   action: { Task { await viewModel.load() } })
             default:
@@ -141,6 +141,8 @@ struct MailMessageContentView: View {
                         onImageTap: onImageTap
                     )
                     .frame(height: webHeight)
+                    .padding(.vertical, drawsWhitePage ? TigerDuckTheme.Spacing.lg : 0)
+                    .background(drawsWhitePage ? Color.white : .clear)
                     .padding(.horizontal, -MailMessageView.sideInset)
                     if !webLoaded, !hasRendered {
                         LoadingSkeleton.paragraphs
@@ -159,6 +161,8 @@ struct MailMessageContentView: View {
     /// The web view keeps its last height while it renders the body again.
     private var hasRendered: Bool { webHeight > 1 }
 
+    private var drawsWhitePage: Bool { viewModel.showsWhitePageOnBlack && hasRendered }
+
     @ViewBuilder
     private var source: some View {
         if let source = viewModel.source {
@@ -171,7 +175,7 @@ struct MailMessageContentView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         } else if viewModel.sourceLoadFailed {
-            MailWarningBanner(
+            WarningBanner(
                 message: String(localized: "school_mail_source_failed"),
                 systemImage: "exclamationmark.triangle",
                 actionTitle: String(localized: "action_retry"),

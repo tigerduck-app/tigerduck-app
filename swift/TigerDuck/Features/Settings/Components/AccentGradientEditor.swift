@@ -45,16 +45,12 @@ struct AccentGradientEditor: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: {
-                        Label(String(localized: "action_cancel"), systemImage: "xmark")
-                    }
+                    Button(String(localized: "action_cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
+                    Button(String(localized: "color_picker_apply")) {
                         preferences.accent = readable
                         dismiss()
-                    } label: {
-                        Label(String(localized: "color_picker_apply"), systemImage: "checkmark")
                     }
                 }
             }

@@ -35,7 +35,7 @@ struct MoodleMemberView: View {
             VStack(spacing: TigerDuckTheme.Spacing.lg) {
                 #if os(iOS)
                 if let sentCopyNotice {
-                    MailWarningBanner(
+                    WarningBanner(
                         message: sentCopyNotice,
                         systemImage: "tray.and.arrow.down",
                         actionTitle: String(localized: "action_got_it"),
@@ -110,23 +110,14 @@ struct MoodleMemberView: View {
     }
 
     private var editOnMoodleButton: some View {
-        Button(action: openProfileEditor) {
-            Image(systemName: "pencil")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: Self.editButtonSize, height: Self.editButtonSize)
-                .background(Circle().fill(.tint))
-                .shadow(color: .black.opacity(0.2), radius: 8, x: 0, y: 4)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(String(localized: "course_member_edit_on_moodle"))
+        FloatingCircleButton(
+            title: String(localized: "course_member_edit_on_moodle"), systemImage: "pencil", action: openProfileEditor
+        )
         .padding(TigerDuckTheme.Spacing.lg)
     }
 
-    private static let editButtonSize: CGFloat = 56
-
     /// Lets the end of the page scroll clear of the edit button.
-    private var editButtonRoom: CGFloat { isOwn ? Self.editButtonSize + TigerDuckTheme.Spacing.lg : 0 }
+    private var editButtonRoom: CGFloat { isOwn ? FloatingCircleButton.size + TigerDuckTheme.Spacing.lg : 0 }
 
     private func openProfileEditor() {
         guard profileEditor == nil, let url = MoodlePage.profileEditor.webURL else { return }
@@ -363,12 +354,7 @@ struct MoodleMemberProfile: View {
     private var interests: some View {
         FlowLayout(spacing: 6, lineSpacing: 6) {
             ForEach(Array(member.interests.enumerated()), id: \.offset) { _, interest in
-                Text(verbatim: "#\(interest)")
-                    .font(TigerDuckTheme.Typography.caption)
-                    .foregroundStyle(.tint)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(.tint.opacity(0.12), in: Capsule())
+                TintBadge(text: "#\(interest)", tint: .tint, size: .large)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

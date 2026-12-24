@@ -108,7 +108,7 @@ private struct BrowserAddressView: View {
                         .padding(TigerDuckTheme.Spacing.lg)
                     }
                 }
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26))
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg))
             }
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
@@ -155,7 +155,7 @@ private struct BrowserAddressView: View {
                     }
                     Spacer(minLength: 0)
                     Text(String(localized: "browser_certificate")).font(.subheadline).foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    ButtonDisclosureIndicator()
                 }
                 .padding(TigerDuckTheme.Spacing.lg)
                 .contentShape(.rect)
@@ -168,7 +168,6 @@ private struct BrowserAddressView: View {
 private struct BrowserCertificateView: View {
     let chain: [BrowserCertificate]
     @State private var selected = 0
-    @State private var copied = false
 
     var body: some View {
         Form {
@@ -183,17 +182,13 @@ private struct BrowserCertificateView: View {
         .toolbar {
             if chain.indices.contains(selected) {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(String(localized: "browser_certificate_copy"), systemImage: copied ? "checkmark" : "doc.on.doc") {
-                        Pasteboard.copy(Self.summary(of: chain[selected]))
-                        copied = true
-                        Task {
-                            try? await AppClock.sleep(until: ContinuousClock.now + .seconds(1.4))
-                            copied = false
-                        }
+                    CopyButton(text: Self.summary(of: chain[selected]), toast: "browser_copied") {
+                        Label(String(localized: "browser_certificate_copy"), systemImage: "doc.on.doc")
                     }
                 }
             }
         }
+        .toastHost()
     }
 
     @ViewBuilder

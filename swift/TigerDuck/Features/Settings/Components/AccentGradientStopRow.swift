@@ -13,10 +13,7 @@ struct AccentGradientStopRow: View {
                 Button {
                     draft.stops.remove(at: index)
                 } label: {
-                    Image(systemName: "minus.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(.white, .red)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    RemoveBadge()
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel([String(localized: "action_remove"), name].joined(separator: ", "))

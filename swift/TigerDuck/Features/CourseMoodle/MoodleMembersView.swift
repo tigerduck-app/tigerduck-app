@@ -294,10 +294,7 @@ struct MoodleMemberRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.textSecondary.opacity(0.5))
-                .accessibilityHidden(true)
+            ButtonDisclosureIndicator()
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         .padding(.vertical, TigerDuckTheme.Spacing.sm)
@@ -311,12 +308,7 @@ struct MoodleMemberRow: View {
     private var department: String? { member.department?.shortName }
 
     private var meTag: some View {
-        Text(String(localized: "course_member_me"))
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.tint)
-            .padding(.horizontal, TigerDuckTheme.Spacing.xs)
-            .padding(.vertical, 1)
-            .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.xs))
+        TintBadge(text: String(localized: "course_member_me"), tint: .tint)
             .fixedSize()
             .layoutPriority(1)
     }
