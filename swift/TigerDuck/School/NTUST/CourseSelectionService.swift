@@ -89,6 +89,7 @@ enum CourseSelectionService {
         _ url: URL, session: URLSession, studentId: String, password: String, for signIn: SignIn
     ) async throws -> (html: String, landed: URL?) {
         let (data, response) = try await session.data(from: url)
+        try SchoolServerError.check(response)
         guard let html = String(data: data, encoding: .utf8) else {
             throw CourseServiceError.noCourseData
         }
@@ -112,6 +113,7 @@ enum CourseSelectionService {
         guard loggedIn else { throw CourseServiceError.notAuthenticated }
 
         let (retryData, retryResponse) = try await session.data(from: url)
+        try SchoolServerError.check(retryResponse)
         guard let retryHTML = String(data: retryData, encoding: .utf8) else {
             throw CourseServiceError.noCourseData
         }

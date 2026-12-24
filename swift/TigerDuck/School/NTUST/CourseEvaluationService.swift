@@ -5,7 +5,6 @@ nonisolated enum CourseEvaluationError: Error, Equatable {
     case notAuthenticated
     case invalidResponse
     case pageChanged
-    case serverError
 }
 
 struct CourseEvaluationSite {
@@ -38,14 +37,12 @@ struct CourseEvaluationSite {
     /// The term whose list the entry page led to, or nil while no evaluation is open: the service then
     /// answers 200 at the entry page itself. An error page says neither.
     static func openTerm(at entry: HTTPURLResponse) throws -> CourseEvaluationTerm? {
-        guard entry.statusCode < 500 else { throw CourseEvaluationError.serverError }
         guard (200..<300).contains(entry.statusCode) else { throw CourseEvaluationError.invalidResponse }
         return entry.url.flatMap { CourseEvaluationTerm(listPath: $0.path) }
     }
 
     func list(_ term: CourseEvaluationTerm) async throws -> CourseEvaluationList {
         let (html, http) = try await signedInPage(URLRequest(url: Self.url(term.listPath)))
-        guard http.statusCode < 500 else { throw CourseEvaluationError.serverError }
         return try await parsed(.list, term: term, page: html, status: http.statusCode) {
             try CourseEvaluationList.parse(html, term: term, rules: $0)
         }
@@ -66,7 +63,6 @@ struct CourseEvaluationSite {
             if isBounced(opened) { throw CourseEvaluationError.notAuthenticated }
         }
         let (html, http) = opened
-        guard http.statusCode < 500 else { throw CourseEvaluationError.serverError }
         guard http.url?.path == list.term.formPath else { throw CourseEvaluationError.pageChanged }
         let rules = CourseEvaluationRulesStore.current
         let form = try await parsed(.form, term: list.term, page: html, status: http.statusCode, by: rules) {
@@ -211,6 +207,7 @@ struct CourseEvaluationSite {
         useLanguage(english: english)
         defer { keepSitesChinese() }
         let (data, response) = try await session.data(for: request)
+        try SchoolServerError.check(response)
         guard let http = response as? HTTPURLResponse, let html = String(data: data, encoding: .utf8) else {
             throw CourseEvaluationError.invalidResponse
         }

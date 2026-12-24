@@ -70,6 +70,24 @@ extension SSOServiceLoginTests {
         #expect(posts.map { $0.body.contains("__RequestVerificationToken=RENEWED") } == [false, true])
     }
 
+    @Test("a 5xx that looks like a sign-in page is the server's failure, and nothing signs in for it", arguments: [true, false])
+    func evaluationServerFailureIsNoLapsedSession(isForm: Bool) async throws {
+        SSOServerStub.reset()
+        defer { SSOServerStub.reset() }
+        let (_, list, course) = try Self.evaluationListWithFormA()
+        let asked = isForm ? Self.evaluationFormURL : Self.evaluationListURL
+        SSOServerStub.enqueue(.page(#"<form id="loginForm"></form>"#, status: 503), for: asked)
+
+        await #expect(throws: SchoolServerError(status: 503)) {
+            if isForm {
+                _ = try await Self.evaluationSite().form(for: course, in: list)
+            } else {
+                _ = try await Self.evaluationSite().list(.final)
+            }
+        }
+        #expect(SSOServerStub.requests.map(\.url) == [asked])
+    }
+
     @Test("a form whose captcha never comes says so, posts nothing and keeps its answers for another Send")
     func evaluationWithoutACaptchaImage() async throws {
         let (listPage, list, course) = try Self.evaluationListWithFormA()

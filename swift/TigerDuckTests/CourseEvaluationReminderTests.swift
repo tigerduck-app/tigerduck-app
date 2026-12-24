@@ -125,10 +125,9 @@ struct CourseEvaluationReminderTests {
         }
         #expect(try openTerm(CourseEvaluationTerm.final.listPath, 200) == .final)
         #expect(try openTerm("/JudgeCourseServ/", 200) == nil)
-        for status in [403, 404] {
+        for status in [403, 404, 503] {
             #expect(throws: CourseEvaluationError.invalidResponse) { try openTerm("/JudgeCourseServ/", status) }
         }
-        #expect(throws: CourseEvaluationError.serverError) { try openTerm("/JudgeCourseServ/", 503) }
     }
 
     @Test("no check while the page is open, a post or a sign-in is under way, the password was refused, onboarding is unfinished or on the demo")

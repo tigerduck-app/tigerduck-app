@@ -197,6 +197,13 @@ repo rather than consumed as a remote Swift package dependency. License: BSD-2-C
     The fake server in `Tests/SwiftSMTPTests/SMTPTestServer.swift` scripts the AUTH answer
     (`SMTPServerScript.onAuth`) and speaks AUTH LOGIN for the tests in `SMTPTests.swift`.
 
+15. `IMAPReauthenticationError` wraps the failure of the login a command makes by itself on a
+    connection that was dropped (`IMAP/IMAPServer+Helpers.swift`). Upstream threw the login's own
+    error, so a login whose answer was lost looked like a server never reached, and the app would
+    have sent the password again; NTUST counts failed logins toward a lockout. The reconnect before
+    that login keeps its own error, and `fetchPartsPipelined` calls the same helper instead of its
+    own copy. Pinned by `IMAPPlaintextIntegrationTests.failedReauthentication`.
+
 `Package.swift` also drops the upstream CLI demo executables and their demo-only
 dependencies (`swift-dotenv`, `swift-argument-parser`) — TigerDuck links only the
 `SwiftMail` library target.
@@ -246,6 +253,7 @@ What each patch is protected by:
 | 11 (`Reply-To` kept) | `AdditionalHeaderFieldsTests`, plus app-level `MailComposeViewModelTests` |
 | 12 (workflow action pins) | none; the workflow does not run in this repository |
 | 13 (swift-nio-imap 0.5.0) | compile-time, plus `SearchCommandTests.testInvalidSortCharsetFailsValidation` and `FetchMessageInfoHandlerTests.testEnvelopeGroupsListTheirMembers` |
+| 15 (failed login inside a command) | `IMAPPlaintextIntegrationTests`, plus app-level `LiveMailClientTests` |
 
 To move to a newer upstream:
 

@@ -96,6 +96,7 @@ struct ClassroomUsagePages {
 
     private func load(_ request: URLRequest) async throws -> String? {
         let (data, response) = try await session.data(for: request)
+        try SchoolServerError.check(response)
         guard (response as? HTTPURLResponse)?.url?.host == queryURL.host else { return nil }
         return String(data: data, encoding: .utf8)
     }

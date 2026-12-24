@@ -2,6 +2,16 @@ import Foundation
 @preconcurrency import NIOIMAP
 import NIOIMAPCore
 
+/// A command found its connection logged out, logged in again with the stored credentials, and that
+/// login failed. The password was sent, which the command's own errors do not tell.
+public struct IMAPReauthenticationError: Error {
+    public let underlying: any Error
+
+    public init(underlying: any Error) {
+        self.underlying = underlying
+    }
+}
+
 // MARK: - Command Helpers & Path Resolution
 
 extension IMAPServer {
@@ -23,7 +33,14 @@ extension IMAPServer {
     func ensurePrimaryConnectionAuthenticated() async throws {
         if let authentication, !primaryConnection.isAuthenticated {
             logger.info("Primary connection not authenticated; re-authenticating before command")
-            try await authentication.authenticate(on: primaryConnection)
+            if !primaryConnection.isConnected { try await primaryConnection.connect() }
+            do {
+                try await authentication.authenticate(on: primaryConnection)
+            } catch let error as CancellationError {
+                throw error
+            } catch {
+                throw IMAPReauthenticationError(underlying: error)
+            }
             namespaces = primaryConnection.namespacesSnapshot
         }
     }

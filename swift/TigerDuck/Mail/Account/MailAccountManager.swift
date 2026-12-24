@@ -11,7 +11,7 @@ final class MailAccountManager {
         init(_ error: any Error) {
             switch error as? MailClientError {
             case .authenticationFailed: self = .credentials
-            case .unreachable: self = .network
+            case .unreachable, .signInUnanswered: self = .network
             case .certificateRejected: self = .certificate
             case .serverBusy: self = .busy
             default: self = .generic

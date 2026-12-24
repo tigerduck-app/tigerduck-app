@@ -9,6 +9,7 @@ final class MailPageSession {
     private var opening: (task: Task<any MailClient, Error>, signIn: SignIn)?
     private let idleClose: MailIdleClose
     private var uses = Uses()
+    private(set) var lostSignIns = 0
     // NTUST locks the account and its Wi-Fi after repeated failed sign-ins, so every rejection a
     // use sees, thrown or caught, reaches this.
     private let onAuthFailure: @MainActor (SignIn) -> Void
@@ -45,6 +46,7 @@ final class MailPageSession {
     ) async throws -> T {
         try await run(for: signIn, sendsReadMarks: sendsReadMarks, body) { result, signIn in
             if result.rejectedPassword { reportAuthenticationRejection(for: signIn) }
+            if result.lostSignIn { noteLostSignIn() }
         }
     }
 
@@ -85,8 +87,14 @@ final class MailPageSession {
     }
 
     private func reportIfAuthenticationRejected(_ error: any Error, for signIn: SignIn) {
+        if (error as? MailClientError) == .signInUnanswered { noteLostSignIn() }
         guard (error as? MailClientError) == .authenticationFailed else { return }
         reportAuthenticationRejection(for: signIn)
+    }
+
+    private func noteLostSignIn() {
+        lostSignIns += 1
+        uses.pendingDrop = true
     }
 
     private func reportAuthenticationRejection(for signIn: SignIn) {

@@ -3,8 +3,17 @@ import Foundation
 import SwiftMail
 
 nonisolated enum MailIMAPErrors {
+    static func mapFirstLogin(_ error: any Error) -> MailClientError {
+        guard let login = error as? IMAPReauthenticationError else { return map(error) }
+        let mapped = map(login.underlying)
+        return mapped == .unreachable ? .signInUnanswered : mapped
+    }
+
     static func map(_ error: any Error) -> MailClientError {
         if let mailError = error as? MailClientError { return mailError }
+        if let login = error as? IMAPReauthenticationError {
+            return map(login.underlying) == .authenticationFailed ? .authenticationFailed : .signInUnanswered
+        }
         if let imapError = error as? IMAPError {
             switch imapError {
             case .loginFailed(let text): return classifyLoginFailure(text)

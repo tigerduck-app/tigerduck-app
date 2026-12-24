@@ -5,6 +5,9 @@ nonisolated enum MailClientError: Error, Equatable, Sendable {
     case authenticationFailed
     case certificateRejected
     case unreachable
+    /// The password went out and was neither accepted nor refused, so NTUST may have counted a
+    /// failed login.
+    case signInUnanswered
     case serverBusy
     case searchUnsupported
     case folderChanged
@@ -12,9 +15,15 @@ nonisolated enum MailClientError: Error, Equatable, Sendable {
     case protocolError(String)
 }
 
-/// A result whose work caught a rejected password instead of throwing it.
+/// A result whose work caught a rejected password, or a sign-in left unanswered, instead of
+/// throwing it.
 nonisolated protocol MailCaughtRejection {
     var rejectedPassword: Bool { get }
+    var lostSignIn: Bool { get }
+}
+
+extension MailCaughtRejection {
+    nonisolated var lostSignIn: Bool { false }
 }
 
 nonisolated enum MailFlag: String, Codable, Sendable {

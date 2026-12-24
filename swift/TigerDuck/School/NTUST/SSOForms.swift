@@ -28,6 +28,7 @@ enum SSOForms {
 
     static func visit(_ url: URL, session: URLSession, signIn: SignIn) async throws -> (String, URL) {
         let (data, response) = try await session.data(from: url)
+        try SchoolServerError.check(response)
         guard let httpResp = response as? HTTPURLResponse,
               let html = decodeHTML(data, response: httpResp) else {
             throw SSOLoginError.invalidResponse
@@ -37,11 +38,14 @@ enum SSOForms {
         )
     }
 
+    /// After an accepted password a service that answers 5xx is down while the SSO session is good,
+    /// which the probe that follows tells.
     static func resolveOIDCBridgeForms(
         session: URLSession,
         html: String,
         baseURL: URL,
         signIn: SignIn,
+        afterPassword: Bool = false,
         maxSteps: Int = 3
     ) async throws -> (String, URL) {
         var currentHTML = html
@@ -67,6 +71,7 @@ enum SSOForms {
                 session: session, url: actionURL, fields: form.inputs, signIn: signIn,
                 delegate: CredentialPostDelegate()
             )
+            if !afterPassword { try SchoolServerError.check(response) }
             if let resp = response as? HTTPURLResponse, (300..<400).contains(resp.statusCode) {
                 throw SSOLoginError.invalidResponse
             }

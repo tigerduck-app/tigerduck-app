@@ -41,8 +41,8 @@ struct ClassroomUsageServiceTests {
             )
         }
 
-        func serve(_ html: String, gate: SettingsAPIStub.ReplyGate? = nil) {
-            SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(html.utf8), gate: gate), for: url)
+        func serve(_ html: String, status: Int = 200, gate: SettingsAPIStub.ReplyGate? = nil) {
+            SettingsAPIStub.enqueue(.init(statusCode: status, body: Data(html.utf8), gate: gate), for: url)
         }
 
         func serveFirstDay() {
@@ -234,6 +234,15 @@ struct ClassroomUsageServiceTests {
         #expect(usage.rooms.map(\.room) == ["TR-209"])
         #expect(harness.account.signIns == 1)
         #expect(harness.requests.dropFirst(4).map(\.httpMethod) == ["GET", "GET", "GET", "POST", "POST"])
+    }
+
+    @Test("a page the site fails to serve is its failure, not a lapsed session to sign in again for")
+    func serverFailure() async {
+        let harness = Harness()
+        harness.serve(Pages.signInPage, status: 502)
+
+        await #expect(throws: SchoolServerError(status: 502)) { try await harness.usage(on: Self.day(10, 15)) }
+        #expect(harness.account.signInAttempts == 0)
     }
 
     @Test("a second page without the grid is an error")

@@ -20,6 +20,7 @@ actor FakeMailClient: MailClient {
     var statusErrors: [String: MailClientError] = [:]
     var pageError: MailClientError?
     var pageErrors: [String: MailClientError] = [:]
+    var olderPageError: MailClientError?
     private(set) var pageRequests: [String] = []
     var summariesError: MailClientError?
     var searchTextsError: MailClientError?
@@ -171,6 +172,7 @@ actor FakeMailClient: MailClient {
         await gate("page")
         if let pageError { throw pageError }
         if let error = pageErrors[folder] { throw error }
+        if olderThanSequence != nil, let olderPageError { throw olderPageError }
         let ordered = (folders[folder] ?? []).sorted { $0.summary.uid < $1.summary.uid }
         let total = ordered.count
         let upper = min((olderThanSequence ?? total + 1) - 1, total)
