@@ -138,9 +138,9 @@ struct MailSendHoldScreenTests {
             let undoLabel = String(localized: "school_mail_undo_send")
             try await waitUntil {
                 accessibilityElement(labeled: undoLabel, in: root) != nil
-                    && root.descendants(ofType: UIScrollView.self).first.map { $0.contentSize.height > 0 } ?? false
+                    && root.descendants(ofType: UICollectionView.self).first.map { $0.contentSize.height > 0 } ?? false
             }
-            let list = try #require(root.descendants(ofType: UIScrollView.self).first)
+            let list = try #require(root.descendants(ofType: UICollectionView.self).first)
             let last = try #require(ListScene.subjects.last)
             try await waitUntil {
                 let bottom = max(-list.adjustedContentInset.top,
