@@ -219,6 +219,48 @@ struct PenPalPairingTests {
         #expect(offline.code != nil)
     }
 
+    @Test("each code the screen cannot get makes the next try wait longer, up to half a minute, and a code brings the wait back")
+    func theWaitGrows() async {
+        let world = World()
+        let model = world.codeModel()
+        #expect(model.delayBeforeNextPoll == .seconds(2))
+        for seconds in [4, 8, 16, 32, 32] {
+            world.answer("", status: 429, Self.refusal("too_many_pen_pal_codes"))
+            await model.poll()
+            #expect(model.failure == .tooManyTries)
+            #expect(model.delayBeforeNextPoll == .seconds(seconds))
+        }
+        world.issues(UUID())
+        world.answer("/inviter", status: 404, Self.refusal("code_not_found"))
+        await model.poll()
+        #expect(model.delayBeforeNextPoll == .seconds(2))
+    }
+
+    @Test("closing during an accept leaves the code to the accept, which takes it back when it pairs nobody", arguments: [true, false])
+    func closingDuringAnAccept(pairs: Bool) async throws {
+        let world = World()
+        let id = UUID()
+        let own = "/\(id.uuidString.lowercased())"
+        world.issues(id)
+        world.answer("/inviter", status: 404, Self.refusal("code_not_found"))
+        world.answer(own, Self.state("asked", student: true))
+        let model = world.codeModel()
+        await model.poll()
+        await model.poll()
+        if pairs { world.answer(own + "/accept", Self.penPal) } else { SettingsAPIStub.enqueue(.noReply, for: world.url(own + "/accept")) }
+        world.answer(own, status: 204)
+
+        let accepting = Task { await model.accept() }
+        await Task.yield()
+        try #require(model.isAnswering)
+        #expect(model.close() == nil)
+        await accepting.value
+
+        #expect((model.paired != nil) == pairs)
+        #expect(model.failure == nil)
+        #expect(world.methods(own) == (pairs ? ["GET"] : ["GET", "DELETE"]))
+    }
+
     @Test("the demo account shows a code no backend issued, asks for nothing, and reads a pairing link as unavailable")
     func theDemoAccount() async throws {
         let world = World()
@@ -386,7 +428,7 @@ struct PenPalPairingTests {
     @Test("a code the backend refuses to show or to ask with says why", arguments: [
         ("look", 404, "code_not_found", PenPalPairingFailure.codeGone), ("look", 409, "own_code", .ownCode),
         ("ask", 404, "code_not_found", .codeGone), ("ask", 409, "already_pen_pals", .already), ("ask", 409, "sync_off", .needsSync),
-        ("ask", 409, "pen_pal_unavailable", .otherSyncOff), ("ask", 409, "pen_pal_limit", .limit), ("ask", 429, "too_many_pen_pal_codes", .unreachable),
+        ("ask", 409, "pen_pal_unavailable", .otherSyncOff), ("ask", 409, "pen_pal_limit", .limit), ("ask", 429, "too_many_pen_pal_codes", .tooManyTries),
     ])
     func theRequesterIsRefused(route: String, status: Int, refusal: String, failure: PenPalPairingFailure) async throws {
         let world = World()

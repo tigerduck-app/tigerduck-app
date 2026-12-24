@@ -5,6 +5,9 @@ nonisolated enum MailClientError: Error, Equatable, Sendable {
     case authenticationFailed
     case certificateRejected
     case unreachable
+    /// The password went out and was neither accepted nor refused, so NTUST may have counted a
+    /// failed login.
+    case signInUnanswered
     case serverBusy
     case searchUnsupported
     case folderChanged
@@ -12,9 +15,15 @@ nonisolated enum MailClientError: Error, Equatable, Sendable {
     case protocolError(String)
 }
 
-/// A result whose work caught a rejected password instead of throwing it.
+/// A result whose work caught a rejected password, or a sign-in left unanswered, instead of
+/// throwing it.
 nonisolated protocol MailCaughtRejection {
     var rejectedPassword: Bool { get }
+    var lostSignIn: Bool { get }
+}
+
+extension MailCaughtRejection {
+    nonisolated var lostSignIn: Bool { false }
 }
 
 nonisolated enum MailFlag: String, Codable, Sendable {
@@ -22,7 +31,7 @@ nonisolated enum MailFlag: String, Codable, Sendable {
 }
 
 protocol MailClient: Actor {
-    func login(studentID: String, password: String) async throws
+    func login(studentID: String, password: String, unless isCancelled: @escaping @MainActor () -> Bool) async throws
     func logout() async
     func listFolders() async throws -> [String]
     func status(folder: String) async throws -> MailboxStatusInfo
@@ -46,11 +55,15 @@ protocol MailClient: Actor {
     func append(_ message: Data, to folder: String, flags: [MailFlag]) async throws
     func containsMessageID(_ messageID: String, in folder: String) async throws -> Bool
     func send(
-        _ message: Data, from sender: String, to recipients: [String], unless isExpired: @escaping @MainActor () -> Bool
+        _ message: Data, from sender: String, to recipients: [String], unless isCancelled: @escaping @MainActor () -> Bool
     ) async throws
 }
 
 extension MailClient {
+    func login(studentID: String, password: String) async throws {
+        try await login(studentID: studentID, password: password, unless: { false })
+    }
+
     func detail(folder: String, uid: UInt32, expectedUIDValidity: UInt32?) async throws -> MailMessageDetail {
         try await detail(folder: folder, uid: uid, expectedUIDValidity: expectedUIDValidity, inlineImages: true)
     }

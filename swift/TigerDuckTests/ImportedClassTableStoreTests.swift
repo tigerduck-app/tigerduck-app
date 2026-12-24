@@ -356,19 +356,26 @@ struct ImportedClassTableStoreTests {
         #expect((warned, signedOut) == (false, true))
     }
 
-    @Test("a share code of a pen pal adds nothing, and a pen pal is not deleted as an imported class table is")
+    @Test("a share code of a paused pen pal updates their class table alone, which a sign-out then warns about, and a pen pal is not deleted as an imported one is")
     func aPenPalIsNotAnImport() throws {
         let folder = Folder()
         let store = Self.store(folder)
         let pal = Self.penPal()
         store.update(for: testSignIn, penPalsETag: "\"v1\"") { $0.append(pal) }
+        var warnings: [[String]] = []
+        func requestSignOut() { store.requestSignOut(unsyncedData: false, confirm: { warnings.append($0) }, signOut: {}) }
+        requestSignOut()
+        #expect(warnings.isEmpty)
 
         let added = store.add(Self.code("B11300009", [Self.fall]), nickname: "Copy", courses: [:], for: testSignIn)
 
         #expect(added?.id == pal.id)
         #expect(store.people.map(\.id) == [pal.id])
-        #expect(store.people.first?.terms.isEmpty == true)
+        #expect(store.people.first?.terms.map(\.semester) == [Self.fall.semester])
         #expect(store.people.first?.nickname == "阿明")
+        #expect(store.people.first?.penPal?.paused == true)
+        requestSignOut()
+        #expect(warnings == [[String(localized: "settings_sign_out_imported_tables")]])
         #expect(store.delete(pal.id, for: testSignIn) == .skipped)
         #expect(Self.store(folder).people.map(\.id) == [pal.id])
     }

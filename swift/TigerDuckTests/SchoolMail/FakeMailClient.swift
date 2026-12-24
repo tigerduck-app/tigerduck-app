@@ -20,6 +20,7 @@ actor FakeMailClient: MailClient {
     var statusErrors: [String: MailClientError] = [:]
     var pageError: MailClientError?
     var pageErrors: [String: MailClientError] = [:]
+    var olderPageError: MailClientError?
     private(set) var pageRequests: [String] = []
     var summariesError: MailClientError?
     var searchTextsError: MailClientError?
@@ -35,6 +36,7 @@ actor FakeMailClient: MailClient {
     var rawSourceError: MailClientError?
     var copyError: MailClientError?
     var setFlagError: MailClientError?
+    var setFlagErrors: [String: MailClientError] = [:]
     var foldersStoringFlagged: Set<String>?
     var deletedUIDsError: MailClientError?
     var undeletedUIDsError: MailClientError?
@@ -50,6 +52,7 @@ actor FakeMailClient: MailClient {
     /// Returned by `summaries(folder:fromUID:)` on top of the real range (the `n:*` quirk).
     var extraSummaries: [MailSummary] = []
     private(set) var calls: [String] = []
+    private(set) var loginsCalledOff = 0
     private(set) var attachmentPins: [UInt32?] = []
     private(set) var detailsWithoutImages: [UInt32] = []
     private(set) var sent: [(message: Data, from: String, to: [String])] = []
@@ -129,11 +132,15 @@ actor FakeMailClient: MailClient {
         return Message(summary: summary, detail: detail, raw: raw, attachments: [:], messageID: messageID)
     }
 
-    func login(studentID: String, password: String) async throws {
+    func login(studentID: String, password: String, unless isCancelled: @escaping @MainActor () -> Bool) async throws {
         calls.append("login \(studentID)")
         await gate("login")
         if let loginError { throw loginError }
         if let acceptedPassword, acceptedPassword != password { throw MailClientError.authenticationFailed }
+        if await isCancelled() {
+            loginsCalledOff += 1
+            throw CancellationError()
+        }
     }
 
     func logout() async {
@@ -165,6 +172,7 @@ actor FakeMailClient: MailClient {
         await gate("page")
         if let pageError { throw pageError }
         if let error = pageErrors[folder] { throw error }
+        if olderThanSequence != nil, let olderPageError { throw olderPageError }
         let ordered = (folders[folder] ?? []).sorted { $0.summary.uid < $1.summary.uid }
         let total = ordered.count
         let upper = min((olderThanSequence ?? total + 1) - 1, total)
@@ -181,6 +189,7 @@ actor FakeMailClient: MailClient {
 
     func summaries(folder: String, fromUID: UInt32) async throws -> [MailSummary] {
         calls.append("summaries \(folder) \(fromUID)")
+        await gate("summaries")
         return (folders[folder] ?? []).map(\.summary).filter { $0.uid >= fromUID } + extraSummaries
     }
 
@@ -258,7 +267,7 @@ actor FakeMailClient: MailClient {
     func setFlag(_ flag: MailFlag, on: Bool, folder: String, uids: [UInt32], expectedUIDValidity: UInt32?) async throws {
         calls.append("setFlag \(flag.rawValue) \(on) \(uids)")
         await gate("setFlag")
-        if let setFlagError { throw setFlagError }
+        if let error = setFlagErrors[folder] ?? setFlagError { throw error }
         try assertUIDValidity(expectedUIDValidity, folder: folder)
         guard var messages = folders[folder] else { return }
         for index in messages.indices where uids.contains(messages[index].summary.uid) {
@@ -339,11 +348,11 @@ actor FakeMailClient: MailClient {
     }
 
     func send(
-        _ message: Data, from sender: String, to recipients: [String], unless isExpired: @escaping @MainActor () -> Bool
+        _ message: Data, from sender: String, to recipients: [String], unless isCancelled: @escaping @MainActor () -> Bool
     ) async throws {
         calls.append("send")
         await gate("send")
-        if await isExpired() { throw CancellationError() }
+        if await isCancelled() { throw CancellationError() }
         if let sendError { throw sendError }
         sent.append((message, sender, recipients))
         if let autoSaveSentTo {

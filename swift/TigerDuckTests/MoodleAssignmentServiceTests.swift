@@ -91,7 +91,7 @@ struct MoodleAssignmentServiceTests {
         )
         let assignments = AssignmentRecords.assignments(
             from: records, moodleCoursesById: [:], courseNoByMoodleId: [:], statuses: [:], confirmed: [:],
-            marks: AssignmentMarks(archivedIds: [], locallyCompletedIds: [], ignoredCourses: [], semester: "1151")
+            marks: AssignmentMarks(archivedIds: [], ignoredCourses: [], semester: "1151")
         )
 
         #expect(assignments.upcomingSorted().map(\.assignmentId) == ["701", "704", "703"])

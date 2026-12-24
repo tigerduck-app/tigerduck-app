@@ -13,7 +13,7 @@ struct MacAssignmentsList: View {
     }
 
     var body: some View {
-        TimelineView(.everyMinute) { _ in
+        TimelineView(DueDateSchedule(dueDates: list.upcoming.compactMap(\.dueDate).map(AppClock.realTime(forApp:)))) { _ in
             content(now: AppClock.now())
         }
         .onChange(of: AppDataRevision.current, initial: true) {
@@ -118,24 +118,10 @@ struct MacAssignmentsList: View {
         switch status {
         case .pending, .overdueAcceptable, .overdueRejected:
             Button {
-                list.markCompleted(assignment)
-                app.edits.syncAssignmentOverride(moodleId: assignment.assignmentId, status: "locally_completed", for: app.authService.session.currentSignIn)
-            } label: {
-                Label(String(localized: "desktop_assignment_mark_complete"), systemImage: "checkmark.circle.fill")
-            }
-            Button {
                 list.archive(assignment)
                 app.edits.syncAssignmentOverride(moodleId: assignment.assignmentId, status: "archived", for: app.authService.session.currentSignIn)
             } label: {
                 Label(String(localized: "assignment_ignore"), systemImage: "eye.slash")
-            }
-
-        case .locallyCompleted:
-            Button {
-                list.undoCompleted(assignment)
-                app.edits.syncAssignmentOverride(moodleId: assignment.assignmentId, status: "none", for: app.authService.session.currentSignIn)
-            } label: {
-                Label(String(localized: "assignment_mark_complete_undo"), systemImage: "arrow.uturn.backward")
             }
 
         case .archived:
@@ -159,7 +145,7 @@ struct MacAssignmentsList: View {
 
     private func timeColor(status: AssignmentStatus) -> Color {
         switch status {
-        case .overdueAcceptable, .overdueRejected, .archived, .locallyCompleted:
+        case .overdueAcceptable, .overdueRejected, .archived:
             return .badgeRed
         case .pending, .submitted, .submittedLate:
             return .secondary

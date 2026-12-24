@@ -47,6 +47,39 @@ struct MailAccountManagerTests {
         return Harness(manager: manager, prefs: prefs, secrets: secrets, cache: cache, fake: fake, hooks: hooks)
     }
 
+    @Test(arguments: [("B10000000", 1), ("b10000000@mail.ntust.edu.tw", 1), ("B10000001", 0)])
+    func readMarksThatWaitStayWithTheirStudent(signsInAgainAs id: String, waiting: Int) async {
+        let h = Self.harness()
+        await h.manager.login(studentID: "B10000000", password: "pw")
+        MailSeenQueue(prefs: h.prefs).mark(true, folder: "INBOX", uidValidity: 1, uids: [2],
+                                           for: h.manager.session.signIns.currentSignIn)
+        h.manager.handleAuthFailure(for: h.manager.session.signIns.currentSignIn)
+        await h.manager.login(studentID: id, password: "new")
+        #expect(h.prefs.seenMarks.count == waiting)
+    }
+
+    @Test func anotherStudentWhoSignsInReplacesTheFirst() async {
+        let h = Self.harness()
+        await h.manager.login(studentID: "B10000000", password: "pw")
+        h.cache.savePage(MailFolderPage(folder: "INBOX", uidValidity: 1, messageCount: 1,
+                                        summaries: [FakeMailClient.message(uid: 1).summary], oldestLoadedSequence: nil))
+        #expect(h.prefs.displayName == "王大明")
+
+        await h.fake.update { $0.loginError = .authenticationFailed }
+        await h.manager.login(studentID: "B10000001", password: "wrong")
+        #expect(h.manager.studentID == "B10000000")
+        #expect(h.hooks.signedOut == 0)
+        #expect(h.cache.loadPage(folder: "INBOX") != nil)
+
+        await h.fake.update { $0.loginError = nil }
+        await h.manager.login(studentID: "B10000001", password: "right")
+        #expect(h.manager.studentID == "B10000001")
+        #expect(h.hooks.signedOut == 1)
+        #expect(h.cache.loadPage(folder: "INBOX") == nil)
+        #expect(h.prefs.displayName == nil)
+        #expect(MailCredentialStore(storage: h.secrets).password() == "right")
+    }
+
     @Test func theAuthFailedBannerStaysClosedUntilTheNextFailure() async {
         let h = Self.harness()
         await h.manager.login(studentID: "B10000000", password: "pw")
@@ -312,6 +345,38 @@ struct MailAccountManagerTests {
         #expect(h.prefs.studentID == nil)
         #expect(h.hooks.signedIn == 0)
         #expect(await h.fake.calls == ["login B10000000", "logout"])
+    }
+
+    @Test func aSignOutWhileAMailboxOpensCallsItsLoginOff() async {
+        let h = Self.harness()
+        await h.manager.login(studentID: "B10000000", password: "pw")
+        await h.fake.holdNext("login")
+        let session = Task { try await h.manager.openSession() }
+        await h.fake.waitForArrival("login")
+        #expect(h.manager.logins.underWay == 1)
+
+        h.manager.logout()
+        await h.fake.release("login")
+        await #expect(throws: (any Error).self) { _ = try await session.value }
+        #expect(h.manager.logins == MailLogins())
+        #expect(await h.fake.loginsCalledOff == 1)
+    }
+
+    @Test func aLoginWhoseAnswerWasLostIsRememberedUntilOneIsAnswered() async throws {
+        let h = Self.harness()
+        await h.manager.login(studentID: "B10000000", password: "pw")
+        h.manager.noteLostSignIn()
+        await h.fake.update { $0.loginError = .unreachable }
+        await #expect(throws: MailClientError.unreachable) { _ = try await h.manager.openSession() }
+        #expect(h.manager.logins == MailLogins(lastWentUnanswered: true))
+
+        await h.fake.update { $0.loginError = nil }
+        _ = try await h.manager.openSession()
+        #expect(h.manager.logins == MailLogins())
+
+        h.manager.noteLostSignIn()
+        await h.manager.login(studentID: "B10000000", password: "pw")
+        #expect(!h.manager.logins.lastWentUnanswered)
     }
 
     @Test func aSignOutDuringTheWaitForAPendingWipeKeepsThatWipeAwaitable() async {

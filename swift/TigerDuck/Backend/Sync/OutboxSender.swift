@@ -50,9 +50,11 @@ final class OutboxSender {
             }) else { return }
             guard !(await hasNewerQueuedEdit(op)) else { return }
             if colorHex != nil, !reply.applied.contains(.colorHex) {
+                try requireOpenStores()
                 kept.colorKept(reply.colorHex, courseNo: courseNo, for: signIn)
             }
             if customName != nil, let resolvedLocale, !reply.applied.contains(.customName) {
+                try requireOpenStores()
                 kept.nameKept(reply.customNames[resolvedLocale], courseNo: courseNo, locale: resolvedLocale, for: signIn)
             }
 
@@ -61,6 +63,7 @@ final class OutboxSender {
                 moodleAssignmentId: String(moodleAssignmentId), localStatus: localStatus, madeAt: madeAt, for: signIn
             )
             if !reply.applied, !(await hasNewerQueuedEdit(op)) {
+                try requireOpenStores()
                 kept.markKept(reply.localStatus, assignmentId: String(moodleAssignmentId), for: signIn)
             }
 
@@ -72,11 +75,12 @@ final class OutboxSender {
                 )
             }) else { return }
             if ignore != nil, !reply.applied.contains(.ignoreAssignments), !(await hasNewerQueuedEdit(op)) {
+                try requireOpenStores()
                 kept.ignoreKept(reply.ignoreAssignments, key: CourseTombstone.key(semester: semester, courseNo: courseNo), for: signIn)
             }
 
         case .courseDelete(let semester, let courseNo, _):
-            guard isProtectedDataAvailable() else { throw CancellationError() }
+            try requireOpenStores()
             guard uploadsCourses() else { return }
             let hidden = CourseTombstone.isHidden(courseNo, semester: semester, in: Set(courses.loadDeletedCourseNos()))
             let listedBySchool = courses.loadCourses(semester: semester).contains { $0.courseNo == courseNo }
@@ -86,7 +90,7 @@ final class OutboxSender {
             )
 
         case .courseAdd(let semester, let courseNo, _):
-            guard isProtectedDataAvailable() else { throw CancellationError() }
+            try requireOpenStores()
             guard var request = addedCourseUpload(semester, courseNo) else { return }
             request.handAddedCourses = [PushAPI.CourseAdd(courseKey: CourseTombstone.serverKey(semester: semester, courseNo: courseNo))]
             guard try await push.uploadCoursesIfChanged(
@@ -94,6 +98,12 @@ final class OutboxSender {
             ) else { return }
             onCourseAddLanded(CourseTombstone.key(semester: semester, courseNo: courseNo))
         }
+    }
+
+    /// A locked phone keeps the stores closed and they read as empty: the edit stays queued and is
+    /// sent again.
+    private func requireOpenStores() throws {
+        guard isProtectedDataAvailable() else { throw CancellationError() }
     }
 
     func courseKey(semester: String, identity: String) -> (key: String, term: String, courseNo: String)? {
@@ -151,15 +161,13 @@ struct KeptValues {
     var assignments: AssignmentStore = .shared
 
     func colorKept(_ hex: String?, courseNo: String, for signIn: SignIn) {
-        let policy = policy()
-        guard policy.switchedOn.contains(.courseColors), policy.sendsCourseOverride(.courseColors),
+        guard policy().sendsCourseOverride(.courseColors),
               let hex, let value = UInt32(hex.dropFirst(), radix: 16) else { return }
         colors.applyColors([(courseNo, value)], palette: TigerDuckTheme.coursePaletteHexes, for: signIn)
     }
 
     func nameKept(_ name: String?, courseNo: String, locale: String, for signIn: SignIn) {
-        let policy = policy()
-        guard policy.switchedOn.contains(.courseNames), policy.sendsCourseOverride(.courseNames) else { return }
+        guard policy().sendsCourseOverride(.courseNames) else { return }
         let names = courses.loadCourseCustomNames()
         var updated = names
         var forCourse = updated[courseNo] ?? [:]
@@ -171,18 +179,8 @@ struct KeptValues {
     func markKept(_ status: String, assignmentId: String, for signIn: SignIn) {
         guard policy().sendsAssignmentMarks else { return }
         var archived = assignments.loadArchivedAssignmentIds()
-        var completed = assignments.loadLocallyCompletedAssignmentIds()
-        archived.remove(assignmentId)
-        completed.remove(assignmentId)
-        switch status {
-        case "archived", "ignored": archived.insert(assignmentId)
-        case "locally_completed": completed.insert(assignmentId)
-        default: break
-        }
+        if AssignmentMarksReconciler.isIgnored(status) { archived.insert(assignmentId) } else { archived.remove(assignmentId) }
         if archived != assignments.loadArchivedAssignmentIds() { assignments.replaceArchivedAssignmentIds(archived, for: signIn) }
-        if completed != assignments.loadLocallyCompletedAssignmentIds() {
-            assignments.replaceLocallyCompletedAssignmentIds(completed, for: signIn)
-        }
     }
 
     func ignoreKept(_ ignoring: Bool, key: String, for signIn: SignIn) {

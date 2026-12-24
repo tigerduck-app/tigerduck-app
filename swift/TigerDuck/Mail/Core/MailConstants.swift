@@ -26,6 +26,8 @@ nonisolated enum MailConstants {
     static let warmStartDelay: Duration = .milliseconds(500)
     static let bodyPrefetchLimit = 5
     static let indexBatchSize = 20
+    static let seenMarksPerCommand = 100
+    static let seenMarksDelay: Duration = .seconds(10)
     static let indexResyncInterval: TimeInterval = 15 * 60
     static let indexRetryDelay: TimeInterval = 60
     static let searchCatchUpInterval: Duration = .seconds(3)

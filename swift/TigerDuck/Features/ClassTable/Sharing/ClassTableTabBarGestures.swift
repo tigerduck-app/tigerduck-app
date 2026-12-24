@@ -158,7 +158,7 @@ final class ClassTableTabBarHandler: NSObject, UIContextMenuInteractionDelegate,
         let pages = Set(controller.children.compactMap(\.viewIfLoaded).map(ObjectIdentifier.init))
         let titles = [tabTitle].compactMap { $0 } + actions.quick.map(\.tabTitle)
         let item = titles.lazy.compactMap { Self.item(titled: $0, in: controller.view, skipping: pages) }.first
-        return item.flatMap { sequence(first: $0, next: \.superview).first { $0 is UICollectionView } }
+        return item?.enclosing(UICollectionView.self)
     }
 
     /// Finding the tab leans on how UIKit draws its bar, so a miss while the class table tab is

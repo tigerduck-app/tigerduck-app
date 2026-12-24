@@ -1204,5 +1204,21 @@
         { "symbol": "wifi", "title": "Connection", "body": "Fixes being unable to connect while online" }
       ]
     }
+  },
+  "4.2.12": {
+    "zh-TW": {
+      "title": "4.2.12 更新內容",
+      "items": [
+        { "symbol": "person.badge.shield.checkmark", "title": "學校登入", "body": "修復「第一次登入」垃圾信" },
+        { "symbol": "checklist", "title": "作業", "body": "「標示為完成」併入「忽略」" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.12",
+      "items": [
+        { "symbol": "person.badge.shield.checkmark", "title": "School sign-in", "body": "Fixes repeated \"first sign-in\" mail" },
+        { "symbol": "checklist", "title": "Assignments", "body": "\"Mark as complete\" is now \"Ignore\"" }
+      ]
+    }
   }
 }

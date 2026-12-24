@@ -56,11 +56,11 @@ struct HomeAssignmentFilterSwitchTests {
         let hour: TimeInterval = 3600
         func make(
             _ id: String, _ course: String, due hours: Double, completed: Bool = false, archived: Bool = false,
-            done: Bool = false, cutoff: Double? = nil
+            cutoff: Double? = nil
         ) -> SDAssignment {
             SDAssignment(
                 assignmentId: id, courseNo: course, courseName: "Course \(course)", title: "Homework \(id)",
-                dueDate: now + hours * hour, isCompleted: completed, isArchived: archived, isLocallyCompleted: done,
+                dueDate: now + hours * hour, isCompleted: completed, isArchived: archived,
                 cutoffDate: cutoff.map { now + $0 * hour }
             )
         }
@@ -72,7 +72,7 @@ struct HomeAssignmentFilterSwitchTests {
             make("c1", "MA3", due: 48, completed: true),
             make("u3", "MA3", due: 72),
             make("o2", "EE2", due: -72, cutoff: -1),
-            make("l1", "EE2", due: 96, done: true),
+            make("l1", "EE2", due: 96, archived: true),
             make("a1", "MA3", due: 120, archived: true),
         ]
     }
@@ -84,18 +84,18 @@ struct HomeAssignmentFilterSwitchTests {
         .all: ["u1", "u2", "c1", "u3", "l1", "a1", "o1", "c2", "o2"].map { "Homework \($0)" },
     ]
 
-    static func model(_ filter: AssignmentFilter, now: Date, done: Set<String> = []) -> Model {
+    static func model(_ filter: AssignmentFilter, now: Date, ignored: Set<String> = []) -> Model {
         let model = Model()
         model.assignments.all = fixtures(now: now)
-        markDone(done, in: model)
+        ignore(ignored, in: model)
         model.assignments.filter = filter
         model.assignments.recompute()
         return model
     }
 
-    static func markDone(_ ids: Set<String>, in model: Model) {
+    static func ignore(_ ids: Set<String>, in model: Model) {
         for assignment in model.assignments.all where ids.contains(assignment.assignmentId) {
-            assignment.isLocallyCompleted = true
+            assignment.isArchived = true
         }
     }
 
@@ -158,9 +158,9 @@ struct HomeAssignmentFilterSwitchTests {
     }
 
     static func settled(
-        _ filter: AssignmentFilter, now: Date, policy: VisualStylePolicy, done: Set<String> = [], savedAs name: String
+        _ filter: AssignmentFilter, now: Date, policy: VisualStylePolicy, ignored: Set<String> = [], savedAs name: String
     ) async throws -> Settled {
-        let window = try await show(model(filter, now: now, done: done), policy: policy)
+        let window = try await show(model(filter, now: now, ignored: ignored), policy: policy)
         defer { window.isHidden = true }
         window.saveSnapshot(as: "\(name)-settled")
         let settled = Settled(rows: rows(in: window), decorations: decorations(in: window, policy: policy))
@@ -235,10 +235,10 @@ struct HomeAssignmentFilterSwitchTests {
             defer { window.isHidden = true }
             let leaving: Set<String> = ["o2", "u3"]
             let name = Self.name(policy, "ends-leave")
-            let settled = try await Self.settled(.incomplete, now: now, policy: policy, done: leaving, savedAs: name)
+            let settled = try await Self.settled(.incomplete, now: now, policy: policy, ignored: leaving, savedAs: name)
             #expect(settled.rows.map(\.title) == ["o1", "u1", "u2"].map { "Homework \($0)" })
 
-            Self.markDone(leaving, in: model)
+            Self.ignore(leaving, in: model)
             model.assignments.recompute()
             let start = ContinuousClock.now
             try await waitUntil { Self.rows(in: window).map(\.title) == settled.rows.map(\.title) }

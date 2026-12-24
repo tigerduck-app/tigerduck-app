@@ -23,7 +23,7 @@ struct MoodleDiscussionsView: View {
     @State private var query = ""
     @FocusState private var isSearchFocused: Bool
     #if os(iOS)
-    @State private var isSearchRevealed = false
+    @State private var search = SearchReveal()
     #endif
 
     var body: some View {
@@ -84,7 +84,7 @@ struct MoodleDiscussionsView: View {
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
         #if os(iOS)
-        .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !query.isEmpty)
+        .pullToRevealSearch(search, isActive: isSearchFocused || !query.isEmpty)
         #endif
         .moodleRefreshFailureNote(pages.feed, hasContent: pages.list != nil)
         .moodleListChrome(
@@ -103,19 +103,14 @@ struct MoodleDiscussionsView: View {
         bottom: TigerDuckTheme.Spacing.xs, trailing: TigerDuckTheme.Spacing.lg
     )
 
-    @ViewBuilder
     private var searchRow: some View {
-        #if os(iOS)
-        let isShown = isSearchRevealed || !query.isEmpty
-        #else
-        let isShown = true
-        #endif
-        if isShown {
-            SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(Self.rowInsets)
-        }
+        SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
+            #if os(iOS)
+            .revealed(by: search)
+            #endif
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(Self.rowInsets)
     }
 
     @ViewBuilder

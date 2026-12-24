@@ -18,51 +18,72 @@ nonisolated enum SchoolMailCharsetHook {
     }
 }
 
+private nonisolated extension MailServerConfig {
+    func makeIMAPServer() -> IMAPServer {
+        IMAPServer(
+            host: imapHost,
+            port: imapPort,
+            // `.custom` whatever the scheme: NIOSSL consults the callback only when there is a TLS
+            // handler, so it is the pinning check on implicit-TLS and STARTTLS connections and is
+            // unreachable on plaintext.
+            transportSecurity: imapScheme.swiftMailTransportSecurity,
+            certificateVerificationPolicy: .custom(MailTLSVerifier.swiftMailVerifier),
+            minimumTLSVersion: .tlsv12
+        )
+    }
+}
+
 actor LiveMailClient: MailClient {
     nonisolated static let summaryOptions: FetchMessageInfoOptions = [.envelope, .internalDate, .flags, .size, .bodyStructure]
 
     private let imap: IMAPServer
     private var credentials: (studentID: String, password: String)?
+    private var lostSignInAnswer = false
     private var connectionGeneration = 0
     private let commandLock = AsyncSerialLock()
 
     private let config: MailServerConfig
+    private let isBlocked: @Sendable () -> Bool
+    private let onLostSignIn: @Sendable () async -> Void
 
-    init(config: MailServerConfig = .effective) {
+    init(config: MailServerConfig = .effective, isBlocked: @escaping @Sendable () -> Bool = { APIVersionGate.blocksRequests },
+         onLostSignIn: @escaping @Sendable () async -> Void = {}) {
         self.config = config
-        imap = IMAPServer(
-            host: config.imapHost,
-            port: config.imapPort,
-            // `.custom` whatever the scheme: NIOSSL consults the callback only when there is a TLS
-            // handler, so it is the pinning check on implicit-TLS and STARTTLS connections and is
-            // unreachable on plaintext.
-            transportSecurity: config.imapScheme.swiftMailTransportSecurity,
-            certificateVerificationPolicy: .custom(MailTLSVerifier.swiftMailVerifier),
-            minimumTLSVersion: .tlsv12
-        )
+        self.isBlocked = isBlocked
+        self.onLostSignIn = onLostSignIn
+        imap = config.makeIMAPServer()
     }
 
-    func login(studentID: String, password: String) async throws {
+    func login(studentID: String, password: String, unless isCancelled: @escaping @MainActor () -> Bool) async throws {
         do {
+            if isBlocked() { throw MailClientError.unreachable }
             try await imap.connect()
-            try await imap.login(username: studentID, password: password)
+            if await isCancelled() { throw CancellationError() }
+            try await signIn(studentID: studentID, password: password)
             credentials = (studentID, password)
         } catch {
             credentials = nil
             try? await imap.disconnect()
-            throw MailIMAPErrors.map(error)
+            let mapped = MailIMAPErrors.mapFirstLogin(error)
+            if mapped == .signInUnanswered { await onLostSignIn() }
+            throw mapped
+        }
+    }
+
+    private func signIn(studentID: String, password: String) async throws {
+        if isBlocked() { throw MailClientError.unreachable }
+        do {
+            try await imap.login(username: studentID, password: password)
+        } catch {
+            throw IMAPReauthenticationError(underlying: error)
         }
     }
 
     func logout() async {
-        endSession()
-        try? await imap.logout()
-        try? await imap.disconnect()
-    }
-
-    private func endSession() {
         connectionGeneration += 1
         credentials = nil
+        if await imap.isConnected, !isBlocked() { try? await imap.logout() }
+        try? await imap.disconnect()
     }
 
     func listFolders() async throws -> [String] {
@@ -187,11 +208,15 @@ actor LiveMailClient: MailClient {
     }
 
     func send(
-        _ message: Data, from sender: String, to recipients: [String], unless isExpired: @escaping @MainActor () -> Bool
+        _ message: Data, from sender: String, to recipients: [String], unless isCancelled: @escaping @MainActor () -> Bool
     ) async throws {
-        guard let credentials else { throw MailClientError.authenticationFailed }
+        if isBlocked() { throw MailClientError.unreachable }
+        guard let credentials else {
+            throw lostSignInAnswer ? MailClientError.signInUnanswered : .authenticationFailed
+        }
         try await MailSMTP.send(message, from: sender, to: recipients, studentID: credentials.studentID,
-                                password: credentials.password, config: config, unless: isExpired)
+                                password: credentials.password, config: config,
+                                unless: { [isBlocked] in isCancelled() || isBlocked() })
     }
 
     @discardableResult
@@ -204,17 +229,24 @@ actor LiveMailClient: MailClient {
             return result
         } catch {
             let mapped = MailIMAPErrors.map(error)
-            if MailErrorClass(mapped).closesConnection {
+            lostSignInAnswer = mapped == .signInUnanswered
+            // The commands that wait for this one, and SwiftMail's LOGOUT, would send the password again.
+            let endsSignIn = lostSignInAnswer || mapped == .authenticationFailed
+            let losesSignIn = lostSignInAnswer && credentials != nil
+            if endsSignIn { credentials = nil }
+            if endsSignIn || MailErrorClass(mapped).closesConnection {
                 try? await imap.disconnect()
             }
+            if losesSignIn { await onLostSignIn() }
             await commandLock.release()
             throw mapped
         }
     }
 
     private func ensureLiveConnection() async throws {
+        if isBlocked() { throw MailClientError.unreachable }
         guard let credentials else {
-            throw MailClientError.protocolError("not logged in")
+            throw lostSignInAnswer ? MailClientError.signInUnanswered : .protocolError("not logged in")
         }
         let generationAtStart = connectionGeneration
 
@@ -237,16 +269,9 @@ actor LiveMailClient: MailClient {
 
         do {
             try await imap.connect()
+            guard connectionGeneration == generationAtStart else { throw MailClientError.protocolError("not logged in") }
+            try await signIn(studentID: credentials.studentID, password: credentials.password)
         } catch {
-            try? await imap.disconnect()
-            throw error
-        }
-        do {
-            try await imap.login(username: credentials.studentID, password: credentials.password)
-        } catch {
-            if MailIMAPErrors.map(error) == .authenticationFailed {
-                self.credentials = nil
-            }
             try? await imap.disconnect()
             throw error
         }

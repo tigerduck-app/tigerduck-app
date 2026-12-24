@@ -170,7 +170,7 @@ final class BulletinSubscriptionsStore {
                 name: String(localized: "bulletin_subscription_default_seed_name"),
                 orgs: [],
                 tags: taxonomy.defaultTags,
-                mode: .or,
+                mode: .and,
                 enabled: true
             )
         )

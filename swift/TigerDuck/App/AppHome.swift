@@ -2,30 +2,38 @@ import Defaults
 import Foundation
 import os
 
-/// The Home settings the portal sets for this app and version (`GET /v4/app-home`): the greeting
-/// rules, the order the Default icon follows, and whether it snows.
+/// What the portal sets for this app and version (`GET /v4/app-home`): the greeting rules, the
+/// order the Default icon follows, whether it snows, and the oldest versions the backend serves.
 nonisolated struct AppHomeAnswer: Codable, Equatable, Sendable {
     let greetings: [GreetingRule]
     let iconOrder: [String]
     let snow: Bool
+    let minimumVersions: MinimumVersions?
+
+    struct MinimumVersions: Codable, Equatable, Sendable {
+        let apple: String?
+    }
 
     enum CodingKeys: String, CodingKey {
         case greetings, snow
         case iconOrder = "icon_order"
+        case minimumVersions = "minimum_versions"
     }
 
     init(greetings: [GreetingRule], iconOrder: [String], snow: Bool = false) {
         self.greetings = greetings
         self.iconOrder = iconOrder
         self.snow = snow
+        minimumVersions = nil
     }
 
-    /// A backend before `snow`, and a copy stored before it, have no snow.
+    /// An older backend, and a copy stored from one, may lack `snow` and `minimum_versions`.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         greetings = try container.decode([GreetingRule].self, forKey: .greetings)
         iconOrder = try container.decode([String].self, forKey: .iconOrder)
         snow = (try? container.decodeIfPresent(Bool.self, forKey: .snow)) ?? false
+        minimumVersions = try? container.decodeIfPresent(MinimumVersions.self, forKey: .minimumVersions)
     }
 }
 
@@ -66,18 +74,30 @@ nonisolated struct AppHomeCopy: Codable, Equatable, Sendable {
 
 @MainActor
 enum AppHomeFetch {
+    nonisolated static let path = "app-home"
     private static var running: Task<Void, Never>?
     private static var endpointGeneration = 0
     private static var version: String { AppVersion.bundleShortVersion ?? "0" }
 
+    /// An app the last answer found too old stays blocked from its next launch's first request on.
+    static func noteStoredMinimum(for signIn: SignIn, gate: APIVersionGate = .shared) {
+        guard !signIn.isDemo else { return }
+        gate.note(Defaults[.appHome]?.answer.minimumVersions, from: PushServerConfig.resolveServerURL())
+    }
+
     /// Revalidates at launch and on every return to the app, so a portal change shows on the next
     /// return; an unchanged answer costs a 304.
     static func refresh(
-        now: Date = AppClock.now(), client: BackendClient = BackendClient(session: .shared)
+        now: Date = AppClock.now(), client: BackendClient = BackendClient(session: .shared),
+        gate: APIVersionGate = .shared, signIns: SignInSeries = AccountSession.schoolSignIns
     ) async {
         if let running { return await running.value }
         let stored = Defaults[.appHome]
-        let task = Task { await fetch(over: stored, now: now, client: client) }
+        let task = Task {
+            guard let minimums = await fetch(over: stored, now: now, client: client),
+                  !signIns.currentSignIn.isDemo else { return }
+            gate.note(minimums, from: client.baseURL())
+        }
         running = task
         await task.value
         if running == task { running = nil }
@@ -90,9 +110,11 @@ enum AppHomeFetch {
         Defaults[.appHome] = nil
     }
 
-    private static func fetch(over stored: AppHomeCopy?, now: Date, client: BackendClient) async {
+    private static func fetch(
+        over stored: AppHomeCopy?, now: Date, client: BackendClient
+    ) async -> AppHomeAnswer.MinimumVersions? {
         let generation = endpointGeneration
-        var request = BackendRequest("GET", "app-home")
+        var request = BackendRequest("GET", path)
         request.authenticated = false
         request.query = [
             URLQueryItem(name: "platform", value: PushDeviceClass.platform(for: PushDeviceClass.resolvedForBuild)),
@@ -100,18 +122,20 @@ enum AppHomeFetch {
         ]
         do {
             let answer = try await client.revalidate(request, etag: stored?.etag)
-            guard generation == endpointGeneration else { return }
+            guard generation == endpointGeneration else { return nil }
             guard let answer else {
                 if var stored {
                     stored.fetchedAt = now
                     Defaults[.appHome] = stored
                 }
-                return
+                return stored?.answer.minimumVersions
             }
             let decoded = try JSONDecoder().decode(AppHomeAnswer.self, from: answer.copy.body)
             Defaults[.appHome] = AppHomeCopy(answer: decoded, etag: answer.copy.etag, fetchedAt: now)
+            return decoded.minimumVersions
         } catch {
             AppLogger.network.info("app-home fetch failed: \(error, privacy: .private)")
+            return nil
         }
     }
 }

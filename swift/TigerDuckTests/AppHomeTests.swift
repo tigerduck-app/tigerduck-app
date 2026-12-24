@@ -144,6 +144,44 @@ struct AppHomeTests {
         }
     }
 
+    @Test("a minimum above this version asks for an update, on a 304 of the next launch too; none, an older one or no answer does not")
+    func aRaisedMinimumAsksForAnUpdate() async throws {
+        try await withExclusiveRealDefaults {
+            let saved = Defaults[.appHome]
+            defer { Defaults[.appHome] = saved }
+            let version = try #require(AppVersion.bundleShortVersion)
+            for (minimums, asks) in [
+                (#"{"apple":"999.0.0","play":null,"fdroid":null}"#, true),
+                (#"{"apple":"\#(version)","play":"999.0.0","fdroid":null}"#, false),
+                (#"{"apple":null}"#, false), (#""soon""#, false), ("null", false),
+            ] {
+                Defaults[.appHome] = nil
+                let baseURL = SettingsAPIStub.uniqueBaseURL()
+                let url = try #require(Self.appHomeURL(baseURL))
+                let body = #"{"greetings":[],"icon_order":[],"minimum_versions":\#(minimums)}"#
+                SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(body.utf8), headerFields: ["ETag": "\"v1\""]), for: url)
+                SettingsAPIStub.enqueue(.init(statusCode: 304, body: Data()), for: url)
+                SettingsAPIStub.enqueue(.init(statusCode: 503, body: Data()), for: url)
+                var asked: [Bool] = []
+                for _ in 0..<3 {
+                    let launch = APIVersionGate(build: nil, reportedBuild: nil, storeReported: { _ in })
+                    await AppHomeFetch.refresh(client: Self.client(baseURL), gate: launch, signIns: SignInSeries())
+                    asked.append(launch.isRetired)
+                }
+                #expect(asked == [asks, asks, false], "\(minimums)")
+                for (signIns, isDemo) in [(SignInSeries(), false), (SignInSeries(), true)] {
+                    if isDemo { signIns.startDemo() }
+                    let launch = APIVersionGate(build: nil, reportedBuild: nil, storeReported: { _ in })
+                    AppHomeFetch.noteStoredMinimum(for: signIns.currentSignIn, gate: launch)
+                    #expect(launch.isRetired == (asks && !isDemo), "\(minimums)")
+                    SettingsAPIStub.enqueue(.init(statusCode: 304, body: Data()), for: url)
+                    await AppHomeFetch.refresh(client: Self.client(baseURL), gate: launch, signIns: signIns)
+                    #expect(launch.isRetired == (asks && !isDemo), "\(minimums)")
+                }
+            }
+        }
+    }
+
     @Test("a copy stored with the app version it was fetched for still decodes")
     func aCopyWithTheOldVersionFieldDecodes() throws {
         let stored = #"{"answer":{"greetings":[],"icon_order":["Naihu"]},"etag":"\"v1\"","fetchedAt":0,"appVersion":"4.1.1"}"#

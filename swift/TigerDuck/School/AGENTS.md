@@ -7,6 +7,8 @@ school's pages and their parsers, and the TLS pins of the school's hosts.
 
 - NTUST-protected requests use `NTUSTSessionManager.shared`, the browser-like session whose
   cookie jar lives in the App Group, so the SSO session outlives a relaunch.
+- A reader of a school page calls `SchoolServerError.check` on the answer before it reads the page or
+  signs in again: a 5xx is the server's failure, which `TransientRetry` asks again.
 - Sign in lazily. Only a fetch that needs a service's page logs in, and `ensureAuthenticated`
   renews the SSO session alone. SSO logins queue through `SSOLoginService.oneAtATime`, and
   automatic posts of the stored password, an SSO sign-in's or a Moodle token renewal's, through
@@ -16,8 +18,8 @@ school's pages and their parsers, and the TLS pins of the school's hosts.
 
 ## Anti-patterns
 
-- Keep the service cookies SSO flows hold; clearing every cookie makes the school warn about a
-  new device.
+- Keep the cookie ssoam2 knows the device by (`SchoolDevice`), a sign-out included, and the
+  service cookies SSO flows hold: the school mails the student about a sign-in from a new device.
 - Never invalidate `NTUSTSessionManager.session`: flows keep it, and a request on an invalidated
   session ends the app with an exception. Sign-out calls `cancelTasksAndForgetSignIn()` instead.
 - POST a password or a token through `swift/Shared/CredentialPost.swift`, its delegate for

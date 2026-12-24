@@ -79,6 +79,28 @@ struct MailSendHoldTests {
         #expect(rig.tasks.ended == 1)
     }
 
+    @Test func anUnsentMailCountsFromItsComposerToItsDelivery() async throws {
+        let rig = Self.rig()
+        let fake = Compose.fake()
+        let model = await Self.written(fake)
+        #expect(!rig.hold.hasUnsentMail)
+        rig.hold.composerAppeared(model)
+        #expect(rig.hold.hasUnsentMail)
+
+        rig.hold.hold(model)
+        rig.hold.composerDisappeared(model)
+        #expect(rig.hold.hasUnsentMail)
+        try await rig.sleeper.waitUntilArmed()
+        await fake.update { $0.hold("send") }
+        await rig.sleeper.fire()
+        await fake.waitForArrival("send")
+        #expect(rig.hold.held == nil && rig.hold.hasUnsentMail)
+
+        await fake.release("send")
+        try await waitUntil { rig.hold.deliveries == 1 }
+        #expect(!rig.hold.hasUnsentMail)
+    }
+
     @Test func undoWithinTheHoldReopensEverythingAndSendsNothing() async throws {
         let rig = Self.rig()
         let fake = Compose.fake()
@@ -90,6 +112,7 @@ struct MailSendHoldTests {
         #expect(rig.hold.held == nil)
         #expect(rig.hold.takeReopened() === model)
         #expect(rig.hold.takeReopened() == nil)
+        #expect(rig.hold.hasUnsentMail)
         #expect(model.to == "a@mail.ntust.edu.tw")
         #expect(model.subject == "期末報告")
         #expect(model.body == "老師好，附上報告。")
@@ -130,6 +153,24 @@ struct MailSendHoldTests {
         #expect(late.shouldClose)
         #expect(!signedOut.didFinish)
         #expect(rig.hold.takeReopened() == nil)
+    }
+
+    @Test func aSignOutWhileTheServerIsReachedSendsNothing() async throws {
+        let rig = Self.rig()
+        let fake = Compose.fake()
+        let account = AccountSession()
+        let model = await Self.written(fake, account: account)
+        await fake.hold("send")
+        rig.hold.hold(model)
+        try await rig.sleeper.waitUntilArmed()
+        await rig.sleeper.fire()
+        await fake.waitForArrival("send")
+        account.endSignIn()
+        await fake.release("send")
+        try await waitUntil { rig.hold.deliveries == 1 }
+
+        #expect(await fake.sent.isEmpty)
+        #expect(model.shouldClose && !model.didFinish)
     }
 
     @Test func goingToTheBackgroundSendsTheHeldMailAtOnceAndOnce() async throws {

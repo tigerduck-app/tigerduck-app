@@ -9,6 +9,7 @@ nonisolated struct CourseEvaluationCheck: Codable, Equatable, Sendable, Defaults
         case noList
     }
 
+    static let pendingDotLifetime = FreshnessPolicy(lifetime: 3 * 24 * 60 * 60)
     static let allDoneLifetime = FreshnessPolicy(lifetime: 3 * 24 * 60 * 60)
     static let noListLifetime = FreshnessPolicy(lifetime: 24 * 60 * 60)
 
@@ -27,8 +28,8 @@ nonisolated struct CourseEvaluationCheck: Codable, Equatable, Sendable, Defaults
         self.readStartedAt = readStartedAt
     }
 
-    var showsDot: Bool {
-        if case .pending = outcome { true } else { false }
+    func showsDot(now: Date = Date()) -> Bool {
+        if case .pending = outcome { !Self.pendingDotLifetime.isDue(after: readStartedAt, now: now) } else { false }
     }
 
     func isFresh(now: Date) -> Bool {
@@ -56,6 +57,7 @@ enum CourseEvaluationReminder {
             return
         }
         Defaults[.courseEvaluationCheck, for: signIn] = CourseEvaluationCheck(list, readStartedAt: readStartedAt)
+        forgetPendingIfPasswordRefused(for: signIn)
     }
 
     static func check(auth: AuthService, for signIn: SignIn, manual: Bool, now: Date = Date()) {
@@ -78,6 +80,14 @@ enum CourseEvaluationReminder {
             } catch {}
         }
         running = (id, task)
+    }
+
+    /// No check runs until the school takes the password again, so nothing else would clear the dot of
+    /// a read made before the refusal.
+    static func forgetPendingIfPasswordRefused(for signIn: SignIn) {
+        guard let refusedAt = SchoolPasswordPosts.storedPasswordRefusals.last, let stored = Defaults[.courseEvaluationCheck],
+              case .pending = stored.outcome, stored.readStartedAt < refusedAt else { return }
+        Defaults[.courseEvaluationCheck, for: signIn] = nil
     }
 
     static func dotTab(in tabs: [AppFeature]) -> AppFeature {

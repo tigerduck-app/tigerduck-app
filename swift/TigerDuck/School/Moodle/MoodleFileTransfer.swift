@@ -92,13 +92,12 @@ nonisolated enum MoodleFileTransfer {
     }
 
     /// A segment the server could resolve out of the file path or split, at any depth of
-    /// percent-decoding: `.`, `..`, a `..;` form, or one holding `/` or `\`.
+    /// percent-decoding: `.` or `..`, alone or with a bare `;`, or one holding `/` or `\`.
     static func hasUnsafeSegment(_ url: URL) -> Bool {
         guard let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath else { return true }
         return path.split(separator: "/", omittingEmptySubsequences: false).contains { segment in
             MoodleCredentialScrub.decodedForms(String(segment)).contains { name in
-                name == "." || name == ".." || name.hasPrefix(".;") || name.hasPrefix("..;")
-                    || name.contains("/") || name.contains("\\")
+                [".", "..", ".;", "..;"].contains(name) || name.contains("/") || name.contains("\\")
             }
         }
     }

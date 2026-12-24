@@ -252,10 +252,7 @@ struct ConflictCheckOutcomeTests {
 @MainActor
 struct ReenableMarkTests {
     private static let categories = Set(SyncCategory.allCases)
-    private static let switches: [(category: SyncCategory, key: Defaults.Key<Bool>)] = [
-        (.courses, .syncCourses), (.courseColors, .syncCourseColors),
-        (.courseNames, .syncCourseNames), (.assignments, .syncAssignments),
-    ]
+    private static let switches: [Defaults.Key<Bool>] = [.syncCourses, .syncAssignments]
 
     private static var synced: Set<SyncCategory> { categories.filter { SyncConflicts.hasSynced($0) } }
 
@@ -265,7 +262,7 @@ struct ReenableMarkTests {
                 Defaults[.pendingConflictCategories], Defaults[.assignmentMarksSyncedOnce],
                 Defaults[.lastSeenCoursesResetAt], Defaults[.categoriesSyncedOnce], Defaults[.courseRowIdsSeen]
             )
-            let savedSwitches = switches.map { ($0.key, Defaults[$0.key]) }
+            let savedSwitches = switches.map { ($0, Defaults[$0]) }
             defer {
                 Defaults[.pendingConflictCategories, for: testSignIn] = saved.0
                 Defaults[.assignmentMarksSyncedOnce, for: testSignIn] = saved.1
@@ -276,7 +273,7 @@ struct ReenableMarkTests {
             }
             Defaults[.pendingConflictCategories, for: testSignIn] = []
             Defaults[.categoriesSyncedOnce, for: testSignIn] = []
-            for entry in switches { Defaults[entry.key] = true }
+            for key in switches { Defaults[key] = true }
             body()
         }
     }
@@ -404,11 +401,11 @@ struct ReenableMarkTests {
         }
     }
 
-    @Test("A full sync with a category's switch off takes none of its data, so switching it back on checks nothing for it",
-          arguments: SyncCategory.allCases)
+    @Test("A full sync with a category's switch off takes none of its data, nor any with the class table off, so switching it back on checks nothing for it",
+          arguments: [SyncCategory.courses, .assignments])
     func aSyncWithASwitchOffLeavesItsCategoryUnchecked(category: SyncCategory) async {
         await Self.withSyncProgress {
-            for entry in Self.switches where entry.category == category { Defaults[entry.key] = false }
+            Defaults[category.choice] = false
             Self.recordSync(marksLeftFor: SyncPolicy.reasonToLeaveMarks(
                 syncsMarks: Defaults[.syncAssignments], conflictCheckPending: false,
                 uploadedLocalMarks: false, editedDuringFetch: false
@@ -416,7 +413,8 @@ struct ReenableMarkTests {
 
             for name in Self.categories { SyncConflicts.markForReenableCheck(name, signedIn: true, for: testSignIn) }
 
-            #expect(Defaults[.pendingConflictCategories] == Self.categories.subtracting([category]))
+            let off = category == .courses ? Self.categories : [category]
+            #expect(Defaults[.pendingConflictCategories] == Self.categories.subtracting(off))
         }
     }
 

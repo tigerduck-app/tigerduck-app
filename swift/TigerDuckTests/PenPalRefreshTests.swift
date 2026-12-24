@@ -366,6 +366,7 @@ struct PenPalRefreshTests {
             await world.refresh.refresh(for: testSignIn)
 
             #expect(world.list.people.map(\.id) == [first.id, Self.ming, last.id])
+            #expect(world.list.people.map(\.importID) == [nil, copy.id, nil])
             #expect(world.list.people.map(\.nickname) == ["First", "阿明", "Last"])
             #expect(world.list.people[1].placement == .other)
             #expect(world.list.people[1].terms.map(\.semester) == ["1151"])

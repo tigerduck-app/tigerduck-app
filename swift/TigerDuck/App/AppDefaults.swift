@@ -133,11 +133,7 @@ nonisolated extension Defaults.Keys {
     )
 
     static let syncCourses = Key<Bool>("syncCourses", default: true)
-    static let syncCourseColors = Key<Bool>("syncCourseColors", default: true)
-    static let syncCourseNames = Key<Bool>("syncCourseNames", default: true)
     static let syncAssignments = Key<Bool>("syncAssignments", default: true)
-    static let syncAssignmentReminders = Key<Bool>("syncAssignmentReminders", default: true)
-    static let syncLiveActivity = Key<Bool>("syncLiveActivity", default: true)
     static let syncPreferencesPushPending = Key<Bool>("syncPreferencesPushPending", default: false)
 
     static let academicCalendarCache = Key<Data>("academicCalendarCache", default: Data())

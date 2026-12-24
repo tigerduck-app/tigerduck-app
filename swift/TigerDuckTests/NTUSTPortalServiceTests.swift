@@ -7,6 +7,7 @@ final class FakePortalSchool {
     /// The page each load answers with, the last one repeating; nil answers with the sign-in form.
     var pages: [String?] = [PortalPages.full]
     var signsIn = true
+    var status = 200
     var failure: (any Error)?
     var holds = false
     private(set) var loads: [URL] = []
@@ -34,7 +35,7 @@ final class FakePortalSchool {
         let page = pages.count > 1 ? pages.removeFirst() : pages.first ?? nil
         let landed = page == nil ? URL(string: "https://ssoam2.ntust.edu.tw/account/login")! : url
         let response = HTTPURLResponse(
-            url: landed, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "text/html; charset=utf-8"]
+            url: landed, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "text/html; charset=utf-8"]
         )!
         return (Data((page ?? "<form id=\"loginForm\"></form>").utf8), response)
     }
@@ -95,6 +96,18 @@ struct NTUSTPortalServiceTests {
             try await changed.service.links(in: .zh, credentials: Self.credentials())
         }
         #expect(changed.signIns == 1)
+    }
+
+    @Test("a page the school fails to serve is its failure, not a lapsed session to sign in again for")
+    func serverFailure() async throws {
+        let school = FakePortalSchool()
+        school.pages = [nil]
+        school.status = 503
+
+        await #expect(throws: SchoolServerError(status: 503)) {
+            try await school.service.links(in: .zh, credentials: Self.credentials())
+        }
+        #expect(school.signIns == 0)
     }
 
     @Test("a sign-in that ended does not sign in again")

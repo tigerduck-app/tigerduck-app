@@ -49,10 +49,12 @@ nonisolated enum SchoolPasswordPosts {
     }
 
     /// `count` posts of the stored password this launch; `isUnanswered` while the automatic
-    /// sign-in that sent the last one is still under way.
+    /// sign-in that sent the last one is still under way; `failed` the automatic sign-ins that sent
+    /// one and failed.
     struct Sent: Sendable {
         var count = 0
         var isUnanswered = false
+        var failed = 0
     }
 
     private static let storedPasswordPostsSent = OSAllocatedUnfairLock(initialState: (sent: Sent(), isSigningIn: false))
@@ -66,9 +68,10 @@ nonisolated enum SchoolPasswordPosts {
         }
     }
 
-    private static func noteAutomaticSignIn(began: Bool) {
+    private static func noteAutomaticSignIn(began: Bool, failed: Bool = false) {
         storedPasswordPostsSent.withLock {
             $0.isSigningIn = began
+            if failed, $0.sent.isUnanswered { $0.sent.failed += 1 }
             $0.sent.isUnanswered = false
         }
     }
@@ -92,7 +95,7 @@ nonisolated enum SchoolPasswordPosts {
             await storedPasswordPosts.release()
             return result
         } catch {
-            noteAutomaticSignIn(began: false)
+            noteAutomaticSignIn(began: false, failed: true)
             await storedPasswordPosts.release()
             throw error
         }

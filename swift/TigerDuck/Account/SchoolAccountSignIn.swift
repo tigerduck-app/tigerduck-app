@@ -170,7 +170,11 @@ enum AuthServiceObservers {
         credentialObservers.append(center.addObserver(
             forName: SchoolPasswordPosts.storedPasswordPostWaits, object: nil, queue: .main
         ) { [weak auth] _ in
-            MainActor.assumeIsolated { auth?.passwordRetry.arm() }
+            MainActor.assumeIsolated {
+                guard let auth else { return }
+                auth.passwordRetry.arm()
+                CourseEvaluationReminder.forgetPendingIfPasswordRefused(for: auth.session.currentSignIn)
+            }
         })
         return credentialObservers
     }

@@ -8,9 +8,7 @@ private let doneKey = "SyncedAccountSeedMigration.v1.done"
 @MainActor
 struct SyncedAccountSeedMigrationTests {
     private static let categories = Set(SyncCategory.allCases)
-    private static let switches: [Defaults.Key<Bool>] = [
-        .syncCourses, .syncCourseColors, .syncCourseNames, .syncAssignments,
-    ]
+    private static let switches: [Defaults.Key<Bool>] = [.syncCourses, .syncAssignments]
 
     private static var synced: Set<SyncCategory> { categories.filter { SyncConflicts.hasSynced($0) } }
 
@@ -47,7 +45,7 @@ struct SyncedAccountSeedMigrationTests {
     @Test("An install signed in at the update counts every category as synced, its switches off too, and only that launch decides")
     func signedInAtTheUpdateCountsEveryCategoryOnce() async {
         await Self.withUpdatedInstall {
-            Defaults[.syncCourseNames] = false
+            Defaults[.syncAssignments] = false
 
             SyncedAccountSeedMigration.runIfNeeded(signedIn: true)
 

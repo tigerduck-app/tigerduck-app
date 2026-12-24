@@ -10,7 +10,7 @@ nonisolated enum MailErrorClass: Equatable, Sendable {
 
     init(_ error: MailClientError) {
         switch error {
-        case .unreachable, .certificateRejected: self = .connectionLost
+        case .unreachable, .signInUnanswered, .certificateRejected: self = .connectionLost
         case .authenticationFailed, .serverBusy: self = .accountRefused
         case .protocolError: self = .unreadableAnswer
         case .searchUnsupported, .folderChanged, .sendUnconfirmed: self = .requestOnly

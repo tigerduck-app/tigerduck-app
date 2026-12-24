@@ -10,9 +10,12 @@ actor SettingsDocumentClient {
         baseURLProvider: @escaping @Sendable () -> URL = { PushServerConfig.resolveServerURL() },
         session: URLSession? = nil,
         auth: BackendAuth,
+        versionGate: APIVersionGate? = nil,
         for signIn: SignIn
     ) {
-        backend = BackendClient(baseURL: baseURLProvider, session: session ?? BackendClient.session, auth: auth)
+        backend = BackendClient(
+            baseURL: baseURLProvider, session: session ?? BackendClient.session, auth: auth, versionGate: versionGate
+        )
         self.signIn = signIn
     }
 

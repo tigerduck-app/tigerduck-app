@@ -83,8 +83,7 @@ struct NotificationSettingsSyncedSeedMigrationTests {
             #expect((sent["live_activity"] as? [String: Any])?["show_in_class"] as? Bool == true)
 
             NotificationSettingsSync.mergeSentFields(
-                try local.documentUpdates(existing: [:]), of: local, turnOnsAtStart: NotificationSettingsSync.sectionTurnOns,
-                for: testSignIn
+                try local.documentUpdates(existing: [:]), of: local, for: testSignIn
             )
             #expect(NotificationSettingsSync.lastSyncedPreferences == local)
             #expect(NotificationSettingsSync.pushBase(local: Self.preferences(showInClass: false)) == .since(local))
@@ -191,63 +190,6 @@ struct NotificationSettingsSyncedSeedMigrationTests {
         }
     }
 
-    @Test("a push records only the fields it sent, so a section turned back on while it was out keeps its new copy")
-    func pushRecordsOnlyWhatItSent() async throws {
-        try await Self.withCleanState {
-            let copy = Self.preferences(showInClass: true)
-            NotificationSettingsSync.seedSyncedCopyOnSignIn(from: copy, for: testSignIn)
-            var startOfPush = copy
-            startOfPush.isAssignmentReminderEnabled = false
-            var duringPush = startOfPush
-            duringPush.classPreparingLeadTime = 900
-            var server = copy
-            server.classPreparingLeadTime = 600
-            let baseURL = SettingsAPIStub.uniqueBaseURL()
-            let url = NotificationSettingsFixtures.documentURL(baseURL)
-            SettingsAPIStub.enqueue(
-                try NotificationSettingsFixtures.found(try server.documentUpdates(existing: [:]), revision: 1),
-                for: url
-            )
-            SettingsAPIStub.enqueue(try NotificationSettingsFixtures.written(revision: 2), for: url)
-            let client = SettingsAPIStub.makeClient(baseURL: baseURL, authHeaderProvider: {
-                await MainActor.run {
-                    if SettingsAPIStub.requests(for: url).count == 1 {
-                        NotificationSettingsSync.sectionTurnedOn(.liveActivity, local: duringPush, for: testSignIn)
-                    }
-                }
-                return nil
-            })
-            var sent: [String: Any] = [:]
-            let turnOns = NotificationSettingsSync.sectionTurnOns
-
-            let written = try await NotificationSettingsSync.push(
-                local: startOfPush,
-                base: NotificationSettingsSync.pushBase(local: startOfPush),
-                client: client,
-                cloudSyncEnabled: true,
-                syncLiveActivityEnabled: false,
-                recordOnServer: { sent = $0 }
-            )
-            #expect(written == .landed)
-            NotificationSettingsSync.mergeSentFields(sent, of: startOfPush, turnOnsAtStart: turnOns, for: testSignIn)
-
-            #expect(NotificationSettingsSync.lastSyncedPreferences?.classPreparingLeadTime == 900)
-            #expect(NotificationSettingsSync.lastSyncedPreferences?.isAssignmentReminderEnabled == false)
-            let afterFirst = try NotificationSettingsFixtures.sentDocument(SettingsAPIStub.requests(for: url)[1])
-            SettingsAPIStub.enqueue(try NotificationSettingsFixtures.found(afterFirst, revision: 2), for: url)
-            SettingsAPIStub.enqueue(try NotificationSettingsFixtures.written(revision: 3), for: url)
-
-            try await NotificationSettingsSync.push(
-                local: duringPush,
-                base: NotificationSettingsSync.pushBase(local: duringPush),
-                client: client,
-                cloudSyncEnabled: true
-            )
-
-            #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET", "PUT", "GET"])
-        }
-    }
-
     @Test("a push with nothing to write records the fields it changed, so a later change back goes up")
     func noWritePushRecordsTheFieldsItChanged() async throws {
         try await Self.withCleanState {
@@ -261,7 +203,6 @@ struct NotificationSettingsSyncedSeedMigrationTests {
             SettingsAPIStub.enqueue(try NotificationSettingsFixtures.written(revision: 2), for: url)
             let client = SettingsAPIStub.makeClient(baseURL: baseURL)
             var sent: [String: Any] = [:]
-            let turnOns = NotificationSettingsSync.sectionTurnOns
 
             let landed = try await NotificationSettingsSync.push(
                 local: turnedOn,
@@ -271,7 +212,7 @@ struct NotificationSettingsSyncedSeedMigrationTests {
                 recordOnServer: { sent = $0 }
             )
             #expect(landed == .landed)
-            NotificationSettingsSync.mergeSentFields(sent, of: turnedOn, turnOnsAtStart: turnOns, for: testSignIn)
+            NotificationSettingsSync.mergeSentFields(sent, of: turnedOn, for: testSignIn)
             #expect(NotificationSettingsSync.lastSyncedPreferences?.showInClassScenario == true)
 
             let turnedOff = Self.preferences(showInClass: false)

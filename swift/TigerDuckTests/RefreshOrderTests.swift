@@ -28,19 +28,43 @@ struct RefreshOrderTests {
         func uploadAssignmentsIfChanged(
             _ request: PushAPI.AssignmentUploadRequest, for signIn: SignIn, while wanted: @escaping @MainActor () -> Bool
         ) async throws -> Bool {
-            log.events.append("upload")
+            log.events.append("assignment upload")
             return true
         }
     }
 
-    private static func uploader(_ target: FirstPullGate, _ log: Log) -> SchoolDataUploader {
+    private static func uploader(
+        _ target: FirstPullGate, _ log: Log, syncing categories: Set<SyncCategory> = [.courses]
+    ) -> SchoolDataUploader {
         SchoolDataUploader(
             target: target, backend: Backend(log: log),
-            policy: { SyncPolicy(cloudSyncEnabled: true, switchedOn: [.courses], pendingChecks: []) }
+            policy: { SyncPolicy(cloudSyncEnabled: true, switchedOn: categories, pendingChecks: []) }
         )
     }
 
     private static var course: SDCourse { SDCourse(courseNo: "CS1001301", courseName: "Algorithms") }
+
+    @Test(
+        "The class table is uploaded while all courses sync, the assignment list while assignments sync too",
+        arguments: [
+            ([], []), ([.assignments], []), ([.courses], ["upload"]),
+            ([.courses, .assignments], ["assignment upload", "upload"]),
+        ] as [(Set<SyncCategory>, [String])]
+    )
+    func theSwitchesDecideWhatIsUploaded(categories: Set<SyncCategory>, uploads: [String]) async throws {
+        let account = AccountSession()
+        let target = FirstPullGate()
+        let log = Log()
+        let uploader = Self.uploader(target, log, syncing: categories)
+        target.notePull(account.signIns.currentSignIn)
+
+        uploader.uploadAssignments(PushAPI.AssignmentUploadRequest(assignments: []), for: account.signIns.currentSignIn)
+        uploader.uploadCourses([Self.course], semester: "1151", for: account.signIns.currentSignIn)
+
+        try await waitUntil { log.events.count == uploads.count }
+        for _ in 0..<50 { await Task.yield() }
+        #expect(log.events.sorted() == uploads)
+    }
 
     @Test("A school fetch that finishes before the pull applies and uploads only after the pull and the outbox")
     func aSchoolFetchFinishingFirstUploadsAfterThePull() async throws {

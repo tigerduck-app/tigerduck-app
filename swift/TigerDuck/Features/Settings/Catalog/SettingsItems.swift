@@ -9,7 +9,7 @@ extension SettingsDestination {
         case .liveActivity: Self.liveActivityItems
         case .assignmentReminders: AssignmentReminderOffset.allCases.map { SettingsItem(title: $0.label) }
         case .mailNotifications: Self.mailNotificationItems(in: state)
-        case .tigerSync: Self.tigerSyncItems
+        case .tigerSync: Self.tigerSyncItems(in: state)
         case .syncContent: Self.syncContentItems(in: state)
         case .appIcon: AppIcon.choices.map { SettingsItem(title: String(localized: AppIcon.titleKey(of: $0))) }
         case .apiEndpoint:
@@ -56,12 +56,12 @@ extension SettingsDestination {
             + [SettingsItem(titleKey: "school_mail_filter_add", sectionKey: "school_mail_filter_custom")]
     }
 
-    private static var tigerSyncItems: [SettingsItem] {
+    private static func tigerSyncItems(in state: SettingsState) -> [SettingsItem] {
         let statusKey: LocalizedStringResource = "sync_status_nav_label"
         return [
             SettingsItem(titleKey: "sync_essential_toggle"),
             SettingsItem(titleKey: "sync_courses_toggle"),
-            SettingsItem(titleKey: "sync_content_nav_label", opens: .syncContent),
+        ] + (state.isCloudSyncOn ? [SettingsItem(titleKey: "sync_content_nav_label", opens: .syncContent)] : []) + [
             SettingsItem(titleKey: "settings_server_push_label"),
             SettingsItem(titleKey: "sync_status_device_registered", sectionKey: statusKey),
             SettingsItem(titleKey: "cloud_sync_device_id", sectionKey: statusKey),
@@ -72,14 +72,8 @@ extension SettingsDestination {
     }
 
     private static func syncContentItems(in state: SettingsState) -> [SettingsItem] {
-        let dimmedWhileOff = [
-            SettingsItem(titleKey: "sync_content_assignment_reminders"), SettingsItem(titleKey: "sync_content_live_activity"),
-        ]
-        guard state.isCloudSyncOn else { return dimmedWhileOff }
-        return [SettingsItem(titleKey: "cloud_sync_assignments")] + dimmedWhileOff + [
-            SettingsItem(titleKey: "sync_content_class_table_all"), SettingsItem(titleKey: "cloud_sync_course_colours"),
-            SettingsItem(titleKey: "cloud_sync_custom_course_names"),
-        ]
+        let shown: [SyncSwitch] = [.courses] + (state.isCourseSyncOn ? [.assignments] : [])
+        return shown.map { SettingsItem(titleKey: $0.nameKey) }
     }
 }
 

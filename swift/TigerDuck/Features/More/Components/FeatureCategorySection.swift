@@ -32,6 +32,6 @@ struct FeatureCategorySection: View {
     }
 
     private func showsDot(_ feature: AppFeature) -> Bool {
-        feature == .courseEvaluation && evaluationCheck?.showsDot == true
+        feature == .courseEvaluation && evaluationCheck?.showsDot() == true
     }
 }

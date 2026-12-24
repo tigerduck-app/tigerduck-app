@@ -13,7 +13,10 @@ extension SettingsDestination {
         switch self {
         case .page(let page): page.view
         case .notificationPermissions: NotificationPermissionSettingsView()
-        case .liveActivity: AppDestination { LiveActivitySettingsView(store: $0.liveActivity.preferences) }
+        case .liveActivity:
+            AppDestination { LiveActivitySettingsView(store: $0.liveActivity.preferences) }
+                .syncOnQuestion()
+                .settingsEnvironment()
         case .assignmentReminders: AppDestination { AssignmentReminderSettingsView(store: $0.liveActivity.preferences) }
         case .mailNotifications: MailNotificationSettingsView()
         case .tigerSync: CloudSyncSettingsView()

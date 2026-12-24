@@ -3,6 +3,13 @@ import Testing
 @testable import SwiftMail
 
 #if os(macOS)
+    private extension IMAPServer {
+        func storeFailingLogin() {
+            let method = AuthenticationMethod.xoauth2(email: "testuser", accessTokenProvider: { throw IMAPError.timeout })
+            authentication = Authentication(method: method)
+        }
+    }
+
     @Suite(.serialized, .timeLimit(.minutes(1)))
     struct IMAPPlaintextIntegrationTests {
         @Test(.timeLimit(.minutes(1)))
@@ -93,6 +100,31 @@ import Testing
                     _ = try await server.examineMailbox("Sent")
                 }
             }
+        }
+
+        @Test("A login inside a command that fails says so, and a server out of reach does not")
+        func failedReauthentication() async throws {
+            let maildir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: maildir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: maildir) }
+            let testServer = try IMAPTestServer(maildirURL: maildir)
+            try testServer.start()
+            let server = IMAPServer(host: "127.0.0.1", port: testServer.port, transportSecurity: .plainText)
+
+            try await testServer.run {
+                try await server.connect()
+                try await server.login(username: "testuser", password: "testpass")
+                try await server.primaryConnection.disconnect()
+                _ = try await server.listMailboxes()
+
+                try await server.primaryConnection.disconnect()
+                await server.storeFailingLogin()
+                await #expect(throws: IMAPReauthenticationError.self) { _ = try await server.listMailboxes() }
+                try await server.primaryConnection.disconnect()
+            }
+            await #expect {
+                _ = try await server.listMailboxes()
+            } throws: { !($0 is IMAPReauthenticationError) }
         }
     }
 #endif

@@ -5,6 +5,16 @@ import Testing
 @MainActor
 struct APIVersionGateTests {
     private static let build = "4.3.0+140"
+    private static let ours = AppConstants.productionPushServerURL
+    private static let another = URL(string: "https://backend.example/v4")!
+
+    private static func reported(
+        backendInUse: URL = ours, onChange: @escaping (Bool) -> Void = { _ in }
+    ) -> APIVersionGate {
+        APIVersionGate(
+            build: build, reportedBuild: build, storeReported: { _ in }, backendInUse: { backendInUse }, onChange: onChange
+        )
+    }
 
     @Test("app_version_retired waits for this build's version to be stored, asks again then, and counts only for requests sent after the first store")
     func versionRetiredWaitsForTheReport() {
@@ -51,11 +61,60 @@ struct APIVersionGateTests {
         #expect(askedAgain == 0)
     }
 
+    @Test("A minimum above this version and a retired version block the app until an answer says otherwise; a retired API blocks it for good")
+    func aMinimumCanBeTakenBack() throws {
+        var changes: [Bool] = []
+        let gate = Self.reported { changes.append($0) }
+        let version = try #require(AppVersion("4.3.0"))
+        func note(_ minimum: String?) { gate.note(.init(apple: minimum), from: Self.ours, version: version) }
+
+        note("4.3")
+        #expect(!gate.isRetired)
+        note("4.3.1")
+        #expect(gate.blocksApp && changes.last == true)
+        note(nil)
+        #expect(!gate.isRetired && changes.last == false)
+
+        gate.note(statusCode: 410, code: "app_version_retired", from: Self.ours)
+        gate.note(nil, from: Self.ours, version: version)
+        #expect(gate.blocksApp, "a backend without the field takes nothing back")
+        note(nil)
+        #expect(!gate.isRetired)
+
+        gate.note(statusCode: 410, code: "api_retired", from: Self.ours)
+        note(nil)
+        #expect(gate.blocksApp && changes.last == true)
+    }
+
+    @Test("A backend the user entered and a 410 without a code ask for the update and leave the app open")
+    func anUnconfirmedRefusalBlocksNothing() throws {
+        let refused = Self.reported(), outdated = Self.reported(), withoutCode = Self.reported()
+
+        refused.note(statusCode: 410, code: "app_version_retired", from: Self.another)
+        outdated.note(.init(apple: "4.3.1"), from: Self.another, version: try #require(AppVersion("4.3.0")))
+        withoutCode.note(statusCode: 410, from: Self.ours)
+
+        for gate in [refused, outdated, withoutCode] { #expect(gate.isRetired && !gate.blocksApp) }
+        withoutCode.note(statusCode: 410, code: "app_version_retired", from: Self.ours)
+        #expect(withoutCode.blocksApp)
+    }
+
+    @Test("Our backend refusing the session a sign-out left there does not block an app that uses another one", arguments: APIVersionGate.retiringCodes)
+    func aSessionLeftBehindBlocksNothing(code: String) {
+        let gate = Self.reported(backendInUse: Self.another)
+
+        gate.note(statusCode: 410, code: code, from: Self.ours)
+
+        #expect(gate.isRetired && !gate.blocksApp)
+    }
+
     @Test("Only a device register the backend stored settles the gate; a busy or refused one does not")
     func theClientReportsThroughTheGate() async throws {
-        let base = SettingsAPIStub.uniqueBaseURL()
+        let base = Self.ours.appending(path: UUID().uuidString)
         var stored: [String] = []
-        let gate = APIVersionGate(build: Self.build, reportedBuild: nil, storeReported: { stored.append($0) })
+        let gate = APIVersionGate(
+            build: Self.build, reportedBuild: nil, storeReported: { stored.append($0) }, backendInUse: { Self.ours }
+        )
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SettingsAPIStub.self]
         let client = PushAPIClient(
@@ -85,6 +144,6 @@ struct APIVersionGateTests {
         #expect(stored == [Self.build])
         SettingsAPIStub.enqueue(.init(statusCode: 410, body: retired), for: revisionURL)
         await #expect(throws: PushAPIError.self) { _ = try await client.fetchRevision(for: testSignIn) }
-        #expect(gate.isRetired)
+        #expect(gate.blocksApp)
     }
 }

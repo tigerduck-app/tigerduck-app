@@ -15,7 +15,6 @@ struct MacHomeView: View {
         .onChange(of: AppDataRevision.current) {
             cacheRevision &+= 1
         }
-        .syncConflictAlert(app)
     }
 
     private var content: some View {

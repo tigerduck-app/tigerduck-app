@@ -39,7 +39,7 @@ final class HomeViewModel {
     func load(authService: AuthService) {
         guard !hasLoaded else { return }
         hasLoaded = true
-        layout.loadSavedLayoutAddingNewSections()
+        layout.loadSavedLayout()
         reloadFromCache()
     }
 
@@ -75,14 +75,6 @@ final class HomeViewModel {
 
     func unarchiveAssignment(_ assignment: AssignmentStore.Assignment) {
         withAnimation(markAnimation) { assignments.unarchive(assignment) }
-    }
-
-    func markAssignmentAsLocallyCompleted(_ assignment: AssignmentStore.Assignment) {
-        withAnimation(markAnimation) { assignments.markCompleted(assignment) }
-    }
-
-    func undoLocallyCompleted(_ assignment: AssignmentStore.Assignment) {
-        withAnimation(markAnimation) { assignments.undoCompleted(assignment) }
     }
 
     func setIgnoresCourse(_ ignore: Bool, courseNo: String, for signIn: SignIn) {

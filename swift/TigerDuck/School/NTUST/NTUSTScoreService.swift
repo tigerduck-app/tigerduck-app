@@ -83,6 +83,7 @@ enum NTUSTScoreService {
         signIn: SignIn
     ) async throws -> String {
         let (data, response) = try await session.data(from: scoreDisplayURL)
+        try SchoolServerError.check(response)
         guard let html = String(data: data, encoding: .utf8) else {
             throw NTUSTScoreServiceError.invalidResponse
         }
@@ -109,6 +110,7 @@ enum NTUSTScoreService {
             guard loggedIn else { throw NTUSTScoreServiceError.notAuthenticated }
 
             let (retryData, retryResp) = try await session.data(from: scoreDisplayURL)
+            try SchoolServerError.check(retryResp)
             guard let retryHTML = String(data: retryData, encoding: .utf8) else {
                 throw NTUSTScoreServiceError.invalidResponse
             }

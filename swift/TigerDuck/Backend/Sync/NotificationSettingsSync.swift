@@ -58,40 +58,16 @@ nonisolated enum NotificationSettingsSync {
         }
     }
 
-    @MainActor private(set) static var sectionTurnOns: [OwnedSection: Int] = [:]
-
     @MainActor
-    static func sectionTurnedOn(_ section: OwnedSection, local: LocalPreferences, for signIn: SignIn) {
-        sectionTurnOns[section, default: 0] &+= 1
-        guard let lastSyncedPreferences else { return }
-        setLastSyncedPreferences(lastSyncedPreferences.replacing(section, from: local), for: signIn)
-    }
-
-    @MainActor
-    private static func sectionsTurnedOn(since turnOnsAtStart: [OwnedSection: Int]) -> Set<OwnedSection> {
-        Set(OwnedSection.allCases.filter { sectionTurnOns[$0] != turnOnsAtStart[$0] })
-    }
-
-    @MainActor
-    static func mergeSentFields(
-        _ fields: [String: Any], of sent: LocalPreferences, turnOnsAtStart: [OwnedSection: Int], for signIn: SignIn
-    ) {
+    static func mergeSentFields(_ fields: [String: Any], of sent: LocalPreferences, for signIn: SignIn) {
         guard signIn.isCurrent else { return }
-        let turnedOn = Set(sectionsTurnedOn(since: turnOnsAtStart).map(\.rawValue))
-        let recorded = fields.filter { !turnedOn.contains($0.key) }
-        setLastSyncedPreferences((lastSyncedPreferences ?? sent).mergeSentFields(recorded, of: sent), for: signIn)
+        setLastSyncedPreferences((lastSyncedPreferences ?? sent).mergeSentFields(fields, of: sent), for: signIn)
         Defaults[.notificationSettingsPushSendsEveryField, for: signIn] = false
     }
 
     @MainActor
-    static func recordSyncedSections(
-        _ sections: Set<OwnedSection>, of settled: LocalPreferences, turnOnsAtStart: [OwnedSection: Int], for signIn: SignIn
-    ) {
-        setLastSyncedPreferences(
-            sections.subtracting(sectionsTurnedOn(since: turnOnsAtStart))
-                .reduce(lastSyncedPreferences ?? settled) { $0.replacing($1, from: settled) },
-            for: signIn
-        )
+    static func recordSynced(_ settled: LocalPreferences, for signIn: SignIn) {
+        setLastSyncedPreferences(settled, for: signIn)
     }
 
     @MainActor
@@ -142,8 +118,6 @@ nonisolated enum NotificationSettingsSync {
         base: PushBase,
         client: SettingsDocumentClient,
         cloudSyncEnabled: Bool,
-        syncAssignmentRemindersEnabled: Bool = true,
-        syncLiveActivityEnabled: Bool = true,
         isCurrent: () -> Bool = { true },
         recordOnServer: ([String: Any]) -> Void = { _ in }
     ) async throws -> PushResult {
@@ -160,12 +134,7 @@ nonisolated enum NotificationSettingsSync {
         var attempt = 0
         while true {
             guard isCurrent() else { return .skipped }
-            let updates = try local.documentUpdates(
-                existing: existing,
-                since: base,
-                includeAssignments: syncAssignmentRemindersEnabled,
-                includeLiveActivity: syncLiveActivityEnabled
-            )
+            let updates = try local.documentUpdates(existing: existing, since: base)
             let merged = SettingsDocument.merging(updates, into: existing)
             if NSDictionary(dictionary: merged).isEqual(to: existing) {
                 recordOnServer(updates)
@@ -195,10 +164,6 @@ nonisolated enum NotificationSettingsSync {
         current: LocalPreferences
     ) -> Bool {
         result == .landed && current == sent
-    }
-
-    static func shouldAdoptOnDeviceSwitchChange(old: Bool, new: Bool) -> Bool {
-        new && !old
     }
 
     static func changeNeedsDocumentPush(_ userInfo: [AnyHashable: Any]?) -> Bool {

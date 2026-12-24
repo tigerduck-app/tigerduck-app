@@ -63,7 +63,7 @@ nonisolated extension MoodlePageText {
     static func decoded(html raw: String, in place: MoodleSectionPlace?, visible: Bool, reportable: Bool) -> MoodlePageText? {
         guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let html = MoodleCredentialScrub.strippedHTML(raw),
-              let body = try? SwiftSoup.parseBodyFragment(html).body() else { return nil }
+              let body = try? HTMLParser.parseFragment(html).body() else { return nil }
         let text = MoodleHTMLText.plainText(fromHTML: html)
         let elements = (try? body.select("img[src], video, audio, iframe, object, embed").array()) ?? []
         let media = elements.compactMap(media(of:)).reduce(into: [MoodlePageMedia]()) { kinds, kind in
@@ -173,7 +173,7 @@ private nonisolated extension MoodleCourseMaterials {
 nonisolated extension MoodlePageText {
     /// Every attribute value of `html` with its entities decoded, which the raw HTML hides.
     static func attributeValues(ofHTML html: String) -> [String] {
-        guard let elements = try? SwiftSoup.parseBodyFragment(html).body()?.getAllElements() else { return [] }
+        guard let elements = try? HTMLParser.parseFragment(html).body()?.getAllElements() else { return [] }
         return elements.array().flatMap { element in (element.getAttributes()?.asList() ?? []).map { $0.getValue() } }
     }
 }

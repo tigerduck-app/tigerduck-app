@@ -19,14 +19,14 @@ struct LiveActivitySyncGateTests {
 
     @Test("the effective rule is both switches ANDed — all four combinations")
     func allFourCombinations() {
-        #expect(effectiveLiveActivityEnabled(isLiveActivityEnabled: true, cloudSyncEnabled: true) == true)
-        #expect(effectiveLiveActivityEnabled(isLiveActivityEnabled: true, cloudSyncEnabled: false) == false)
-        #expect(effectiveLiveActivityEnabled(isLiveActivityEnabled: false, cloudSyncEnabled: true) == false)
-        #expect(effectiveLiveActivityEnabled(isLiveActivityEnabled: false, cloudSyncEnabled: false) == false)
+        #expect(effectiveLiveActivityEnabled(isLiveActivityEnabled: true, syncsCourses: true) == true)
+        #expect(effectiveLiveActivityEnabled(isLiveActivityEnabled: true, syncsCourses: false) == false)
+        #expect(effectiveLiveActivityEnabled(isLiveActivityEnabled: false, syncsCourses: true) == false)
+        #expect(effectiveLiveActivityEnabled(isLiveActivityEnabled: false, syncsCourses: false) == false)
     }
 
-    @Test("nothing starts while sync is off, even when a scenario would otherwise qualify")
-    func nothingStartsWhileSyncIsOff() async {
+    @Test("nothing starts while course sync is off, even when a scenario would otherwise qualify")
+    func nothingStartsWhileCourseSyncIsOff() async {
         await NotificationSettingsFixtures.withStore { store in
             store.isLiveActivityEnabled = true
             let resolver = LiveActivityScenarioResolver()
@@ -35,7 +35,7 @@ struct LiveActivitySyncGateTests {
                 courses: [],
                 assignments: [Self.urgentAssignment()],
                 preferences: store,
-                cloudSyncEnabled: true,
+                syncsCourses: true,
                 accentHex: 0,
                 now: Self.now
             )
@@ -45,7 +45,7 @@ struct LiveActivitySyncGateTests {
                 courses: [],
                 assignments: [Self.urgentAssignment()],
                 preferences: store,
-                cloudSyncEnabled: false,
+                syncsCourses: false,
                 accentHex: 0,
                 now: Self.now
             )
@@ -53,17 +53,43 @@ struct LiveActivitySyncGateTests {
         }
     }
 
+    @Test("with assignments not synced, no assignment countdown starts and a class still does")
+    func assignmentsStopAlone() async throws {
+        let container = ScheduleSyncServiceTests.context()
+        let course = ScheduleSyncServiceTests.makeCourse(
+            courseNo: "CS401", name: "Networks", weekdayToPeriods: [2: ["3", "4"]], context: container
+        )
+        let now = ScheduleSyncServiceTests.tuesdayAt(10, minute: 30)
+        await NotificationSettingsFixtures.withStore { store in
+            store.isLiveActivityEnabled = true
+            store.showAssignmentScenario = true
+            store.showInClassScenario = true
+            store.assignmentLiveActivityLeadTime = 8 * 3600
+            let due = SDAssignment(
+                assignmentId: "a4", courseNo: "CS401", courseName: "Networks", title: "Homework", dueDate: now.addingTimeInterval(3600)
+            )
+            func scenario(showsAssignments: Bool) -> LiveActivityScenarioKind? {
+                LiveActivityScenarioResolver().resolve(
+                    courses: [course], assignments: [due], preferences: store, syncsCourses: true,
+                    showsAssignments: showsAssignments, accentHex: 0, now: now
+                )?.scenario
+            }
+            #expect(scenario(showsAssignments: true) == .assignmentUrgent)
+            #expect(scenario(showsAssignments: false) == .inClass)
+        }
+    }
+
     @Test("the demo account, whose sync no server can turn on, starts its activities on the device")
     func theDemoStartsWithSyncOff() async {
-        #expect(effectiveLiveActivityEnabled(isLiveActivityEnabled: true, cloudSyncEnabled: false, isDemo: true))
-        #expect(!effectiveLiveActivityEnabled(isLiveActivityEnabled: false, cloudSyncEnabled: false, isDemo: true))
+        #expect(effectiveLiveActivityEnabled(isLiveActivityEnabled: true, syncsCourses: false, isDemo: true))
+        #expect(!effectiveLiveActivityEnabled(isLiveActivityEnabled: false, syncsCourses: false, isDemo: true))
         await NotificationSettingsFixtures.withStore { store in
             store.isLiveActivityEnabled = true
             let demo = LiveActivityScenarioResolver().resolve(
                 courses: [],
                 assignments: [Self.urgentAssignment()],
                 preferences: store,
-                cloudSyncEnabled: false,
+                syncsCourses: false,
                 isDemo: true,
                 accentHex: 0,
                 now: Self.now

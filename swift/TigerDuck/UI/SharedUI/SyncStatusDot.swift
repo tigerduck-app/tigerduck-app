@@ -76,6 +76,7 @@ struct SyncStatusDot: View {
 
     private var isLoading: Bool {
         if pull?.isRefreshing == true { return true }
+        if isSignedOutOfServers { return false }
         switch mode {
         case .servers(let servers): return session.loadingState == .loading || servers.contains(where: tracker.isRetrying)
         case .single(_, let isLoading): return isLoading
@@ -89,6 +90,11 @@ struct SyncStatusDot: View {
     }
 
     private var isSignedIn: Bool { app?.authService.hasStoredCredentials ?? false }
+
+    /// Without an account the servers answer nothing, so the dot tells only of a pull.
+    private var isSignedOutOfServers: Bool {
+        if case .servers = mode { !isSignedIn } else { false }
+    }
 
     private func isMinimal(_ server: ServerKind) -> Bool {
         server == .backend && !cloudSyncEnabled
@@ -113,11 +119,12 @@ struct SyncStatusDot: View {
     }
 
     private var summary: ServerStatus {
+        if isSignedOutOfServers { return .unknown }
         switch mode {
         case .servers:
-            Self.summary(loadingState: session.loadingState, statuses: sources.map(\.status))
+            return Self.summary(loadingState: session.loadingState, statuses: sources.map(\.status))
         case .single(let source, _):
-            source.status
+            return source.status
         }
     }
 
@@ -138,19 +145,14 @@ struct SyncStatusDot: View {
         return servers.lazy.compactMap { tracker.note(for: $0) }.first
     }
 
-    @ViewBuilder
     var body: some View {
-        if case .servers = mode, !isSignedIn {
-            EmptyView()
-        } else {
-            let isShown = Self.isShown(summary: summary, isLoading: isLoading, showsDetails: showDetails, isPulled: pullProgress > 0)
-            Group {
-                if isShown {
-                    dot.transition(.asymmetric(insertion: .identity, removal: .opacity))
-                }
+        let isShown = Self.isShown(summary: summary, isLoading: isLoading, showsDetails: showDetails, isPulled: pullProgress > 0)
+        Group {
+            if isShown {
+                dot.transition(.asymmetric(insertion: .identity, removal: .opacity))
             }
-            .animation(.easeOut(duration: 0.35), value: isShown)
         }
+        .animation(.easeOut(duration: 0.35), value: isShown)
     }
 
     private var dot: some View {

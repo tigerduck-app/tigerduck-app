@@ -33,6 +33,13 @@ nonisolated enum MoodleTokenHarvest {
         studentId: String,
         password: String
     ) async throws -> MoodleTokenService.TokenTriple {
+        let schoolJar = await NTUSTSessionManager.shared.ntustCookieJar
+        return try await SchoolDevice.signingIn(from: .shared, sharedWith: schoolJar) {
+            try await harvest(studentId: studentId, password: password)
+        }
+    }
+
+    private static func harvest(studentId: String, password: String) async throws -> MoodleTokenService.TokenTriple {
         let config = harvestConfiguration()
         let session = SchoolSessions.pinned(config)
         defer { session.invalidateAndCancel() }

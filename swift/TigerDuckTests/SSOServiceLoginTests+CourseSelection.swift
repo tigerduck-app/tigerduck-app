@@ -91,6 +91,28 @@ extension SSOServiceLoginTests {
         }
     }
 
+    @Test("a list or a sign-in page the school fails to serve posts no password and is no answer",
+          arguments: [true, false])
+    func aServerFailure(isSignedIn: Bool) async throws {
+        try await withExclusiveRealDefaults {
+            let studentId = "T\(UUID().uuidString.prefix(8))"
+            defer { CourseSelectionService.invalidateEnrolledCoursesCache(for: studentId) }
+            SSOServerStub.reset()
+            SSOServerStub.enqueue(isSignedIn ? .redirect(to: "/Home/Index") : .page("", status: 503), for: Self.probeURL)
+            let failing = isSignedIn ? Self.termInSessionList : CourseSelectionService.courseSelectionRoot
+            SSOServerStub.enqueue(.page(#"<form id="loginForm"></form>"#, status: 503), for: failing)
+
+            await #expect(throws: SchoolServerError(status: 503)) {
+                _ = try await CourseSelectionService.fetchEnrolledCourseNos(
+                    session: SSOServerStub.session(), studentId: studentId, password: "unused", forceRefresh: true,
+                    for: testSignIn
+                )
+            }
+
+            #expect(posts.isEmpty)
+        }
+    }
+
     @Test("a second list whose term the menu leaves out gives no answer, and a term neither list serves no courses",
           arguments: [("", false), ("0992", true)])
     func unreadOrUnservedTermReadsNoList(nextTerm: String, answers: Bool) async throws {

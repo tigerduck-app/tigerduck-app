@@ -4,8 +4,11 @@ import Foundation
 nonisolated enum PushServerConfig {
 
     static func resolveServerURL() -> URL {
-        if let departing = AuthTokenManager.departing?.baseURL { return departing }
-        return resolveServerURL(candidates: [DebugEndpointStore.currentOverride()] + debugEndpoints())
+        AuthTokenManager.departing?.baseURL ?? serverURLInUse()
+    }
+
+    static func serverURLInUse() -> URL {
+        resolveServerURL(candidates: [DebugEndpointStore.currentOverride()] + debugEndpoints())
     }
 
     static func defaultServerURL() -> URL {

@@ -92,7 +92,6 @@ nonisolated struct DepartingSessionKeeper: Sendable {
             let refresh_token: String
         }
         let send = await requests.postRefresh(session.refreshToken, on: session.baseURL)
-        if let status = send.status, status != 200 { await APIVersionGate.shared.note(statusCode: status) }
         if send.endedSession {
             forget(session, of: manager)
             return nil

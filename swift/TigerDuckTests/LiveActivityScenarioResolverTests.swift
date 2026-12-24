@@ -21,7 +21,6 @@ enum LiveActivityScenarioCases {
         var dueIn: TimeInterval
         var isCompleted = false
         var isArchived = false
-        var isLocallyCompleted = false
     }
 
     enum HolidayToday: Sendable {
@@ -120,10 +119,6 @@ enum LiveActivityScenarioCases {
             now: tuesday(8), dues: [Due(dueIn: 3600, isArchived: true)]
         ),
         Case(
-            testDescription: "an assignment marked done",
-            now: tuesday(8), dues: [Due(dueIn: 3600, isLocallyCompleted: true)]
-        ),
-        Case(
             testDescription: "the deadline after an ignored one",
             now: tuesday(8),
             dues: [Due(id: "a1", dueIn: 3600, isArchived: true), Due(id: "a2", dueIn: 2 * 3600)],
@@ -216,8 +211,7 @@ struct LiveActivityScenarioResolverTests {
             title: "Homework \(due.id)",
             dueDate: now.addingTimeInterval(due.dueIn),
             isCompleted: due.isCompleted,
-            isArchived: due.isArchived,
-            isLocallyCompleted: due.isLocallyCompleted
+            isArchived: due.isArchived
         )
     }
 
@@ -250,7 +244,7 @@ struct LiveActivityScenarioResolverTests {
             courses: courses(c.courseNos, skipped: c.skipped),
             assignments: c.dues.map { assignment($0, now: c.now) },
             preferences: store,
-            cloudSyncEnabled: true,
+            syncsCourses: true,
             accentHex: 0x007AFF,
             now: c.now,
             calendar: calendar(for: c),

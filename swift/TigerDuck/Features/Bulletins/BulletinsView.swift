@@ -13,7 +13,7 @@ struct BulletinsView: View {
     @State private var detailingBulletin: BulletinAPI.BulletinSummary?
     @State private var inflightDeepLinkIds: Set<Int> = []
     @State private var unreadOnly: Bool = false
-    @State private var isSearchRevealed = false
+    @State private var search = SearchReveal()
     @State private var pull = PullRefresh()
     @FocusState private var isSearchFocused: Bool
     @State private var lastBackgroundedAt: Date?
@@ -92,13 +92,11 @@ struct BulletinsView: View {
 
     private var content: some View {
         List {
-            if isSearchRevealed || !viewModel.searchText.isEmpty {
-                SearchField(
-                    text: $viewModel.searchText, prompt: String(localized: "bulletin_search_prompt"),
-                    isFocused: $isSearchFocused
-                )
-                .listRow()
-            }
+            SearchField(
+                text: $viewModel.searchText, prompt: String(localized: "bulletin_search_prompt"),
+                isFocused: $isSearchFocused
+            )
+            .listRow(revealedBy: search)
             if !filtersAvailable.isEmpty {
                 Section {
                     filtersBlock
@@ -113,8 +111,6 @@ struct BulletinsView: View {
                 ))
             }
 
-            // Without a section of their own, the rows' section moves when the search row above comes and
-            // goes, and the List fades them out and in.
             Section { bodySection }
         }
         .listStyle(.plain)
@@ -132,7 +128,7 @@ struct BulletinsView: View {
                 pull: pull
             )
         }
-        .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !viewModel.searchText.isEmpty)
+        .pullToRevealSearch(search, isActive: isSearchFocused || !viewModel.searchText.isEmpty)
         .pullToRefresh(pull) { await viewModel.refresh() }
         .navigationDestination(item: $detailingBulletin) { row in
             BulletinDetailView(

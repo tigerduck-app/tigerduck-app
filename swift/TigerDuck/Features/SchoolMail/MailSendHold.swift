@@ -26,6 +26,11 @@ final class MailSendHold {
         let end: @MainActor () -> Void
     }
 
+    private struct InUse {
+        var composers: Set<ObjectIdentifier> = []
+        var sending: Set<ObjectIdentifier> = []
+    }
+
     static let shared = MailSendHold()
     static let seconds: TimeInterval = 5
 
@@ -33,7 +38,7 @@ final class MailSendHold {
     private(set) var reopened: [MailComposeViewModel] = []
     private(set) var deliveries = 0
     private(set) var hiddenDrafts: Set<HiddenDraft> = []
-    @ObservationIgnored private var sending: Set<ObjectIdentifier> = []
+    private var inUse = InUse()
     @ObservationIgnored private var countdown: Task<Void, Never>?
     @ObservationIgnored private let sleep: (Duration) async -> Void
     @ObservationIgnored private let beginBackgroundTask: @MainActor () -> BackgroundGrant
@@ -87,9 +92,18 @@ final class MailSendHold {
         hiddenDrafts.contains(HiddenDraft(id: id, signIn: signIn))
     }
 
+    /// Whether a mail's text is only in memory, in an open composer or on its way out.
+    var hasUnsentMail: Bool {
+        held != nil || !reopened.isEmpty || !inUse.composers.isEmpty || !inUse.sending.isEmpty
+    }
+
+    func composerAppeared(_ model: MailComposeViewModel) { inUse.composers.insert(ObjectIdentifier(model)) }
+
+    func composerDisappeared(_ model: MailComposeViewModel) { inUse.composers.remove(ObjectIdentifier(model)) }
+
     func composerClosed(_ model: MailComposeViewModel) {
         reopened.removeAll { $0 === model }
-        guard held?.model !== model, !sending.contains(ObjectIdentifier(model)), !model.shouldClose else { return }
+        guard held?.model !== model, !inUse.sending.contains(ObjectIdentifier(model)), !model.shouldClose else { return }
         if model.hasChanges, !model.status.discarded {
             reopened.insert(model, at: 0)
             return
@@ -99,13 +113,15 @@ final class MailSendHold {
     }
 
     func takeReopened() -> MailComposeViewModel? {
-        reopened.isEmpty ? nil : reopened.removeFirst()
+        guard let model = reopened.first else { return nil }
+        composerAppeared(model)
+        return reopened.removeFirst()
     }
 
     private func sendNow() {
         guard let model = release() else { return }
         let grant = beginBackgroundTask()
-        sending.insert(ObjectIdentifier(model))
+        inUse.sending.insert(ObjectIdentifier(model))
         Task { await self.deliver(model, grant: grant) }
     }
 
@@ -125,9 +141,9 @@ final class MailSendHold {
     private func deliver(_ model: MailComposeViewModel, grant: BackgroundGrant) async {
         await model.send(unless: grant.isExpired)
         grant.end()
-        sending.remove(ObjectIdentifier(model))
-        deliveries += 1
         if !model.shouldClose { reopened.append(model) }
+        inUse.sending.remove(ObjectIdentifier(model))
+        deliveries += 1
     }
 
     // A high priority keeps VoiceOver from cutting the announcement for the focus change the

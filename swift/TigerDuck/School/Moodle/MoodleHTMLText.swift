@@ -3,7 +3,7 @@ import SwiftSoup
 
 nonisolated enum MoodleHTMLText {
     static func plainText(fromHTML html: String) -> String {
-        guard let body = try? SwiftSoup.parseBodyFragment(html).body() else { return collapsed(html) }
+        guard let body = try? HTMLParser.parseFragment(html).body() else { return collapsed(html) }
         return collapsed(visibleText(of: body))
     }
 
@@ -16,7 +16,7 @@ nonisolated enum MoodleHTMLText {
     static func markdown(
         fromHTML html: String, baseURL: URL = AppConstants.moodleBaseURL, style: Style = .announcement
     ) -> String {
-        guard let body = try? SwiftSoup.parseBodyFragment(html).body() else { return escaped(collapsed(html)) }
+        guard let body = try? HTMLParser.parseFragment(html).body() else { return escaped(collapsed(html)) }
         return MarkdownWriter(baseURL: baseURL, style: style).blocks(in: body, depth: 0).joined(separator: "\n\n")
     }
 
@@ -29,7 +29,7 @@ nonisolated enum MoodleHTMLText {
 
     static func resolvingPluginFiles(in html: String, files: [MoodleFile]) -> String {
         let placeholder = "@@PLUGINFILE@@"
-        guard html.contains(placeholder), let document = try? SwiftSoup.parseBodyFragment(html), let body = document.body(),
+        guard html.contains(placeholder), let document = try? HTMLParser.parseFragment(html), let body = document.body(),
               (try? HTMLParser.flattenPastTheDepthCap(body, skipping: skippedTags, separating: separates)) != nil,
               let elements = try? body.getAllElements() else { return html }
         document.outputSettings().prettyPrint(pretty: false)

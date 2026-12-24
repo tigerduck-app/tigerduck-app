@@ -6,7 +6,7 @@ final class HomeLayout {
     /// What the store held when this last read or wrote it.
     @ObservationIgnored private var stored: [HomeSection]?
 
-    func loadSavedLayoutAddingNewSections() {
+    func loadSavedLayout() {
         guard sections.isEmpty else { return }
         showStoredLayout()
     }
@@ -19,8 +19,7 @@ final class HomeLayout {
 
     private func showStoredLayout() {
         stored = HomeArrangement.shared.sections
-        let savedIDs = Set((stored ?? []).map(\.id))
-        sections = (stored ?? []) + Self.defaultSections().filter { !savedIDs.contains($0.id) }
+        sections = stored ?? Self.defaultSections()
     }
 
     static func defaultSections() -> [HomeSection] {

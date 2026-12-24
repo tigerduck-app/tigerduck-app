@@ -186,7 +186,7 @@ final class NTUSTSessionManager {
     }
 
     private nonisolated static func empty(_ jar: HTTPCookieStorage) {
-        jar.cookies?.forEach { jar.deleteCookie($0) }
+        jar.cookies?.filter { !SchoolDevice.isIdentity($0) }.forEach { jar.deleteCookie($0) }
     }
 }
 

@@ -14,6 +14,7 @@ struct HomeView: View {
     @State private var showNotImplementedAlert = false
     @State private var selectedFeature: AppFeature?
     @State private var scrollAnchor = HomeScrollAnchor()
+    @State private var pageWidth: CGFloat = 0
 
     @State private var termTicker = MinuteTicker(interval: 60)
 
@@ -34,12 +35,21 @@ struct HomeView: View {
         }
     }
 
+    static let widestGreeting: CGFloat = 250
+
+    /// Without a back button and a third trailing item a 375 pt phone has more room than headings
+    /// take by default, which Display Zoom's 320 pt has not.
+    private var greetingWidth: CGFloat {
+        embedded || viewModel.isEditingHome || pageWidth < 375 ? 180 : Self.widestGreeting
+    }
+
     private var content: some View {
         let _ = AppClockState.shared.version
         return page
         .homeSnowBank()
         .background(Color.backgroundPrimary)
-        .pageHeading(String(localized: "feature_home")) { HomeGreetingText() }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+        .pageHeading(String(localized: "feature_home"), phoneWidth: greetingWidth) { HomeGreetingText() }
         .pageMenu(.home)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .toolbar {
@@ -58,7 +68,6 @@ struct HomeView: View {
                 .presentationDetents([.medium])
         }
         .notImplementedAlert(isPresented: $showNotImplementedAlert)
-        .syncConflictAlert(app)
         .navigationDestination(item: $selectedFeature) { feature in
             HomeFeatureDestination(feature: feature)
         }

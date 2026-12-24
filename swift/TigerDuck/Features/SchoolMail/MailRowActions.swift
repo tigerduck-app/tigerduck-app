@@ -84,7 +84,8 @@ final class MailRowActions {
 
     func toggle(_ flag: MailFlag, _ row: MailListRow, in list: MailListViewModel, for signIn: SignIn? = nil) async {
         let key = Work(row: row.id, flag: flag)
-        guard busy.insert(key).inserted else { return }
+        let waitsForTheServer = flag != .seen
+        guard !waitsForTheServer || busy.insert(key).inserted else { return }
         defer { busy.remove(key) }
         await MailListFlags.toggle(flag, of: row, list: list, for: signIn)
     }

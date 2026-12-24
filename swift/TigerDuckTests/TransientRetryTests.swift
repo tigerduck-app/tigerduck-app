@@ -115,7 +115,7 @@ struct TransientRetryTests {
         PushAPIError.httpStatus(503, body: ""),
         SSOLoginError.networkError(URLError(.timedOut)),
         CourseServiceError.networkError(URLError(.dnsLookupFailed)),
-        CourseEvaluationError.serverError,
+        SchoolServerError(status: 503),
     ])
     func passingFailures(failure: any Error) {
         #expect(TransientRetry.isTransient(failure))
@@ -159,6 +159,31 @@ struct TransientRetryTests {
         #expect(answer == nil)
         #expect(tries == 1)
         #expect(await sleeper.requestedDurations.isEmpty)
+    }
+
+    @Test("another read's password post is waited for, and ends the tries when it failed", arguments: [0, 1])
+    func aPostThatFailedMeanwhileEndsTheTries(failed: Int) async throws {
+        let sleeper = ManualSleeper()
+        let posts = OSAllocatedUnfairLock(initialState: SchoolPasswordPosts.Sent())
+        var policy = Self.policy(sleeper)
+        policy.passwordPosts = { posts.withLock { $0 } }
+        let fetch = Fetch(failing: [SchoolServerError(status: 503)])
+
+        let run = Task { [policy] in
+            await TransientRetry.$policyForTesting.withValue(policy) {
+                try? await TransientRetry.run { try fetch.run() }
+            }
+        }
+        try await sleeper.waitUntilArmed()
+        posts.withLock { $0 = .init(count: 1, isUnanswered: true) }
+        await sleeper.fire()
+        try await sleeper.waitUntilArmed(atLeast: 2)
+        #expect(fetch.tries == 1)
+        posts.withLock { $0 = .init(count: 1, failed: failed) }
+        await sleeper.fire()
+
+        #expect((await run.value == nil) == (failed == 1))
+        #expect(fetch.tries == 2 - failed)
     }
 
     @Test("a source shows as loading from its first failure until its last try ends")

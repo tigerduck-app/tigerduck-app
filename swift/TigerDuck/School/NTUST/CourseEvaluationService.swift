@@ -5,7 +5,6 @@ nonisolated enum CourseEvaluationError: Error, Equatable {
     case notAuthenticated
     case invalidResponse
     case pageChanged
-    case serverError
 }
 
 struct CourseEvaluationSite {
@@ -29,17 +28,21 @@ struct CourseEvaluationSite {
         let rules = Task { await CourseEvaluationRulesStore.refresh() }
         let (html, http) = try await signedInPage(URLRequest(url: Self.entryURL))
         await rules.value
-        // A server error at the entry page says nothing about whether an evaluation is open.
-        guard http.statusCode < 500 else { throw CourseEvaluationError.serverError }
-        guard let path = http.url?.path, let term = CourseEvaluationTerm(listPath: path) else { return nil }
+        guard let term = try Self.openTerm(at: http) else { return nil }
         return try await parsed(.list, term: term, page: html, status: http.statusCode) {
             try CourseEvaluationList.parse(html, term: term, rules: $0)
         }
     }
 
+    /// The term whose list the entry page led to, or nil while no evaluation is open: the service then
+    /// answers 200 at the entry page itself. An error page says neither.
+    static func openTerm(at entry: HTTPURLResponse) throws -> CourseEvaluationTerm? {
+        guard (200..<300).contains(entry.statusCode) else { throw CourseEvaluationError.invalidResponse }
+        return entry.url.flatMap { CourseEvaluationTerm(listPath: $0.path) }
+    }
+
     func list(_ term: CourseEvaluationTerm) async throws -> CourseEvaluationList {
         let (html, http) = try await signedInPage(URLRequest(url: Self.url(term.listPath)))
-        guard http.statusCode < 500 else { throw CourseEvaluationError.serverError }
         return try await parsed(.list, term: term, page: html, status: http.statusCode) {
             try CourseEvaluationList.parse(html, term: term, rules: $0)
         }
@@ -47,6 +50,31 @@ struct CourseEvaluationSite {
 
     /// Opens a course's form as the list's own link does. Opening one records nothing.
     func form(for course: CourseEvaluationCourse, in list: CourseEvaluationList) async throws -> CourseEvaluationForm {
+        var course = course
+        var opened = try await page(formRequest(for: course, in: list))
+        if isBounced(opened) {
+            // The list's token ended with its session.
+            let renewed = try await self.list(list.term)
+            guard let listed = renewed.courses.first(where: { $0.courseNo == course.courseNo }) else {
+                throw CourseEvaluationError.invalidResponse
+            }
+            course = listed
+            opened = try await page(formRequest(for: course, in: renewed))
+            if isBounced(opened) { throw CourseEvaluationError.notAuthenticated }
+        }
+        let (html, http) = opened
+        guard http.url?.path == list.term.formPath else { throw CourseEvaluationError.pageChanged }
+        let rules = CourseEvaluationRulesStore.current
+        let form = try await parsed(.form, term: list.term, page: html, status: http.statusCode, by: rules) {
+            try CourseEvaluationForm.parse(html, term: list.term, course: course, english: english, rules: $0)
+        }
+        if !form.unlisted.isEmpty, (200..<300).contains(http.statusCode) {
+            report(.unknownForm, term: list.term, problems: form.unlisted, page: html, rulesEtag: rules.etag)
+        }
+        return form
+    }
+
+    private func formRequest(for course: CourseEvaluationCourse, in list: CourseEvaluationList) throws -> URLRequest {
         guard let opening = course.opening else { throw CourseEvaluationError.invalidResponse }
         var request = URLRequest(url: Self.url(list.term.formPath))
         request.httpMethod = "POST"
@@ -57,17 +85,7 @@ struct CourseEvaluationSite {
             ("courseNo", course.courseNo), ("subKind", opening.subKind),
             ("givelessonteach", opening.givelessonteach), ("__RequestVerificationToken", list.token),
         ]).utf8)
-        let (html, http) = try await signedInPage(request)
-        guard http.statusCode < 500 else { throw CourseEvaluationError.serverError }
-        guard http.url?.path == list.term.formPath else { throw CourseEvaluationError.pageChanged }
-        let rules = CourseEvaluationRulesStore.current
-        let form = try await parsed(.form, term: list.term, page: html, status: http.statusCode, by: rules) {
-            try CourseEvaluationForm.parse(html, term: list.term, course: course, english: english, rules: $0)
-        }
-        if !form.unlisted.isEmpty, (200..<300).contains(http.statusCode) {
-            report(.unknownForm, term: list.term, problems: form.unlisted, page: html, rulesEtag: rules.etag)
-        }
-        return form
+        return request
     }
 
     /// The forms that opened, by course number, a few at a time: the school once took a burst from
@@ -132,7 +150,7 @@ struct CourseEvaluationSite {
             return (.accepted, after, afterStartedAt)
         case .rejected:
             // A rejection counts only once a later read still shows the course pending.
-            try? await AppClock.sleep(until: .now + .seconds(3))
+            await TransientRetry.policy.sleep(.seconds(3))
             let againStartedAt = Date()
             guard let again = try? await list(form.term) else { return (.unknown, after, afterStartedAt) }
             guard again.courses.first(where: { $0.courseNo == form.courseNo })?.isDone == false else {
@@ -189,6 +207,7 @@ struct CourseEvaluationSite {
         useLanguage(english: english)
         defer { keepSitesChinese() }
         let (data, response) = try await session.data(for: request)
+        try SchoolServerError.check(response)
         guard let http = response as? HTTPURLResponse, let html = String(data: data, encoding: .utf8) else {
             throw CourseEvaluationError.invalidResponse
         }

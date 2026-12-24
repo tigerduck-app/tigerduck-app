@@ -86,12 +86,66 @@ struct SSOServiceLoginTests {
         SSOServerStub.requests.filter { $0.method == "POST" }
     }
 
+    @Test("a service that answers 503 is not asked twice, and its page is not a sign-in")
+    func serverFailureIsNoSignIn() async {
+        let service = Self.serviceURL()
+        let outcome = await signIn(service) {
+            SSOServerStub.enqueue(.page(Pages.maintenance, status: 503), for: service)
+        }
+        guard case .failure(is SchoolServerError) = outcome.result else {
+            Issue.record("expected the server's failure, got \(outcome.result)")
+            return
+        }
+        #expect(posts.isEmpty)
+        #expect(SSOServerStub.requests.map(\.url) == [service])
+        #expect(outcome.refusals.count == 0)
+    }
+
+    private static let bridgeURL = URL(string: "https://service.ntust.edu.tw/signin-oidc")!
+    private static let bridgePage = """
+        <html><body><form method="post" action="\(bridgeURL.absoluteString)">
+        <input type="hidden" name="code" value="stub-code"><input type="hidden" name="state" value="stub">
+        <input type="hidden" name="iss" value="https://ssoam2.ntust.edu.tw">
+        </form></body></html>
+        """
+
+    @Test("a service that answers a live session's hand-over with 503 gets no password")
+    func serverFailureAfterTheHandOverIsNoSignIn() async {
+        let service = Self.serviceURL()
+        let outcome = await signIn(service) {
+            SSOServerStub.enqueue(.page(Self.bridgePage), for: service)
+            SSOServerStub.enqueue(.page(Pages.ssoam2Login, status: 503), for: Self.bridgeURL)
+        }
+        guard case .failure(is SchoolServerError) = outcome.result else {
+            Issue.record("expected the server's failure, got \(outcome.result)")
+            return
+        }
+        #expect(SSOServerStub.requests.map(\.url) == [service, Self.bridgeURL])
+    }
+
+    @Test("a password the school accepted is a sign-in although the service answers the hand-over with 503")
+    func serverFailureAfterThePasswordIsASignIn() async {
+        let service = Self.serviceURL()
+        let outcome = await signIn(service, interactive: true) {
+            Self.enqueueSignInForm(for: service)
+            Self.enqueueSignInForm(for: service)
+            SSOServerStub.enqueue(.page(Self.bridgePage), for: Self.postURL)
+            SSOServerStub.enqueue(.page(Pages.maintenance, status: 503), for: Self.bridgeURL)
+            SSOServerStub.enqueue(.redirect(to: "/Home/Index"), for: Self.probeURL)
+        }
+        guard case .success(true) = outcome.result else {
+            Issue.record("expected a sign-in, got \(outcome.result)")
+            return
+        }
+        #expect(posts.map(\.url) == [Self.postURL, Self.bridgeURL])
+    }
+
     @Test("a maintenance page without a live SSO session is not a sign-in")
     func maintenancePageIsNoSignIn() async {
         let service = Self.serviceURL()
         let outcome = await signIn(service) {
-            SSOServerStub.enqueue(.page(Pages.maintenance, status: 503), for: service)
-            SSOServerStub.enqueue(.page(Pages.maintenance, status: 503), for: service)
+            SSOServerStub.enqueue(.page(Pages.maintenance), for: service)
+            SSOServerStub.enqueue(.page(Pages.maintenance), for: service)
             SSOServerStub.enqueue(Self.notSignedIn, for: Self.probeURL)
             SSOServerStub.enqueue(Self.notSignedIn, for: Self.probeURL)
         }
@@ -290,9 +344,7 @@ struct SSOServiceLoginTests {
     static func sessionSignedInToSSO() throws -> (session: URLSession, jar: HTTPCookieStorage) {
         let jar = HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier: "test.\(UUID().uuidString)")
         jar.cookieAcceptPolicy = .always
-        jar.setCookie(try #require(HTTPCookie(properties: [
-            .domain: "ssoam2.ntust.edu.tw", .path: "/", .name: "session", .value: "live",
-        ])))
+        jar.setCookie(try SchoolDeviceTests.ssoSession())
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SSOServerStub.self]
         config.httpCookieStorage = jar
@@ -355,6 +407,7 @@ struct SSOServiceLoginTests {
     func retryPostsPastALiveSession() async throws {
         let service = Self.serviceURL()
         let (session, jar) = try Self.sessionSignedInToSSO()
+        jar.setCookie(try SchoolDeviceTests.identity("known"))
         Self.enqueueLiveSessionThenSignIn(for: service)
 
         let (outcome, refusals) = await withRefusals(1, last: .distantPast) { () async -> (Result<SSOLoginService.SignInAgainOutcome, Error>, Int) in
@@ -367,7 +420,7 @@ struct SSOServiceLoginTests {
         }
         #expect(posts.map(\.url) == [Self.postURL])
         #expect(posts.first?.body.contains("Password=unused") == true)
-        #expect(jar.cookies?.isEmpty == true)
+        #expect(jar.cookies?.map(\.value) == ["known"], "the SSO session ends and the device stays")
         #expect(refusals == 1)
     }
 
@@ -1121,5 +1174,21 @@ struct SSOServiceLoginTests {
 
         #expect(during)
         #expect(!SchoolPasswordPosts.sentStoredPasswordPosts.isUnanswered)
+    }
+
+    @Test("an automatic sign-in that failed counts as such only once it posted the password", arguments: [true, false])
+    func failedPosts(isPosted: Bool) async {
+        await withExclusiveRealDefaults {
+            let before = SchoolPasswordPosts.sentStoredPasswordPosts.failed
+
+            await #expect(throws: URLError.self) {
+                try await SchoolPasswordPosts.postingStoredPassword {
+                    if isPosted { SchoolPasswordPosts.noteStoredPasswordPosted() }
+                    throw URLError(.networkConnectionLost)
+                }
+            }
+
+            #expect(SchoolPasswordPosts.sentStoredPasswordPosts.failed == before + (isPosted ? 1 : 0))
+        }
     }
 }

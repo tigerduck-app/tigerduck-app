@@ -24,8 +24,9 @@ enum TransientRetry {
     /// `operation`'s answer, asked again after each wait of the policy while it fails with a
     /// passing failure; then the last failure. `server` shows as loading from the first failure on.
     /// A try during which the stored password was posted, or that began while a sign-in that
-    /// posted it was still under way and may have joined it, is the last: the school may have
-    /// counted a refusal whose answer was lost.
+    /// posted it was still under way and may have joined it, is the last, and so is one followed by
+    /// another read's post that failed, whose answer it waits for: the school may have counted a
+    /// refusal whose answer was lost.
     nonisolated static func run<T>(
         for server: ServerKind? = nil,
         isolation: isolated (any Actor)? = #isolation,
@@ -47,9 +48,11 @@ enum TransientRetry {
                     throw error
                 }
                 if failures == 0 { await RetryWaits.shared.began(for: server) }
-                await RetryWaits.shared.wait(policy.delays[failures], sleep: policy.sleep)
+                repeat {
+                    await RetryWaits.shared.wait(policy.delays[failures], sleep: policy.sleep)
+                } while policy.passwordPosts().isUnanswered && !Task.isCancelled
                 failures += 1
-                if Task.isCancelled {
+                if Task.isCancelled || policy.passwordPosts().failed != passwordPosts.failed {
                     await RetryWaits.shared.ended(for: server)
                     throw error
                 }
@@ -88,8 +91,12 @@ enum TransientRetry {
         case let error as CourseServiceError:
             if case .networkError(let underlying) = error { return isTransient(underlying) }
             return false
-        case let error as CourseEvaluationError:
-            return error == .serverError
+        case is SchoolServerError:
+            return true
+        #if os(iOS)
+        case let error as MailClientError:
+            return error == .unreachable
+        #endif
         default:
             return false
         }

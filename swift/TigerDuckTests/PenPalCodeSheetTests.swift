@@ -10,7 +10,7 @@ struct PenPalCodeSheetTests {
     private static let code = "7K2M9XQ4T8RWN6C3HVPJ5YDA0B"
     private static let link = "HTTPS://SHARE.TIGERDUCK.APP/PENPAL/\(code)"
 
-    private static func model() -> (PenPalCodeModel, URL) {
+    private static func model(refusedFirst: Bool = false) -> (PenPalCodeModel, URL) {
         let base = SettingsAPIStub.uniqueBaseURL()
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SettingsAPIStub.self]
@@ -21,6 +21,9 @@ struct PenPalCodeSheetTests {
         let id = UUID()
         let codes = URL(string: base.absoluteString + "/pen-pals/codes")!
         let expires = ISO8601DateFormatter().string(from: Date().addingTimeInterval(598))
+        if refusedFirst {
+            SettingsAPIStub.enqueue(.init(statusCode: 429, body: Data(#"{"error": "too_many_pen_pal_codes", "message": ""}"#.utf8)), for: codes)
+        }
         SettingsAPIStub.enqueue(.init(statusCode: 201, body: Data(#"""
         {"id": "\#(id.uuidString.lowercased())", "code": "\#(code)", "link": "\#(link)", "expires_at": "\#(expires)"}
         """#.utf8)), for: codes)
@@ -83,6 +86,29 @@ struct PenPalCodeSheetTests {
         }
     }
 
+    @Test("a code refused for too many tries says so in the sheet, which gets one by itself later")
+    func aRefusedCodeComesLater() async throws {
+        try await withAccessibilityAutomation {
+            let (model, own) = Self.model(refusedFirst: true)
+            let session = AccountSession()
+            let window = try ClubScreensTests.show(Presented(model: model, session: session), look: ClubScreensTests.looks[0])
+            defer { window.isHidden = true }
+            let host = try #require(window.rootViewController)
+            @MainActor func shows(_ label: String) -> Bool {
+                host.presentedViewController.map { accessibilityElement(labeled: label, in: $0.view) != nil } ?? false
+            }
+
+            try await waitUntil { shows(String(localized: "pen_pal_code_too_many")) }
+            #expect(!(host.presentedViewController?.presentedViewController is UIAlertController))
+            window.saveSnapshot(as: "pen-pal-code-too-many-\(UIDevice.current.systemVersion)")
+            try await waitUntil { shows(String(localized: "a11y_pen_pal_code_qr")) }
+
+            SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: own)
+            host.dismiss(animated: false)
+            try await waitUntil { SettingsAPIStub.requests(for: own).contains { $0.httpMethod == "DELETE" } }
+        }
+    }
+
     @Test("a sign-out closes the sheet")
     func aSignOutClosesTheSheet() async throws {
         let (model, own) = Self.model()
@@ -127,6 +153,7 @@ struct PenPalCodeSheetTests {
         (.failed(.already), "pen_pal_already", nil, ["action_confirm"]),
         (.failed(.limit), "pen_pal_limit", nil, ["action_confirm"]),
         (.failed(.demo), "pen_pal_unavailable_demo", nil, ["action_confirm"]),
+        (.failed(.tooManyTries), "pen_pal_code_too_many", nil, ["action_confirm"]),
         (.failed(.unreachable), "error_network_unavailable", nil, ["action_confirm"]),
     ] as [(PenPalPrompt, String, String?, [String])])
     func thePrompts(prompt: PenPalPrompt, title: String, message: String?, buttons: [String]) async throws {

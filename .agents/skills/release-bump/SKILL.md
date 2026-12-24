@@ -107,8 +107,19 @@ chore(release): bump marketing version to <NEW>
 ## 5. Tag and publish
 
 The release pull request merges first, then the signed tag `v<NEW>` goes on its merge commit. Both
-wait for the user's word at that moment. The tag gets one GitHub release in both languages; the
-READMEs keep no version history or roadmap.
+wait for the user's word at that moment.
+
+```bash
+.agents/skills/release-bump/tag-release.sh <NEW> <merge commit>   # needs gh signed in
+```
+
+Run it in the background: it can take four minutes, and stopping it midway can leave the tag off
+GitHub. It signs and pushes the tag, waits a minute for Xcode Cloud to start building, and pushes the
+tag again at most twice. Never push it again by hand while a build may have started: each build takes a
+build number. Unless it exits 0, tell the user, who can see and start builds in App Store Connect.
+
+The tag gets one GitHub release in both languages, only once the build started: pushing a tag again
+deletes it first, which turns its release into a draft. The READMEs keep no version history or roadmap.
 
 ```bash
 prev=$(git tag -l 'v*' --sort=-v:refname | sed -n 2p)

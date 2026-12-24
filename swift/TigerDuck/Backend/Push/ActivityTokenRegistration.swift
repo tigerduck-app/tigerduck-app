@@ -6,7 +6,7 @@ nonisolated enum ActivityTokenRegistration {
     typealias Registrations = PushRegistrationService.ActivityRegistrations
 
     static func flushPending(on service: isolated PushRegistrationService) async {
-        for registration in Array(service.activities.pending.values) {
+        for registration in Array(service.activities.pending.values) where service.activities.isPending(registration) {
             await perform(registration, on: service)
         }
     }
@@ -15,6 +15,11 @@ nonisolated enum ActivityTokenRegistration {
         _ registration: LiveActivityUpdateTokenRegistration, on service: isolated PushRegistrationService
     ) async {
         guard !service.servesDemoAccount else { return }
+        let policy = SyncPolicy.current
+        guard registration.snapshot.scenario == .assignmentUrgent ? policy.uploadsAssignments : policy.uploadsCourses else {
+            service.activities.giveUp(registration.activityId)
+            return
+        }
         let logger = service.logger
         do {
             try await service.requests.registerActivity(registration)

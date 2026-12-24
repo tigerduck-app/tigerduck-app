@@ -12,6 +12,7 @@ struct SignOutCheck {
     func deletesUnsyncedData() async -> Bool {
         let unsent = await app.cloudSyncCoordinator.holdsUnsentEdits() || app.pushCoordinator.holdsUnsentCourseUploads
             || !AcademicCalendarStore.shared.unacknowledgedHolidayIDs.isEmpty || PenPalPreferences.shared.hasUnsentChanges
+            || Self.clubChangesAreUnsent(for: app.authService.session.currentSignIn)
             || (app.cloudSyncEnabled && Self.displayChoicesAreUnsent)
         return Self.signOutDeletesUnsyncedData(
             heldSignOutData(),
@@ -21,6 +22,11 @@ struct SignOutCheck {
             pendingChecks: Defaults[.pendingConflictCategories],
             unsent: unsent
         )
+    }
+
+    /// The demo account marks its club changes unsent too, and never sends them.
+    static func clubChangesAreUnsent(for signIn: SignIn) -> Bool {
+        !signIn.isDemo && ClubSubscriptions.shared.hasUnsentChanges
     }
 
     /// The display settings and layouts stay on the device for the same student's return; a
@@ -51,8 +57,7 @@ struct SignOutCheck {
                 names, courses: userAdded + SemesterCatalog.availableSemesters().flatMap { cache.loadCourses(semester: $0) }
             ),
             courseColors: !CourseColorStore.shared.files.loadPickedCourseColors().isEmpty,
-            assignmentMarks: !marks.loadArchivedAssignmentIds().isEmpty
-                || !marks.loadLocallyCompletedAssignmentIds().isEmpty,
+            assignmentMarks: !marks.loadArchivedAssignmentIds().isEmpty,
             ignoredCourses: !marks.loadIgnoredAssignmentCourses().isEmpty,
             holidays: !AcademicCalendarStore.shared.optedInHolidayIDs.isEmpty
         )

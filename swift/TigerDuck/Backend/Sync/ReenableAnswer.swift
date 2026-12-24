@@ -66,7 +66,10 @@ enum ReenableAnswer {
                 CourseStore.shared.recordSemesterReset(semester, clock: resetClocks[semester], for: signIn)
             }
         }
-        try await keepLocalCourses(terms, hiding: Set(CourseStore.shared.loadDeletedCourseNos()), on: push, for: signIn) {
+        try await keepLocalCourses(
+            terms, hiding: Set(CourseStore.shared.loadDeletedCourseNos()), on: push, for: signIn,
+            while: { SyncPolicy.current.uploadsCourses }
+        ) {
             resetClocks[$0] = $1
         }
     }
@@ -74,8 +77,7 @@ enum ReenableAnswer {
     static func queueLocalEdits(of conflict: Conflict, edits: EditSender, for signIn: SignIn) -> [Task<Void, Never>] {
         var queued: [Task<Void, Never>?] = []
         let resent = courseOverridesToResend(
-            for: Set(conflict.categories), syncsNames: SyncPolicy.current.switchedOn.contains(.courseNames),
-            terms: SemesterCatalog.availableSemesters(), courses: .shared, colors: TigerDuckTheme.courseColorMap
+            for: Set(conflict.categories), terms: SemesterCatalog.availableSemesters(), courses: .shared, colors: TigerDuckTheme.courseColorMap
         )
         for color in resent.colors {
             queued += edits.syncCourseOverride(moodleCourseId: color.identity, colorHex: color.colorHex, for: signIn)
@@ -85,15 +87,11 @@ enum ReenableAnswer {
         }
         if conflict.categories.contains(.assignments) {
             let archived = AssignmentStore.shared.loadArchivedAssignmentIds()
-            let completed = AssignmentStore.shared.loadLocallyCompletedAssignmentIds()
             for id in archived {
                 queued.append(edits.syncAssignmentOverride(moodleId: id, status: "archived", for: signIn))
             }
-            for id in completed {
-                queued.append(edits.syncAssignmentOverride(moodleId: id, status: "locally_completed", for: signIn))
-            }
             let cleared = AssignmentMarksReconciler.assignmentMarksToClear(
-                server: conflict.serverMarkedAssignments, local: archived.union(completed)
+                server: conflict.serverMarkedAssignments, local: archived
             )
             for id in cleared {
                 queued.append(edits.syncAssignmentOverride(moodleId: id, status: "none", for: signIn))
@@ -113,11 +111,11 @@ enum ReenableAnswer {
     }
 
     static func courseOverridesToResend(
-        for categories: Set<SyncCategory>, syncsNames: Bool, terms: [String], courses: CourseStore, colors colorMap: [String: UInt32]
+        for categories: Set<SyncCategory>, terms: [String], courses: CourseStore, colors colorMap: [String: UInt32]
     ) -> (colors: [(identity: String, colorHex: String)], names: [(identity: String, name: String, locale: String)]) {
         let colors = categories.contains(.courseColors)
         // The term resets of Use Local for courses clear the backend's names as well.
-        let names = categories.contains(.courseNames) || (categories.contains(.courses) && syncsNames)
+        let names = !categories.isDisjoint(with: [.courseNames, .courses])
         guard colors || names else { return ([], []) }
         let identities = EditSender.courseIdentities(terms.flatMap { term in
             (courses.loadCourses(semester: term) + courses.loadUserAddedCourses(semester: term)).map { (semester: term, course: $0) }
@@ -145,7 +143,6 @@ enum ReenableAnswer {
         }
         if conflict.categories.contains(.assignments) {
             assignments.replaceArchivedAssignmentIds([], for: signIn)
-            assignments.replaceLocallyCompletedAssignmentIds([], for: signIn)
             if conflict.serverIgnoredCourses != nil {
                 assignments.replaceIgnoredAssignmentCourses([], for: signIn)
             }
@@ -159,9 +156,10 @@ enum ReenableAnswer {
         hiding deletedNos: Set<String>,
         on backend: some CourseSyncBackend,
         for signIn: SignIn,
+        while syncs: () -> Bool = { true },
         noteReset: (_ semester: String, _ resetClock: Int64?) -> Void = { _, _ in }
     ) async throws {
-        for (semester, fetched, userAdded) in terms {
+        for (semester, fetched, userAdded) in terms where syncs() {
             let courses = fetched + userAdded
             let hiddenNos = CourseTombstone.courseNos(hiddenIn: semester, in: deletedNos)
             let stubs = hiddenNos.subtracting(courses.map(\.courseNo)).sorted()

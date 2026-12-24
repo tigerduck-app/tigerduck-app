@@ -14,7 +14,7 @@ struct MoodleMaterialsView: View {
     @State private var query = ""
     @FocusState private var isSearchFocused: Bool
     #if os(iOS)
-    @State private var isSearchRevealed = false
+    @State private var search = SearchReveal()
     #endif
 
     var body: some View {
@@ -23,34 +23,36 @@ struct MoodleMaterialsView: View {
             // Not a List: a long press there lifts the whole row, here a week's card, rather than
             // the file under the finger.
             ScrollView {
-                if let materials = store.materials.value {
-                    searchRow
-                    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let sections = materials.sections(matching: needle)
-                    if sections.isEmpty, !needle.isEmpty {
-                        ContentUnavailableView.search(text: needle)
-                    }
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
-                            sectionView(section, isFirst: index == 0, isCurrentWeek: section.id == currentWeek)
-                                .revealsAfterLoading()
-                                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-                                .padding(.vertical, TigerDuckTheme.Spacing.xs)
+                VStack(spacing: 0) {
+                    if let materials = store.materials.value {
+                        searchRow
+                        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let sections = materials.sections(matching: needle)
+                        if sections.isEmpty, !needle.isEmpty {
+                            ContentUnavailableView.search(text: needle)
                         }
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+                                sectionView(section, isFirst: index == 0, isCurrentWeek: section.id == currentWeek)
+                                    .revealsAfterLoading()
+                                    .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+                                    .padding(.vertical, TigerDuckTheme.Spacing.xs)
+                            }
+                        }
+                    } else {
+                        MoodleFirstLoadView(
+                            failure: store.materials.isRefreshing ? nil : store.materials.failure,
+                            layout: .rows(leading: true),
+                            retry: { await store.refreshMaterials() }
+                        )
                     }
-                } else {
-                    MoodleFirstLoadView(
-                        failure: store.materials.isRefreshing ? nil : store.materials.failure,
-                        layout: .rows(leading: true),
-                        retry: { await store.refreshMaterials() }
-                    )
                 }
             }
             // A scrollTo before the scroll view's first layout does nothing, and a summary still
             // loading can change the week: its format decides how the week is found.
             .onGeometryChange(for: Bool.self, of: { $0.size.height > 0 }) { isLaidOut = $0 }
             #if os(iOS)
-            .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !query.isEmpty)
+            .pullToRevealSearch(search, isActive: isSearchFocused || !query.isEmpty)
             #endif
             .onChange(of: isLaidOut && summaryIsSettled ? currentWeek : nil, initial: true) { _, section in
                 guard let section, !hasScrolledToWeek else { return }
@@ -73,18 +75,14 @@ struct MoodleMaterialsView: View {
         .moodleFilePresentation(files)
     }
 
-    @ViewBuilder
     private var searchRow: some View {
-        #if os(iOS)
-        let isShown = isSearchRevealed || !query.isEmpty
-        #else
-        let isShown = true
-        #endif
-        if isShown {
-            SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
-                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-                .padding(.vertical, TigerDuckTheme.Spacing.xs)
-        }
+        SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
+            .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+            .padding(.top, TigerDuckTheme.Spacing.xs)
+            .padding(.bottom, TigerDuckTheme.Spacing.md)
+            #if os(iOS)
+            .revealed(by: search)
+            #endif
     }
 
     /// A cached course read before its summary could date the sections by another format.

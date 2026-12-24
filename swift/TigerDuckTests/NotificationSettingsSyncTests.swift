@@ -432,103 +432,6 @@ struct NotificationSettingsSyncTests {
         #expect(written == .landed)
     }
 
-    @Test("assignments off leaves that section exactly as the server holds it, but live_activity still updates")
-    func assignmentsOffPreservesServerAssignmentsSection() async throws {
-        let baseURL = SettingsAPIStub.uniqueBaseURL()
-        let url = Self.documentURL(baseURL)
-        let client = SettingsAPIStub.makeClient(baseURL: baseURL)
-
-        let serverAssignments = NotificationSettingsDocument.Assignments(enabled: false, reminderOffsetsHours: [1])
-        let existing = NotificationSettingsDocument(
-            assignments: serverAssignments,
-            liveActivity: .init(showInClass: false)
-        )
-        SettingsAPIStub.enqueue(.init(statusCode: 200, body: try Self.readEnvelope(document: existing, revision: 1)), for: url)
-        SettingsAPIStub.enqueue(.init(statusCode: 200, body: try Self.writeSuccess(revision: 2)), for: url)
-
-        let written = try await NotificationSettingsSync.push(
-            local: Self.local(isAssignmentReminderEnabled: true, showInClassScenario: true),
-            base: .since(Self.local()),
-            client: client,
-            cloudSyncEnabled: true,
-            syncAssignmentRemindersEnabled: false,
-            syncLiveActivityEnabled: true
-        )
-
-        #expect(written == .landed)
-        let sent = try Self.sentDocumentObject(from: SettingsAPIStub.requests(for: url)[1])
-
-        let sentAssignments = try #require(sent["assignments"] as? [String: Any])
-        #expect(sentAssignments["enabled"] as? Bool == false)
-        #expect(sentAssignments["reminder_offsets_hours"] as? [Int] == [1])
-
-        let sentLiveActivity = try #require(sent["live_activity"] as? [String: Any])
-        #expect(sentLiveActivity["show_in_class"] as? Bool == true)
-    }
-
-    @Test("live_activity off leaves that section exactly as the server holds it, but assignments still updates")
-    func liveActivityOffPreservesServerLiveActivitySection() async throws {
-        let baseURL = SettingsAPIStub.uniqueBaseURL()
-        let url = Self.documentURL(baseURL)
-        let client = SettingsAPIStub.makeClient(baseURL: baseURL)
-
-        let serverLiveActivity = NotificationSettingsDocument.LiveActivity(showInClass: true, assignmentLeadSeconds: 999)
-        let existing = NotificationSettingsDocument(
-            assignments: .init(enabled: false, reminderOffsetsHours: []),
-            liveActivity: serverLiveActivity
-        )
-        SettingsAPIStub.enqueue(.init(statusCode: 200, body: try Self.readEnvelope(document: existing, revision: 1)), for: url)
-        SettingsAPIStub.enqueue(.init(statusCode: 200, body: try Self.writeSuccess(revision: 2)), for: url)
-
-        let written = try await NotificationSettingsSync.push(
-            local: Self.local(isAssignmentReminderEnabled: true),
-            base: .since(Self.local(isAssignmentReminderEnabled: false)),
-            client: client,
-            cloudSyncEnabled: true,
-            syncAssignmentRemindersEnabled: true,
-            syncLiveActivityEnabled: false
-        )
-
-        #expect(written == .landed)
-        let sent = try Self.sentDocumentObject(from: SettingsAPIStub.requests(for: url)[1])
-
-        let sentLiveActivity = try #require(sent["live_activity"] as? [String: Any])
-        #expect(sentLiveActivity["show_in_class"] as? Bool == true)
-        #expect(sentLiveActivity["assignment_lead_seconds"] as? Int == 999)
-
-        let sentAssignments = try #require(sent["assignments"] as? [String: Any])
-        #expect(sentAssignments["enabled"] as? Bool == true)
-    }
-
-    @Test("both device switches off write nothing, and leave every section as the server holds it")
-    func bothDeviceSwitchesOffWriteNothing() async throws {
-        let baseURL = SettingsAPIStub.uniqueBaseURL()
-        let url = Self.documentURL(baseURL)
-        let client = SettingsAPIStub.makeClient(baseURL: baseURL)
-
-        let existing: [String: Any] = [
-            "assignments": ["enabled": false],
-            "live_activity": ["show_in_class": true],
-        ]
-        SettingsAPIStub.enqueue(
-            .init(statusCode: 200, body: try Self.readEnvelope(documentObject: existing, revision: 1)),
-            for: url
-        )
-        SettingsAPIStub.enqueue(.init(statusCode: 200, body: try Self.writeSuccess(revision: 2)), for: url)
-
-        let written = try await NotificationSettingsSync.push(
-            local: Self.local(isAssignmentReminderEnabled: true, showInClassScenario: false),
-            base: .since(Self.local()),
-            client: client,
-            cloudSyncEnabled: true,
-            syncAssignmentRemindersEnabled: false,
-            syncLiveActivityEnabled: false
-        )
-
-        #expect(written == .landed)
-        #expect(SettingsAPIStub.requests(for: url).map(\.httpMethod) == ["GET"])
-    }
-
     @Test("the pending marker clears only when the write landed and nothing changed since")
     func canClearPendingMarkerRequiresWriteAndNoInterveningEdit() {
         let sent = Self.local()
@@ -539,13 +442,6 @@ struct NotificationSettingsSyncTests {
 
         let editedWhileInFlight = Self.local(isAssignmentReminderEnabled: !sent.isAssignmentReminderEnabled)
         #expect(!NotificationSettingsSync.canClearPendingMarker(.landed, sent: sent, current: editedWhileInFlight))
-    }
-
-    @Test("a device switch turning back on adopts the server's section; turning it off does not")
-    func shouldAdoptOnDeviceSwitchChangeOnlyFiresOnTheOffToOnTransition() {
-        #expect(NotificationSettingsSync.shouldAdoptOnDeviceSwitchChange(old: false, new: true))
-
-        #expect(!NotificationSettingsSync.shouldAdoptOnDeviceSwitchChange(old: true, new: false))
     }
 
     @Test("a document with no assignments still pushes")

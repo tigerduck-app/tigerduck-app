@@ -180,8 +180,8 @@ final class ClassTableViewModel {
         selection.club = club
     }
 
-    func refreshShownPerson(after read: @escaping @MainActor () async -> Void = {}) async {
-        if await people.refresh(semester: currentSemester, after: read) == .lookedUpWhileShown { reloadFromCache() }
+    func refreshShownPerson(for signIn: SignIn, after read: @escaping @MainActor () async -> Void = {}) async {
+        if await people.refresh(semester: currentSemester, for: signIn, after: read) == .lookedUpWhileShown { reloadFromCache() }
     }
 
     func refreshCourseColors() {

@@ -38,10 +38,19 @@ struct TodayView: View {
     }
 }
 
-private struct TodayRow: View {
+struct TodayRow: View {
     let course: WatchCourse
     let policy: WatchVisualStylePolicy
     let language: AppLanguage
+
+    var detail: String { withRoom(TimeRange.text(course.startHHmm, course.endHHmm), separator: " · ") }
+    var spokenDetail: String {
+        withRoom(TimeRange.spoken(course.startHHmm, course.endHHmm) { language.string($0) }, separator: ", ")
+    }
+
+    private func withRoom(_ time: String, separator: String) -> String {
+        course.classroom.isEmpty ? time : time + separator + course.classroom
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -54,11 +63,8 @@ private struct TodayRow: View {
                 Text(course.name)
                     .font(.headline)
                     .lineLimit(1)
-                Text("\(TimeRange.text(course.startHHmm, course.endHHmm)) · \(course.classroom)")
-                    .accessibilityLabel(
-                        [TimeRange.spoken(course.startHHmm, course.endHHmm) { language.string($0) }, course.classroom]
-                            .joined(separator: ", ")
-                    )
+                Text(detail)
+                    .accessibilityLabel(spokenDetail)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

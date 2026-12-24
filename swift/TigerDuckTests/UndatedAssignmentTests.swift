@@ -69,18 +69,16 @@ struct UndatedAssignmentTests {
         handedIn.submittedAt = Self.now - Self.hour
         let ignored = Self.assignment("ignored", due: nil)
         ignored.isArchived = true
-        let marked = Self.assignment("marked", due: nil)
-        marked.isLocallyCompleted = true
         let ignoredPast = Self.assignment("ignoredPast", due: -3 * Self.hour)
         ignoredPast.isArchived = true
         let future = Self.assignment("future", due: 2 * Self.hour)
 
-        let order = [marked, future, ignored, pinnedB, ignoredPast, handedIn, pinnedA]
+        let order = [future, ignored, pinnedB, ignoredPast, handedIn, pinnedA]
             .homeOrdered(now: Self.now, filter: filter)
             .map(\.assignmentId)
         #expect(order == (filter == .all
-            ? ["A", "B", "future", "handedIn", "ignoredPast", "ignored", "marked"]
-            : ["A", "B", "ignoredPast", "handedIn", "future", "ignored", "marked"]))
+            ? ["A", "B", "future", "handedIn", "ignoredPast", "ignored"]
+            : ["A", "B", "ignoredPast", "handedIn", "future", "ignored"]))
     }
 
     @Test("an extension gives an undated assignment its due date, and taking it back leaves none")

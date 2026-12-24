@@ -163,11 +163,11 @@ struct SettingsCatalogTests {
     @Test("a nested item reads every screen on its way and opens each of them")
     func aNestedItemReadsItsWay() throws {
         let state = SettingsState(isCloudSyncOn: true)
-        let courses = String(localized: "sync_content_class_table_all")
+        let assignments = String(localized: "cloud_sync_assignments")
         let content = String(localized: "sync_content_nav_label")
-        let synced = try #require(SettingsSearch.results(for: courses, in: state).first { $0.route == [.tigerSync, .syncContent] })
-        #expect(synced.path == [SettingsRow.tigerSync.label, content, courses])
-        #expect(synced.mark == .item(courses, section: nil, on: .syncContent))
+        let synced = try #require(SettingsSearch.results(for: assignments, in: state).first { $0.route == [.tigerSync, .syncContent] })
+        #expect(synced.path == [SettingsRow.tigerSync.label, content, assignments])
+        #expect(synced.mark == .item(assignments, section: nil, on: .syncContent))
         #expect(synced.row == .tigerSync)
 
         let data = String(localized: "settings_storage_browser_data")
@@ -187,8 +187,15 @@ struct SettingsCatalogTests {
         #expect(SettingsSearch.results(for: preparing, in: SettingsState(isCloudSyncOn: true))
             .contains { $0.route == [.liveActivity] })
 
-        let courses = String(localized: "sync_content_class_table_all")
-        #expect(!SettingsSearch.results(for: courses, in: SettingsState()).contains { $0.route.last == .syncContent })
+        for state in [SettingsState(isCloudSyncOn: true, isCourseSyncOn: false), SettingsState(canTurnOnSync: true)] {
+            #expect(state.canTurnOnSync || SettingsRow.liveActivity.closedReason(in: state) == nil)
+            #expect(!SettingsSearch.results(for: preparing, in: state).contains { $0.route == [.liveActivity] })
+        }
+
+        let assignments = String(localized: "cloud_sync_assignments")
+        for state in [SettingsState(), SettingsState(isCloudSyncOn: true, isCourseSyncOn: false)] {
+            #expect(!SettingsSearch.results(for: assignments, in: state).contains { $0.route.last == .syncContent })
+        }
 
         let mail = SettingsState(mail: .init(isSignedIn: true), hasSchoolMail: true)
         let start = String(localized: "school_mail_quiet_hours_start")
@@ -282,14 +289,13 @@ struct SettingsCatalogTests {
         #expect(Set(steps.map { SettingsJump.glow(at: $0, reduceMotion: false) }) == [0, SettingsJump.peakOpacity])
     }
 
-    @Test("with TigerSync off, Sync content lists the two switches it dims and none it hides")
-    func syncContentFollowsTheGateRule() {
-        let off = SettingsState()
-        let dimmed = ["sync_content_assignment_reminders", "sync_content_live_activity"]
-        #expect(SettingsDestination.syncContent.items(in: off).flatMap(\.localizationKeys) == dimmed)
-        #expect(SettingsDestination.syncContent.items(in: SettingsState(isCloudSyncOn: true)).count == 6)
-        let reminders = String(localized: "sync_content_assignment_reminders")
-        #expect(SettingsSearch.results(for: reminders, in: off).contains { $0.route == [.tigerSync, .syncContent] })
+    @Test("Sync content lists the class table alone while that is off, and is not reached with TigerSync off")
+    func syncContentFollowsTheClassTable() {
+        func keys(_ state: SettingsState) -> [String] { SettingsDestination.syncContent.items(in: state).flatMap(\.localizationKeys) }
+        #expect(keys(SettingsState(isCloudSyncOn: true, isCourseSyncOn: false)) == ["cloud_sync_class_table"])
+        #expect(keys(SettingsState(isCloudSyncOn: true)) == ["cloud_sync_class_table", "cloud_sync_assignments"])
+        #expect(!SettingsDestination.tigerSync.items(in: SettingsState()).contains { $0.opens == .syncContent })
+        #expect(SettingsDestination.tigerSync.items(in: SettingsState(isCloudSyncOn: true)).contains { $0.opens == .syncContent })
     }
 
     static let screens = PageSettings.allCases.map(SettingsDestination.page) + [
@@ -304,7 +310,7 @@ struct SettingsCatalogTests {
         .liveActivity: ["Features/Settings/Components/LiveActivitySettingsView.swift"],
         .mailNotifications: ["Features/SchoolMail/MailNotificationSettingsView.swift"],
         .tigerSync: ["Features/Settings/Components/CloudSyncSettingsView.swift"],
-        .syncContent: ["Features/Settings/Components/SyncContentSettingsView.swift"],
+        .syncContent: ["Features/Settings/Components/SyncContentToggles.swift", "Stores/Sync/SyncSwitches.swift"],
         .apiEndpoint: ["Debug/DebugEndpointView.swift"],
         .storage: ["Features/Settings/Components/StorageSettingsView.swift"],
         .tabEditor: ["Features/Settings/Components/TabEditorView.swift"],

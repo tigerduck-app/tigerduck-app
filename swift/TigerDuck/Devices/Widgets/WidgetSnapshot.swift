@@ -24,6 +24,8 @@ nonisolated struct WidgetPersonSnapshot: Codable, Equatable, Hashable, Sendable 
     let id: String
     let name: String
     var snapshot: WidgetSnapshot
+    /// The id of an imported class table this one replaced.
+    var importID: String?
 }
 
 nonisolated struct SnapshotCourse: Codable, Equatable, Hashable, Sendable {

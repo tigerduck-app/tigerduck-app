@@ -57,6 +57,7 @@ final class AppEnvironment {
         if purge != .itemsLeft { BareKeychainItemMoveMigration.runIfNeeded() }
         OutboxEditTimeFillMigration.runIfNeeded()
         DemoAccount.resumeAtLaunch(in: .school)
+        AppHomeFetch.noteStoredMinimum(for: AccountSession.school.currentSignIn)
 
         let authService = AuthService(session: .school)
         self.authService = authService
@@ -64,10 +65,7 @@ final class AppEnvironment {
         let identity = PushIdentity.loadOrCreate()
         let atm = Self.tokenManager(after: purge, deviceUUID: { identity.uuid }, signIn: authService.session.currentSignIn)
         let pushCoordinator = PushCoordinator(identity: identity, authTokenManager: atm, signIns: authService.session.signIns)
-        APIVersionGate.shared.reportVersion = { Task { await DeviceRegistration.reportVersion(on: pushCoordinator.registration) } }
-        APIVersionGate.shared.askAgain = {
-            Task { _ = try? await pushCoordinator.fetchRevision(for: authService.session.currentSignIn) }
-        }
+        APIVersionGate.shared.connect(to: pushCoordinator) { authService.session.currentSignIn }
         let cloudSync = CloudSyncCoordinator(
             pushCoordinator: pushCoordinator,
             addedCourseUpload: { SchoolDataUploader.addedCourseUpload(semester: $0, courseNo: $1) },
@@ -195,6 +193,7 @@ final class AppEnvironment {
         HolidayEditTimeMoveMigration.runIfNeeded()
         SemesterResetClockSeedMigration.runIfNeeded()
         CourseColorPickSeedMigration.runIfNeeded()
+        CompletedMarksToIgnoredMigration.runIfNeeded()
         StoredPasswordLatchRetryMigration.runIfNeeded()
         LibraryPasswordLatchRetryMigration.runIfNeeded()
         DepartingSessionListMigration.runIfNeeded()

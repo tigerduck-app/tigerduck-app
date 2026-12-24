@@ -3,97 +3,37 @@ import os
 
 @MainActor
 struct AssignmentMarksReconciler: CategoryReconciler {
-    unowned let resolver: SyncConflicts
     var assignments: AssignmentStore = .shared
 
-    init(app: AppEnvironment) {
-        resolver = app.conflicts
-    }
+    init(app: AppEnvironment) {}
 
     func reconcile(_ pass: FullSyncPass) -> Bool {
         if let reason = pass.marksLeftFor {
             AppLogger.sync.info("[syncOverrides] skipping assignment overrides — \(reason.rawValue, privacy: .public)")
             return false
         }
-        let conflicts = Self.conflicts(
-            server: pass.marks, localArchived: pass.localArchived, localCompleted: pass.localCompleted,
-            protected: pass.queuedMarkAndIgnoreKeys, titles: assignmentTitles()
-        )
-        let conflictIds = Set(conflicts.map(\.id))
-        let currentArchived = assignments.loadArchivedAssignmentIds()
-        let currentCompleted = assignments.loadLocallyCompletedAssignmentIds()
-        var safeArchived = Self.mergedMarks(
-            server: pass.marks.archived.subtracting(conflictIds), local: currentArchived, protected: pass.queuedMarkAndIgnoreKeys
-        )
-        var safeCompleted = Self.mergedMarks(
-            server: pass.marks.completed.subtracting(conflictIds), local: currentCompleted, protected: pass.queuedMarkAndIgnoreKeys
-        )
-        for conflict in conflicts {
-            switch conflict.localStatus {
-            case "ignored", "archived": safeArchived.insert(conflict.id)
-            case "locally_completed": safeCompleted.insert(conflict.id)
-            default: break
-            }
-        }
-        var changed = false
-        if safeArchived != currentArchived {
-            assignments.replaceArchivedAssignmentIds(safeArchived, for: pass.signIn)
-            changed = true
-        }
-        if safeCompleted != currentCompleted {
-            assignments.replaceLocallyCompletedAssignmentIds(safeCompleted, for: pass.signIn)
-            changed = true
-        }
-        AppLogger.sync.info("applied: \(safeArchived.count, privacy: .public) archived, \(safeCompleted.count, privacy: .public) completed, \(conflicts.count, privacy: .public) conflicts pending")
-        if !conflicts.isEmpty {
-            resolver.syncConflicts = conflicts
-        }
-        return changed
+        let current = assignments.loadArchivedAssignmentIds()
+        let merged = Self.mergedMarks(server: pass.serverIgnoredAssignments, local: current, protected: pass.queuedMarkAndIgnoreKeys)
+        AppLogger.sync.info("applied: \(merged.count, privacy: .public) archived")
+        guard merged != current else { return false }
+        assignments.replaceArchivedAssignmentIds(merged, for: pass.signIn)
+        return true
     }
 
-    private func assignmentTitles() -> [String: String] {
-        Dictionary(
-            assignments.loadAssignments().map { ($0.assignmentId, $0.displayTitle) },
-            uniquingKeysWith: { first, _ in first }
-        )
+    /// App versions up to 4.2.11 also send `locally_completed`, which this one shows as ignored.
+    nonisolated static func isIgnored(_ status: String) -> Bool {
+        ["archived", "ignored", "locally_completed"].contains(status)
     }
 
-    static func conflicts(
-        server: ServerMarks, localArchived: Set<String>, localCompleted: Set<String>,
-        protected: Set<String>, titles: [String: String]
-    ) -> [SyncConflicts.SyncConflictItem] {
-        let ids = server.archived.union(server.completed).union(localArchived).union(localCompleted)
-        return ids.sorted().compactMap { id -> SyncConflicts.SyncConflictItem? in
-            guard !protected.contains(id) else { return nil }
-            let serverStatus = server.archived.contains(id) ? "ignored"
-                : server.completed.contains(id) ? "locally_completed" : "none"
-            let localStatus = localArchived.contains(id) ? "ignored"
-                : localCompleted.contains(id) ? "locally_completed" : "none"
-            guard serverStatus != localStatus, localStatus != "none", serverStatus != "none" else { return nil }
-            return SyncConflicts.SyncConflictItem(
-                id: id, kind: String(localized: "live_activity_status_assignment_short"),
-                label: titles[id] ?? "ID \(id)", localStatus: localStatus, serverStatus: serverStatus
-            )
-        }
-    }
-
-    static func keepServerSide(
-        rereadServer: () async throws -> ServerMarks,
-        protected: () async -> Set<String>,
-        for signIn: SignIn,
-        assignments: AssignmentStore
-    ) async {
-        guard let server = try? await rereadServer() else {
-            AppLogger.sync.info("[syncConflicts] server marks unreadable; marks left as they are")
-            return
-        }
-        let protected = await protected()
-        assignments.replaceArchivedAssignmentIds(Self.mergedMarks(
-            server: server.archived, local: assignments.loadArchivedAssignmentIds(), protected: protected
-        ), for: signIn)
-        assignments.replaceLocallyCompletedAssignmentIds(Self.mergedMarks(
-            server: server.completed, local: assignments.loadLocallyCompletedAssignmentIds(), protected: protected
-        ), for: signIn)
+    nonisolated static func ignoredIds(in json: [String: Any]) -> Set<String> {
+        let assignments = json["assignments"] as? [[String: Any]] ?? []
+        return Set((json["assignment_overrides"] as? [[String: Any]] ?? []).compactMap { row in
+            guard let status = row["local_status"] as? String, isIgnored(status) else { return nil }
+            if let id = row["moodle_assignment_id"] as? Int { return String(id) }
+            guard let assignPk = row["user_assignment_id"] as? Int else { return nil }
+            return assignments.first { ($0["id"] as? Int) == assignPk }
+                .flatMap { $0["moodle_assignment_id"] as? Int }.map(String.init)
+        })
     }
 
     nonisolated static func mergedMarks(

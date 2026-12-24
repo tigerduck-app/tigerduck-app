@@ -107,7 +107,7 @@ struct MoodleMembersView: View {
     @Default(.pinMyselfInCourseMembers) private var pinsMyself
     @FocusState private var isSearchFocused: Bool
     #if os(iOS)
-    @State private var isSearchRevealed = false
+    @State private var search = SearchReveal()
     #endif
 
     enum Content {
@@ -184,7 +184,7 @@ struct MoodleMembersView: View {
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
         #if os(iOS)
-        .pullToRevealSearch(isRevealed: $isSearchRevealed, isActive: isSearchFocused || !query.isEmpty)
+        .pullToRevealSearch(search, isActive: isSearchFocused || !query.isEmpty)
         #endif
         .moodleRefreshFailureNote(store.members, hasContent: store.members.value != nil)
         .moodleListChrome(
@@ -210,19 +210,14 @@ struct MoodleMembersView: View {
         EdgeInsets(top: top, leading: TigerDuckTheme.Spacing.lg, bottom: bottom, trailing: TigerDuckTheme.Spacing.lg)
     }
 
-    @ViewBuilder
     private var searchRow: some View {
-        #if os(iOS)
-        let isShown = isSearchRevealed || !query.isEmpty
-        #else
-        let isShown = true
-        #endif
-        if isShown {
-            SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(rowInsets)
-        }
+        SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
+            #if os(iOS)
+            .revealed(by: search)
+            #endif
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(rowInsets)
     }
 }
 

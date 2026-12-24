@@ -1,11 +1,14 @@
 import Foundation
+import os
 import Testing
 @testable import TigerDuck
 
 private nonisolated final class SeriesRefusal: DemoRequestRefusal {
     static let series = SignInSeries()
+    static let update = OSAllocatedUnfairLock(initialState: false)
 
     override class var signIns: SignInSeries { series }
+    override class var awaitsUpdate: Bool { update.withLock { $0 } }
 }
 
 @Suite("Demo account request refusal", .serialized)
@@ -13,7 +16,7 @@ private nonisolated final class SeriesRefusal: DemoRequestRefusal {
 struct DemoRequestRefusalTests {
     @Test("every session the app makes asks the demo refusal before anything else")
     func everySessionAsksTheRefusalFirst() {
-        let sessions = [
+        var sessions = [
             SchoolSessions.pinned(.ephemeral),
             NTUSTSessionManager.shared.session,
             MoodleWebserviceClient.session,
@@ -23,6 +26,9 @@ struct DemoRequestRefusalTests {
             BackendClient.catalogSession,
             BackendClient.pinDocumentSession,
         ]
+        #if os(iOS)
+        sessions.append(MailBodyImage.session)
+        #endif
 
         for session in sessions {
             #expect(session.configuration.protocolClasses?.first == DemoRequestRefusal.self)
@@ -55,6 +61,23 @@ struct DemoRequestRefusalTests {
         let (_, response) = try await session.data(from: url)
         #expect((response as? HTTPURLResponse)?.statusCode == 200)
         #expect(SettingsAPIStub.requests(for: url).count == 1)
+    }
+
+    @Test("an app that has to be updated asks only for the minimum version, and the demo not even that")
+    func anUpdateLeavesOnlyTheMinimumVersion() throws {
+        SeriesRefusal.update.withLock { $0 = true }
+        defer {
+            SeriesRefusal.update.withLock { $0 = false }
+            SeriesRefusal.series.end()
+        }
+        let minimum = URLRequest(url: try #require(URL(string: "https://api.tigerduck.app/v4/app-home?platform=ios")))
+
+        #expect(SeriesRefusal.canInit(with: URLRequest(url: try #require(URL(string: "https://example.invalid/v4/feed")))))
+        #expect(SeriesRefusal.canInit(with: URLRequest(url: try #require(URL(string: "https://example.invalid/app-home")))))
+        #expect(!SeriesRefusal.canInit(with: minimum))
+
+        SeriesRefusal.series.startDemo()
+        #expect(SeriesRefusal.canInit(with: minimum))
     }
 
     @Test("during the demo the refusal claims web requests only, not file or data URLs")

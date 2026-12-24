@@ -77,19 +77,7 @@ final class LocalTLSServer: @unchecked Sendable {
     }
 
     func start() async throws -> UInt16 {
-        let resumed = LockedFlag()
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            listener.stateUpdateHandler = { state in
-                switch state {
-                case .ready, .failed, .cancelled:
-                    if resumed.setOnce() { continuation.resume() }
-                default:
-                    break
-                }
-            }
-            listener.start(queue: queue)
-        }
-        guard let port = listener.port?.rawValue else { throw Failed() }
+        guard let port = await listener.startAndReadPort(on: queue) else { throw Failed() }
         return port
     }
 
@@ -143,6 +131,24 @@ final class LocalTLSServer: @unchecked Sendable {
             }
             receive(on: connection)
         }
+    }
+}
+
+extension NWListener {
+    func startAndReadPort(on queue: DispatchQueue) async -> UInt16? {
+        let resumed = LockedFlag()
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            stateUpdateHandler = { state in
+                switch state {
+                case .ready, .failed, .cancelled:
+                    if resumed.setOnce() { continuation.resume() }
+                default:
+                    break
+                }
+            }
+            start(queue: queue)
+        }
+        return port?.rawValue
     }
 }
 

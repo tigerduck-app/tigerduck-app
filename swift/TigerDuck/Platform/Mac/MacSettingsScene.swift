@@ -25,6 +25,7 @@ struct MacSettingsScene: View {
             MacAboutSettingsView()
                 .tabItem { Label(String(localized: "settings_section_about"), systemImage: "info.circle") }
         }
+        .replacedWhenUpdateRequired()
         .frame(width: 580, height: 480)
         .tint(app.preferences.accentTint)
     }

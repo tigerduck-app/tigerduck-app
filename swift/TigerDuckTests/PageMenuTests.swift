@@ -308,7 +308,7 @@ struct PageMenuScreenTests {
         }
     }
 
-    @Test("with TigerSync off, Home's ⋯ dims its reminder switches, says why under each, and they change nothing")
+    @Test("where TigerSync is off and cannot be turned on, Home's ⋯ dims its reminder switches, says why under each, and they change nothing")
     func closedSwitchesSayWhy() async throws {
         try await withExclusiveRealDefaults {
             try await withAccessibilityAutomation {
@@ -338,6 +338,36 @@ struct PageMenuScreenTests {
                 try await Task.sleep(for: .milliseconds(500))
                 #expect(fixtures.reminders.isAssignmentReminderEnabled == before.0)
                 #expect(fixtures.reminders.isLiveActivityEnabled == before.1)
+            }
+        }
+    }
+
+    @Test("without the class table synced, Home's reminder switch shows off, and turning it on asks to sync what it needs")
+    func aSwitchAsksForItsSync() async throws {
+        try await withExclusiveRealDefaults {
+            try await withAccessibilityAutomation {
+                let saved = Defaults[.isAssignmentReminderEnabled]
+                defer { Defaults[.isAssignmentReminderEnabled] = saved }
+                Defaults[.isAssignmentReminderEnabled] = true
+                let state = SettingsState(isCloudSyncOn: true, isCourseSyncOn: false)
+                let page = Self.header(of: .home, Fixtures()).syncOnQuestion()
+                let (window, host) = try Self.show(page, state: state, preferences: AppPreferences())
+                defer { window.hideClosingMenus() }
+
+                let items = try await Self.openMenu(labeled: Page.home.menuLabel, in: window)
+                let item = try #require(items.first { $0.accessibilityLabel == SettingsRow.assignmentReminders.label })
+                #expect(!item.accessibilityTraits.contains(.notEnabled) && !item.accessibilityTraits.contains(.selected))
+                try await Self.tap(item, in: window)
+
+                try await waitUntil { host.presentedViewController is UIAlertController }
+                let alert = try #require(host.presentedViewController as? UIAlertController)
+                #expect(alert.title == String(format: String(localized: "sync_on_title"), SettingsRow.assignmentReminders.label))
+                #expect(alert.message == String(
+                    format: String(localized: "sync_on_syncs_two"), String(localized: "cloud_sync_class_table"),
+                    String(localized: "cloud_sync_assignments")
+                ))
+                #expect(alert.actions.map(\.title) == [String(localized: "action_turn_on"), String(localized: "action_cancel")])
+                host.dismiss(animated: false)
             }
         }
     }

@@ -72,7 +72,7 @@ final class PushScheduleSync {
             courses: { self.app.liveActivity.courseProvider.currentCourses(semester: $0) },
             assignments: AssignmentStore.shared.loadAssignments(),
             preferences: app.liveActivity.preferences,
-            cloudSyncEnabled: app.cloudSyncEnabled,
+            policy: .current,
             accentHex: app.preferences.accentColorHex,
             accentGradient: app.preferences.deviceAccents.liveActivities,
             calendar: AcademicCalendarStore.shared.calendar,
@@ -130,6 +130,9 @@ final class PushScheduleSync {
 
     @discardableResult
     func pushSyncPreferences() -> Task<Void, Never> {
+        #if os(iOS)
+        app.liveActivity.scheduleRefresh()
+        #endif
         let reg = app.pushCoordinator.registration
         return Task.detached {
             await reg.updateSyncPreferences()

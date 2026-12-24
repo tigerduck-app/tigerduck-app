@@ -100,6 +100,7 @@ final class MailListViewModel {
     func load() async { await MailListLoader.load(list: self) }
 
     func refresh(forcingIndex: Bool = false) async {
+        TransientRetry.hurry()
         await background.pausingWarm {
             await load()
             if forcingIndex { background.startIndexIfLoaded(for: .pull) }
@@ -159,6 +160,9 @@ final class MailListViewModel {
     private func apply(_ event: MailboxEvents.Event) {
         switch event {
         case let .seen(folder, uid, isSeen): markSeenLocally(folder: folder, uid: uid, seen: isSeen)
+        case let .seenRefused(folder, uid, isSeen):
+            markSeenLocally(folder: folder, uid: uid, seen: isSeen)
+            status.actionError = MailAccountManager.LoginError.generic.message
         case let .removed(folder, uid): removeLocally(folder: folder, uid: uid)
         case let .folderChanged(folder): Task { await recoverFromFolderChange(folder) }
         case let .folderRoles(roles): adoptFolderRoles(roles)
@@ -166,7 +170,15 @@ final class MailListViewModel {
         }
     }
 
-    func startPolling(pollFirst: Bool = false) { background.startPolling(pollFirst: pollFirst) }
+    func startPolling(pollFirst: Bool = false) {
+        showRefusedReadMarks()
+        background.startPolling(pollFirst: pollFirst)
+    }
+
+    /// Called by the list on screen only: SwiftUI can also create models it never shows.
+    func showRefusedReadMarks() {
+        session.seenQueue.onServerRefusal = { [weak self] changes in changes.forEach { self?.events.post($0) } }
+    }
 
     func stopPolling() {
         background.stopPolling()

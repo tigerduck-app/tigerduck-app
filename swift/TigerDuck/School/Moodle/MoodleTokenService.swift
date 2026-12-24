@@ -191,15 +191,20 @@ actor MoodleTokenService {
 
     private func clearToken() async {
         tokens.drop()
+        Self.dropSignInCookies(from: .shared)
+        await MoodleSiteInfoService.shared.invalidateCache()
+    }
+
+    nonisolated static func dropSignInCookies(from jar: HTTPCookieStorage) {
         let purgeHosts: Set<String> = ["ssoam2.ntust.edu.tw", "moodle2.ntust.edu.tw"]
-        HTTPCookieStorage.shared.cookies?
+        jar.cookies?
             .filter { cookie in
+                if SchoolDevice.isIdentity(cookie) { return false }
                 let cleaned = String(cookie.domain.drop(while: { $0 == "." }))
                 if purgeHosts.contains(cleaned) { return true }
                 return purgeHosts.contains(where: { $0.hasSuffix("." + cleaned) })
             }
-            .forEach { HTTPCookieStorage.shared.deleteCookie($0) }
-        await MoodleSiteInfoService.shared.invalidateCache()
+            .forEach { jar.deleteCookie($0) }
     }
 
     func currentToken(for expected: SignIn? = nil) async -> String? {

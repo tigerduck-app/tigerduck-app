@@ -13,7 +13,8 @@ struct LiveActivityScenarioResolver {
         courses: [SDCourse],
         assignments: [SDAssignment],
         preferences: LiveActivityPreferencesStore,
-        cloudSyncEnabled: Bool,
+        syncsCourses: Bool,
+        showsAssignments: Bool = true,
         isDemo: Bool = false,
         accentHex: Int,
         now: Date = AppClock.now(),
@@ -22,7 +23,7 @@ struct LiveActivityScenarioResolver {
     ) -> LiveActivitySnapshot? {
         guard effectiveLiveActivityEnabled(
             isLiveActivityEnabled: preferences.isLiveActivityEnabled,
-            cloudSyncEnabled: cloudSyncEnabled,
+            syncsCourses: syncsCourses,
             isDemo: isDemo
         ) else { return nil }
 
@@ -30,7 +31,7 @@ struct LiveActivityScenarioResolver {
 
         let timeline = timelineResolver.timeline(for: courses, around: now)
 
-        if preferences.showAssignmentScenario,
+        if showsAssignments, preferences.showAssignmentScenario,
            let urgent = Self.earliestUrgentAssignment(
                assignments: assignments,
                leadTime: preferences.assignmentLiveActivityLeadTime,
@@ -146,7 +147,7 @@ struct LiveActivityScenarioResolver {
     }
 
     static func isOutstanding(_ assignment: SDAssignment) -> Bool {
-        !assignment.isCompleted && !assignment.isArchived && !assignment.isLocallyCompleted
+        !assignment.isCompleted && !assignment.isArchived
     }
 
     static func isOutstanding(assignmentId id: String, in assignments: [SDAssignment]) -> Bool? {

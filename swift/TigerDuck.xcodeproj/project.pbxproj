@@ -1361,7 +1361,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = TigerDuck/TigerDuck_Mac.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_PREVIEWS = YES;
@@ -1493,6 +1493,7 @@
 					"Collection+Safe.swift",
 					"Color+Extensions.swift",
 					ColorPickerSheet.swift,
+					CompletedMarksToIgnoredMigration.swift,
 					ConcurrentMap.swift,
 					ConditionalGet.swift,
 					ContextMenuSection.swift,
@@ -1594,6 +1595,7 @@
 					DeviceRegistration.swift,
 					DeviceSurfaceSyncer.swift,
 					DisplayChoicesOwner.swift,
+					DueDateSchedule.swift,
 					EditSender.swift,
 					EditTime.swift,
 					EndpointHealthCheck.swift,
@@ -1621,6 +1623,7 @@
 					HomeGreetingText.swift,
 					HomeLayoutDocument.swift,
 					HomeSection.swift,
+					HTMLNesting.swift,
 					HTMLParser.swift,
 					ICSFormat.swift,
 					ImportedClassTableFile.swift,
@@ -1726,7 +1729,6 @@
 					MailSchoolDomain.swift,
 					MailSearchText.swift,
 					MailSettingsStore.swift,
-					MarkConflicts.swift,
 					MinuteTicker.swift,
 					MoodleAnnouncementsView.swift,
 					MoodleAnnouncementView.swift,
@@ -1841,6 +1843,7 @@
 					PortalLinkFiles.swift,
 					PortalLinks.swift,
 					ProgressRing.swift,
+					ProtectedDataRetry.swift,
 					PullToRefresh.swift,
 					PushAPIClient.swift,
 					PushAPIDTO.swift,
@@ -1870,9 +1873,11 @@
 					SchoolAccountSignIn.swift,
 					SchoolCalendar.swift,
 					SchoolDataUploader.swift,
+					SchoolDevice.swift,
 					SchoolMailAvailability.swift,
 					SchoolPasswordPosts.swift,
 					SchoolRefresh.swift,
+					SchoolServerError.swift,
 					SchoolSessions.swift,
 					SchoolTerms.swift,
 					SchoolWeb.swift,
@@ -1928,10 +1933,11 @@
 					"String+Search.swift",
 					SyncApplyReport.swift,
 					SyncCategory.swift,
-					SyncConflictAlert.swift,
 					SyncConflicts.swift,
+					SyncContentToggles.swift,
 					SyncedAccountSeedMigration.swift,
 					SyncedDisplayAccountMoveMigration.swift,
+					SyncedFeature.swift,
 					SyncOffQuestion.swift,
 					SyncOp.swift,
 					SyncOutbox.swift,
@@ -1940,6 +1946,7 @@
 					SyncStatusDot.swift,
 					SyncStatusMark.swift,
 					SyncStatusText.swift,
+					SyncSwitches.swift,
 					Sysctl.swift,
 					TermRoster.swift,
 					TextFile.swift,
@@ -1964,11 +1971,12 @@
 					TLSSPKI.swift,
 					Toast.swift,
 					TransientRetry.swift,
+					"UIView+Enclosing.swift",
 					UnconfirmedRefreshSends.swift,
 					UnreadDot.swift,
 					UnreadFilterButton.swift,
 					UpdateNotifyCoordinator.swift,
-					UpdateRequiredAlert.swift,
+					UpdateRequired.swift,
 					"View+CardStyle.swift",
 					"View+GlassEffect.swift",
 					"View+PlatformCompat.swift",
@@ -2015,7 +2023,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 4.2.11;
+				MARKETING_VERSION = 4.2.12;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -2044,7 +2052,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = TigerDuck/TigerDuck_Mac.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_PREVIEWS = YES;
@@ -2179,6 +2187,7 @@
 					"Collection+Safe.swift",
 					"Color+Extensions.swift",
 					ColorPickerSheet.swift,
+					CompletedMarksToIgnoredMigration.swift,
 					ConcurrentMap.swift,
 					ConditionalGet.swift,
 					ContextMenuSection.swift,
@@ -2280,6 +2289,7 @@
 					DeviceRegistration.swift,
 					DeviceSurfaceSyncer.swift,
 					DisplayChoicesOwner.swift,
+					DueDateSchedule.swift,
 					EditSender.swift,
 					EditTime.swift,
 					EndpointHealthCheck.swift,
@@ -2307,6 +2317,7 @@
 					HomeGreetingText.swift,
 					HomeLayoutDocument.swift,
 					HomeSection.swift,
+					HTMLNesting.swift,
 					HTMLParser.swift,
 					ICSFormat.swift,
 					ImportedClassTableFile.swift,
@@ -2412,7 +2423,6 @@
 					MailSchoolDomain.swift,
 					MailSearchText.swift,
 					MailSettingsStore.swift,
-					MarkConflicts.swift,
 					MinuteTicker.swift,
 					MoodleAnnouncementsView.swift,
 					MoodleAnnouncementView.swift,
@@ -2527,6 +2537,7 @@
 					PortalLinkFiles.swift,
 					PortalLinks.swift,
 					ProgressRing.swift,
+					ProtectedDataRetry.swift,
 					PullToRefresh.swift,
 					PushAPIClient.swift,
 					PushAPIDTO.swift,
@@ -2556,9 +2567,11 @@
 					SchoolAccountSignIn.swift,
 					SchoolCalendar.swift,
 					SchoolDataUploader.swift,
+					SchoolDevice.swift,
 					SchoolMailAvailability.swift,
 					SchoolPasswordPosts.swift,
 					SchoolRefresh.swift,
+					SchoolServerError.swift,
 					SchoolSessions.swift,
 					SchoolTerms.swift,
 					SchoolWeb.swift,
@@ -2614,10 +2627,11 @@
 					"String+Search.swift",
 					SyncApplyReport.swift,
 					SyncCategory.swift,
-					SyncConflictAlert.swift,
 					SyncConflicts.swift,
+					SyncContentToggles.swift,
 					SyncedAccountSeedMigration.swift,
 					SyncedDisplayAccountMoveMigration.swift,
+					SyncedFeature.swift,
 					SyncOffQuestion.swift,
 					SyncOp.swift,
 					SyncOutbox.swift,
@@ -2626,6 +2640,7 @@
 					SyncStatusDot.swift,
 					SyncStatusMark.swift,
 					SyncStatusText.swift,
+					SyncSwitches.swift,
 					Sysctl.swift,
 					TermRoster.swift,
 					TextFile.swift,
@@ -2650,11 +2665,12 @@
 					TLSSPKI.swift,
 					Toast.swift,
 					TransientRetry.swift,
+					"UIView+Enclosing.swift",
 					UnconfirmedRefreshSends.swift,
 					UnreadDot.swift,
 					UnreadFilterButton.swift,
 					UpdateNotifyCoordinator.swift,
-					UpdateRequiredAlert.swift,
+					UpdateRequired.swift,
 					"View+CardStyle.swift",
 					"View+GlassEffect.swift",
 					"View+PlatformCompat.swift",
@@ -2701,7 +2717,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 4.2.11;
+				MARKETING_VERSION = 4.2.12;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -2725,7 +2741,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				DEAD_CODE_STRIPPING = YES;
 				"EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = (
 					WatchSyncCoordinatorTests.swift,
@@ -2758,7 +2774,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				DEAD_CODE_STRIPPING = YES;
 				"EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = (
 					WatchSyncCoordinatorTests.swift,
@@ -2790,7 +2806,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				DEAD_CODE_STRIPPING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
@@ -2816,7 +2832,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				DEAD_CODE_STRIPPING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
@@ -2845,7 +2861,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = TigerDuckLiveActivityExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				EXCLUDED_SOURCE_FILE_NAMES = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TigerDuckLiveActivity/Info.plist;
@@ -2857,7 +2873,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 4.2.11;
+				MARKETING_VERSION = 4.2.12;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.TigerDuckLiveActivity;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -2882,7 +2898,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = TigerDuckLiveActivityExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				EXCLUDED_SOURCE_FILE_NAMES = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TigerDuckLiveActivity/Info.plist;
@@ -2894,7 +2910,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 4.2.11;
+				MARKETING_VERSION = 4.2.12;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.TigerDuckLiveActivity;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -2920,7 +2936,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "TigerDuckWatch Watch App/TigerDuckWatch Watch App.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = TigerDuck;
@@ -2932,7 +2948,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 4.2.11;
+				MARKETING_VERSION = 4.2.12;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -2957,7 +2973,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "TigerDuckWatch Watch App/TigerDuckWatch Watch App.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = TigerDuck;
@@ -2969,7 +2985,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 4.2.11;
+				MARKETING_VERSION = 4.2.12;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -2993,7 +3009,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSPrincipalClass = TigerDuckTestsSetup;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
@@ -3019,7 +3035,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSPrincipalClass = TigerDuckTestsSetup;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
@@ -3045,7 +3061,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 1.0;
@@ -3069,7 +3085,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 1.0;
@@ -3098,7 +3114,7 @@
 				CODE_SIGN_ENTITLEMENTS = TigerDuckWidgets/TigerDuckWidgets.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = TigerDuckWidgets/TigerDuckWidgets_Mac.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -3118,7 +3134,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 4.2.11;
+				MARKETING_VERSION = 4.2.12;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -3144,7 +3160,7 @@
 				CODE_SIGN_ENTITLEMENTS = TigerDuckWidgets/TigerDuckWidgets.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = TigerDuckWidgets/TigerDuckWidgets_Mac.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -3164,7 +3180,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 4.2.11;
+				MARKETING_VERSION = 4.2.12;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -3187,7 +3203,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TigerDuckWatchWidget/TigerDuckWatchWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TigerDuckWatchWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = TigerDuckWatchWidget;
@@ -3197,7 +3213,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 4.2.11;
+				MARKETING_VERSION = 4.2.12;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.watchkitapp.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -3219,7 +3235,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TigerDuckWatchWidget/TigerDuckWatchWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 148;
+				CURRENT_PROJECT_VERSION = 149;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TigerDuckWatchWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = TigerDuckWatchWidget;
@@ -3229,7 +3245,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 4.2.11;
+				MARKETING_VERSION = 4.2.12;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.watchkitapp.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -3375,7 +3391,7 @@
 			repositoryURL = "https://github.com/scinfu/SwiftSoup";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.14.5;
+				minimumVersion = 2.15.1;
 			};
 		};
 		60A0A10430AA000100000001 /* XCRemoteSwiftPackageReference "Defaults" */ = {
