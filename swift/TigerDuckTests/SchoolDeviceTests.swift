@@ -38,6 +38,17 @@ struct SchoolDeviceTests {
         #expect([schoolJar, moodleJar].map { $0.cookies?.map(\.value) } == [[expected], [expected]])
     }
 
+    @Test("an identity another sign-in gave the school's jar meanwhile is kept", arguments: [["school"], []])
+    func aSignInMeanwhileKeepsItsIdentity(school: [String]) async throws {
+        let (schoolJar, moodleJar) = (try Self.jar(school), try Self.jar(["moodle"]))
+
+        try await SchoolDevice.signingIn(from: moodleJar, sharedWith: schoolJar) {
+            schoolJar.setCookie(try Self.identity("newer"))
+        }
+
+        #expect([schoolJar, moodleJar].map { $0.cookies?.map(\.value) } == [["newer"], ["newer"]])
+    }
+
     @Test("dropping Moodle's sign-in keeps the device the school knows")
     func droppingMoodlesSignInKeepsTheIdentity() throws {
         let jar = try Self.jar(["known"])

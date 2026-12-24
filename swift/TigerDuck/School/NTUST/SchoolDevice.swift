@@ -11,17 +11,27 @@ nonisolated enum SchoolDevice {
     }
 
     /// Runs a sign-in whose cookies go to `jar` as the device `school` holds, and leaves both with
-    /// the identity the sign-in ends with.
+    /// one identity: the one another sign-in gave `school` meanwhile, else the one this one ends with.
     static func signingIn<T>(
         from jar: HTTPCookieStorage, sharedWith school: HTTPCookieStorage, _ signIn: () async throws -> T
     ) async rethrows -> T {
+        let known = identity(in: school)?.value
         share(from: school, with: jar)
-        defer { share(from: jar, with: school) }
+        defer {
+            if identity(in: school)?.value == known {
+                share(from: jar, with: school)
+            } else {
+                share(from: school, with: jar)
+            }
+        }
         return try await signIn()
     }
 
+    private static func identity(in jar: HTTPCookieStorage) -> HTTPCookie? {
+        jar.cookies?.first(where: isIdentity)
+    }
+
     private static func share(from jar: HTTPCookieStorage, with other: HTTPCookieStorage) {
-        guard let identity = jar.cookies?.first(where: isIdentity) else { return }
-        other.setCookie(identity)
+        if let identity = identity(in: jar) { other.setCookie(identity) }
     }
 }
