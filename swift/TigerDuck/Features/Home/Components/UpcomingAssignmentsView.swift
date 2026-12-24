@@ -116,7 +116,7 @@ struct UpcomingAssignmentsView: View {
         }
         let course = assignment.isIgnoredByCourse
             ? ContextMenuRow(String(localized: "assignment_ignore_course_undo"), systemImage: "eye") { onIgnoreCourse(assignment, false) }
-            : ContextMenuRow(String(localized: "assignment_ignore_course"), systemImage: "eye.slash", isDestructive: true) {
+            : ContextMenuRow(String(localized: "assignment_ignore_course"), systemImage: "eye.slash") {
                 onIgnoreCourse(assignment, true)
             }
         return [ContextMenuSection(rows: rows), ContextMenuSection(rows: [course])]

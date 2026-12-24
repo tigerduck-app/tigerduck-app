@@ -79,7 +79,7 @@ struct MacLoginView: View {
             if let error = app.authService.loginError, !error.isEmpty {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.callout)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(TigerDuckTheme.Tint.red)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 340)
             }

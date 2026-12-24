@@ -80,7 +80,7 @@ struct MailLoginCard: View {
             if let error = account.loginError {
                 Label(error.message, systemImage: "xmark.circle")
                     .font(TigerDuckTheme.Typography.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(TigerDuckTheme.Tint.red)
             }
 
             signInButton

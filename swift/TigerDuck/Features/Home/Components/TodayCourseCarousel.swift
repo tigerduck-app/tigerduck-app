@@ -200,21 +200,10 @@ struct TodayCourseCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.sm) {
-            HStack {
-                CourseName(course.displayName, isAssessment: meetings.contains { $0.assessment != nil })
-                    .font(TigerDuckTheme.Typography.headline)
-                    .foregroundStyle(Color.textPrimary)
-                    .lineLimit(1)
-
-                if isActive {
-                    Text(String(localized: "widget_ongoing"))
-                        .font(.caption2.bold())
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.green, in: Capsule())
-                }
-            }
+            CourseName(course.displayName, isAssessment: meetings.contains { $0.assessment != nil })
+                .font(TigerDuckTheme.Typography.headline)
+                .foregroundStyle(Color.textPrimary)
+                .lineLimit(1)
 
             (changedRooms.map(Text.changedRoom)
                 ?? Text(course.classroom(for: AppClock.now().scheduleWeekday)).foregroundStyle(Color.textSecondary))

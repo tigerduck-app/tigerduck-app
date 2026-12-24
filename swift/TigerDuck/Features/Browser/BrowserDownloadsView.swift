@@ -76,7 +76,7 @@ struct BrowserDownloadsView: View {
     private func failed(_ item: BrowserDownloads.Item) -> some View {
         row {
             BrowserDownloadLabel(name: item.name) {
-                Text(String(localized: "browser_download_failed")).foregroundStyle(.red)
+                Text(String(localized: "browser_download_failed")).foregroundStyle(TigerDuckTheme.Tint.red)
             }
             .accessibilityElement(children: .combine)
             accessory("arrow.clockwise", String(localized: "action_retry")) { page.retryDownload(item) }

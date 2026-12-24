@@ -22,7 +22,7 @@ struct MacSyncStatusSection: View {
                     }
                 } else if let error = s.registration.lastError {
                     LabeledContent(String(localized: "push_server_latest_error")) {
-                        Text(error).foregroundStyle(.red).font(.caption)
+                        Text(error).foregroundStyle(TigerDuckTheme.Tint.red).font(.caption)
                     }
                 }
                 LabeledContent(String(localized: "cloud_sync_device_id")) {

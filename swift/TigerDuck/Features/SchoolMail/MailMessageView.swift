@@ -21,7 +21,7 @@ struct MailMessageView: View {
     @State private var shareItem: MailFileItem?
     @State private var riskyAttachment: RiskyAttachment?
     @State private var showMoveSheet = false
-    @State private var pendingDelete: MailDeleteConfirmation?
+    @State private var asksToDeleteForever = false
     @State private var compose: MailComposeContext?
 
     private struct RiskyAttachment: Identifiable {
@@ -57,7 +57,7 @@ struct MailMessageView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             MailMessageToolbar(viewModel: viewModel, onCompose: startCompose, onMove: { showMoveSheet = true },
-                               onDelete: { pendingDelete = $0 })
+                               onDelete: { if $0 == .permanent { asksToDeleteForever = true } else { delete() } })
         }
         .environment(\.openURL, OpenURLAction { url in
             pendingLinkTarget = viewModel.linkTarget(forPlainText: url)
@@ -101,28 +101,16 @@ struct MailMessageView: View {
             Text(String(format: String(localized: "school_mail_risky_message"), pending.part.filename ?? ""))
         }
         .confirmationDialog(String(localized: "school_mail_delete_forever_title"),
-                            isPresented: confirming(.permanent), titleVisibility: .visible) {
-            Button(String(localized: "school_mail_delete"), role: .destructive) {
-                Task { if await viewModel.delete() { dismiss() } }
-            }
-            .disabled(viewModel.isMoving)
+                            isPresented: $asksToDeleteForever, titleVisibility: .visible) {
+            Button(String(localized: "school_mail_delete"), role: .destructive, action: delete)
+                .disabled(viewModel.isMoving)
         } message: {
             Text(String(localized: "school_mail_delete_forever_message"))
         }
-        .confirmationDialog(String(localized: "school_mail_delete_confirm_title"),
-                            isPresented: confirming(.toTrash), titleVisibility: .visible) {
-            Button(String(localized: "school_mail_delete"), role: .destructive) {
-                Task { if await viewModel.delete() { dismiss() } }
-            }
-            .disabled(viewModel.isMoving)
-            Button(String(localized: "action_cancel"), role: .cancel) {}
-        } message: {
-            Text(String(localized: "school_mail_delete_confirm_message"))
-        }
     }
 
-    private func confirming(_ kind: MailDeleteConfirmation) -> Binding<Bool> {
-        Binding(get: { pendingDelete == kind }, set: { if !$0 { pendingDelete = nil } })
+    private func delete() {
+        Task { if await viewModel.delete() { dismiss() } }
     }
 
     @ViewBuilder

@@ -167,9 +167,9 @@ struct MoodleAssignmentPageTests {
     func colours() {
         let badges: [(MoodleAssignmentDetails.Badge, text: Color, fill: Color)] = [
             (.notSubmitted, Color.textSecondary, Color.textSecondary.opacity(0.16)),
-            (.submitted, .green, Color.green.opacity(0.16)),
-            (.early(60), .green, Color.green.opacity(0.16)),
-            (.late(60), AssignmentStatus.submittedLate.tint, AssignmentStatus.submittedLate.tint.opacity(0.16)),
+            (.submitted, TigerDuckTheme.Tint.green, TigerDuckTheme.Tint.green.opacity(0.16)),
+            (.early(60), TigerDuckTheme.Tint.green, TigerDuckTheme.Tint.green.opacity(0.16)),
+            (.late(60), AssignmentStatus.submittedLate.textColor, AssignmentStatus.submittedLate.textColor.opacity(0.16)),
         ]
         for (badge, text, fill) in badges {
             #expect(badge.tint == text, "\(badge)")
@@ -177,7 +177,7 @@ struct MoodleAssignmentPageTests {
         }
 
         let lines: [(MoodleAssignmentDetails.Deadline, text: Color, isEmphasized: Bool, isOverdue: Bool)] = [
-            (.left(60, urgent: true), .orange, true, false),
+            (.left(60, urgent: true), TigerDuckTheme.Tint.orange, true, false),
             (.left(60, urgent: false), Color.textSecondary, false, false),
             (.passed, Color.textSecondary, false, false),
             (.overdue(60), Color.badgeRedText, true, true),
