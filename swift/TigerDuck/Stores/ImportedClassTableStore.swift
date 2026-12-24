@@ -251,7 +251,7 @@ final class ImportedClassTableStore: AccountScoped {
     func requestSignOut(unsyncedData: Bool, confirm: ([String]) -> Void, signOut: () -> Void) {
         let lines = [
             unsyncedData ? String(localized: "settings_sign_out_unsynced_data") : nil,
-            people.contains { $0.penPal == nil } ? String(localized: "settings_sign_out_imported_tables") : nil,
+            people.contains(where: \.isClassTableOnThisDeviceAlone) ? String(localized: "settings_sign_out_imported_tables") : nil,
         ].compactMap { $0 }
         if lines.isEmpty { signOut() } else { confirm(lines) }
     }

@@ -79,6 +79,12 @@ extension ImportedPerson.PenPal {
 }
 
 extension ImportedPerson {
+    /// A pen pal's class table comes from a share code when it is there with none read from the backend.
+    var isClassTableOnThisDeviceAlone: Bool {
+        guard let penPal else { return true }
+        return !terms.isEmpty && penPal.applied.classTable == nil && !penPal.mayRead(.classTable)
+    }
+
     func ownerColors(in semester: String) -> [String: UInt32] {
         (penPal?.colors[semester] ?? [:]).compactMapValues(ClubSubscriptionsDocument.color(hex:))
     }
