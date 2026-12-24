@@ -163,11 +163,11 @@ struct SettingsCatalogTests {
     @Test("a nested item reads every screen on its way and opens each of them")
     func aNestedItemReadsItsWay() throws {
         let state = SettingsState(isCloudSyncOn: true)
-        let courses = String(localized: "cloud_sync_course_colours")
+        let assignments = String(localized: "cloud_sync_assignments")
         let content = String(localized: "sync_content_nav_label")
-        let synced = try #require(SettingsSearch.results(for: courses, in: state).first { $0.route == [.tigerSync, .syncContent] })
-        #expect(synced.path == [SettingsRow.tigerSync.label, content, courses])
-        #expect(synced.mark == .item(courses, section: nil, on: .syncContent))
+        let synced = try #require(SettingsSearch.results(for: assignments, in: state).first { $0.route == [.tigerSync, .syncContent] })
+        #expect(synced.path == [SettingsRow.tigerSync.label, content, assignments])
+        #expect(synced.mark == .item(assignments, section: nil, on: .syncContent))
         #expect(synced.row == .tigerSync)
 
         let data = String(localized: "settings_storage_browser_data")
@@ -192,9 +192,9 @@ struct SettingsCatalogTests {
             #expect(!SettingsSearch.results(for: preparing, in: state).contains { $0.route == [.liveActivity] })
         }
 
-        let colours = String(localized: "cloud_sync_course_colours")
+        let assignments = String(localized: "cloud_sync_assignments")
         for state in [SettingsState(), SettingsState(isCloudSyncOn: true, isCourseSyncOn: false)] {
-            #expect(!SettingsSearch.results(for: colours, in: state).contains { $0.route.last == .syncContent })
+            #expect(!SettingsSearch.results(for: assignments, in: state).contains { $0.route.last == .syncContent })
         }
 
         let mail = SettingsState(mail: .init(isSignedIn: true), hasSchoolMail: true)
@@ -293,9 +293,7 @@ struct SettingsCatalogTests {
     func syncContentFollowsTheClassTable() {
         func keys(_ state: SettingsState) -> [String] { SettingsDestination.syncContent.items(in: state).flatMap(\.localizationKeys) }
         #expect(keys(SettingsState(isCloudSyncOn: true, isCourseSyncOn: false)) == ["cloud_sync_class_table"])
-        #expect(keys(SettingsState(isCloudSyncOn: true)) == [
-            "cloud_sync_class_table", "cloud_sync_course_colours", "cloud_sync_custom_course_names", "cloud_sync_assignments",
-        ])
+        #expect(keys(SettingsState(isCloudSyncOn: true)) == ["cloud_sync_class_table", "cloud_sync_assignments"])
         #expect(!SettingsDestination.tigerSync.items(in: SettingsState()).contains { $0.opens == .syncContent })
         #expect(SettingsDestination.tigerSync.items(in: SettingsState(isCloudSyncOn: true)).contains { $0.opens == .syncContent })
     }

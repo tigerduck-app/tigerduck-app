@@ -93,7 +93,7 @@ struct SettingsSnapshotTests {
 
     static let nestedQueries: [LocalizedStringResource] = [
         "settings_storage_browser_data", "live_activity_status_class_preparing", "school_mail_quiet_hours",
-        "cloud_sync_course_colours",
+        "cloud_sync_assignments",
     ]
 
     @Test("searches that reach the items of the screens Settings opens", arguments: nestedQueries.indices)

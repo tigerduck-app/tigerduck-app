@@ -41,7 +41,7 @@ struct CourseEvaluationReminderTests {
         #expect(!Self.check(Self.list(done: [false])).isFresh(now: Self.start))
     }
 
-    @Test("the dot goes three days after the read, and at once when the school refuses the stored password after it")
+    @Test("the dot goes three days after the read, and at once when the school refuses the stored password after it, nor does a read begun before that bring it back")
     func dotOfAnOldRead() async {
         let pending = Self.check(Self.list(done: [false]))
         #expect(pending.showsDot(now: Self.start.addingTimeInterval(3 * 24 * 60 * 60 - 1)))
@@ -59,6 +59,9 @@ struct CourseEvaluationReminderTests {
                 Defaults[.courseEvaluationCheck, for: testSignIn] = Self.check(Self.list(done: [done]))
                 SchoolPasswordPosts.setStoredPasswordRefusals((1, Self.start.addingTimeInterval(refusedAfter)), for: testSignIn)
                 center.post(name: SchoolPasswordPosts.storedPasswordPostWaits, object: nil)
+                #expect((Defaults[.courseEvaluationCheck] != nil) == kept)
+
+                CourseEvaluationReminder.record(Self.list(done: [done]), readStartedAt: Self.start, for: testSignIn)
                 #expect((Defaults[.courseEvaluationCheck] != nil) == kept)
             }
             withExtendedLifetime(auth) {}

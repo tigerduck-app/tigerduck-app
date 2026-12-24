@@ -74,7 +74,7 @@ struct PenPalCodeSheet: View {
 
     private var prompt: PenPalPrompt? {
         if let paired = model.paired { return .paired(paired) }
-        if let failure = model.failure, failure != .unreachable { return .failed(failure) }
+        if let failure = model.failure, !failure.mayPassByItself { return .failed(failure) }
         return model.asker.map { .asked($0) }
     }
 
@@ -95,8 +95,8 @@ struct PenPalCodeSheet: View {
                         .frame(width: Self.codeSide * Self.iconShare, height: Self.codeSide * Self.iconShare)
                         .accessibilityHidden(true)
                 }
-        } else if model.failure == .unreachable {
-            Text(String(localized: "error_network_unavailable"))
+        } else if let failure = model.failure, failure.mayPassByItself {
+            Text(failure.title)
                 .font(TigerDuckTheme.Typography.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

@@ -150,21 +150,20 @@ struct ReenableAnswerTests {
             ["CS1": ["en": "Code"], "EE2": ["zh": "Circuits", "en": ""], "GE3": ["en": "Art"], "PE4": ["en": "Gym"], "XX9": ["en": "Gone"]],
             for: testSignIn
         )
-        let resend = { (categories: Set<SyncCategory>, syncsNames: Bool) in
+        let resend = { (categories: Set<SyncCategory>) in
             ReenableAnswer.courseOverridesToResend(
-                for: categories, syncsNames: syncsNames, terms: ["1151"], courses: courses,
+                for: categories, terms: ["1151"], courses: courses,
                 colors: ["CS1": 0xFF0000, "GE3": 0x00FF00, "PE4": 0x0000FF, "XX9": 0x111111]
             )
         }
 
-        let afterReset = resend([.courses, .courseColors], true)
+        let afterReset = resend([.courses, .courseColors])
         #expect(Set(afterReset.names.map { "\($0.identity) \($0.locale) \($0.name)" })
             == ["1151CS1-M en Code", "1151EE2 zh Circuits", "1151GE3 en Art", "1151PE4-M en Gym"])
         #expect(Set(afterReset.colors.map { "\($0.identity) \($0.colorHex)" })
             == ["1151CS1-M #FF0000", "1151GE3 #00FF00", "1151PE4-M #0000FF"])
-        #expect(resend([.courses, .courseColors], false).names.isEmpty)
-        #expect(Set(resend([.courseNames], false).names.map { $0.identity }) == ["1151CS1-M", "1151EE2", "1151GE3", "1151PE4-M"])
-        #expect(resend([.assignments], true).names.isEmpty)
+        #expect(Set(resend([.courseNames]).names.map { $0.identity }) == ["1151CS1-M", "1151EE2", "1151GE3", "1151PE4-M"])
+        #expect(resend([.assignments]).names.isEmpty)
     }
 
     @Test("A sign-out during Use Server's sync leaves the check's retry to the next account")

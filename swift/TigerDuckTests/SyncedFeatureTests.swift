@@ -47,7 +47,6 @@ struct SyncedFeatureTests {
             #expect(stops(.tigerSync) == [.liveActivity, .assignmentReminders])
             #expect(stops(.courses) == [.liveActivity, .assignmentReminders])
             #expect(stops(.assignments) == [.liveActivityAssignments, .assignmentReminders])
-            #expect(stops(.courseColors).isEmpty)
             #expect(stops(.courses, on: [.courses]) == [.liveActivity])
             #expect(stops(.courses, tigerSync: false).isEmpty)
 
@@ -60,13 +59,13 @@ struct SyncedFeatureTests {
         }
     }
 
-    @Test("the class table's switch shows what hangs on it only while it is on, with the earlier choices kept", arguments: ClubScreensTests.looks)
-    func theTree(look: ClubScreensTests.Look) async throws {
+    @Test("the assignments' switch shows only while the class table's is on, with the earlier choice kept", arguments: ClubScreensTests.looks)
+    func assignmentsShowUnderTheClassTable(look: ClubScreensTests.Look) async throws {
         try await withExclusiveRealDefaults {
             try await withAccessibilityAutomation {
                 let saved = SyncCategory.allCases.map { Defaults[$0.choice] }
                 defer { for (category, on) in zip(SyncCategory.allCases, saved) { Defaults[category.choice] = on } }
-                for category in SyncCategory.allCases { Defaults[category.choice] = category != .courseNames }
+                for category in SyncCategory.allCases { Defaults[category.choice] = category != .assignments }
                 let toggles = SyncContentToggles(question: SyncOffQuestion(hasPenPals: { false }), signIn: testSignIn) { _, _ in }
                 let window = try ClubScreensTests.show(Form { toggles }, look: look)
                 defer { window.isHidden = true }
@@ -77,9 +76,7 @@ struct SyncedFeatureTests {
                     }
                     return Dictionary(shown.map { ($0.accessibilityLabel ?? "", $0.accessibilityValue == "1") }) { first, _ in first }
                 }
-                let all = Dictionary(uniqueKeysWithValues: ([.courses] + SyncSwitch.underCourses).map {
-                    (String(localized: $0.nameKey), $0 != .courseNames)
-                })
+                let all = [String(localized: "cloud_sync_class_table"): true, String(localized: "cloud_sync_assignments"): false]
                 try await waitUntil { switches() == all }
                 window.saveSnapshot(as: "sync-content-\(look.testDescription)-\(UIDevice.current.systemVersion)")
 

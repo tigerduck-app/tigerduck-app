@@ -74,8 +74,8 @@ nonisolated extension PushDeviceRequests {
             _ = try await apiClient.updateDevicePreferences(
                 deviceId: identity.storedUUID(),
                 syncCourses: sent.courses,
-                syncCourseColors: sent.courseColors,
-                syncCourseNames: sent.courseNames,
+                syncCourseColors: sent.courses,
+                syncCourseNames: sent.courses,
                 syncAssignments: sent.assignments,
                 syncAssignmentReminders: sent.assignments,
                 syncLiveActivity: sent.courses,
@@ -91,16 +91,12 @@ nonisolated extension PushDeviceRequests {
 
     private nonisolated struct SyncPreferences: Equatable, Sendable {
         let courses: Bool
-        let courseColors: Bool
-        let courseNames: Bool
         let assignments: Bool
 
         static var current: SyncPreferences {
             let on = SyncPolicy.switchedOnNow
             return SyncPreferences(
                 courses: on.contains(.courses),
-                courseColors: on.contains(.courseColors),
-                courseNames: on.contains(.courseNames),
                 assignments: on.contains(.assignments)
             )
         }
