@@ -78,7 +78,7 @@ struct AssignmentStatusRequestTests {
             moodleCoursesById: [:], courseNoByMoodleId: [:],
             statuses: [1: Self.status(1, submitted: false), 2: graded, 3: gradedHomework],
             confirmed: [:],
-            marks: AssignmentMarks(archivedIds: [], locallyCompletedIds: [], ignoredCourses: [], semester: "1151")
+            marks: AssignmentMarks(archivedIds: [], ignoredCourses: [], semester: "1151")
         )
 
         #expect(rows.map(\.assignmentId) == ["1", "2", "3"])
@@ -94,7 +94,7 @@ struct AssignmentStatusRequestTests {
         let rows = AssignmentRecords.assignments(
             from: [record], moodleCoursesById: [:], courseNoByMoodleId: [:],
             statuses: [1: Self.status(1, submitted: true)], confirmed: confirmed,
-            marks: AssignmentMarks(archivedIds: [], locallyCompletedIds: [], ignoredCourses: [], semester: "1151")
+            marks: AssignmentMarks(archivedIds: [], ignoredCourses: [], semester: "1151")
         )
 
         #expect(rows.map(\.isCompleted) == [false])

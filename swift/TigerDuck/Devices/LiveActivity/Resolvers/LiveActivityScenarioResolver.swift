@@ -147,7 +147,7 @@ struct LiveActivityScenarioResolver {
     }
 
     static func isOutstanding(_ assignment: SDAssignment) -> Bool {
-        !assignment.isCompleted && !assignment.isArchived && !assignment.isLocallyCompleted
+        !assignment.isCompleted && !assignment.isArchived
     }
 
     static func isOutstanding(assignmentId id: String, in assignments: [SDAssignment]) -> Bool? {

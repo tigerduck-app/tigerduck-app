@@ -15,6 +15,25 @@ struct MergedMarksTests {
     }
 }
 
+struct ServerIgnoredAssignmentsTests {
+    @Test("Ignored, archived and an older app's completed marks all read as ignored, by either id")
+    func everyMarkReadsAsIgnored() {
+        let json: [String: Any] = [
+            "assignments": [["id": 90, "moodle_assignment_id": 5]],
+            "assignment_overrides": [
+                ["moodle_assignment_id": 1, "local_status": "ignored"],
+                ["moodle_assignment_id": 2, "local_status": "archived"],
+                ["moodle_assignment_id": 3, "local_status": "locally_completed"],
+                ["moodle_assignment_id": 4, "local_status": "none"],
+                ["user_assignment_id": 90, "local_status": "locally_completed"],
+                ["user_assignment_id": 91, "local_status": "ignored"],
+            ] as [[String: Any]],
+        ]
+        #expect(AssignmentMarksReconciler.ignoredIds(in: json) == ["1", "2", "3", "5"])
+        #expect(AssignmentMarksReconciler.ignoredIds(in: [:]).isEmpty)
+    }
+}
+
 struct KeepLocalMarkTests {
     @Test("Keep Local clears the marks only the server has and leaves this device's")
     func keepLocalClearsServerOnlyMarks() {

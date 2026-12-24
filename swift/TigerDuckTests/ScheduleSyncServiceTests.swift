@@ -527,16 +527,12 @@ struct ScheduleSyncServiceTests {
         #expect(events.contains { $0.scenario == .inClass })
     }
 
-    @Test func ignoredAndLocallyCompletedAssignments_areSkipped() {
+    @Test func ignoredAssignments_areSkipped() {
         let ctx = Self.context()
         let assignments = [
             SDAssignment(
                 assignmentId: "a-ignored", courseNo: "CS101", courseName: "Algorithms",
                 title: "Ignored", dueDate: Self.tuesdayAt(20), isArchived: true
-            ),
-            SDAssignment(
-                assignmentId: "a-marked", courseNo: "CS101", courseName: "Algorithms",
-                title: "Marked done", dueDate: Self.tuesdayAt(20), isLocallyCompleted: true
             ),
             SDAssignment(
                 assignmentId: "a-open", courseNo: "CS101", courseName: "Algorithms",

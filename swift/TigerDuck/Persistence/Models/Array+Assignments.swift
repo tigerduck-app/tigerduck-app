@@ -2,16 +2,16 @@ import Foundation
 
 extension Array where Element == SDAssignment {
     func unfinished(for courseNo: String) -> [SDAssignment] {
-        filter { $0.courseNo == courseNo && !$0.isCompleted && !$0.isArchived && !$0.isLocallyCompleted }
+        filter { $0.courseNo == courseNo && !$0.isCompleted && !$0.isArchived }
             .sortedByDueDate()
     }
 
     func hasUnfinished(for courseNo: String) -> Bool {
-        contains { $0.courseNo == courseNo && !$0.isCompleted && !$0.isArchived && !$0.isLocallyCompleted }
+        contains { $0.courseNo == courseNo && !$0.isCompleted && !$0.isArchived }
     }
 
     func upcomingSorted() -> [SDAssignment] {
-        filter { !$0.isCompleted && !$0.isArchived && !$0.isLocallyCompleted }
+        filter { !$0.isCompleted && !$0.isArchived }
             .sortedByDueDate()
     }
 

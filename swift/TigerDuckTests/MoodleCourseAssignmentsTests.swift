@@ -211,13 +211,13 @@ struct MoodleCourseAssignmentsTests {
 
     private static func entry(
         _ id: Int, due offset: TimeInterval?, submitted: TimeInterval? = nil, cutoff: TimeInterval? = nil,
-        ignored: Bool = false, markedDone: Bool = false, listed: Bool = true
+        ignored: Bool = false, listed: Bool = true
     ) -> MoodleCourseAssignments.Entry {
         let record = Self.record(id, due: offset)
         guard listed, let offset else { return MoodleCourseAssignments.Entry(record: record, listed: nil) }
         return MoodleCourseAssignments.Entry(record: record, listed: SDAssignment(
             assignmentId: String(id), courseNo: "CS3105301", courseName: "Data Structures", title: "HW \(id)",
-            dueDate: due + offset, isCompleted: submitted != nil, isArchived: ignored, isLocallyCompleted: markedDone,
+            dueDate: due + offset, isCompleted: submitted != nil, isArchived: ignored,
             cutoffDate: cutoff.map { due + $0 }, submittedAt: submitted.map { due + $0 }
         ))
     }
@@ -235,7 +235,7 @@ struct MoodleCourseAssignmentsTests {
             Self.entry(5, due: -5 * day, cutoff: -1 * day),
             Self.entry(6, due: -1 * day, ignored: true),
             Self.entry(8, due: nil),
-            Self.entry(7, due: 3 * day, markedDone: true),
+            Self.entry(7, due: 3 * day),
         ], now: Self.due)
 
         #expect(rows.map(\.id) == [4, 7, 2, 6, 3, 9, 5, 1, 8, 10])

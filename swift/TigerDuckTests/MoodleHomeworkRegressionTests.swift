@@ -227,7 +227,7 @@ struct MoodleHomeworkRegressionTests {
             courseNoByMoodleId: [10: "3N1010003"],
             statuses: [:],
             confirmed: [:],
-            marks: AssignmentMarks(archivedIds: [], locallyCompletedIds: [], ignoredCourses: [], semester: "1151")
+            marks: AssignmentMarks(archivedIds: [], ignoredCourses: [], semester: "1151")
         )
 
         #expect(rows.map(\.courseName) == ["機器學習"])
@@ -255,7 +255,7 @@ struct MoodleHomeworkRegressionTests {
             ],
             confirmed: [:],
             extensions: ["2": extended, "3": extended],
-            marks: AssignmentMarks(archivedIds: [], locallyCompletedIds: [], ignoredCourses: [], semester: "1151")
+            marks: AssignmentMarks(archivedIds: [], ignoredCourses: [], semester: "1151")
         )
 
         // 2 was not answered and keeps the extension it had; 3's answer has none now.
@@ -496,32 +496,12 @@ struct MoodleHomeworkRegressionTests {
         #expect(assignment.status(now: now) == .archived)
     }
 
-    @Test func assignmentStatus_locallyCompletedTakesPriorityOverMoodleState() {
-        let now = Date()
-        let assignment = SDAssignment(
-            assignmentId: "lc1", courseNo: "C", courseName: "C", title: "T",
-            dueDate: now.addingTimeInterval(-3600), isCompleted: false,
-            isLocallyCompleted: true
-        )
-        #expect(assignment.status(now: now) == .locallyCompleted)
-    }
-
-    @Test func assignmentStatus_archivedBeatsLocallyCompleted() {
-        let now = Date()
-        let assignment = SDAssignment(
-            assignmentId: "al1", courseNo: "C", courseName: "C", title: "T",
-            dueDate: now.addingTimeInterval(-3600), isCompleted: false,
-            isArchived: true, isLocallyCompleted: true
-        )
-        #expect(assignment.status(now: now) == .archived)
-    }
-
-    @Test func assignmentStatus_moodleCompletionBeatsLocalOverrides() {
+    @Test func assignmentStatus_moodleCompletionBeatsArchived() {
         let due = Date().addingTimeInterval(-3600)
         let assignment = SDAssignment(
             assignmentId: "done1", courseNo: "C", courseName: "C", title: "T",
             dueDate: due, isCompleted: true,
-            isArchived: true, isLocallyCompleted: true,
+            isArchived: true,
             submittedAt: due.addingTimeInterval(600)
         )
         #expect(assignment.status(now: Date()) == .submittedLate)
@@ -539,12 +519,10 @@ struct MoodleHomeworkRegressionTests {
                 == String(localized: "assignment_status_overdue_rejected"))
         #expect(AssignmentStatus.archived.badgeLabel
                 == String(localized: "assignment_filter_ignored"))
-        #expect(AssignmentStatus.locallyCompleted.badgeLabel
-                == String(localized: "assignment_mark_complete"))
 
         let labelled: [AssignmentStatus] = [
             .submitted, .submittedLate, .overdueAcceptable,
-            .overdueRejected, .archived, .locallyCompleted,
+            .overdueRejected, .archived,
         ]
         #expect(labelled.allSatisfy { $0.badgeLabel?.isEmpty == false })
         #expect(Set(labelled.compactMap(\.badgeLabel)).count == labelled.count)
@@ -552,7 +530,6 @@ struct MoodleHomeworkRegressionTests {
         #expect(!AssignmentStatus.overdueAcceptable.usesEmphasis)
         #expect(AssignmentStatus.overdueRejected.usesEmphasis)
         #expect(!AssignmentStatus.archived.usesEmphasis)
-        #expect(!AssignmentStatus.locallyCompleted.usesEmphasis)
     }
 
     @Test func arrayUpcomingSorted_excludesCompletedAndOrdersByDueDateAscending() {
@@ -574,7 +551,7 @@ struct MoodleHomeworkRegressionTests {
         #expect(result.map(\.assignmentId) == ["1", "2"])
     }
 
-    @Test func arrayUpcomingSorted_excludesArchivedAndLocallyCompleted() {
+    @Test func arrayUpcomingSorted_excludesArchived() {
         let now = Date()
         let normal = SDAssignment(
             assignmentId: "1", courseNo: "C", courseName: "C", title: "Normal",
@@ -584,12 +561,8 @@ struct MoodleHomeworkRegressionTests {
             assignmentId: "2", courseNo: "C", courseName: "C", title: "Archived",
             dueDate: now.addingTimeInterval(-7200), isCompleted: false, isArchived: true
         )
-        let locallyDone = SDAssignment(
-            assignmentId: "3", courseNo: "C", courseName: "C", title: "LocalDone",
-            dueDate: now.addingTimeInterval(-1800), isCompleted: false, isLocallyCompleted: true
-        )
 
-        let result = [normal, archived, locallyDone].upcomingSorted()
+        let result = [normal, archived].upcomingSorted()
         #expect(result.map(\.assignmentId) == ["1"])
     }
 

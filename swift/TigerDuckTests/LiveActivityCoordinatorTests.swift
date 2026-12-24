@@ -253,10 +253,6 @@ struct LiveActivityCoordinatorTests {
             dueDate: now.addingTimeInterval(3600), isArchived: true
         ),
         SDAssignment(
-            assignmentId: "903", courseNo: "CS101", courseName: "Algorithms", title: "Lab 3",
-            dueDate: now.addingTimeInterval(3600), isLocallyCompleted: true
-        ),
-        SDAssignment(
             assignmentId: "904", courseNo: "CS101", courseName: "Algorithms", title: "Lab 4",
             dueDate: now.addingTimeInterval(3600)
         ),
@@ -280,7 +276,7 @@ struct LiveActivityCoordinatorTests {
     }
 
     @Test func doneAssignmentsEndTheirActivities() {
-        let all = ["901", "902", "903", "904", "905"].enumerated().map { index, id in
+        let all = ["901", "902", "904", "905"].enumerated().map { index, id in
             Self.assignmentFacts(instanceId: "i\(index + 1)", assignmentId: id)
         }
 
@@ -288,7 +284,7 @@ struct LiveActivityCoordinatorTests {
         #expect(
             Set(LiveActivityEndRules.instanceIdsToEnd(
                 all, now: Self.now, isAvailable: true, isAssignmentOutstanding: Self.isOutstanding
-            )) == ["i1", "i2", "i3"]
+            )) == ["i1", "i2"]
         )
     }
 
@@ -498,7 +494,7 @@ struct LiveActivityCoordinatorTests {
             )
         }
 
-        #expect(!canStart("903"))
+        #expect(!canStart("902"))
         #expect(canStart("904"))
         #expect(canStart("905"))
     }

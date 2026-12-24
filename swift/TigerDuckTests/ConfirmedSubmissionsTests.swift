@@ -16,7 +16,7 @@ struct ConfirmedSubmissionsTests {
             SDAssignment(assignmentId: "3", courseNo: "CS1", courseName: "", title: "", dueDate: due,
                          submittedAt: submitted),
             SDAssignment(assignmentId: "4", courseNo: "CS1", courseName: "", title: "", dueDate: due,
-                         isLocallyCompleted: true),
+                         isArchived: true),
         ]
         #expect(AssignmentRecords.confirmedSubmissions(in: cached) == ["1": submitted])
     }

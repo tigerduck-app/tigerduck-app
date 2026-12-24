@@ -13,8 +13,8 @@ resolver returns one snapshot at a time. ActivityKit does not end an activity wh
 `staleDate` passes. The backend checks holidays only when a start push fires
 (`server/push/pipeline.py`), so a holiday published later, or "still have class" switched off
 after an activity appeared, never reaches one already running. An assignment activity's end
-job is filed for its due date, so it stays until then after its assignment is submitted,
-ignored or marked done (https://github.com/tigerduck-app/tigerduck-app/issues/329). A class
+job is filed for its due date, so it stays until then after its assignment is submitted or
+ignored (https://github.com/tigerduck-app/tigerduck-app/issues/329). A class
 skipped for the day after its activity appeared stays until its countdown ends
 (https://github.com/tigerduck-app/tigerduck-app/issues/276), and so does one whose meeting a
 course change shortens or splits, counting down to the old end. While Live
@@ -38,7 +38,7 @@ activities from a schedule uploaded earlier.
     (`CourseTimeSlot.hasEnded(slotId:in:at:)`): the end of the piece with the activity's id, or,
     when a change dropped that piece, of every piece of its meeting not cancelled;
   - assignment activities whose assignment is in the assignment cache and no longer outstanding
-    by `LiveActivityScenarioResolver.isOutstanding` (submitted, ignored or marked done), looked
+    by `LiveActivityScenarioResolver.isOutstanding` (submitted or ignored), looked
     up by `snapshot.sourceId`; one missing from the cache stays;
   - every assignment activity while assignments are not synced, since registering its update token
     sends its content to the backend; class activities stay;

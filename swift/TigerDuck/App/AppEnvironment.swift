@@ -195,6 +195,7 @@ final class AppEnvironment {
         HolidayEditTimeMoveMigration.runIfNeeded()
         SemesterResetClockSeedMigration.runIfNeeded()
         CourseColorPickSeedMigration.runIfNeeded()
+        CompletedMarksToIgnoredMigration.runIfNeeded()
         StoredPasswordLatchRetryMigration.runIfNeeded()
         LibraryPasswordLatchRetryMigration.runIfNeeded()
         DepartingSessionListMigration.runIfNeeded()

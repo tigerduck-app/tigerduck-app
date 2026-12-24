@@ -87,15 +87,11 @@ enum ReenableAnswer {
         }
         if conflict.categories.contains(.assignments) {
             let archived = AssignmentStore.shared.loadArchivedAssignmentIds()
-            let completed = AssignmentStore.shared.loadLocallyCompletedAssignmentIds()
             for id in archived {
                 queued.append(edits.syncAssignmentOverride(moodleId: id, status: "archived", for: signIn))
             }
-            for id in completed {
-                queued.append(edits.syncAssignmentOverride(moodleId: id, status: "locally_completed", for: signIn))
-            }
             let cleared = AssignmentMarksReconciler.assignmentMarksToClear(
-                server: conflict.serverMarkedAssignments, local: archived.union(completed)
+                server: conflict.serverMarkedAssignments, local: archived
             )
             for id in cleared {
                 queued.append(edits.syncAssignmentOverride(moodleId: id, status: "none", for: signIn))
@@ -147,7 +143,6 @@ enum ReenableAnswer {
         }
         if conflict.categories.contains(.assignments) {
             assignments.replaceArchivedAssignmentIds([], for: signIn)
-            assignments.replaceLocallyCompletedAssignmentIds([], for: signIn)
             if conflict.serverIgnoredCourses != nil {
                 assignments.replaceIgnoredAssignmentCourses([], for: signIn)
             }

@@ -68,7 +68,6 @@ struct HomeView: View {
                 .presentationDetents([.medium])
         }
         .notImplementedAlert(isPresented: $showNotImplementedAlert)
-        .syncConflictAlert(app)
         .navigationDestination(item: $selectedFeature) { feature in
             HomeFeatureDestination(feature: feature)
         }

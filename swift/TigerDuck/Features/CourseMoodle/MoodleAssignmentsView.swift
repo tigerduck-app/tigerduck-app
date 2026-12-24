@@ -59,7 +59,7 @@ struct MoodleAssignmentsView: View {
         case .submitted: .submitted
         case .submittedLate: .submittedLate
         case .overdueAcceptable, .overdueRejected: .overdueAcceptable
-        case .pending, .archived, .locallyCompleted: nil
+        case .pending, .archived: nil
         }
     }
 

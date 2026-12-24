@@ -80,26 +80,23 @@ struct CourseIgnoredAssignmentsTests {
             courseNoByMoodleId: [10: "CS1"],
             statuses: [:],
             confirmed: [:],
-            marks: AssignmentMarks(archivedIds: [], locallyCompletedIds: [], ignoredCourses: [], semester: Self.term)
+            marks: AssignmentMarks(archivedIds: [], ignoredCourses: [], semester: Self.term)
         )
 
         #expect(rows.map(\.semester) == [Self.term])
     }
 
-    @Test("A mark of done shows as ignored, and each assignment's own mark returns with the setting off")
+    @Test("Each assignment's own mark returns with the setting off")
     func ownMarksReturnWhenTheCourseIsNoLongerIgnored() {
         let cache = Self.cacheIgnoringCS1()
         cache.assignments.apply(.setArchived(id: "a1", true), for: testSignIn)
-        cache.assignments.apply(.setLocallyCompleted(id: "a2", true), for: testSignIn)
 
         let ignored = cache.assignments.loadAssignments(semester: Self.term)
         #expect(Self.ids(ignored.filter(\.isArchived)) == ["a1", "a2"])
-        #expect(ignored.filter(\.isLocallyCompleted).isEmpty)
 
         cache.assignments.apply(.ignoreCourse(courseNo: "CS1", semester: Self.term, ignored: false), for: testSignIn)
         let restored = cache.assignments.loadAssignments(semester: Self.term)
         #expect(Self.ids(restored.filter(\.isArchived)) == ["a1"])
-        #expect(Self.ids(restored.filter(\.isLocallyCompleted)) == ["a2"])
         #expect(restored.filter(\.isIgnoredByCourse).isEmpty)
     }
 
@@ -162,7 +159,7 @@ struct CourseIgnoredAssignmentsTests {
             courseNoByMoodleId: [10: "CS1", 20: "EE2"],
             statuses: [:],
             confirmed: [:],
-            marks: AssignmentMarks(archivedIds: [], locallyCompletedIds: [], ignoredCourses: ["1151:CS1"],
+            marks: AssignmentMarks(archivedIds: [], ignoredCourses: ["1151:CS1"],
                                    semester: Self.term)
         )
 
@@ -244,15 +241,12 @@ struct HomeIgnoredCourseRowTests {
                                     dueDate: Self.now.addingTimeInterval(3600), isArchived: true)
         let view = UpcomingAssignmentsView(assignments: [byCourse, onItsOwn], policy: VisualStylePolicy(preset: .default), filter: .ignored)
 
-        let none = view.rowSwipeActions(for: byCourse, now: Self.now)
-        #expect(none.trailing == nil)
-        #expect(none.leading == nil)
-        let own = view.rowSwipeActions(for: onItsOwn, now: Self.now)
-        #expect(own.trailing?.label == String(localized: "assignment_ignore_undo"))
+        #expect(view.ignoreAction(for: byCourse) == nil)
+        #expect(view.ignoreAction(for: onItsOwn)?.label == String(localized: "assignment_ignore_undo"))
     }
 
     enum RowState: String, CaseIterable {
-        case pending, marked, ignored, submitted, courseIgnored, lastTerm
+        case pending, ignored, submitted, courseIgnored, lastTerm
     }
 
     @Test("Each row's long-press menu", arguments: RowState.allCases)
@@ -260,7 +254,7 @@ struct HomeIgnoredCourseRowTests {
         let assignment = SDAssignment(
             assignmentId: "m1", courseNo: "CS1", courseName: "CS1", title: "HW", dueDate: Self.now.addingTimeInterval(3600),
             isCompleted: state == .submitted, isArchived: state == .ignored || state == .courseIgnored,
-            isLocallyCompleted: state == .marked, moodleUrl: "https://moodle2.ntust.edu.tw/mod/assign/view.php?id=9",
+            moodleUrl: "https://moodle2.ntust.edu.tw/mod/assign/view.php?id=9",
             semester: state == .lastTerm ? "1001" : nil
         )
         assignment.isIgnoredByCourse = state == .courseIgnored
@@ -268,17 +262,16 @@ struct HomeIgnoredCourseRowTests {
             assignments: [assignment], policy: VisualStylePolicy(preset: .default), filter: .all, onIgnoreCourse: { _, _ in }
         )
 
-        let menu = view.menuSections(for: assignment, now: Self.now).map { $0.rows.map { ($0.title, $0.isDestructive) } }
+        let menu = view.menuSections(for: assignment).map { $0.rows.map { ($0.title, $0.isDestructive) } }
         let key = { (key: String) in String(localized: String.LocalizationValue(key)) }
         let open = (key("action_open_in_moodle"), false)
         let ignoreCourse = [(key("assignment_ignore_course"), true)]
         let expected: [[(String, Bool)]] = switch state {
-        case .pending: [[(key("assignment_mark_complete"), false), (key("assignment_ignore"), false), open], ignoreCourse]
-        case .marked: [[(key("assignment_mark_complete_undo"), false), (key("assignment_ignore"), false), open], ignoreCourse]
-        case .ignored: [[(key("assignment_mark_complete"), false), (key("assignment_ignore_undo"), false), open], ignoreCourse]
+        case .pending: [[(key("assignment_ignore"), false), open], ignoreCourse]
+        case .ignored: [[(key("assignment_ignore_undo"), false), open], ignoreCourse]
         case .submitted: [[open], ignoreCourse]
         case .courseIgnored: [[open], [(key("assignment_ignore_course_undo"), false)]]
-        case .lastTerm: [[(key("assignment_mark_complete"), false), (key("assignment_ignore"), false), open]]
+        case .lastTerm: [[(key("assignment_ignore"), false), open]]
         }
         #expect(menu.map { $0.map(\.0) } == expected.map { $0.map(\.0) })
         #expect(menu.map { $0.map(\.1) } == expected.map { $0.map(\.1) })
@@ -290,7 +283,6 @@ struct HomeIgnoredCourseRowTests {
                                      dueDate: Self.now.addingTimeInterval(3600), isCompleted: true)
         let view = UpcomingAssignmentsView(assignments: [submitted], policy: VisualStylePolicy(preset: .default), filter: .all)
 
-        let actions = view.rowSwipeActions(for: submitted, now: Self.now)
-        #expect(actions.trailing == nil && actions.leading == nil)
+        #expect(view.ignoreAction(for: submitted) == nil)
     }
 }

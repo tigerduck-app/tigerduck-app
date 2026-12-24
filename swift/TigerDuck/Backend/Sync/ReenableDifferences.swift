@@ -123,33 +123,8 @@ enum ReenableDifferences {
         _ json: [String: Any], coursesArray: [[String: Any]],
         serverIgnoredCourses: [CourseIgnoresReconciler.ServerIgnoredCourse]?
     ) -> (line: String?, serverMarked: Set<String>) {
-        let overridesArray = json["assignment_overrides"] as? [[String: Any]] ?? []
-        var serverArchivedIds = Set<String>()
-        var serverCompletedIds = Set<String>()
-        for o in overridesArray {
-            guard let status = o["local_status"] as? String else { continue }
-            let moodleId: String?
-            if let mid = o["moodle_assignment_id"] as? Int {
-                moodleId = String(mid)
-            } else if let assignPk = o["user_assignment_id"] as? Int,
-                      let assignments = json["assignments"] as? [[String: Any]] {
-                moodleId = assignments.first(where: { ($0["id"] as? Int) == assignPk })
-                    .flatMap { $0["moodle_assignment_id"] as? Int }.map(String.init)
-            } else {
-                moodleId = nil
-            }
-            guard let moodleId else { continue }
-            switch status {
-            case "archived", "ignored": serverArchivedIds.insert(moodleId)
-            case "locally_completed": serverCompletedIds.insert(moodleId)
-            default: break
-            }
-        }
-        let serverMarkedAssignments = serverArchivedIds.union(serverCompletedIds)
-        let localArchivedIds = AssignmentStore.shared.loadArchivedAssignmentIds()
-        let localCompletedIds = AssignmentStore.shared.loadLocallyCompletedAssignmentIds()
-        let archivedMatch = localArchivedIds == serverArchivedIds
-        let completedMatch = localCompletedIds == serverCompletedIds
+        let serverIgnored = AssignmentMarksReconciler.ignoredIds(in: json)
+        let localIgnored = AssignmentStore.shared.loadArchivedAssignmentIds()
         let coursesDiffer = CourseIgnoresReconciler.ignoredCoursesDiffer(
             server: serverIgnoredCourses.map { Set($0.map(\.key)) },
             decided: CourseIgnoresReconciler.serverDecidedCourses(json["course_overrides"] as? [[String: Any]] ?? [])
@@ -160,9 +135,9 @@ enum ReenableDifferences {
             local: AssignmentStore.shared.loadIgnoredAssignmentCourses(),
             snapshotSemesters: Set(coursesArray.compactMap { $0["semester"] as? String })
         )
-        AppLogger.sync.info("[reenable] assignments: localArchived=\(localArchivedIds.count, privacy: .public) serverArchived=\(serverArchivedIds.count, privacy: .public) match=\(archivedMatch, privacy: .public) | localCompleted=\(localCompletedIds.count, privacy: .public) serverCompleted=\(serverCompletedIds.count, privacy: .public) match=\(completedMatch, privacy: .public) | ignoredCoursesDiffer=\(coursesDiffer, privacy: .public)")
-        guard !archivedMatch || !completedMatch || coursesDiffer else { return (nil, serverMarkedAssignments) }
-        return (String(localized: "sync_conflict_reenable_assignments_differ"), serverMarkedAssignments)
+        AppLogger.sync.info("[reenable] assignments: local=\(localIgnored.count, privacy: .public) server=\(serverIgnored.count, privacy: .public) match=\(localIgnored == serverIgnored, privacy: .public) | ignoredCoursesDiffer=\(coursesDiffer, privacy: .public)")
+        guard localIgnored != serverIgnored || coursesDiffer else { return (nil, serverIgnored) }
+        return (String(localized: "sync_conflict_reenable_assignments_differ"), serverIgnored)
     }
 
     nonisolated static func courseNameMismatches(

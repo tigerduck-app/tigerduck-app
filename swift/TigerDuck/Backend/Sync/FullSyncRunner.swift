@@ -176,17 +176,13 @@ final class FullSyncRunner {
         })
         readAnswer = true
         try requireMayWrite(for: signIn)
-        let marks = ServerMarks(json)
+        let serverIgnoredAssignments = AssignmentMarksReconciler.ignoredIds(in: json)
         let courseOverrides = json["course_overrides"] as? [[String: Any]] ?? []
         let serverIgnoredCourses = CourseIgnoresReconciler.serverIgnoredCourses(courseOverrides, syncsCourses: Defaults[.syncCourses])
 
-        let assignments = AssignmentStore.shared
-        let localArchived = assignments.loadArchivedAssignmentIds()
-        let localCompleted = assignments.loadLocallyCompletedAssignmentIds()
         let syncsMarks = SyncPolicy.syncsAssignments
         let isMigrating = syncsMarks && sendLocalMarksIfFirstSync(
-            server: marks, serverIgnoredCourses: serverIgnoredCourses,
-            localArchived: localArchived, localCompleted: localCompleted, for: signIn
+            serverIgnoredAssignments: serverIgnoredAssignments, serverIgnoredCourses: serverIgnoredCourses, for: signIn
         )
         if syncsMarks { SyncProgress.noteMarksSynced(for: signIn) }
 
@@ -213,9 +209,9 @@ final class FullSyncRunner {
             editedDuringFetch: app.localEdits.overrideEditGeneration != editGenerationAtFetch
         )
         return FullSyncPass(
-            json: json, signIn: signIn, fetchedAt: fetchedAt, policy: policy, marks: marks,
+            json: json, signIn: signIn, fetchedAt: fetchedAt, policy: policy,
+            serverIgnoredAssignments: serverIgnoredAssignments,
             courseOverrides: courseOverrides, serverIgnoredCourses: serverIgnoredCourses,
-            localArchived: localArchived, localCompleted: localCompleted,
             queuedMarkAndIgnoreKeys: preFetchQueued.union(coordinator.marksAndIgnoresEnqueuing).union(inFlight),
             courseDeletes: settled.deletes, courseAdds: settled.adds,
             heldCourseOverrides: coordinator.courseOverridesToHold(since: preFetchCourseOverrides),
@@ -226,20 +222,17 @@ final class FullSyncRunner {
     }
 
     private func sendLocalMarksIfFirstSync(
-        server marks: ServerMarks, serverIgnoredCourses: [CourseIgnoresReconciler.ServerIgnoredCourse]?,
-        localArchived: Set<String>, localCompleted: Set<String>, for signIn: SignIn
+        serverIgnoredAssignments: Set<String>, serverIgnoredCourses: [CourseIgnoresReconciler.ServerIgnoredCourse]?,
+        for signIn: SignIn
     ) -> Bool {
+        let localIgnored = AssignmentStore.shared.loadArchivedAssignmentIds()
         let localIgnoredCourses = AssignmentStore.shared.loadIgnoredAssignmentCourses()
         guard Self.uploadsLocalMarksAsFirstSync(
             syncedBefore: Defaults[.assignmentMarksSyncedOnce],
-            serverHasMarks: !marks.archived.isEmpty || !marks.completed.isEmpty
-                || serverIgnoredCourses?.isEmpty == false,
-            localHasMarks: !localArchived.isEmpty || !localCompleted.isEmpty || !localIgnoredCourses.isEmpty
+            serverHasMarks: !serverIgnoredAssignments.isEmpty || serverIgnoredCourses?.isEmpty == false,
+            localHasMarks: !localIgnored.isEmpty || !localIgnoredCourses.isEmpty
         ) else { return false }
-        for id in localArchived { app.edits.syncAssignmentOverride(moodleId: id, status: "archived", for: signIn) }
-        for id in localCompleted {
-            app.edits.syncAssignmentOverride(moodleId: id, status: "locally_completed", for: signIn)
-        }
+        for id in localIgnored { app.edits.syncAssignmentOverride(moodleId: id, status: "archived", for: signIn) }
         app.edits.syncCourseIgnores(localIgnoredCourses, for: signIn)
         return true
     }
@@ -264,52 +257,14 @@ final class FullSyncRunner {
 
 nonisolated struct FullSyncAbandoned: Error {}
 
-nonisolated struct ServerMarks: Sendable {
-    let archived: Set<String>
-    let completed: Set<String>
-
-    init(archived: Set<String>, completed: Set<String>) {
-        self.archived = archived
-        self.completed = completed
-    }
-
-    init(_ json: [String: Any]) {
-        var archived = Set<String>()
-        var completed = Set<String>()
-        let assignments = json["assignments"] as? [[String: Any]]
-        for row in json["assignment_overrides"] as? [[String: Any]] ?? [] {
-            guard let status = row["local_status"] as? String else { continue }
-            let moodleId: String?
-            if let id = row["moodle_assignment_id"] as? Int {
-                moodleId = String(id)
-            } else if let assignPk = row["user_assignment_id"] as? Int, let assignments {
-                moodleId = assignments.first(where: { ($0["id"] as? Int) == assignPk })
-                    .flatMap { $0["moodle_assignment_id"] as? Int }.map(String.init)
-            } else {
-                moodleId = nil
-            }
-            guard let moodleId else { continue }
-            switch status {
-            case "archived", "ignored": archived.insert(moodleId)
-            case "locally_completed": completed.insert(moodleId)
-            default: break
-            }
-        }
-        self.archived = archived
-        self.completed = completed
-    }
-}
-
 struct FullSyncPass {
     let json: [String: Any]
     let signIn: SignIn
     let fetchedAt: Date
     let policy: SyncPolicy
-    let marks: ServerMarks
+    let serverIgnoredAssignments: Set<String>
     let courseOverrides: [[String: Any]]
     let serverIgnoredCourses: [CourseIgnoresReconciler.ServerIgnoredCourse]?
-    let localArchived: Set<String>
-    let localCompleted: Set<String>
     let queuedMarkAndIgnoreKeys: Set<String>
     let courseDeletes: Set<String>
     let courseAdds: Set<String>
