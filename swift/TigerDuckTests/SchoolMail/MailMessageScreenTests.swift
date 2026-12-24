@@ -107,7 +107,7 @@ struct MailMessageScreenTests {
             let web = try await Self.settledBody(in: window)
             let frame = web.convert(web.bounds, to: window)
             #expect(frame.minX == 0 && frame.maxX == Self.width, "body at \(frame)")
-            #expect(h.model.formattedOnLightPage == page.lightPage)
+            #expect(h.model.showsWhitePageOnBlack == (page.lightPage && page.style == .dark))
             let first = try #require(
                 try await web.callAsyncJavaScript(
                     "const r = document.querySelector('p').getBoundingClientRect(); return [r.left, r.top];",
@@ -115,7 +115,7 @@ struct MailMessageScreenTests {
                 ) as? [Double]
             )
             #expect(first[0] == Double(MailMessageView.sideInset))
-            #expect(first[1] == (page.lightPage ? Double(MailMessageView.sideInset) : 0), "the first line's top")
+            #expect(first[1] == 0, "the first line's top")
             try await Task.sleep(for: .milliseconds(300))
             Self.save(window, as: page.name)
         }

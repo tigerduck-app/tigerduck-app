@@ -103,7 +103,7 @@ final class MailMessageViewModel: Identifiable {
 
     var formattedHTML: String? { showsLightPage ? pages?.light : pages?.app }
 
-    var formattedOnLightPage: Bool { mode == .formatted && formattedHTML != nil && showsLightPage }
+    var showsWhitePageOnBlack: Bool { mode == .formatted && formattedHTML != nil && viewsInLightMode && !appearsLight }
 
     private var showsLightPage: Bool { appearsLight || viewsInLightMode }
 

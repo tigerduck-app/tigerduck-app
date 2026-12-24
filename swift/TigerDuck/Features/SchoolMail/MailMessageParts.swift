@@ -141,6 +141,8 @@ struct MailMessageContentView: View {
                         onImageTap: onImageTap
                     )
                     .frame(height: webHeight)
+                    .padding(.vertical, drawsWhitePage ? TigerDuckTheme.Spacing.lg : 0)
+                    .background(drawsWhitePage ? Color.white : .clear)
                     .padding(.horizontal, -MailMessageView.sideInset)
                     if !webLoaded, !hasRendered {
                         LoadingSkeleton.paragraphs
@@ -158,6 +160,8 @@ struct MailMessageContentView: View {
 
     /// The web view keeps its last height while it renders the body again.
     private var hasRendered: Bool { webHeight > 1 }
+
+    private var drawsWhitePage: Bool { viewModel.showsWhitePageOnBlack && hasRendered }
 
     @ViewBuilder
     private var source: some View {

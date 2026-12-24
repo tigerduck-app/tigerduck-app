@@ -52,7 +52,7 @@ struct MailMessageView: View {
     var body: some View {
         page
         .toastHost()
-        .background(Color.backgroundPrimary)
+        .background(Color(uiColor: .systemBackground))
         .onChange(of: colorScheme, initial: true) { _, scheme in viewModel.appearsLight = scheme == .light }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -128,7 +128,7 @@ struct MailMessageView: View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.lg) {
             if let summary = viewModel.summary { MailMessageHeader(summary: summary) }
             MailMessageBanners(viewModel: viewModel)
-            if !viewModel.formattedOnLightPage {
+            if !viewModel.showsWhitePageOnBlack {
                 Divider().background(Color.textSecondary)
             }
             MailMessageContentView(viewModel: viewModel, webHeight: $webHeight, webLoaded: $webLoaded,
