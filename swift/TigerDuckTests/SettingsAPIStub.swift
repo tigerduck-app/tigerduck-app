@@ -48,7 +48,8 @@ nonisolated final class SettingsAPIStub: URLProtocol {
 
     static func makeClient(
         baseURL: URL,
-        authHeaderProvider: @escaping @Sendable () async -> String? = { nil }
+        authHeaderProvider: @escaping @Sendable () async -> String? = { nil },
+        versionGate: APIVersionGate? = nil
     ) -> SettingsDocumentClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SettingsAPIStub.self]
@@ -56,6 +57,7 @@ nonisolated final class SettingsAPIStub: URLProtocol {
             baseURLProvider: { baseURL },
             session: URLSession(configuration: config),
             auth: .signedIn(authHeaderProvider),
+            versionGate: versionGate,
             for: testSignIn
         )
     }

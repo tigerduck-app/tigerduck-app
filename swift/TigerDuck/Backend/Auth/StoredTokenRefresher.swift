@@ -57,7 +57,6 @@ nonisolated struct StoredTokenRefresher: Sendable {
             return result.access_token
         }
 
-        await APIVersionGate.shared.note(statusCode: http.statusCode)
         guard holdsPair(of: signIn, manager) else {
             noteOvertaken(signIn, sent: refreshToken, accessToken: nil, mayResend: mayResend && !reply.turnedDown, of: manager)
             return nil

@@ -105,9 +105,9 @@ struct TigerDuckApp: App {
         WindowGroup {
             ContentView()
                 .id(rootLanguageId)
-                .updateRequiredAlert()
                 .linkRouting()
                 .tlsPinPrompt()
+                .replacedWhenUpdateRequired()
                 .tint(app.preferences.accentTint)
                 .appAppearance()
                 .environment(app)
@@ -192,8 +192,8 @@ struct TigerDuckApp: App {
         Window("TigerDuck", id: "main") {
             MacRootView()
                 .id(rootLanguageId)
-                .updateRequiredAlert()
                 .macUpdatePrompt()
+                .replacedWhenUpdateRequired()
                 .environment(app)
                 .appAppearance()
                 .onAppear {
@@ -250,6 +250,7 @@ struct TigerDuckApp: App {
 
         Window(String(localized: "settings_open_source_licenses"), id: MacLicensesView.windowID) {
             MacLicensesView()
+                .replacedWhenUpdateRequired()
                 // Rebuild on a language change, as the main window does: String(localized:)
                 // resolves once. The title follows through the navigationTitle inside; the
                 // Window menu name is the scene's own and stays until relaunch.

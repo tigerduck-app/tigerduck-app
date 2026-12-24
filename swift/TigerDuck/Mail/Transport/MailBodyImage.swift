@@ -19,7 +19,7 @@ nonisolated struct MailBodyImage: Equatable, Sendable {
         configuration.httpShouldSetCookies = false
         configuration.urlCache = nil
         configuration.timeoutIntervalForResource = 30
-        return configuration
+        return configuration.refusingDemoRequests()
     }())
 
     static func previewableType(_ mimeType: String?) -> UTType? {

@@ -4,9 +4,12 @@ import Foundation
 /// one first; `URLSession.shared` asks the ones `URLProtocol.registerClass` added.
 nonisolated class DemoRequestRefusal: URLProtocol {
     class var signIns: SignInSeries { AccountSession.schoolSignIns }
+    class var awaitsUpdate: Bool { APIVersionGate.blocksRequests }
 
-    /// Every request fails here as offline now, so asking again cannot help.
-    class var isRefusing: Bool { signIns.currentSignIn.isDemo || refusesEveryRequest }
+    /// Requests fail here as offline now, so asking again cannot help.
+    class var isRefusing: Bool { isOffline || awaitsUpdate }
+
+    private class var isOffline: Bool { signIns.currentSignIn.isDemo || refusesEveryRequest }
 
     /// The debug build's `-debug.offline YES` launch switch, for screenshots: no request leaves the
     /// app, onboarding's included, so a page never shows what a server answered that day.
@@ -19,7 +22,9 @@ nonisolated class DemoRequestRefusal: URLProtocol {
     }
 
     override class func canInit(with request: URLRequest) -> Bool {
-        ["http", "https"].contains(request.url?.scheme?.lowercased()) && isRefusing
+        guard ["http", "https"].contains(request.url?.scheme?.lowercased()) else { return false }
+        let asksForTheMinimum = APIVersionGate.isOurs(request.url) && request.url?.lastPathComponent == AppHomeFetch.path
+        return isOffline || (awaitsUpdate && !asksForTheMinimum)
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }

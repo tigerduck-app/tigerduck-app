@@ -263,23 +263,22 @@ struct SettingsDocumentClientTests {
     @Test("the version gate latches on 410 and only on 410")
     @MainActor
     func versionGateSeesEveryStatusButLatchesOnlyOnGone() async throws {
-        APIVersionGate.shared.resetForTesting()
-        defer { APIVersionGate.shared.resetForTesting() }
+        let gate = APIVersionGate(build: nil, reportedBuild: nil, storeReported: { _ in })
 
         let quietBase = SettingsAPIStub.uniqueBaseURL()
         let quietURL = Self.documentURL(quietBase)
-        let quiet = SettingsAPIStub.makeClient(baseURL: quietBase)
+        let quiet = SettingsAPIStub.makeClient(baseURL: quietBase, versionGate: gate)
         SettingsAPIStub.enqueue(.init(statusCode: 404, body: Data(#"{"error":"settings_document_not_found","message":"No such settings document."}"#.utf8)), for: quietURL)
         _ = try await quiet.read(namespace: "notification")
-        #expect(APIVersionGate.shared.isRetired == false)
+        #expect(!gate.isRetired)
 
         let goneBase = SettingsAPIStub.uniqueBaseURL()
         let goneURL = Self.documentURL(goneBase)
-        let gone = SettingsAPIStub.makeClient(baseURL: goneBase)
+        let gone = SettingsAPIStub.makeClient(baseURL: goneBase, versionGate: gate)
         SettingsAPIStub.enqueue(.init(statusCode: 410, body: Data(#"{"error":"api_retired","message":"gone","current_api":"/v5"}"#.utf8)), for: goneURL)
         await #expect(throws: PushAPIError.self) {
             _ = try await gone.read(namespace: "notification")
         }
-        #expect(APIVersionGate.shared.isRetired)
+        #expect(gate.isRetired)
     }
 }
