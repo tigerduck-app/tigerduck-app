@@ -119,7 +119,7 @@ env:
     TigerDuckTests/SettingsSearchScreenTests
     TigerDuckTests/SettingsSnapshotTests
     TigerDuckTests/StorageSettingsScreenTests
-    TigerDuckTests/SyncedFeatureTests/theTree(look:)
+    TigerDuckTests/SyncedFeatureTests/assignmentsShowUnderTheClassTable(look:)
     TigerDuckTests/SyncStatusDotDetailsTests
     TigerDuckTests/TigerSyncLinksSectionTests
     TigerDuckTests/TimeSliderAccessibilityTests

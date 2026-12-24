@@ -59,8 +59,8 @@ struct SyncedFeatureTests {
         }
     }
 
-    @Test("the class table's switch shows what hangs on it only while it is on, with the earlier choices kept", arguments: ClubScreensTests.looks)
-    func theTree(look: ClubScreensTests.Look) async throws {
+    @Test("the assignments' switch shows only while the class table's is on, with the earlier choice kept", arguments: ClubScreensTests.looks)
+    func assignmentsShowUnderTheClassTable(look: ClubScreensTests.Look) async throws {
         try await withExclusiveRealDefaults {
             try await withAccessibilityAutomation {
                 let saved = SyncCategory.allCases.map { Defaults[$0.choice] }
