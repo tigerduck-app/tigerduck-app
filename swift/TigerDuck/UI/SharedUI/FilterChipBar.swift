@@ -28,7 +28,10 @@ struct FilterChipBar: View {
                     }
                 }
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+                .padding(.vertical, TigerDuckTheme.Spacing.xs)
             }
+            // A scroll view takes no touch outside its frame, which a chip's touch area is taller than.
+            .padding(.vertical, -TigerDuckTheme.Spacing.xs)
         }
     }
 }
