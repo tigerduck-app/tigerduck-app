@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import os
 import Testing
 @testable import TigerDuck
 
@@ -165,6 +166,28 @@ struct MoodleFileTransferTests {
         #expect(SettingsAPIStub.requests(for: url).count == 1)
     }
 
+    @Test("a download tells its share while it arrives, from the reply's length or else the listed size", arguments: [true, false])
+    func progress(tellsLength: Bool) async throws {
+        let url = try #require(URL(string: "https://moodle-stub.invalid/tokenpluginfile.php/\(Self.key)/\(UUID().uuidString)/a.pdf"))
+        let size = SettingsAPIStub.sniffedBytes * 2
+        let rest = SettingsAPIStub.ReplyGate()
+        var headers = ["Content-Type": "application/pdf"]
+        if tellsLength { headers["Content-Length"] = String(size) }
+        SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(count: size), headerFields: headers, bodyGate: rest), for: url)
+        let shares = OSAllocatedUnfairLock(initialState: [Double]())
+
+        async let copy = MoodleFileTransfer.fetch(
+            URLRequest(url: url), mimeType: "application/pdf", expectedSize: size, for: testSignIn, session: Self.stubSession()
+        ) { share in shares.withLock { $0.append(share) } }
+        try? await waitUntil(timeout: .seconds(10)) { shares.withLock { $0.last == 0.5 } }
+        let halfway = shares.withLock { $0.last }
+        rest.open()
+        try FileManager.default.removeItem(at: await copy)
+
+        #expect(halfway == 0.5)
+        #expect(shares.withLock { $0.last } == 1)
+    }
+
     @Test("a download whose reply is not the file leaves no temporary file behind")
     func fetchFailureCleansUp() async throws {
         let url = try #require(URL(string: "https://moodle-stub.invalid/tokenpluginfile.php/\(Self.key)/\(UUID().uuidString)/a.pdf"))
@@ -300,11 +323,17 @@ struct MoodleFileTransferTests {
         #expect(try await Self.redirect(to: "https://moodle2.ntust.edu.tw/pluginfile.php/37/%2e%2e/%2e%2e/login/", posts: posts) == nil)
     }
 
-    @Test("an image past 10 MB stops while it arrives, and one past 4,096 px is refused")
+    @Test("an image past 10 MB stops while it arrives, and one past 4,096 px is refused", .timeLimit(.minutes(1)))
     func inlineImageLimits() async throws {
         let large = try #require(URL(string: "https://moodle-stub.invalid/webservice/pluginfile.php/37/\(UUID().uuidString).png"))
+        let size = MoodleFileTransfer.inlineImageByteLimit + 1
+        let rest = SettingsAPIStub.ReplyGate()
+        defer { rest.open() }
         SettingsAPIStub.enqueue(
-            .init(statusCode: 200, body: Data(count: MoodleFileTransfer.inlineImageByteLimit + 1), headerFields: ["Content-Type": "image/png"]),
+            .init(
+                statusCode: 200, body: Data(count: size),
+                headerFields: ["Content-Type": "image/png", "Content-Length": String(size)], bodyGate: rest
+            ),
             for: large
         )
         await #expect(throws: MoodleWebserviceError.malformedResponse(detail: "too large")) {

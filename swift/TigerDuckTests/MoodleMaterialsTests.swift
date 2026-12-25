@@ -502,6 +502,22 @@ struct MoodleMaterialsTests {
         #expect(await folder.downloads.measure() == 0)
     }
 
+    @Test("deleting one download frees that file alone, and it can be downloaded again")
+    func removeDownload() async throws {
+        let folder = Folder()
+        let store = Self.store(folder, site: Site())
+        let spec = Self.file("spec.pdf")
+        _ = try #require(await store.download(Self.syllabusRef.file, in: .module(9101)))
+        let kept = try #require(await store.download(spec, in: .module(9301)))
+
+        store.removeDownload(of: Self.syllabusRef.file, in: .module(9101))
+
+        #expect(store.downloadState(of: Self.syllabusRef.file, in: .module(9101)) == .notDownloaded)
+        #expect(store.downloadState(of: spec, in: .module(9301)) == .downloaded(kept))
+        #expect(await folder.downloads.measure() == "contents of spec.pdf".utf8.count)
+        #expect(await store.download(Self.syllabusRef.file, in: .module(9101)) != nil)
+    }
+
     @Test("a file that finishes downloading opens only if it was the last tapped and the screen still shows")
     func autoOpen() async throws {
         let folder = Folder()

@@ -147,9 +147,9 @@ final class MoodleCourseStore {
         await downloads.download(file, to: location(of: file, in: owner), fetch: api.download, for: context.signIn)
     }
 
-    func cancelDownload(of file: MoodleFile, in owner: MoodleFileOwner) {
-        downloads.cancel(location(of: file, in: owner))
-    }
+    func cancelDownload(of file: MoodleFile, in owner: MoodleFileOwner) { downloads.cancel(location(of: file, in: owner)) }
+
+    func removeDownload(of file: MoodleFile, in owner: MoodleFileOwner) { downloads.remove(location(of: file, in: owner)) }
 
     func refreshGrades() async {
         await grades.refresh { [api, courseId] in

@@ -92,6 +92,7 @@ struct MoodleFileRow: View {
     let tap: () -> Void
     let share: () -> Void
     let openInMoodle: () -> Void
+    let removeDownload: () -> Void
 
     static let textInset: CGFloat = TigerDuckTheme.Spacing.lg + iconWidth + TigerDuckTheme.Spacing.md
     static let folderIndent: CGFloat = 28
@@ -120,9 +121,7 @@ struct MoodleFileRow: View {
         }
         .buttonStyle(.plain)
         .moodleRowHover()
-        .contextMenu {
-            MoodleRowMenu(share: share, openInMoodle: openInMoodle)
-        }
+        .appContextMenu { [.moodleRow(share: share, openInMoodle: openInMoodle)] + deleteSection }
         .accessibilityLabel(title)
         .accessibilityValue(accessibilityValue)
         .accessibilityActions {
@@ -133,6 +132,16 @@ struct MoodleFileRow: View {
         #if os(macOS)
         .modifier(MoodleFileDrag(url: downloadedURL))
         #endif
+    }
+
+    private var deleteSection: [ContextMenuSection] {
+        guard downloadedURL != nil else { return [] }
+        return [ContextMenuSection(rows: [
+            ContextMenuRow(
+                String(localized: "moodle_downloaded_file_delete"), systemImage: "trash", isDestructive: true,
+                perform: removeDownload
+            ),
+        ])]
     }
 
     private var subline: String {
@@ -191,9 +200,7 @@ struct MoodleLinkRow: View {
         }
         .buttonStyle(.plain)
         .moodleRowHover()
-        .contextMenu {
-            MoodleRowMenu(share: share, openInMoodle: openInMoodle)
-        }
+        .appContextMenu { [.moodleRow(share: share, openInMoodle: openInMoodle)] }
         .accessibilityLabel(title)
         .accessibilityValue(Self.site(of: url))
     }
@@ -274,7 +281,7 @@ private struct MoodleDownloadMark: View {
             }
             .frame(width: 20, height: 20)
         case .downloaded:
-            Color.clear
+            EmptyView()
         case .failed:
             Image(systemName: "exclamationmark.circle.fill")
                 .font(.system(size: 22))
@@ -283,17 +290,16 @@ private struct MoodleDownloadMark: View {
     }
 }
 
-private struct MoodleRowMenu: View {
-    let share: () -> Void
-    let openInMoodle: () -> Void
-
-    var body: some View {
-        Button(action: share) {
-            Label(String(localized: "school_mail_attachment_share"), systemImage: "square.and.arrow.up")
-        }
-        Button(action: openInMoodle) {
-            Label(String(localized: "action_open_in_moodle"), systemImage: "arrow.up.right.square")
-        }
+private extension ContextMenuSection {
+    static func moodleRow(share: @escaping () -> Void, openInMoodle: @escaping () -> Void) -> Self {
+        Self(rows: [
+            ContextMenuRow(
+                String(localized: "school_mail_attachment_share"), systemImage: "square.and.arrow.up", perform: share
+            ),
+            ContextMenuRow(
+                String(localized: "action_open_in_moodle"), systemImage: "arrow.up.right.square", perform: openInMoodle
+            ),
+        ])
     }
 }
 

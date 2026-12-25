@@ -149,7 +149,8 @@ struct MoodleMaterialsView: View {
                     indent: row.indent,
                     tap: { files.tap(ref, among: neighbours, store: store) { store.logView(of: material) } },
                     share: { files.share(ref, store: store) },
-                    openInMoodle: { openPage(page) }
+                    openInMoodle: { openPage(page) },
+                    removeDownload: { store.removeDownload(of: file, in: ref.owner) }
                 )
             }
         case .link(let url):
