@@ -224,13 +224,15 @@ nonisolated enum MoodleFileTransfer {
                     }
                 }
                 task.delegate = delegate
-                let observation = task.progress.observe(\.completedUnitCount) { transfer, _ in
-                    if let limit, max(transfer.completedUnitCount, transfer.totalUnitCount) > Int64(limit) {
+                // The units of `task.progress` are hundredths, which stand still while the file arrives.
+                let observation = task.observe(\.countOfBytesReceived) { transfer, _ in
+                    let received = transfer.countOfBytesReceived, length = transfer.countOfBytesExpectedToReceive
+                    if let limit, max(received, length) > Int64(limit) {
                         running.stopTooLarge()
                         return
                     }
-                    let total = transfer.totalUnitCount > 0 ? transfer.totalUnitCount : Int64(expectedSize)
-                    progress(total > 0 ? min(1, Double(transfer.completedUnitCount) / Double(total)) : 0)
+                    let total = length > 0 ? length : Int64(expectedSize)
+                    progress(total > 0 ? min(1, Double(received) / Double(total)) : 0)
                 }
                 if !isCurrent() { running.cancel() }
                 running.start(task, observation)
