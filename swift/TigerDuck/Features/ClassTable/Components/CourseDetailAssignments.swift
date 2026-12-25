@@ -7,7 +7,7 @@ struct CourseDetailAssignments: View {
     @ViewBuilder
     var body: some View {
         if !assignments.isEmpty {
-            Divider().background(Color.textSecondary)
+            Divider()
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
 
             Text(String(localized: "course_detail_incomplete_assignments"))
@@ -32,9 +32,7 @@ struct CourseDetailAssignments: View {
                                 .accessibilityHidden(assignment.dueDate == nil)
                         }
                         Spacer()
-                        Image(systemName: Self.assignmentAccessory)
-                            .foregroundStyle(Color.textSecondary)
-                            .font(.caption)
+                        AssignmentRowAccessory()
                     }
                     .cardPadding()
                     .contentShape(.rect)
@@ -45,10 +43,4 @@ struct CourseDetailAssignments: View {
             }
         }
     }
-
-    #if os(macOS)
-    private static let assignmentAccessory = "arrow.up.right.square"
-    #else
-    private static let assignmentAccessory = "chevron.right"
-    #endif
 }

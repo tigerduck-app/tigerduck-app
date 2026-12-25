@@ -6,6 +6,9 @@ struct CourseSearchFilterView: View {
     @Bindable var model: CourseSearchModel
     let busy: Set<CourseSlot>
     let language: String
+    #if os(iOS)
+    @Binding var showsPeriods: Bool
+    #endif
 
     var body: some View {
         #if os(macOS)
@@ -41,6 +44,8 @@ struct CourseSearchFilterView: View {
                 #if os(iOS)
                 NavigationLink {
                     CoursePeriodsPage(selection: $model.filters.periods, busy: busy)
+                        .onAppear { showsPeriods = true }
+                        .onDisappear { showsPeriods = false }
                 } label: {
                     LabeledContent(String(localized: "course_search_periods"), value: periodsText)
                 }

@@ -44,7 +44,7 @@ struct MoodleAssignmentView: View {
                     }
                 }
                 if !record.noSubmissions {
-                    Divider().background(Color.textSecondary)
+                    Divider()
                     MoodleAssignmentSubmissionSection(
                         store: store, record: record, feed: feed,
                         badge: MoodleAssignmentDetails.badge(

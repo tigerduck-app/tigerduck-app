@@ -37,12 +37,6 @@ struct MoodleAssignmentsView: View {
         }
     }
 
-    #if os(macOS)
-    static let rowAccessory = "arrow.up.right.square"
-    #else
-    static let rowAccessory = "chevron.right"
-    #endif
-
     static func rows(
         of entries: [MoodleCourseAssignments.Entry], grades: MoodleCourseGrades? = nil, now: Date
     ) -> [Row] {
@@ -121,10 +115,7 @@ private struct MoodleAssignmentRow: View {
                 }
                 .fixedSize()
             }
-            Image(systemName: MoodleAssignmentsView.rowAccessory)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.textSecondary.opacity(0.5))
-                .accessibilityHidden(true)
+            AssignmentRowAccessory()
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         .padding(.vertical, TigerDuckTheme.Spacing.md)

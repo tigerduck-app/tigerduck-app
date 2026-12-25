@@ -175,7 +175,7 @@ extension SearchField {
     /// The field above the sections of a grouped list, which insets its rows itself. A section's
     /// header brings its own space.
     func groupedListRow(revealedBy search: SearchReveal, isAboveHeader: Bool = true) -> some View {
-        Section { clearRow(revealedBy: search) }
+        Section {} header: { clearRow(revealedBy: search).font(.body).fontWeight(.regular).foregroundStyle(Color.textPrimary).textCase(nil) }
             .listSectionSpacing(isAboveHeader ? 0 : TigerDuckTheme.Spacing.sm)
     }
 }

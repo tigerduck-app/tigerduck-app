@@ -269,6 +269,21 @@ struct SettingsSearchScreenTests {
         }
     }
 
+    @Test("the search field above the sections is no heading, and its text is as dark as on the other pages")
+    func fieldIsNoHeading() async throws {
+        try await withAccessibilityAutomation {
+            let (window, host) = try Screen.show(SettingsList(sheets: SettingsSheetState(), query: "a"), state: Screen.closed, height: 874)
+            defer { window.isHidden = true }
+            let field = { host.view.descendants(ofType: UITextField.self).first }
+
+            try await waitUntil { field()?.text == "a" }
+            let shown = try #require(field())
+            #expect(!shown.accessibilityTraits.contains(.header))
+            #expect(shown.textColor?.resolvedColor(with: shown.traitCollection).cgColor.components?.prefix(3).allSatisfy { $0 == 0 } == true)
+            #expect(shown.font?.fontDescriptor.symbolicTraits.contains(.traitBold) == false)
+        }
+    }
+
     @Test("a page's storage header, last on a short screen, comes into view and flashes")
     func aStorageHeaderComesIntoView() async throws {
         try await withAccessibilityAutomation {
