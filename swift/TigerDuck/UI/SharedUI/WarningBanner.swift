@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Something a page has to say about itself, in place at its top, with at most one action.
 struct WarningBanner: View {
     var title: String? = nil
     let message: String

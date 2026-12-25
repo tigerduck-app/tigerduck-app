@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The surface of a button that floats over a page, in the theme colour.
 private struct FloatingButtonSurface<Outline: Shape>: ViewModifier {
     let outline: Outline
     @Environment(AppEnvironment.self) private var app: AppEnvironment?
@@ -22,7 +21,6 @@ struct FloatingCircleButton: View {
 
     let title: String
     let systemImage: String
-    /// Moves a glyph whose drawing sits off the centre of its box.
     var glyphLift: CGFloat = 0
     let action: () -> Void
 
