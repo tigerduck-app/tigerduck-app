@@ -1220,5 +1220,23 @@
         { "symbol": "checklist", "title": "Assignments", "body": "\"Mark as complete\" is now \"Ignore\"" }
       ]
     }
+  },
+  "4.2.13": {
+    "zh-TW": {
+      "title": "4.2.13 更新內容",
+      "items": [
+        { "symbol": "calendar", "title": "課表", "body": "修正收合問題" },
+        { "symbol": "magnifyingglass", "title": "搜尋", "body": "改善搜尋框顯示" },
+        { "symbol": "paintbrush", "title": "介面", "body": "修正顯示錯誤；統一主題、元件與文字" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.13",
+      "items": [
+        { "symbol": "calendar", "title": "Class table", "body": "Fixes course sheets closing on their own" },
+        { "symbol": "magnifyingglass", "title": "Search", "body": "Improves how the search field shows" },
+        { "symbol": "paintbrush", "title": "Interface", "body": "Fixes display errors; consistent theme, components and text" }
+      ]
+    }
   }
 }
