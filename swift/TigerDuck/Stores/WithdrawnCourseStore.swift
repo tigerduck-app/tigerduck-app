@@ -16,14 +16,12 @@ final class WithdrawnCourseStore {
         self.courses = courses
     }
 
-    /// The term's, but none it holds again, as one added by hand.
     func load(semester: String) -> [SDCourse] {
         _ = revision
         let held = Set(heldCourses(semester: semester).map(\.courseNo))
         return files.load(semester: semester).filter { !held.contains($0.courseNo) }
     }
 
-    /// `load`, while the class table is set to show such courses.
     func loadShown(semester: String) -> [SDCourse] {
         ScheduleDisplay.shared.isOn(.withdrawnCourses) ? load(semester: semester) : []
     }
@@ -32,7 +30,6 @@ final class WithdrawnCourseStore {
         save([], semester: semester, for: signIn)
     }
 
-    /// Keeps `courseNos` as the term holds them, or else as in `known`, before they leave it.
     func keep(_ courseNos: Set<String>, semester: String, known: [SDCourse] = [], for signIn: SignIn) {
         let kept = files.load(semester: semester)
         let new = courseNos.subtracting(kept.map(\.courseNo))
@@ -42,7 +39,6 @@ final class WithdrawnCourseStore {
         if !added.isEmpty { save(kept + added, semester: semester, for: signIn) }
     }
 
-    /// Saves details a fetch looked up, on the terms of `CourseStore.saveFetchedCourses`.
     func saveLookedUp(
         _ found: [SDCourse], semester: String, display: CourseStore.Display, since token: EditToken, for signIn: SignIn
     ) {
