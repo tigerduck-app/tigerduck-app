@@ -41,3 +41,5 @@ class table's layout; `swift/TigerDuckTests/ClassTableClubMenuTests.swift` fails
   before, and the class table editor's delete and ignore take the term the menu showed.
 - A SwiftUI view without a menu drawn over a view with one does not block that menu; it adds
   `appContextMenu` with no rows to do so.
+- A view made into a picture with `ImageRenderer` sets `hasContextMenus` to false, or the picture has
+  a placeholder over each view with a menu.

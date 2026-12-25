@@ -134,6 +134,13 @@ struct VisualStylePolicy: Sendable {
         preset == .tat && !isCancelled ? Color.changeInkOnPastel : Color.changeInk
     }
 
+    var classTableWithdrawnInk: Color {
+        switch preset {
+        case .default, .iosInspired: return TigerDuckTheme.Tint.red
+        case .tat: return Color.withdrawnInkOnPastel
+        }
+    }
+
     var classTableAssessmentInk: Color {
         switch preset {
         case .default, .iosInspired: return Color.assessmentInk

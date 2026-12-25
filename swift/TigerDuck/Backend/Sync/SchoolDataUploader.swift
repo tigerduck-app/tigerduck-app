@@ -19,21 +19,28 @@ final class SchoolDataUploader {
     private let target: FirstPullGate
     private let backend: any SchoolDataBackend
     private let policy: () -> SyncPolicy
+    private let withdrawn: (_ semester: String) -> [SDCourse]
 
     init(
         target: FirstPullGate, backend: any SchoolDataBackend,
-        policy: @escaping () -> SyncPolicy = { .current }
+        policy: @escaping () -> SyncPolicy = { .current },
+        withdrawn: @escaping (_ semester: String) -> [SDCourse] = {
+            WithdrawnCourseStore.shared.loadShown(semester: $0)
+        }
     ) {
         self.target = target
         self.backend = backend
         self.policy = policy
+        self.withdrawn = withdrawn
     }
 
     func uploadCourses(
         _ courses: [SDCourse], semester: String, asRoster: Bool = false, resend: Bool = false, for signIn: SignIn
     ) {
         guard policy().uploadsCourses else { return }
-        let request = Self.courseUploadRequest(courses, semester: semester, rosterTerms: asRoster ? [semester] : nil)
+        let request = Self.courseUploadRequest(
+            courses, semester: semester, rosterTerms: asRoster ? [semester] : nil, withdrawn: withdrawn(semester)
+        )
         let backend = backend
         Task { [weak self] in
             await self?.sendUpload("uploadCourses \(semester)", allowedBy: \.uploadsCourses, for: signIn) { wanted in
@@ -81,9 +88,17 @@ final class SchoolDataUploader {
     static func courseUploadRequest(
         _ courses: [SDCourse],
         semester: String,
-        rosterTerms: [String]? = nil
+        rosterTerms: [String]? = nil,
+        withdrawn: [SDCourse] = []
     ) -> PushAPI.CourseUploadRequest {
-        let entries = courses.map { c in
+        PushAPI.CourseUploadRequest(
+            courses: uploadEntries(courses, semester: semester), completeRosterTerms: rosterTerms,
+            withdrawnCourses: withdrawn.isEmpty && rosterTerms == nil ? nil : uploadEntries(withdrawn, semester: semester)
+        )
+    }
+
+    private static func uploadEntries(_ courses: [SDCourse], semester: String) -> [PushAPI.CourseUploadEntry] {
+        courses.map { c in
             PushAPI.CourseUploadEntry(
                 semester: semester,
                 courseNo: c.courseNo,
@@ -97,6 +112,5 @@ final class SchoolDataUploader {
                 classroomMap: c.classroomMap.isEmpty ? nil : c.classroomMap
             )
         }
-        return PushAPI.CourseUploadRequest(courses: entries, completeRosterTerms: rosterTerms)
     }
 }

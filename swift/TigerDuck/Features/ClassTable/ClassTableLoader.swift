@@ -34,17 +34,9 @@ final class ClassTableLoader {
         guard !hasLoaded, let table = owner else { return }
         hasLoaded = true
 
-        let cachedAssignments = AssignmentStore.shared.loadAssignments()
-        let merged = table.buildCourseList(
-            table.courseStore.loadCourses(semester: table.currentSemester),
-            table.courseStore.loadUserAddedCourses(semester: table.currentSemester)
-        )
         table.today.reload()
-        table.assignments = cachedAssignments
-
-        if !merged.isEmpty {
-            table.courses = merged
-        }
+        table.assignments = AssignmentStore.shared.loadAssignments()
+        table.showOwnCourses()
         table.refreshClubs()
         if table.shownPerson != nil || table.people.store.shownPerson != nil { table.showShownTable() }
     }
@@ -66,9 +58,7 @@ final class ClassTableLoader {
         guard let target = owner?.currentSemester, owner?.shownPerson == nil else { return }
         await authService.session.withSignIn { await SchoolRefresh.courses(target, authService: authService, for: $0) }
         guard let table = owner, table.currentSemester == target else { return }
-        let merged = table.buildCourseList(
-            table.courseStore.loadCourses(semester: target), table.courseStore.loadUserAddedCourses(semester: target)
-        )
+        let merged = table.ownCourses(in: target)
         if table.shownPerson == nil, Self.showsChange(merged, over: table.courses) {
             table.courses = merged
         }

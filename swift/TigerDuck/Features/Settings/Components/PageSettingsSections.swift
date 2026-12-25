@@ -23,6 +23,8 @@ struct ClassTableDisplayToggles: View {
             .settingsRow(.outlineRequiredCourses)
         Toggle(SettingsRow.showAllPeriods.label, isOn: binding(.allPeriods))
             .settingsRow(.showAllPeriods)
+        Toggle(SettingsRow.showWithdrawnCourses.label, isOn: binding(.withdrawnCourses))
+            .settingsRow(.showWithdrawnCourses)
     }
 
     private func binding(_ flag: ScheduleDisplay.Flag) -> Binding<Bool> {

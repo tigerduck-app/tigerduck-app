@@ -31,6 +31,7 @@ final class ClassTableEditor {
 
     @ObservationIgnored weak var owner: ClassTableViewModel?
     @ObservationIgnored let store: CourseStore
+    @ObservationIgnored let withdrawn: WithdrawnCourseStore
     @ObservationIgnored var sync = ClassTableSync()
     var dialogs = Dialogs()
     var deletedCourseNos: Set<String> = []
@@ -38,8 +39,9 @@ final class ClassTableEditor {
     var ignoredAssignmentCourses: Set<String> = []
     var resettingSemesters: Set<String> = []
 
-    init(store: CourseStore) {
+    init(store: CourseStore, withdrawn: WithdrawnCourseStore = .shared) {
         self.store = store
+        self.withdrawn = withdrawn
         reloadMarks()
     }
 
@@ -75,6 +77,12 @@ final class ClassTableEditor {
         for course in courses {
             course.customName = courseCustomNames[course.courseNo]?[locale]
         }
+    }
+
+    func withdrawnCourses(in semester: String) -> [CourseStore.Course] {
+        var courses = withdrawn.loadShown(semester: semester)
+        applyCustomizations(&courses)
+        return courses
     }
 
     @discardableResult
@@ -174,6 +182,7 @@ final class ClassTableEditor {
 
     private func resetLocalCourses(of table: ClassTableViewModel, semester: String, for signIn: SignIn) {
         store.apply(.resetTerm(semester), for: signIn)
+        withdrawn.forget(semester: semester, for: signIn)
         AssignmentStore.shared.clearIgnoredAssignmentCourses(semester: semester, for: signIn)
         table.reloadFromCache()
     }

@@ -55,6 +55,7 @@ extension Color {
     static let changeInkOnPastel = Color(hex: 0x7C2D12)
     static let assessmentInk = adaptive(light: assessmentInkOnPastel, dark: Color(hex: UInt(AssessmentInk.dark)))
     static let assessmentInkOnPastel = Color(hex: UInt(AssessmentInk.light))
+    static let withdrawnInkOnPastel = Color(hex: 0xAF3427)
     static let rowBand = Color.primary.opacity(0.08)
     static let rowBandAlternate = Color.primary.opacity(0.04)
 

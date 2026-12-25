@@ -18,11 +18,11 @@ struct MacClassTableCourseCell: View {
 
     var body: some View {
         let color = course.color
-        let ignored = viewModel.editor.ignoresAssignments(of: course.courseNo)
+        let ignored = !course.isWithdrawn && viewModel.editor.ignoresAssignments(of: course.courseNo)
         return VStack(alignment: .leading, spacing: 3) {
             CourseName(course.displayName, isAssessment: meeting?.assessment != nil)
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(course.isWithdrawn ? .secondary : .primary)
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
             if !course.instructor.isEmpty {
@@ -32,7 +32,11 @@ struct MacClassTableCourseCell: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            if let line = CourseRoomHint.roomLine(meeting: meeting, hint: roomHint, showsRooms: showsRooms) {
+            if course.isWithdrawn {
+                Text(String(localized: "score_grade_withdrew"))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(TigerDuckTheme.Tint.red)
+            } else if let line = CourseRoomHint.roomLine(meeting: meeting, hint: roomHint, showsRooms: showsRooms) {
                 (line.isChanged ? Text.changedRoom(line.room) : Text(line.room).foregroundStyle(.secondary))
                     .font(.caption2)
                     .lineLimit(1)
@@ -65,6 +69,10 @@ struct MacClassTableCourseCell: View {
     private func menu(ignored: Bool) -> [ContextMenuSection] {
         let editor = viewModel.editor
         let term = viewModel.currentSemester
+        let delete = ContextMenuRow(String(localized: "class_table_delete"), systemImage: "trash", isDestructive: true) {
+            editor.startDelete(course, shownIn: term)
+        }
+        guard !course.isWithdrawn else { return [ContextMenuSection(rows: [delete])] }
         let recolor = ContextMenuRow(String(localized: "course_color_picker_title"), systemImage: "paintpalette") {
             editor.startRecolor(course)
         }
@@ -82,11 +90,7 @@ struct MacClassTableCourseCell: View {
                 recolor,
                 ignore,
             ]),
-            ContextMenuSection(rows: [
-                ContextMenuRow(String(localized: "class_table_delete"), systemImage: "trash", isDestructive: true) {
-                    editor.startDelete(course, shownIn: term)
-                },
-            ]),
+            ContextMenuSection(rows: [delete]),
         ]
     }
 }
