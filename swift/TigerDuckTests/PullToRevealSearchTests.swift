@@ -315,6 +315,17 @@ struct PullToRevealSearchTests {
         #expect(screen.isOpen)
     }
 
+    @Test("only the page's own scroll view shades the bar")
+    @available(iOS 26, *)
+    func onePageShadesTheBar() async throws {
+        let screen = try await Screen(.scrollView)
+        defer { screen.close() }
+        let others = screen.window.descendants(ofType: UIScrollView.self).filter { $0 !== screen.scrollView }
+        let areHidden = others.map(\.topEdgeEffect.isHidden)
+
+        #expect(areHidden == [true])
+    }
+
     @Test("a drag puts the keyboard away", arguments: Layout.allCases)
     func dragEndsTyping(layout: Layout) async throws {
         let screen = try await Screen(layout)

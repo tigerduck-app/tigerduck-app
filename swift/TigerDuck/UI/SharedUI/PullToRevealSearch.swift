@@ -247,6 +247,7 @@ private struct TimeTapCatcher: UIViewRepresentable {
         catcher.contentInsetAdjustmentBehavior = .never
         catcher.showsVerticalScrollIndicator = false
         catcher.accessibilityElementsHidden = true
+        if #available(iOS 26, *) { catcher.topEdgeEffect.isHidden = true }
         return catcher
     }
 
