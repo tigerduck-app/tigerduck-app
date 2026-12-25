@@ -17,7 +17,7 @@ struct MacClassTableView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
-                if viewModel.courses.isEmpty {
+                if !viewModel.hasGrid {
                     if isLoadingSemester {
                         loadingState
                     } else {

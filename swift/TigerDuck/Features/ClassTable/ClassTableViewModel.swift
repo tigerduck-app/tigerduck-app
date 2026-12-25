@@ -39,7 +39,7 @@ final class ClassTableViewModel {
 
     init(
         isClassDay: @escaping (Date) -> Bool = { _ in true },
-        courses: CourseStore = .shared,
+        courses: CourseStore = .shared, withdrawn: WithdrawnCourseStore = .shared,
         importedTables: ImportedClassTableStore = .shared,
         clubs: ClubActivities = .shared,
         lookUpImportedTerm: @escaping ShownPersonModel.TermLookup = {
@@ -48,13 +48,13 @@ final class ClassTableViewModel {
     ) {
         today = ClassTableToday(isClassDay: isClassDay)
         people = ShownPersonModel(store: importedTables, lookUpTerm: lookUpImportedTerm)
-        editor = ClassTableEditor(store: courses)
+        editor = ClassTableEditor(store: courses, withdrawn: withdrawn)
         grid = ClassTableGrid(clubFeed: clubs)
         editor.owner = self
         loader.owner = self
         grid.onCoursesChange = { [weak self] in self?.refreshCourseColors() }
         storeObservations = [
-            StoreObservation(read: { _ = AppDataRevision.current }) { [weak self] in
+            StoreObservation(read: { _ = (AppDataRevision.current, withdrawn.loadShown(semester: "")) }) { [weak self] in
                 self?.reloadFromCache()
             },
             // An empty list of days still reads the feed, the subscriptions and the club names.
@@ -107,13 +107,17 @@ final class ClassTableViewModel {
         AcademicTerm.label(of: code)
     }
 
-    func buildCourseList(_ primary: [CourseStore.Course], _ userAdded: [CourseStore.Course]) -> [CourseStore.Course] {
-        var merged = primary
-        for course in userAdded where !merged.contains(where: { $0.courseNo == course.courseNo }) {
+    func ownCourses(in semester: String) -> [CourseStore.Course] {
+        var merged = courseStore.loadCourses(semester: semester)
+        for course in courseStore.loadUserAddedCourses(semester: semester) where !merged.contains(where: { $0.courseNo == course.courseNo }) {
             merged.append(course)
         }
         editor.applyCustomizations(&merged)
         return merged
+    }
+
+    func showOwnCourses() {
+        grid.show(ownCourses(in: currentSemester), withdrawn: editor.withdrawnCourses(in: currentSemester))
     }
 
     func reloadFromCache() {
@@ -121,7 +125,7 @@ final class ClassTableViewModel {
         guard !followCurrentSemesterIfUnpicked() else { return }
         if let shownPerson {
             today.reload()
-            courses = shownPerson.courses(in: currentSemester)
+            grid.show(shownPerson.courses(in: currentSemester))
             grid.courseChanges = SchoolCalendar.changes
             PenPalRefresh.shared.courses.lookUp(shownPerson.id, in: currentSemester, for: AccountSession.school.currentSignIn)
             return
@@ -130,10 +134,7 @@ final class ClassTableViewModel {
         editor.reloadMarks()
         TigerDuckTheme.reload()
         today.reload()
-        courses = buildCourseList(
-            courseStore.loadCourses(semester: currentSemester),
-            courseStore.loadUserAddedCourses(semester: currentSemester)
-        )
+        showOwnCourses()
         assignments = AssignmentStore.shared.loadAssignments()
         grid.courseChanges = SchoolCalendar.changes
     }
@@ -160,7 +161,7 @@ final class ClassTableViewModel {
         #endif
     }
 
-    var hasGrid: Bool { !courses.isEmpty || !grid.clubs.isEmpty }
+    var hasGrid: Bool { !grid.isEmpty }
 
     func refreshClubs(now: Date = AppClock.now()) {
         let shared = shownPerson.map { $0.sharedClubs(in: currentSemester) }
@@ -223,7 +224,7 @@ final class ClassTableViewModel {
         selection.weekday = weekday
         selection.periodId = periodId
         selection.coursePeriods = course.block(weekday: weekday, at: periodId, in: onScreenPeriodIds)
-        selection.date = showsThisWeek ? Self.nextDate(onWeekday: weekday, from: AppClock.now()) : nil
+        selection.date = showsThisWeek && !course.isWithdrawn ? Self.nextDate(onWeekday: weekday, from: AppClock.now()) : nil
         selection.currentClassSlot = nil
         selection.course = course
     }
@@ -246,7 +247,7 @@ final class ClassTableViewModel {
     }
 
     func changedMeeting(of course: CourseStore.Course, weekday: Int, at periodId: String, today: Date) -> CourseTimeSlot? {
-        guard showsThisWeek else { return nil }
+        guard showsThisWeek, !course.isWithdrawn else { return nil }
         let date = Self.nextDate(onWeekday: weekday, from: today)
         let changes = grid.courseChanges
         guard !changes.changes(courseNo: course.courseNo, on: date).isEmpty,

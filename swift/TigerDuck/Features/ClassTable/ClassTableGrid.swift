@@ -16,6 +16,11 @@ final class ClassTableGrid {
         didSet { rebuildLookup() }
     }
 
+    /// Drawn where `courses` and the clubs leave room.
+    private(set) var withdrawn: [CourseStore.Course] = [] {
+        didSet { invalidateCellRoleCache() }
+    }
+
     var courseChanges: SchoolCalendar.Changes = SchoolCalendar.changes
 
     private(set) var clubs: [Int: [ClubOccurrence]] = [:] {
@@ -37,6 +42,11 @@ final class ClassTableGrid {
             self.showsAllPeriods.toggle()
             self.invalidateCellRoleCache()
         }
+    }
+
+    func show(_ courses: [CourseStore.Course], withdrawn: [CourseStore.Course] = []) {
+        self.withdrawn = withdrawn
+        self.courses = courses
     }
 
     func rebuildLookup() {
@@ -63,13 +73,15 @@ final class ClassTableGrid {
         cellRoleCache.removeAll(keepingCapacity: true)
     }
 
+    var isEmpty: Bool { courses.isEmpty && withdrawn.isEmpty && clubs.isEmpty }
+
     var totalCredits: Double {
         courses.reduce(0) { $0 + $1.credits }
     }
 
     func activeWeekdays(withClubs: Bool) -> [Int] {
         var days = Set<Int>()
-        for course in courses {
+        for course in courses + withdrawn {
             for day in course.schedule.keys { days.insert(day) }
         }
         if withClubs { days.formUnion(clubs.filter { !$0.value.isEmpty }.keys) }
@@ -84,7 +96,7 @@ final class ClassTableGrid {
         if showsAllPeriods {
             periodIds.formUnion(AppConstants.Periods.chronologicalOrder)
         }
-        for course in courses {
+        for course in courses + withdrawn {
             for periods in course.schedule.values {
                 for p in periods { periodIds.insert(p) }
             }
@@ -112,16 +124,36 @@ final class ClassTableGrid {
     func cellRole(weekday: Int, periodIndex: Int, withClubs: Bool) -> CellRole {
         let key = CellRoleKey(weekday: weekday, periodIndex: periodIndex, withClubs: withClubs)
         if let cached = cellRoleCache[key] { return cached }
+        let free = withdrawnSchedules(withClubs: withClubs)
         let role = ClassTableLayout.cellRole(
-            courses: courses,
+            courses: courses + withdrawn,
             periodIds: activePeriods(withClubs: withClubs).map(\.id),
             weekday: weekday,
             periodIndex: periodIndex,
             keyOf: { $0.courseNo },
-            scheduleOf: { $0.schedule }
+            scheduleOf: { $0.isWithdrawn ? free[$0.courseNo] ?? [:] : $0.schedule }
         )
         cellRoleCache[key] = role
         return role
+    }
+
+    /// The first of two withdrawn courses takes a period they share.
+    private func withdrawnSchedules(withClubs: Bool) -> [String: [Int: [String]]] {
+        var taken = Set<[String]>()
+        return withdrawn.reduce(into: [:]) { schedules, course in
+            for (weekday, periods) in course.schedule {
+                schedules[course.courseNo, default: [:]][weekday] = periods.filter { period in
+                    courses(for: weekday, period: period).isEmpty
+                        && !(withClubs && clubMeets(weekday: weekday, period: period))
+                        && taken.insert(["\(weekday)", period]).inserted
+                }
+            }
+        }
+    }
+
+    private func clubMeets(weekday: Int, period: String) -> Bool {
+        guard let times = TimetablePeriod.byId[period]?.minutes else { return false }
+        return clubs[weekday]?.contains { $0.start < times.end && times.start < $0.end } == true
     }
 
     func tripleConflict(adding candidate: CourseStore.Course) -> TripleConflictError? {

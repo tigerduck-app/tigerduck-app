@@ -19,13 +19,16 @@ struct TimetableSoloCell: View {
     private var policy: VisualStylePolicy { preferences.visualStylePolicy }
 
     var body: some View {
+        let showsAssignmentBadges = showsAssignmentBadges && !course.isWithdrawn
         let hasBadge = showsAssignmentBadges && viewModel.hasAssignment(for: course.courseNo)
         let ignoresAssignments = showsAssignmentBadges && viewModel.editor.ignoresAssignments(of: course.courseNo)
         let totalHeight = metrics.height(spanning: spanCount)
-        let roomHint = preferences.showClassroomInClassTable
+        let roomHint = preferences.showClassroomInClassTable && !course.isWithdrawn
             ? CourseRoomHint.room(for: course, weekday: weekday, periodId: periodId)
             : nil
-        let bottomLine = BlockLine(meeting: meeting, roomHint: roomHint, showsRooms: preferences.showClassroomInClassTable)
+        let bottomLine = course.isWithdrawn ? .withdrawn : BlockLine(
+            meeting: meeting, roomHint: roomHint, showsRooms: preferences.showClassroomInClassTable
+        )
         let changedTime = meeting.flatMap(MeetingText.changedTime)
         let markColor = policy.classTableCourseSecondaryTextColor.opacity(0.5)
 
@@ -108,7 +111,7 @@ struct TimetableSoloCell: View {
     }
 
     private enum BlockLine {
-        case room(String), changedRoom(String), cancelled
+        case room(String), changedRoom(String), cancelled, withdrawn
 
         init?(meeting: CourseTimeSlot?, roomHint: String?, showsRooms: Bool) {
             if meeting?.isCancelled == true {
@@ -135,12 +138,18 @@ struct TimetableSoloCell: View {
         case .changedRoom(let room):
             changeLabel(room, systemImage: "arrow.left.arrow.right")
         case .cancelled:
-            Text(String(localized: "course_card_cancelled"))
-                .font(.system(size: metrics.roomHintSize, weight: .semibold))
-                .foregroundStyle(Color.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+            stateLabel(String(localized: "course_card_cancelled"), ink: .textSecondary)
+        case .withdrawn:
+            stateLabel(String(localized: "score_grade_withdrew"), ink: policy.classTableWithdrawnInk)
         }
+    }
+
+    private func stateLabel(_ text: String, ink: Color) -> some View {
+        Text(text)
+            .font(.system(size: metrics.roomHintSize, weight: .semibold))
+            .foregroundStyle(ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
     }
 
     private func changeLabel(_ text: String, systemImage: String) -> some View {
@@ -200,7 +209,7 @@ struct TimetableSoloCell: View {
             }
             .overlay {
                 CourseName(course.displayName, assessmentInk: meeting?.assessment == nil ? nil : policy.classTableAssessmentInk)
-                    .timetableBlockName(metrics: metrics, policy: policy, lineLimit: lineLimit, isCancelled: isCancelled)
+                    .timetableBlockName(metrics: metrics, policy: policy, lineLimit: lineLimit, isCancelled: isCancelled, isWithdrawn: course.isWithdrawn)
                     .padding(.bottom, leavesBottomLine ? metrics.roomHintSize + 2 : 0)
                     .padding(.top, leavesTopLine ? metrics.roomHintSize + 2 : 0)
             }

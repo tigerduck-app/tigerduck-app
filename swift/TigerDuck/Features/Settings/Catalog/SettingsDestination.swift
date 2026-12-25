@@ -69,9 +69,9 @@ nonisolated extension SettingsRow {
              .accentGradientOnWatch, .accentGradientOnLiveActivities, .visualPreset, .colorTheme, .bulletinPush,
              .moodleNotifications, .invertSlider, .classTableList, .classTableExport,
              .pinTodayCourses,
-             .showClassroom, .outlineRequiredCourses, .showAllPeriods, .englishCourseNames, .englishClassroomNames,
-             .mandarinClassroomNames, .reassignCourseColors, .mailDisplayName, .flipToLibrary, .language,
-             .addressBar, .moodleOpenIn, .pinMyself, .version, .checkForUpdates, .whatsNew, .website,
+             .showClassroom, .outlineRequiredCourses, .showAllPeriods, .showWithdrawnCourses, .englishCourseNames,
+             .englishClassroomNames, .mandarinClassroomNames, .reassignCourseColors, .mailDisplayName, .flipToLibrary,
+             .language, .addressBar, .moodleOpenIn, .pinMyself, .version, .checkForUpdates, .whatsNew, .website,
              .aboutOthers, .serverStatus, .feedback, .privacyPolicy, .deleteAccount, .licenses, .sourceCode: nil
         }
     }
