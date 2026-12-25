@@ -1256,5 +1256,21 @@
         { "symbol": "paintbrush", "title": "Interface", "body": "Fixes the display of course sheets and dark mode" }
       ]
     }
+  },
+  "4.2.15": {
+    "zh-TW": {
+      "title": "4.2.15 更新內容",
+      "items": [
+        { "symbol": "calendar", "title": "課表", "body": "可於設定中開啟「顯示退選課程」" },
+        { "symbol": "square.and.arrow.up", "title": "匯出課表", "body": "修正圖片上的禁止標誌" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.15",
+      "items": [
+        { "symbol": "calendar", "title": "Class table", "body": "Turn on \"Show withdrawn courses\" in Settings" },
+        { "symbol": "square.and.arrow.up", "title": "Class table export", "body": "Fixes the no-entry signs in the picture" }
+      ]
+    }
   }
 }
