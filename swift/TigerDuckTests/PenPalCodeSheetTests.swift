@@ -146,15 +146,15 @@ struct PenPalCodeSheetTests {
         (.waiting(ming), "pen_pal_waiting_title", "王小明 B11300009", ["action_cancel"]),
         (.asked(ming), "pen_pal_request_title", "王小明 B11300009", ["pen_pal_refuse", "pen_pal_accept"]),
         (.paired(PairedPenPal(id: UUID(), student: ming)), "pen_pal_added_title", String(localized: "pen_pal_added_message"), ["action_done"]),
-        (.failed(.refused), "pen_pal_refused", nil, ["action_confirm"]),
-        (.failed(.codeGone), "pen_pal_code_gone", nil, ["action_confirm"]),
+        (.failed(.refused), "pen_pal_refused", nil, ["action_got_it"]),
+        (.failed(.codeGone), "pen_pal_code_gone", nil, ["action_got_it"]),
         (.failed(.needsSync), "pen_pal_needs_sync", nil, ["action_cancel", "action_go_to_settings"]),
-        (.failed(.otherSyncOff), "pen_pal_other_sync_off", nil, ["action_confirm"]),
-        (.failed(.already), "pen_pal_already", nil, ["action_confirm"]),
-        (.failed(.limit), "pen_pal_limit", nil, ["action_confirm"]),
-        (.failed(.demo), "pen_pal_unavailable_demo", nil, ["action_confirm"]),
-        (.failed(.tooManyTries), "pen_pal_code_too_many", nil, ["action_confirm"]),
-        (.failed(.unreachable), "error_network_unavailable", nil, ["action_confirm"]),
+        (.failed(.otherSyncOff), "pen_pal_other_sync_off", nil, ["action_got_it"]),
+        (.failed(.already), "pen_pal_already", nil, ["action_got_it"]),
+        (.failed(.limit), "pen_pal_limit", nil, ["action_got_it"]),
+        (.failed(.demo), "pen_pal_unavailable_demo", nil, ["action_got_it"]),
+        (.failed(.tooManyTries), "pen_pal_code_too_many", nil, ["action_got_it"]),
+        (.failed(.unreachable), "error_network_unavailable", nil, ["action_got_it"]),
     ] as [(PenPalPrompt, String, String?, [String])])
     func thePrompts(prompt: PenPalPrompt, title: String, message: String?, buttons: [String]) async throws {
         let prompted = Prompted()
@@ -193,7 +193,7 @@ struct PenPalCodeSheetTests {
         #expect(buttons() == [String(localized: "action_done")])
         prompted.prompt = .failed(.codeGone)
         try await waitUntil { title() == String(localized: "pen_pal_code_gone") }
-        #expect(buttons() == [String(localized: "action_confirm")])
+        #expect(buttons() == [String(localized: "action_got_it")])
         prompted.prompt = nil
         try await waitUntil { window.rootViewController?.presentedViewController == nil }
     }

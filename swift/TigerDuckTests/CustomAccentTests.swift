@@ -40,8 +40,8 @@ struct CustomAccentTests {
         #expect(AccentContrast.readable(hex) == hex)
     }
 
-    @Test("Apply keeps the colours the editor opened with and makes only new picks readable")
-    func applyKeepsTheOpeningColours() {
+    @Test("the editor keeps the colours it opened with and makes only new picks readable")
+    func editorKeepsTheOpeningColours() {
         let cyan = AccentGradient(color: 0x5AC8FA)
         #expect(AccentGradientEditor.applied(cyan, opening: cyan) == cyan)
 

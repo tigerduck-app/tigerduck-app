@@ -2,27 +2,21 @@ import UIKit
 
 final class TimeSliderHaptics {
     private let generator = UISelectionFeedbackGenerator()
-    private var lastStep = 0
+    private var lastMark: Date?
 
     func prepare() {
         generator.prepare()
     }
 
-    func start(at time: Date) {
+    func start(at mark: Date?) {
         generator.prepare()
-        lastStep = step(for: time)
+        lastMark = mark
     }
 
-    func move(to time: Date) {
-        let current = step(for: time)
-        guard current != lastStep else { return }
+    func move(to mark: Date?) {
+        guard mark != lastMark else { return }
         generator.selectionChanged()
         generator.prepare()
-        lastStep = current
-    }
-
-    private func step(for time: Date) -> Int {
-        let interval = TimeSliderMetrics.dragHapticIntervalMinutes * 60
-        return Int(floor(time.timeIntervalSinceReferenceDate / interval))
+        lastMark = mark
     }
 }

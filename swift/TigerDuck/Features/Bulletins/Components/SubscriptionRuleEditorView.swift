@@ -115,7 +115,11 @@ struct SubscriptionRuleEditorView: View {
             ? String(localized: "bulletin_rule_add_title")
             : String(localized: "bulletin_rule_edit_title"))
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden()
         .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(String(localized: "action_cancel")) { dismiss() }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button(String(localized: "action_done")) {
                     commit()

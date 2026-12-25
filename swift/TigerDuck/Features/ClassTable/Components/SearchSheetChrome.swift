@@ -65,7 +65,7 @@ struct SearchSheetStatus: View {
             Section {
                 Label(failure, systemImage: "xmark.circle")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(TigerDuckTheme.Tint.red)
             }
         }
     }

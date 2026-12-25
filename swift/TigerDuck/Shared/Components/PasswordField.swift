@@ -49,7 +49,7 @@ struct PasswordField<Field: Hashable>: View {
                 Image(systemName: isVisible ? "eye" : "eye.slash")
                     .foregroundStyle(isScreenCaptured ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
                     .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
+                    .contentShape(TouchArea())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(isVisible

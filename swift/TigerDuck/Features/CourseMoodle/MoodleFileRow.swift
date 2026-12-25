@@ -184,7 +184,7 @@ struct MoodleLinkRow: View {
                     .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
             } trailing: {
-                Image(systemName: "arrow.up.right")
+                Image(systemName: "arrow.up.right.square")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.textSecondary)
             }

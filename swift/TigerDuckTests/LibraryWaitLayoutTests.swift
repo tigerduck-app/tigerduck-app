@@ -45,7 +45,7 @@ struct LibraryWaitLayoutTests {
         let message = String(repeating: "The library server did not answer in time. ", count: 4)
         let taps = Taps()
         try await withAccessibilityAutomation {
-            let window = try Self.show(LibraryErrorBanner(message: message, retry: { taps.count += 1 }))
+            let window = try Self.show(WarningBanner(message: message, actionTitle: retry, action: { taps.count += 1 }))
             defer { window.isHidden = true }
             let root = try #require(window.rootViewController?.view)
             try await waitUntil { accessibilityElement(labeled: retry, in: root) != nil }
@@ -54,6 +54,9 @@ struct LibraryWaitLayoutTests {
             #expect(button.accessibilityFrame.width > 0)
             #expect(button.accessibilityFrame.minX >= 0)
             #expect(button.accessibilityFrame.maxX <= 375)
+            let text = try #require(accessibilityElement(labeled: message, in: root)).accessibilityFrame
+            #expect(text.maxX <= button.accessibilityFrame.minX, "\(text) runs into \(button.accessibilityFrame)")
+            #expect(abs(text.midY - button.accessibilityFrame.midY) < 1)
             #expect(button.accessibilityActivate())
             #expect(taps.count == 1)
         }
@@ -64,7 +67,7 @@ struct LibraryWaitLayoutTests {
         let retry = String(localized: "action_retry")
         let message = "Wrong password"
         try await withAccessibilityAutomation {
-            let window = try Self.show(LibraryErrorBanner(message: message))
+            let window = try Self.show(WarningBanner(message: message, actionTitle: retry))
             defer { window.isHidden = true }
             let root = try #require(window.rootViewController?.view)
             try await waitUntil { accessibilityElement(labeled: message, in: root) != nil }

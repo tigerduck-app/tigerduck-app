@@ -28,7 +28,7 @@ struct UndatedAssignmentRowScreenTests {
                             assignment: assignment, course: course, now: now, policy: VisualStylePolicy(preset: .default)
                         )
                         .cardPadding()
-                        .glassCard()
+                        .presetCard()
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, TigerDuckTheme.Spacing.lg)

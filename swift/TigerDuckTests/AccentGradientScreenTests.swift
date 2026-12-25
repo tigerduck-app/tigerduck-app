@@ -169,6 +169,43 @@ struct AccentGradientScreenTests {
         }
     }
 
+    @Test("a change made right before the editor closes is saved")
+    func editorSavesOnClosing() async throws {
+        try await withAccessibilityAutomation {
+            try await Self.withAccent(Editing.linear.accent) { preferences in
+                let (window, host) = try Self.window(AccentGradientEditor(preferences: preferences), look: Look.all[0])
+                defer { window.isHidden = true }
+                let radial = Self.label(AccentGradient.Style.radial.titleKey)
+                try await waitUntil { Screen.elements(in: host).contains { $0.accessibilityLabel == radial } }
+
+                _ = try #require(Screen.elements(in: host).first { $0.accessibilityLabel == radial }).accessibilityActivate()
+                #expect(preferences.accent == Editing.linear.accent)
+                window.rootViewController = nil
+                try await waitUntil { preferences.accent == Editing.radial.accent }
+            }
+        }
+    }
+
+    @Test("a change in the editor applies at once, and closing it unchanged keeps an accent set meanwhile")
+    func editorAppliesAtOnce() async throws {
+        try await withAccessibilityAutomation {
+            try await Self.withAccent(Editing.linear.accent) { preferences in
+                let (window, host) = try Self.window(AccentGradientEditor(preferences: preferences), look: Look.all[0])
+                defer { window.isHidden = true }
+                let radial = Self.label(AccentGradient.Style.radial.titleKey)
+                try await waitUntil { Screen.elements(in: host).contains { $0.accessibilityLabel == radial } }
+
+                _ = try #require(Screen.elements(in: host).first { $0.accessibilityLabel == radial }).accessibilityActivate()
+                try await waitUntil { preferences.accent == Editing.radial.accent }
+
+                preferences.accent = Editing.oneStop.accent
+                window.rootViewController = nil
+                try await Task.sleep(for: .milliseconds(500))
+                #expect(preferences.accent == Editing.oneStop.accent)
+            }
+        }
+    }
+
     @Test("More draws its feature icons in the gradient", arguments: Look.all)
     func more(look: Look) async throws {
         try await withAccessibilityAutomation {

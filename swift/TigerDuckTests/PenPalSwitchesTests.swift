@@ -232,8 +232,8 @@ struct PenPalSwitchesTests {
         }
     }
 
-    @Test("the confirmation to remove a pen pal opens from its button, not from the whole page")
-    func removalConfirmationOpensFromItsButton() async throws {
+    @Test("removing a pen pal asks in an alert, as on the class table")
+    func removalAsksInAnAlert() async throws {
         let world = World()
         let view = NavigationStack { PenPalSwitchesView(store: world.list, id: Self.ming, model: world.model) }
         let window = try ClubScreensTests.show(view, look: ClubScreensTests.looks[0])
@@ -242,16 +242,13 @@ struct PenPalSwitchesTests {
 
         world.model.asksToEnd = true
 
-        try await waitUntil { window.rootViewController?.presentedViewController != nil }
-        let dialog = try #require(window.rootViewController?.presentedViewController)
+        try await waitUntil { window.rootViewController?.presentedViewController.map { !$0.isBeingPresented } ?? false }
+        let question = try #require(window.rootViewController?.presentedViewController as? UIAlertController)
         window.saveSnapshot(as: "pen-pal-remove-confirmation-\(UIDevice.current.systemVersion)")
-        defer { window.rootViewController?.dismiss(animated: false) }
-        // iOS 18 shows the dialog as a sheet, which has no source view.
-        guard #available(iOS 26, *) else { return }
-        let popover = try #require(dialog.popoverPresentationController)
-        let source = try #require(popover.sourceView)
-        let anchor = source.convert(popover.sourceRect, to: window)
-        #expect(anchor.height < window.bounds.height / 3, "\(anchor)")
+        #expect(question.preferredStyle == .alert)
+
+        world.model.asksToEnd = false
+        try await waitUntil { window.rootViewController?.presentedViewController == nil }
     }
 }
 #endif

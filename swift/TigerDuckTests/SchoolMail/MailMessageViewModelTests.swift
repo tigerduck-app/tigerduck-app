@@ -165,19 +165,18 @@ struct MailMessageViewModelTests {
         #expect(h.model.htmlTheme == .app)
     }
 
-    @Test func onlyTheFormattedMailOnTheLightPageDropsTheDivider() async {
+    @Test func onlyAFormattedMailViewedLightInTheDarkAppStandsOnItsOwnWhitePage() async {
         let h = Self.harness(FakeMailClient.message(uid: 5, text: "純文字", html: "<p>hi</p>"))
-        #expect(!h.model.formattedOnLightPage)
+        #expect(!h.model.showsWhitePageOnBlack)
         await h.model.load()
-        #expect(!h.model.formattedOnLightPage)
+        #expect(!h.model.showsWhitePageOnBlack)
         h.model.viewsInLightMode = true
-        #expect(h.model.formattedOnLightPage)
+        #expect(h.model.showsWhitePageOnBlack)
         h.model.mode = .plain
-        #expect(!h.model.formattedOnLightPage)
+        #expect(!h.model.showsWhitePageOnBlack)
         h.model.mode = .formatted
-        h.model.viewsInLightMode = false
         h.model.appearsLight = true
-        #expect(h.model.formattedOnLightPage)
+        #expect(!h.model.showsWhitePageOnBlack)
     }
 
     @Test func theLightAppearanceDrawsEveryMailOnTheLightPage() async {
@@ -842,14 +841,11 @@ struct MailMessageViewModelTests {
         #expect(MailWebViewFactory.document(for: "", allowRemoteImages: false).contains("zoom:100%"))
     }
 
-    @Test func theLightPageShadesItsTopAndBottomEdgeAndTheAppsPageHasNoEdge() {
-        let light = MailWebViewFactory.document(for: "", allowRemoteImages: false, theme: .light)
-        #expect(light.contains(
-            "body{padding:16px;box-shadow:inset 0 12px 12px -12px rgba(0,0,0,.5),inset 0 -12px 12px -12px rgba(0,0,0,.5);}"
-        ))
-        let app = MailWebViewFactory.document(for: "", allowRemoteImages: false)
-        #expect(app.contains("body{padding:0 16px;}"))
-        #expect(!app.contains("box-shadow"))
+    @Test("the mail's page has the screen's side margin and no edge of its own", arguments: [MailHTMLTheme.app, .light])
+    func thePageHasNoEdge(theme: MailHTMLTheme) {
+        let document = MailWebViewFactory.document(for: "", allowRemoteImages: false, theme: theme)
+        #expect(document.contains("body{padding:0 16px;}"))
+        #expect(!document.contains("box-shadow"))
     }
 
     @Test func theDocumentIsDrawnOnTheAppsPage() {

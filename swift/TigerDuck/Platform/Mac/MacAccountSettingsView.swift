@@ -4,8 +4,7 @@ import SwiftUI
 struct MacAccountSettingsView: View {
     @Environment(AppEnvironment.self) private var app
     @State private var showSignIn = false
-    @State private var confirmsSignOut = false
-    @State private var signOutLines: [String] = []
+    @State private var signOut: SignOutQuestion?
 
     var body: some View {
         Form {
@@ -22,7 +21,11 @@ struct MacAccountSettingsView: View {
                             guard app.authService.hasStoredCredentials else { return }
                             ImportedClassTableStore.shared.requestSignOut(
                                 unsyncedData: unsynced,
-                                confirm: { signOutLines = $0; confirmsSignOut = true },
+                                confirm: { lines in
+                                    signOut = SignOutQuestion(title: String(localized: "action_sign_out"), lines: lines) {
+                                        SignOutPlan.school(app).run()
+                                    }
+                                },
                                 signOut: { SignOutPlan.school(app).run() }
                             )
                         }
@@ -42,14 +45,7 @@ struct MacAccountSettingsView: View {
         }
         .formStyle(.grouped)
         .padding(20)
-        .alert(String(localized: "action_sign_out"), isPresented: $confirmsSignOut) {
-            Button(String(localized: "action_sign_out"), role: .destructive) {
-                SignOutPlan.school(app).run()
-            }
-            Button(String(localized: "action_cancel"), role: .cancel) {}
-        } message: {
-            Text(signOutLines.joined(separator: "\n"))
-        }
+        .signOutAlert($signOut)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $showSignIn) {
             MacLoginView(showsSkipButton: false)

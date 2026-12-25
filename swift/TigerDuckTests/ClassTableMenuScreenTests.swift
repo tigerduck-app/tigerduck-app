@@ -111,7 +111,7 @@ struct ClassTableMenuScreenTests {
         }
     }
 
-    @Test("a course's Delete works while its term shows, and does nothing once the table moved to another term")
+    @Test("a course's Delete asks, works while its term shows, and does nothing once the table moved to another term")
     func rowKeepsItsTerm() async throws {
         try await Self.withTable { model in
             @MainActor func delete(_ courseNo: String) throws -> ContextMenuRow {
@@ -119,11 +119,18 @@ struct ClassTableMenuScreenTests {
                 return try #require(TimetableCourseMenu.rows(course, editor: model.editor).last)
             }
             try delete("TEST0601").perform()
+            let asked = try #require(model.editor.dialogs.courseToDelete)
+            #expect(model.courses.contains { $0.courseNo == "TEST0601" })
+            model.editor.confirmDelete(.init(course: asked.course, term: asked.term, signIn: endedTestSignIn))
+            #expect(model.courses.contains { $0.courseNo == "TEST0601" }, "asked of an account since signed out")
+            model.editor.confirmDelete(asked)
             #expect(!model.courses.contains { $0.courseNo == "TEST0601" })
 
+            model.editor.dialogs.courseToDelete = nil
             let stale = try delete("TEST0600")
             model.pickSemester(AcademicTerm.previousRegularCode(model.currentSemester), for: testSignIn)
             stale.perform()
+            #expect(model.editor.dialogs.courseToDelete == nil)
             #expect(!model.editor.deletedCourseNos.contains { $0.contains("TEST0600") })
         }
     }

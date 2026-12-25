@@ -6,11 +6,13 @@ struct AccentGradientEditor: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var draft: AccentGradient
-    private let opening: AccentGradient
+    @State private var opening: AccentGradient
+    @State private var saved: AccentGradient
 
     init(preferences: AppPreferences) {
         self.preferences = preferences
-        opening = preferences.accent
+        _opening = State(initialValue: preferences.accent)
+        _saved = State(initialValue: preferences.accent)
         _draft = State(initialValue: preferences.accent)
     }
 
@@ -45,20 +47,22 @@ struct AccentGradientEditor: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: {
-                        Label(String(localized: "action_cancel"), systemImage: "xmark")
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        preferences.accent = readable
-                        dismiss()
-                    } label: {
-                        Label(String(localized: "color_picker_apply"), systemImage: "checkmark")
-                    }
+                    Button(String(localized: "action_close")) { dismiss() }
                 }
             }
         }
+        .task(id: draft) {
+            // The system's color picker reports every step of a drag.
+            try? await AppClock.sleep(until: ContinuousClock.now + CustomColorPickDebouncer.pause)
+            if !Task.isCancelled { apply() }
+        }
+        .onDisappear(perform: apply)
+    }
+
+    private func apply() {
+        guard saved != readable else { return }
+        preferences.accent = readable
+        saved = readable
     }
 
     private var readable: AccentGradient { Self.applied(draft, opening: opening) }

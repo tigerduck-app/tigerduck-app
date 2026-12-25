@@ -24,9 +24,7 @@ struct ArchiveNodeRow: View {
                             .font(TigerDuckTheme.Typography.caption)
                             .monospacedDigit()
                             .foregroundStyle(Color.textSecondary)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.textSecondary)
+                        ButtonDisclosureIndicator()
                     }
                     .frame(minWidth: 30, alignment: .trailing)
                 }

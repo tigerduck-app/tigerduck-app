@@ -22,11 +22,10 @@ struct SchoolMailStringsTests {
         "school_mail_show_cc_bcc", "school_mail_send", "school_mail_sending_hold",
         "school_mail_undo_send", "school_mail_send_failed",
         "school_mail_invalid_recipients", "school_mail_no_recipient", "school_mail_too_large",
-        "school_mail_add_attachment", "school_mail_leave_title", "school_mail_save_draft",
+        "school_mail_add_attachment", "school_mail_add_photo", "school_mail_leave_title", "school_mail_save_draft",
         "school_mail_discard", "school_mail_keep_editing", "school_mail_reply", "school_mail_reply_all",
         "school_mail_forward", "school_mail_mark_unread", "school_mail_mark_read", "school_mail_move_to",
         "school_mail_delete", "school_mail_delete_forever_title", "school_mail_delete_forever_message",
-        "school_mail_delete_confirm_title", "school_mail_delete_confirm_message",
         "school_mail_view_mode", "school_mail_view_formatted", "school_mail_view_plain",
         "school_mail_view_source",
         "school_mail_source_failed", "school_mail_copy_all", "school_mail_parse_failed",
@@ -49,7 +48,7 @@ struct SchoolMailStringsTests {
         "school_mail_reply_menu", "school_mail_message_actions",
         "school_mail_sent_copy_no_folder", "school_mail_sent_copy_failed",
         "school_mail_sent_copy_unknown",
-        "settings_acknowledged",
+        "action_got_it",
     ]
 
     @Test(arguments: ["en", "zh-Hant"])

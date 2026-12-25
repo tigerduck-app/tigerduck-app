@@ -21,8 +21,8 @@ creates a missing role folder when an operation needs it and re-resolves roles f
   user's primary mailbox (§5.1) and makes creating it an error (§6.3.3).
 - Nothing is created speculatively (at sign-in, on a folder refresh, while resolving roles), as a
   new folder is a visible change to the account. Sent is created only after the mail has gone out,
-  and Trash when the user asks to delete, before the confirmation, so the dialog says truthfully
-  whether the mail moves to Trash or is destroyed.
+  and Trash when the user asks to delete, before the mail moves, so the app asks only when the
+  mail would be destroyed.
 - The fresh `LIST` decides, not the `CREATE` reply: Mail2000 has no RFC 5530 `[ALREADYEXISTS]`, and
   two operations or another client can race to one folder. The map a caller holds cannot see the new
   folder, so callers adopt the returned map wholesale instead of patching their own.

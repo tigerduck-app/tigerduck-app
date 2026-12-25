@@ -44,8 +44,7 @@ struct MailMuteRuleRow: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer()
-            Image(systemName: "chevron.right")
-                .font(.caption)
+            ButtonDisclosureIndicator()
         }
         .foregroundStyle(Color.secondary)
     }

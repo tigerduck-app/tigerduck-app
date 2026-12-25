@@ -26,9 +26,9 @@ struct CourseDetailAssignments: View {
                             Text(assignment.displayTitle)
                                 .font(TigerDuckTheme.Typography.body)
                                 .foregroundStyle(Color.textPrimary)
-                            Text(String(format: String(localized: "course_detail_due_prefix"), assignment.dueDate?.shortDateString ?? "—"))
+                            Text(String(format: String(localized: "course_detail_due_prefix"), assignment.dueDate?.absoluteTimeString ?? "—"))
                                 .font(TigerDuckTheme.Typography.caption)
-                                .foregroundStyle(assignment.isOverdue ? Color.badgeRed : Color.textSecondary)
+                                .foregroundStyle(assignment.isOverdue ? Color.badgeRedText : Color.textSecondary)
                                 .accessibilityHidden(assignment.dueDate == nil)
                         }
                         Spacer()
@@ -40,7 +40,7 @@ struct CourseDetailAssignments: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .glassCard()
+                .presetCard()
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             }
         }

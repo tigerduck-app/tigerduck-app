@@ -4,19 +4,6 @@ extension View {
     func glassCard(cornerRadius: CGFloat = TigerDuckTheme.CornerRadius.lg) -> some View {
         modifier(GlassCardModifier(cornerRadius: cornerRadius))
     }
-
-    func glassChip(isSelected: Bool = false) -> some View {
-        self
-            .padding(.horizontal, TigerDuckTheme.Spacing.md)
-            .padding(.vertical, TigerDuckTheme.Spacing.sm)
-            .background {
-                if isSelected {
-                    Capsule().fill(.tint)
-                } else {
-                    Capsule().fill(.ultraThinMaterial)
-                }
-            }
-    }
 }
 
 private struct GlassCardModifier: ViewModifier {

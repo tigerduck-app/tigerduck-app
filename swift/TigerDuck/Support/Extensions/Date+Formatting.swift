@@ -56,11 +56,10 @@ extension Date {
     func moodlePostDateString(now: Date = AppClock.now()) -> String {
         let calendar = Self.scheduleCalendar
         let thisYear = calendar.component(.year, from: self) == calendar.component(.year, from: now)
-        return (thisYear ? Self.moodleMonthDayTimeFormatter : Self.moodleDateTimeFormatter).string(from: self)
+        return (thisYear ? Self.absoluteFormatter : Self.moodleDateTimeFormatter).string(from: self)
     }
 
-    private static let moodleMonthDayFormatter = posixFormatter("MM/dd")
-    private static let moodleMonthDayTimeFormatter = posixFormatter("MM/dd HH:mm")
+    private static let moodleMonthDayFormatter = posixFormatter("M/d")
     private static let moodleDateTimeFormatter = posixFormatter("yyyy/MM/dd HH:mm")
 
     /// `M/d (EEEEE)`. The pinned gregorian calendar keeps the numeric date stable on ROC or
@@ -121,14 +120,7 @@ extension Date {
         }
     }
 
-    private static let absoluteFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "M/d HH:mm"
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.calendar = Calendar(identifier: .gregorian)
-        f.timeZone = TaipeiTime.timeZone
-        return f
-    }()
+    private static let absoluteFormatter = posixFormatter("M/d HH:mm")
 
     var absoluteTimeString: String {
         Self.absoluteFormatter.string(from: self)

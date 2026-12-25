@@ -13,15 +13,6 @@ struct CurrentClassCard: View {
         let _ = AppClockState.shared.version
 
         let card = VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.sm) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(Color.red)
-                    .frame(width: 8, height: 8)
-                Text(String(localized: "course_card_current_class"))
-                    .font(.caption.bold())
-                    .foregroundStyle(Color.textPrimary)
-            }
-
             CourseName(info.course.displayName, isAssessment: info.slot.assessment != nil)
                 .font(TigerDuckTheme.Typography.headline)
                 .foregroundStyle(Color.textPrimary)
@@ -39,6 +30,7 @@ struct CurrentClassCard: View {
             ProgressView(value: progress)
                 .progressViewStyle(.linear)
                 .tint(info.course.color)
+                .accessibilityLabel(String(localized: "course_card_current_class"))
 
             Text(info.formattedTimeRange)
                 .accessibilityLabel(TimeRange.spoken(from: info.startMinute, to: info.endMinute))
@@ -48,8 +40,8 @@ struct CurrentClassCard: View {
         .frame(width: width, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .cardPadding()
-        .background(info.course.color.opacity(0.22), in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg))
-        .glassCard()
+        .background(info.course.color.opacity(TigerDuckTheme.CourseFill.card), in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg))
+        .presetCard()
         .assignmentBadge(show: hasAssignment)
 
         if let onTap {

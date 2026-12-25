@@ -46,7 +46,7 @@ struct MailComposeView: View {
                         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
                             Label(loadError, systemImage: "exclamationmark.triangle")
                                 .font(TigerDuckTheme.Typography.caption)
-                                .foregroundStyle(.red)
+                                .foregroundStyle(TigerDuckTheme.Tint.red)
                             Button(String(localized: "action_retry")) { Task { await viewModel.retryPrepare() } }
                                 .font(TigerDuckTheme.Typography.caption.weight(.semibold))
                                 .disabled(viewModel.isSending)
@@ -94,7 +94,7 @@ struct MailComposeView: View {
                         Label(String(localized: "school_mail_add_attachment"), systemImage: "paperclip")
                     }
                     PhotosPicker(selection: $photoItems, matching: .images) {
-                        Label(String(localized: "school_mail_add_attachment"), systemImage: "photo")
+                        Label(String(localized: "school_mail_add_photo"), systemImage: "photo")
                     }
                 }
 
@@ -102,7 +102,7 @@ struct MailComposeView: View {
                     Section {
                         Label(error, systemImage: "xmark.circle")
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(TigerDuckTheme.Tint.red)
                     }
                 }
             }
@@ -131,7 +131,7 @@ struct MailComposeView: View {
                 get: { viewModel.errorNeedsAcknowledging },
                 set: { if !$0 { viewModel.acknowledgeError() } })
             ) {
-                Button(String(localized: "settings_acknowledged")) {}
+                Button(String(localized: "action_got_it")) {}
             } message: {
                 Text(viewModel.error ?? "")
             }

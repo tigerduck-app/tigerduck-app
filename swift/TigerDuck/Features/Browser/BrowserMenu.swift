@@ -78,7 +78,7 @@ struct BrowserMenu: View {
                 BrowserDownloadsIcon(share: share).frame(width: 24)
                 Text(String(localized: "browser_downloads"))
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                ButtonDisclosureIndicator()
             }
             .row()
             .contentShape(.rect)
@@ -105,7 +105,7 @@ struct BrowserMenu: View {
 
     private func card(@ViewBuilder _ content: () -> some View) -> some View {
         VStack(spacing: 0) { content() }
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26))
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg))
     }
 }
 
@@ -257,6 +257,6 @@ private struct BrowserMoreRow: View {
         Image(systemName: symbol)
             .font(.title3.weight(.semibold))
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg))
     }
 }

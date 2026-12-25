@@ -92,7 +92,7 @@ struct CourseSyllabusView: View {
                     .font(TigerDuckTheme.Typography.headline)
                     .foregroundStyle(Color.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "arrow.up.right")
+                Image(systemName: "arrow.up.right.square")
                     .font(TigerDuckTheme.Typography.caption)
                     .foregroundStyle(Color.textSecondary)
                     .accessibilityHidden(true)

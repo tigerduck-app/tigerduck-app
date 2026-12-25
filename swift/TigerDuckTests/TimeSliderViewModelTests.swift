@@ -266,6 +266,39 @@ struct TimeSliderViewModelTests {
         }
     }
 
+    @Test("the marks of a night, a weekend and a holiday stay as far apart as they need to be told from each other")
+    func marks_neverCrowd() throws {
+        let slots = [(0, 8, 12), (0, 13, 16.3), (0, 18.5, 19), (1, 8.2, 9), (4, 10, 22), (30, 8, 10)].map { day, start, end in
+            slotItem(day: day, from: start, to: end)
+        }
+        let marks = TimeSliderLayout(items: slots).marks
+
+        for (mark, next) in zip(marks, marks.dropFirst()) {
+            #expect(mark.time < next.time)
+            #expect(next.x - mark.x >= 9.99, "\(mark.time) \(next.time)")
+        }
+        let calendar = TaipeiTime.calendar
+        for slot in slots {
+            let inClass = marks.filter { $0.time >= slot.start && $0.time < slot.end }
+            let quarters = stride(from: calendar.startOfDay(for: slot.start), to: slot.end, by: 900).filter { $0 >= slot.start }
+            #expect(inClass.map(\.time) == quarters)
+            #expect(inClass.filter(\.isLong).allSatisfy { calendar.component(.minute, from: $0.time) == 0 })
+        }
+        let holiday = marks.filter { $0.time >= slots[4].end && $0.time < slots[5].start }
+        #expect((2...4).contains(holiday.count))
+        #expect(holiday.allSatisfy { $0.isLong && calendar.startOfDay(for: $0.time) == $0.time })
+    }
+
+    @Test("the last mark passed changes at each mark, so a night vibrates a few times")
+    func markAtOrBefore() throws {
+        let layout = TimeSliderLayout(items: [slotItem(day: 0, from: 10, to: 12), slotItem(day: 1, from: 10, to: 12)])
+        let evening = Self.week[0].addingTimeInterval(12 * 3600), morning = evening.addingTimeInterval(22 * 3600)
+        let passed = stride(from: evening, to: morning, by: 60).map { layout.mark(atOrBefore: $0)?.time }
+        #expect((2...4).contains(Set(passed).count))
+        #expect(layout.mark(atOrBefore: morning.addingTimeInterval(15 * 60))?.time == morning.addingTimeInterval(15 * 60))
+        #expect(layout.mark(atOrBefore: morning.addingTimeInterval(29 * 60))?.time == morning.addingTimeInterval(15 * 60))
+    }
+
     @Test func drag_advancesPastOverlappingCourses() {
         let vm = TimeSliderViewModel()
         let calendar = TaipeiTime.calendar
@@ -545,6 +578,13 @@ struct TimeSliderViewModelTests {
         defer { Defaults[.academicCalendarCache] = saved }
         Defaults[.academicCalendarCache] = try JSONEncoder().encode(calendar)
         return AcademicCalendarStore()
+    }
+
+    private func slotItem(day: Int, from start: Double, to end: Double) -> TimeSliderItem {
+        let midnight = Self.week[0].addingTimeInterval(Double(day) * 86400)
+        return .course(makeMockSlot(
+            courseNo: "day\(day)-\(start)", start: midnight.addingTimeInterval(start * 3600), end: midnight.addingTimeInterval(end * 3600)
+        ))
     }
 
     private func makeMockSlot(courseNo: String, start: Date, end: Date) -> CourseTimeSlot {

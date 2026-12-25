@@ -66,11 +66,9 @@ struct ClassTableImportScannerView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
+                    Button(String(localized: "action_close")) {
                         model.cancel()
                         dismiss()
-                    } label: {
-                        Label(String(localized: "action_close"), systemImage: "xmark")
                     }
                     .keyboardShortcut(.cancelAction)
                 }

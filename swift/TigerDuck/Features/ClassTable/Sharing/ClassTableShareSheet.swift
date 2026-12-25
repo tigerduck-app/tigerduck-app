@@ -36,6 +36,7 @@ struct ClassTableShareSheet: View {
             .padding(.vertical, 10)
         }
         .frame(minWidth: 360, idealWidth: 420, minHeight: 520, idealHeight: 560)
+        .toastHost()
         #else
         form
             .navigationTitle(String(localized: "class_table_export"))
@@ -45,6 +46,7 @@ struct ClassTableShareSheet: View {
                     CopyLinkButton(link: model.link)
                 }
             }
+            .toastHost()
         #endif
     }
 
@@ -91,27 +93,14 @@ struct ClassTableShareSheet: View {
 
 struct CopyLinkButton: View {
     let link: String?
-    @State private var isCopied = false
-    @State private var copies = 0
 
     var body: some View {
-        Button {
-            guard let link else { return }
-            Pasteboard.copy(link)
-            AccessibilityNotification.Announcement(String(localized: "class_table_share_link_copied")).post()
-            isCopied = true
-            copies += 1
-        } label: {
-            Label(String(localized: "class_table_share_copy_link"), systemImage: isCopied ? "checkmark" : "link")
+        CopyButton(text: link ?? "", toast: "class_table_share_link_copied") {
+            Label(String(localized: "class_table_share_copy_link"), systemImage: "link")
         }
         .labelStyle(.iconOnly)
         .help(String(localized: "class_table_share_copy_link"))
         .disabled(link == nil)
-        .onChange(of: link) { isCopied = false }
-        .task(id: copies) {
-            try? await AppClock.sleep(until: ContinuousClock.now + .seconds(1.5))
-            if !Task.isCancelled { isCopied = false }
-        }
     }
 }
 

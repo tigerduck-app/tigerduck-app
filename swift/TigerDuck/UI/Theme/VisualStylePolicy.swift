@@ -111,7 +111,7 @@ struct VisualStylePolicy: Sendable {
 
     func classTableCourseFill(_ courseColor: Color) -> Color {
         switch preset {
-        case .default, .iosInspired: return courseColor.opacity(0.3)
+        case .default, .iosInspired: return courseColor.opacity(TigerDuckTheme.CourseFill.card)
         case .tat: return courseColor.pastel
         }
     }

@@ -349,7 +349,9 @@ struct PenPalsOwnSyncOffTests {
         toggle.setOn(false, animated: false)
         toggle.sendActions(for: .valueChanged)
 
-        try await waitUntil { window.rootViewController?.presentedViewController is UIAlertController }
+        try await waitUntil {
+            (window.rootViewController?.presentedViewController as? UIAlertController).map { !$0.isBeingPresented } ?? false
+        }
         let alert = try #require(window.rootViewController?.presentedViewController as? UIAlertController)
         #expect(alert.title == String(format: String(localized: "sync_off_title"), String(localized: which.nameKey)))
         #expect(alert.message == String(localized: "sync_off_pen_pals_message"))
@@ -357,5 +359,6 @@ struct PenPalsOwnSyncOffTests {
         #expect(alert.actions.map(\.style) == [.destructive, .cancel])
         try await waitUntil { toggle.isOn }
         window.rootViewController?.dismiss(animated: false)
+        try await waitUntil { window.rootViewController?.presentedViewController == nil }
     }
 }

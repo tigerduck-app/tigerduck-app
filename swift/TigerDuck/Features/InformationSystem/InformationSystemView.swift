@@ -211,7 +211,7 @@ struct InformationSystemPage: View {
                         .accessibilityLabel(String(localized: "information_system_campus_network_only"))
                 }
                 if link.opens {
-                    Image(systemName: "arrow.up.right")
+                    Image(systemName: "arrow.up.right.square")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Color.textSecondary)
                         .accessibilityHidden(true)

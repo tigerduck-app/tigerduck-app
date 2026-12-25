@@ -59,7 +59,7 @@ struct CourseEvaluationView: View {
                 model.batchResult.map { String(format: String(localized: "course_evaluation_sent_count"), $0.sent) } ?? "",
                 isPresented: Binding(get: { model.batchResult != nil }, set: { if !$0 { model.batchResult = nil } })
             ) {
-                Button(String(localized: "action_ok")) {}
+                Button(String(localized: "action_got_it")) {}
             } message: {
                 Text(String(localized: "course_evaluation_fill_rest_yourself"))
             }
@@ -109,7 +109,8 @@ struct CourseEvaluationView: View {
             case .closed:
                 empty(String(localized: "course_evaluation_empty"))
             case .failed:
-                empty(String(localized: "course_evaluation_load_failed"))
+                LoadFailureView(title: String(localized: "course_evaluation_load_failed")) { Task { await load() } }
+                    .centeredListRow()
             case .open(let list):
                 if list.courses.isEmpty {
                     empty(String(localized: "course_evaluation_empty"))
@@ -162,7 +163,9 @@ struct CourseEvaluationView: View {
             Text(section.titleKey)
             Spacer()
             if !model.fillable(in: section).isEmpty {
-                Button(String(localized: "course_evaluation_fill_all")) { confirming = section }
+                Button { confirming = section } label: {
+                    Text(String(localized: "course_evaluation_fill_all")).contentShape(TouchArea())
+                }
                     .font(.subheadline.weight(.semibold))
                     .textCase(nil)
                     .disabled(model.isBusy)

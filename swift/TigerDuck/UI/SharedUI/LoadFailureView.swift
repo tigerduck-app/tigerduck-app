@@ -2,26 +2,31 @@ import SwiftUI
 
 struct LoadFailureView: View {
     let title: String
-    let message: String
+    var message: String? = nil
+    var isOffline = false
     let onRetry: () -> Void
     @ScaledMetric(relativeTo: .largeTitle) private var heroIconSize: CGFloat = 36
 
     var body: some View {
         VStack(spacing: TigerDuckTheme.Spacing.sm) {
-            Image(systemName: "exclamationmark.triangle")
+            Image(systemName: isOffline ? "wifi.slash" : "exclamationmark.triangle")
                 .font(.system(size: heroIconSize))
-                .foregroundStyle(Color.orange)
+                .foregroundStyle(Color.schoolOrange)
+                .accessibilityHidden(true)
             Text(title)
                 .font(TigerDuckTheme.Typography.headline)
                 .foregroundStyle(Color.textPrimary)
-            Text(message)
-                .font(TigerDuckTheme.Typography.caption)
-                .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+            if let message {
+                Text(message)
+                    .font(TigerDuckTheme.Typography.caption)
+                    .foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
             Button(String(localized: "action_retry"), action: onRetry)
                 .buttonStyle(.bordered)
         }
+        .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
     }

@@ -130,7 +130,7 @@ private struct PenPalPrompts: ViewModifier {
             Button(String(localized: "action_cancel"), role: .cancel) { answer(.dismissed(.needsSync)) }
             Button(String(localized: "action_go_to_settings")) { showsSync = true }
         case .failed(let failure):
-            Button(String(localized: "action_confirm"), role: .cancel) { answer(.dismissed(failure)) }
+            Button(String(localized: "action_got_it"), role: .cancel) { answer(.dismissed(failure)) }
         }
     }
 }

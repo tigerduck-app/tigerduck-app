@@ -69,7 +69,7 @@ struct MacAssignmentsList: View {
                     if let label = status.badgeLabel {
                         Text(label)
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(status.tint)
+                            .foregroundStyle(status.textColor)
                     }
                     Text(assignment.dueLabel(now: now))
                         .font(.callout.monospacedDigit())
@@ -146,7 +146,7 @@ struct MacAssignmentsList: View {
     private func timeColor(status: AssignmentStatus) -> Color {
         switch status {
         case .overdueAcceptable, .overdueRejected, .archived:
-            return .badgeRed
+            return .badgeRedText
         case .pending, .submitted, .submittedLate:
             return .secondary
         }

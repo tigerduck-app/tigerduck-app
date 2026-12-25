@@ -8,10 +8,9 @@ import UIKit
 @Suite(.serialized)
 struct PullToRevealSearchTests {
     enum Layout: CaseIterable {
-        case list, shortList, scrollView, shortScrollView
+        case list, shortList, groupedList, scrollView, shortScrollView
 
-        var rows: Int { self == .list || self == .scrollView ? 80 : 3 }
-        var isList: Bool { self == .list || self == .shortList }
+        var rows: Int { self == .shortList || self == .shortScrollView ? 3 : 80 }
     }
 
     @MainActor
@@ -23,6 +22,7 @@ struct PullToRevealSearchTests {
         var holdsRefresh = false
         var isActive = false
         var pinsHeader = false
+        var showsSheet = false
         var rows: Int
 
         init(rows: Int) { self.rows = rows }
@@ -35,20 +35,28 @@ struct PullToRevealSearchTests {
 
     private struct Page: View {
         @Bindable var model: Model
-        let isList: Bool
+        let layout: Layout
         @State private var text = ""
         @FocusState private var isFocused: Bool
 
         var body: some View {
             Group {
-                if isList {
+                switch layout {
+                case .list, .shortList:
                     List {
                         field.listRow(revealedBy: model.search)
                         if model.pinsHeader { Section { Text(verbatim: "first") } header: { Text(verbatim: "header") } }
                         ForEach(0..<model.rows, id: \.self) { Text(verbatim: "row \($0)") }
                     }
                     .listStyle(.plain)
-                } else {
+                case .groupedList:
+                    List {
+                        field.groupedListRow(revealedBy: model.search)
+                        Section { ForEach(0..<model.rows, id: \.self) { Text(verbatim: "row \($0)") } } header: { Text(verbatim: "header") }
+                    }
+                    .listStyle(.insetGrouped)
+                    .contentMargins(.top, 0, for: .scrollContent)
+                case .scrollView, .shortScrollView:
                     ScrollView {
                         field.padding(.top, 12).revealed(by: model.search)
                         ForEach(0..<model.rows, id: \.self) { Text(verbatim: "row \($0)").frame(height: 44) }
@@ -57,6 +65,7 @@ struct PullToRevealSearchTests {
             }
             .pullToRevealSearch(model.search, isActive: model.isActive)
             .pullToRefresh(model.pull) { await model.refresh() }
+            .sheet(isPresented: $model.showsSheet) { List(0..<80, id: \.self) { Text(verbatim: "sheet \($0)") } }
             .navigationTitle(Text(verbatim: "Page"))
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -78,14 +87,14 @@ struct PullToRevealSearchTests {
             model.isActive = isActive
             model.pinsHeader = pinsHeader
             window.rootViewController = UIHostingController(
-                rootView: NavigationStack { Page(model: model, isList: layout.isList) }
+                rootView: NavigationStack { Page(model: model, layout: layout) }
             )
             window.makeKeyAndVisible()
             try await waitUntil { window.descendants(ofType: UITextField.self).first.map { $0.bounds.height > 0 } ?? false }
             self.window = window
             self.model = model
-            scrollView = try #require(window.descendants(ofType: UIScrollView.self).first)
             field = try #require(window.descendants(ofType: UITextField.self).first)
+            scrollView = try #require(field.enclosing(UIScrollView.self))
             try await waitUntil { isActive ? isOpen : isFolded }
         }
 
@@ -112,7 +121,41 @@ struct PullToRevealSearchTests {
             try finger.up(at: end)
         }
 
+        /// UIKit's own answer to a tap on the time, which no public call starts.
+        func tapStatusBar() throws {
+            let manager = try #require(window.windowScene?.statusBarManager)
+            let action = try #require(NSClassFromString("UIStatusBarTapAction") as? NSObject.Type)
+            let make = NSSelectorFromString("initWithType:xPosition:"), handle = NSSelectorFromString("handleTapAction:")
+            try #require(action.instancesRespond(to: make) && manager.responds(to: handle))
+            typealias Make = @convention(c) (AnyObject, Selector, Int, CGFloat) -> Unmanaged<AnyObject>
+            let blank = try #require(action.perform(NSSelectorFromString("alloc"))).takeUnretainedValue()
+            let tap = unsafeBitCast(action.instanceMethod(for: make), to: Make.self)(blank, make, 0, window.bounds.midX)
+            manager.perform(handle, with: tap.takeUnretainedValue())
+        }
+
         func close() { window.isHidden = true }
+    }
+
+    @MainActor
+    private final class Frames: NSObject {
+        private(set) var values: [CGFloat] = []
+        private let value: () -> CGFloat
+        private var link: CADisplayLink?
+
+        init(of value: @escaping () -> CGFloat) { self.value = value }
+
+        func start() {
+            link = CADisplayLink(target: self, selector: #selector(frame))
+            link?.add(to: .main, forMode: .common)
+        }
+
+        func stop() { link?.invalidate() }
+
+        var trace: [CGFloat] {
+            values.reduce(into: []) { if $0.last != $1 { $0.append($1) } }
+        }
+
+        @objc private func frame() { values.append(value()) }
     }
 
     @Test("a pull shows the field under the finger, which folds again from less than half", arguments: Layout.allCases)
@@ -145,6 +188,69 @@ struct PullToRevealSearchTests {
 
         try await screen.drag(-36)
         try await waitUntil { screen.isFolded }
+        #expect(screen.isFolded)
+    }
+
+    enum Fold: CaseIterable { case heldPull, quickPull }
+
+    @Test("the field slides away frame by frame, whether the finger was held or let go in motion", arguments: Layout.allCases, Fold.allCases)
+    func foldingIsAnimated(layout: Layout, fold: Fold) async throws {
+        let screen = try await Screen(layout)
+        defer { screen.close() }
+        let frames = Frames { screen.shown }
+
+        switch fold {
+        case .heldPull:
+            try await screen.drag(20) { frames.start() }
+        case .quickPull:
+            frames.start()
+            let start = CGPoint(x: screen.window.bounds.midX, y: screen.window.bounds.midY)
+            try await fingerDrag(from: start, to: CGPoint(x: start.x, y: start.y + 30), over: .milliseconds(60), in: screen.window)
+        }
+        try await waitUntil { screen.isFolded }
+        try await Task.sleep(for: .milliseconds(300))
+        frames.stop()
+
+        let highest = try #require(frames.values.max())
+        let steps = zip(frames.values, frames.values.dropFirst()).map { $0 - $1 }
+        #expect(highest > 0 && frames.values.last == frames.values.min(), "\(frames.trace)")
+        #expect(try #require(steps.max()) < 5, "\(frames.trace)")
+    }
+
+    @Test("a tap on the time scrolls up to the field and leaves it open, without turning back",
+          arguments: Layout.allCases, [0, 100, 1500] as [CGFloat])
+    func statusBarTapShowsTheField(layout: Layout, from distance: CGFloat) async throws {
+        guard layout.rows > 10 || distance == 0 else { return }
+        let screen = try await Screen(layout)
+        defer { screen.close() }
+        for _ in 0..<Int((distance / 300).rounded(.up)) { try await screen.drag(-min(distance, 300)) }
+        try await waitUntil { !screen.scrollView.isDecelerating && !screen.scrollView.isDragging }
+        let frames = Frames { screen.shown }
+        frames.start()
+
+        try screen.tapStatusBar()
+        _ = try await PageMenuScreenTests.holds(within: .seconds(3)) { screen.isOpen && screen.isAtTheTop }
+        try await Task.sleep(for: .milliseconds(500))
+        frames.stop()
+
+        #expect(screen.isOpen && screen.isAtTheTop, "\(frames.trace)")
+        #expect(zip(frames.values, frames.values.dropFirst()).allSatisfy { $1 >= $0 - 0.5 }, "\(frames.trace)")
+    }
+
+    @Test("a tap on the time scrolls the sheet over the page and leaves the page's field folded")
+    func statusBarTapOverASheet() async throws {
+        let screen = try await Screen(.list)
+        defer { screen.close() }
+        screen.model.showsSheet = true
+        try await waitUntil { screen.window.descendants(ofType: UICollectionView.self).count == 2 }
+        let sheet = try #require(screen.window.descendants(ofType: UICollectionView.self).first { $0 !== screen.scrollView })
+        try await Task.sleep(for: .seconds(1))
+        let top = sheet.contentOffset.y
+        sheet.contentOffset.y = top + 600
+
+        try screen.tapStatusBar()
+
+        try await waitUntil { abs(sheet.contentOffset.y - top) < 1 }
         #expect(screen.isFolded)
     }
 
@@ -207,6 +313,24 @@ struct PullToRevealSearchTests {
         try await waitUntil { screen.scrollView.contentSize.height < screen.window.bounds.height }
         try await waitUntil { screen.isOpen }
         #expect(screen.isOpen)
+    }
+
+    @Test("only the page's own scroll view shades the bar")
+    @available(iOS 26, *)
+    func onePageShadesTheBar() async throws {
+        let screen = try await Screen(.scrollView)
+        defer { screen.close() }
+        let others = screen.window.descendants(ofType: UIScrollView.self).filter { $0 !== screen.scrollView }
+        let areHidden = others.map(\.topEdgeEffect.isHidden)
+
+        #expect(areHidden == [true])
+    }
+
+    @Test("a drag puts the keyboard away", arguments: Layout.allCases)
+    func dragEndsTyping(layout: Layout) async throws {
+        let screen = try await Screen(layout)
+        defer { screen.close() }
+        #expect([.onDrag, .onDragWithAccessory].contains(screen.scrollView.keyboardDismissMode))
     }
 
     @Test("a page that opens with its search active shows the field", arguments: Layout.allCases)

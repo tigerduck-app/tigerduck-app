@@ -239,9 +239,7 @@ struct MoodleCountRow: View {
                     .font(TigerDuckTheme.Typography.body)
                     .monospacedDigit()
                     .foregroundStyle(Color.textSecondary)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.textSecondary.opacity(0.5))
+                ButtonDisclosureIndicator()
             }
             .fixedSize()
         }

@@ -31,9 +31,7 @@ struct UpcomingAssignmentRow: View {
             }
 
             if policy.assignmentRowStyle == .groupedList {
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                ButtonDisclosureIndicator()
             }
         }
     }
@@ -127,9 +125,7 @@ struct UpcomingAssignmentRow: View {
     private func timeColor(status: AssignmentStatus, policy: VisualStylePolicy) -> Color {
         switch status {
         case .pending: policy.primaryTextColor
-        case .submitted: .green
-        case .submittedLate: .orange
-        case .overdueAcceptable, .overdueRejected: .badgeRed
+        case .submitted, .submittedLate, .overdueAcceptable, .overdueRejected: status.textColor
         case .archived: policy.secondaryTextColor
         }
     }

@@ -34,7 +34,7 @@ struct MailSendHoldScreenTests {
                 Text(verbatim: subject)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(TigerDuckTheme.Spacing.lg)
-                    .glassCard()
+                    .presetCard()
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
@@ -42,7 +42,7 @@ struct MailSendHoldScreenTests {
             .scrollContentBackground(.hidden)
             .background(Color.backgroundPrimary)
             .safeAreaInset(edge: .bottom, alignment: .trailing) {
-                MailListBottomBar(hold: hold, showsCompose: true, accentColor: AppPreferences().accentColor) {}
+                MailListBottomBar(hold: hold, showsCompose: true) {}
             }
         }
     }
@@ -138,9 +138,9 @@ struct MailSendHoldScreenTests {
             let undoLabel = String(localized: "school_mail_undo_send")
             try await waitUntil {
                 accessibilityElement(labeled: undoLabel, in: root) != nil
-                    && root.descendants(ofType: UIScrollView.self).first.map { $0.contentSize.height > 0 } ?? false
+                    && root.descendants(ofType: UICollectionView.self).first.map { $0.contentSize.height > 0 } ?? false
             }
-            let list = try #require(root.descendants(ofType: UIScrollView.self).first)
+            let list = try #require(root.descendants(ofType: UICollectionView.self).first)
             let last = try #require(ListScene.subjects.last)
             try await waitUntil {
                 let bottom = max(-list.adjustedContentInset.top,

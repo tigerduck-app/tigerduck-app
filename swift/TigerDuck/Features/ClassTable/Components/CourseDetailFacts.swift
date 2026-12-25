@@ -182,7 +182,7 @@ struct EmphasisCard: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(TigerDuckTheme.Spacing.md)
+        .compactCardPadding()
         .clipShape(.rect(cornerRadius: TigerDuckTheme.CornerRadius.lg))
         .presetCard(policy: policy)
     }

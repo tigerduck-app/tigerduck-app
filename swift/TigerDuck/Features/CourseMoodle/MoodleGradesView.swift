@@ -14,7 +14,11 @@ struct MoodleGradesView: View {
             if let grades = store.grades.value {
                 let total = grades.total
                 let items = grades.listed
-                if total != nil || !items.isEmpty {
+                if total == nil, items.isEmpty {
+                    EmptyStateView(icon: "chart.bar", title: String(localized: "course_moodle_grades_empty"))
+                        .padding(.top, TigerDuckTheme.Spacing.xxl)
+                        .centeredListRow()
+                } else {
                     VStack(spacing: TigerDuckTheme.Spacing.lg) {
                         if let total {
                             MoodleGradeTotalCard(total: total, policy: app.preferences.visualStylePolicy)

@@ -97,7 +97,7 @@ struct LoginSheet: View {
                     Section {
                         Label(loginError, systemImage: "xmark.circle")
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(TigerDuckTheme.Tint.red)
                     }
                 }
 

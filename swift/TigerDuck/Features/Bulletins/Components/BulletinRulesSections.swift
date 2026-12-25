@@ -80,12 +80,7 @@ struct BulletinRulesSections: View {
                     .foregroundStyle(Color.textPrimary)
                 Spacer()
                 if !rule.enabled {
-                    Text(String(localized: "bulletin_rule_disabled_badge"))
-                        .font(.caption2)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.secondary.opacity(0.2), in: Capsule())
-                        .foregroundStyle(.secondary)
+                    TintBadge(text: String(localized: "bulletin_rule_disabled_badge"), tint: TigerDuckTheme.Tint.grey)
                 }
             }
             Text(ruleSubtitle(rule))

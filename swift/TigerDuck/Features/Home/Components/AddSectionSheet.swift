@@ -37,6 +37,7 @@ struct AddSectionSheet: View {
                         } label: {
                             Image(systemName: "plus.circle.fill")
                                 .foregroundStyle(.tint)
+                                .contentShape(TouchArea())
                         }
                         .disabled(customTitle.isEmpty)
                     }

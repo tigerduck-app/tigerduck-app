@@ -1,8 +1,9 @@
 import SwiftUI
 
 extension View {
+    /// Without a `policy`, the card takes the visual style the person chose from the environment.
     func presetCard(
-        policy: VisualStylePolicy,
+        policy: VisualStylePolicy? = nil,
         cornerRadius: CGFloat = TigerDuckTheme.CornerRadius.lg
     ) -> some View {
         modifier(PresetCardModifier(policy: policy, cornerRadius: cornerRadius))
@@ -31,11 +32,12 @@ extension View {
 // top of the material. One shadow per card looks the same and costs far less.
 
 private struct PresetCardModifier: ViewModifier {
-    let policy: VisualStylePolicy
+    let policy: VisualStylePolicy?
     let cornerRadius: CGFloat
+    @Environment(AppEnvironment.self) private var app: AppEnvironment?
 
     func body(content: Content) -> some View {
-        switch policy.cardSurface {
+        switch (policy ?? app?.preferences.visualStylePolicy ?? VisualStylePolicy(preset: .default)).cardSurface {
         case .glass:
             content.glassCard(cornerRadius: cornerRadius)
         case .grouped:

@@ -9,11 +9,9 @@ struct RoomDaySheet: View {
     let nowPeriod: Int?
     let policy: VisualStylePolicy
 
-    @Environment(\.dismiss) private var dismiss
     @ScaledMetric(relativeTo: .caption) private var timeWidth: CGFloat = 84
     @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 24
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 40
-    @ScaledMetric(relativeTo: .body) private var closeSize: CGFloat = 34
 
     var body: some View {
         ScrollView {
@@ -40,7 +38,7 @@ struct RoomDaySheet: View {
         HStack(alignment: .top, spacing: TigerDuckTheme.Spacing.md) {
             VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
                 Text(room.room)
-                    .font(.largeTitle.weight(.bold))
+                    .font(TigerDuckTheme.Typography.title)
                     .monospacedDigit()
                     .foregroundStyle(policy.primaryTextColor)
                     .lineLimit(1)
@@ -50,17 +48,7 @@ struct RoomDaySheet: View {
                     .foregroundStyle(policy.secondaryTextColor)
             }
             Spacer(minLength: 0)
-            Button {
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(policy.secondaryTextColor)
-                    .frame(width: closeSize, height: closeSize)
-                    .background(Circle().fill(Color.textPrimary.opacity(0.12)))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "action_close"))
+            SheetCloseButton()
         }
     }
 

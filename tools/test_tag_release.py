@@ -12,7 +12,9 @@ TAG = "refs/tags/v4.2.11"
 FAKES = {
     "sleep": "exit 0",
     "git": """case "$*" in
-  *" push "*) echo "${@: -1}" >> "${PUSHES}" ;;
+  *" push -q origin "*) echo "${@: -1}" >> "${PUSHES}" ;;
+  *" fetch -q origin main") ;;
+  *" push "* | *" fetch "*) exit 1 ;;
   "show "*) echo "MARKETING_VERSION = 4.2.11;" ;;
   rev-parse* | rev-list*) echo c0ffee ;;
 esac""",

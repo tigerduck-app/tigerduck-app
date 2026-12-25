@@ -265,7 +265,7 @@ struct HomeIgnoredCourseRowTests {
         let menu = view.menuSections(for: assignment).map { $0.rows.map { ($0.title, $0.isDestructive) } }
         let key = { (key: String) in String(localized: String.LocalizationValue(key)) }
         let open = (key("action_open_in_moodle"), false)
-        let ignoreCourse = [(key("assignment_ignore_course"), true)]
+        let ignoreCourse = [(key("assignment_ignore_course"), false)]
         let expected: [[(String, Bool)]] = switch state {
         case .pending: [[(key("assignment_ignore"), false), open], ignoreCourse]
         case .ignored: [[(key("assignment_ignore_undo"), false), open], ignoreCourse]

@@ -50,7 +50,7 @@ struct MacOtherSettingsView: View {
                 if let error = endpointVM.validationError {
                     Text(error)
                         .font(.footnote)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(TigerDuckTheme.Tint.red)
                 } else if let note = endpointVM.statusNote {
                     Text(note)
                         .font(.footnote)

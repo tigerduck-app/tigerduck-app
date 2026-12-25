@@ -126,9 +126,8 @@ struct SchoolMailView: View {
         .background(Color.backgroundPrimary)
         .loadingReveal()
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
-        .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom, alignment: .trailing) {
-            MailListBottomBar(hold: sendHold, showsCompose: !isSearchFocused, accentColor: app.preferences.accentColor) {
+            MailListBottomBar(hold: sendHold, showsCompose: !isSearchFocused) {
                 compose = MailComposeContext(mode: .new)
             }
         }

@@ -301,7 +301,6 @@ FirstTriggerPrompt.swift
 PasswordField.swift
 
 # UI/SharedUI — iOS-only shared components
-EmptyStateView.swift
 GlassTextButtonModifier.swift
 HeaderMenuButton.swift
 HostScreenReader.swift
@@ -445,7 +444,7 @@ MailRecipientTokenField.swift
 MailRowView.swift
 MailSendHoldBar.swift
 MailSourceTextView.swift
-MailWarningBanner.swift
+MailLinkConfirmation.swift
 MailWebViewFactory.swift
 
 # Mail/Account — School Mail's credential/session management;

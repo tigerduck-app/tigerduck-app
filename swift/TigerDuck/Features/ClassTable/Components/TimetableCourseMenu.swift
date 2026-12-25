@@ -72,7 +72,7 @@ enum TimetableCourseMenu {
             rows.append(ignoreRow(course, editor: editor, term: term))
         }
         rows.append(ContextMenuRow(String(localized: "class_table_delete"), systemImage: "trash", isDestructive: true) {
-            editor.deleteCourse(course, shownIn: term)
+            editor.startDelete(course, shownIn: term)
         })
         return rows
     }

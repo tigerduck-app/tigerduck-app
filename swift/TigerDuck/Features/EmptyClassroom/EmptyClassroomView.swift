@@ -155,15 +155,10 @@ struct EmptyClassroomContent: View {
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                 .padding(.top, TigerDuckTheme.Spacing.xl)
         case .failed(let offline):
-            ClassroomStateCard(
-                systemImage: offline ? "wifi.slash" : "exclamationmark.triangle",
-                title: String(localized: "empty_classroom_load_failed"),
-                policy: policy
-            ) {
-                Button(String(localized: "action_retry"), action: viewModel.retry)
-                    .font(.subheadline.weight(.semibold))
-                    .modifier(GlassTextButtonModifier())
-            }
+            LoadFailureView(
+                title: String(localized: "empty_classroom_load_failed"), isOffline: offline, onRetry: viewModel.retry
+            )
+            .presetCard(policy: policy)
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             .padding(.top, TigerDuckTheme.Spacing.xl)
         case .noData:
@@ -176,7 +171,7 @@ struct EmptyClassroomContent: View {
     }
 
     private func dayOffCard(title: String) -> some View {
-        ClassroomStateCard(systemImage: "calendar", title: title, policy: policy) {
+        ClassroomStateCard(title: title, policy: policy) {
             if let next = viewModel.nextTeachingDay {
                 NextTeachingDayButton(day: next, onSelect: viewModel.select(day:))
             }

@@ -105,14 +105,8 @@ struct MoodleAssignmentView: View {
         }
     }
 
-    @ViewBuilder
     private var submitButton: some View {
-        let label = Text(String(localized: "assignment_detail_submit_on_moodle"))
-            .fontWeight(.semibold)
-            .frame(maxWidth: .infinity)
-        Button(action: openOnMoodle) { label }
-            .glassButtonStyle(prominent: true)
-            .controlSize(.large)
+        PrimaryButton(title: String(localized: "assignment_detail_submit_on_moodle"), action: openOnMoodle)
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             .padding(.bottom, TigerDuckTheme.Spacing.sm)
     }

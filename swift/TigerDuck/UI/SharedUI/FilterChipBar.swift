@@ -22,20 +22,35 @@ struct FilterChipBar: View {
                         Button {
                             onToggle(option.id)
                         } label: {
-                            Text(option.label)
-                                .font(.subheadline)
-                                .foregroundStyle(chipLabelColor(isSelected: selected.contains(option.id)))
-                                .presetChip(policy: policy, isSelected: selected.contains(option.id))
+                            FilterChip(label: option.label, isSelected: selected.contains(option.id), policy: policy)
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+                .padding(.vertical, TigerDuckTheme.Spacing.xs)
             }
+            // A scroll view takes no touch outside its frame, which a chip's touch area is taller than.
+            .padding(.vertical, -TigerDuckTheme.Spacing.xs)
         }
     }
+}
 
-    private func chipLabelColor(isSelected: Bool) -> Color {
+struct FilterChip: View {
+    let label: String
+    let isSelected: Bool
+    let policy: VisualStylePolicy
+
+    var body: some View {
+        Text(label)
+            .font(.subheadline)
+            .foregroundStyle(labelColor)
+            .presetChip(policy: policy, isSelected: isSelected)
+            .contentShape(TouchArea())
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var labelColor: Color {
         switch policy.chipStyle {
         case .glass:
             return isSelected ? .white : .textPrimary

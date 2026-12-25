@@ -91,7 +91,7 @@ struct InformationSystemPageTests {
     }
 
     private static func search(_ query: String, in window: UIWindow) async throws {
-        try await waitUntil { window.descendants(ofType: UIScrollView.self).first.map { $0.contentSize.height > 0 } ?? false }
+        try await waitUntil { window.descendants(ofType: UICollectionView.self).first.map { $0.contentSize.height > 0 } ?? false }
         let field = try await pullSearchOpen(in: window)
         field.becomeFirstResponder()
         try await waitUntil { field.isFirstResponder }

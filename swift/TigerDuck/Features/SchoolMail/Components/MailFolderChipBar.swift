@@ -8,6 +8,8 @@ struct MailFolderChipBar: View {
     let selected: MailFolderSelection
     let onSelect: (MailFolderSelection) -> Void
 
+    @Environment(AppEnvironment.self) private var app
+
     nonisolated enum Entry: Hashable {
         case allMail
         case role(MailFolderRole, folder: String)
@@ -63,13 +65,7 @@ struct MailFolderChipBar: View {
     }
 
     private func chip(_ title: String, isSelected: Bool) -> some View {
-        Text(title)
-            .font(.subheadline.weight(isSelected ? .semibold : .regular))
-            .foregroundStyle(isSelected ? Color.white : Color.textSecondary)
-            .padding(.horizontal, TigerDuckTheme.Spacing.md)
-            .padding(.vertical, TigerDuckTheme.Spacing.xs)
-            .glassChip(isSelected: isSelected)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        FilterChip(label: title, isSelected: isSelected, policy: app.preferences.visualStylePolicy)
     }
 }
 #endif

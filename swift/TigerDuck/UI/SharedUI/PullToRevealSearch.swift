@@ -41,6 +41,7 @@ final class SearchReveal {
         guard row.window != nil, let scrollView = row.enclosing(UIScrollView.self) else { return }
         self.row = row
         self.scrollView = scrollView
+        scrollView.scrollsToTop = false
         measure()
         rest()
     }
@@ -108,6 +109,13 @@ final class SearchReveal {
         rest()
     }
 
+    fileprivate func timeWasTapped() {
+        guard height > 0 else { return }
+        isOpen = true
+        rest()
+        settle()
+    }
+
     private func stayingOpenChanged() {
         guard staysOpen else { return scrolled(by: 0) }
         isOpen = true
@@ -138,7 +146,8 @@ final class SearchReveal {
             return
         }
         let isComingBack = phase == .decelerating && !isMovingAway && position < 2 * height
-        let restsFolded = !isOpen && phase != .interacting && (isComingBack || position < height + 0.5)
+        let restsFolded = !isOpen && settlingPosition == nil && phase != .interacting
+            && (isComingBack || position < height + 0.5)
         let inset = UIEdgeInsets(top: restsFolded ? -height : 0, left: 0, bottom: missing, right: 0)
         if scrollView.contentInset != inset { scrollView.contentInset = inset }
     }
@@ -160,15 +169,25 @@ extension View {
 extension SearchField {
     /// The field as a list's row under the page's title.
     func listRow(revealedBy search: SearchReveal) -> some View {
-        padding(.horizontal, TigerDuckTheme.Spacing.lg)
-            .revealed(by: search)
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: TigerDuckTheme.Spacing.md, leading: 0, bottom: 0, trailing: 0))
+        padding(.horizontal, TigerDuckTheme.Spacing.lg).clearRow(revealedBy: search)
+    }
+
+    /// The field above the sections of a grouped list, which insets its rows itself. A section's
+    /// header brings its own space.
+    func groupedListRow(revealedBy search: SearchReveal, isAboveHeader: Bool = true) -> some View {
+        Section { clearRow(revealedBy: search) }
+            .listSectionSpacing(isAboveHeader ? 0 : TigerDuckTheme.Spacing.sm)
     }
 }
 
 private extension View {
+    func clearRow(revealedBy search: SearchReveal) -> some View {
+        revealed(by: search)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: TigerDuckTheme.Spacing.md, leading: 0, bottom: 0, trailing: 0))
+    }
+
     /// UIKit takes the folded field for content under the bar and sets the bar off from it.
     @ViewBuilder
     func barBackground(isHidden: Bool) -> some View {
@@ -196,6 +215,8 @@ private struct PullToRevealSearch: ViewModifier {
             } action: { old, new in
                 search.scrolled(by: new.offset - old.offset)
             }
+            .background(TimeTapCatcher(search: search).ignoresSafeArea())
+            .scrollDismissesKeyboard(.immediately)
             .barBackground(isHidden: !search.field.isScrolledPast)
             .onScrollPhaseChange { old, new in search.phaseChanged(from: old, to: new) }
             .onChange(of: isActive || voiceOverEnabled || switchControlEnabled, initial: true) { _, staysOpen in
@@ -207,6 +228,39 @@ private struct PullToRevealSearch: ViewModifier {
         let offset: CGFloat
         let length: CGFloat
         let top: CGFloat
+    }
+}
+
+/// UIKit answers a tap on the time through a scroll view, and one whose content is already at its
+/// top gets none, so this one hears the tap in the page's place.
+private struct TimeTapCatcher: UIViewRepresentable {
+    let search: SearchReveal
+
+    func makeCoordinator() -> Coordinator { Coordinator(search: search) }
+
+    func makeUIView(context: Context) -> UIScrollView {
+        let catcher = UIScrollView()
+        catcher.delegate = context.coordinator
+        catcher.contentSize.height = 10_000
+        catcher.contentOffset.y = 1
+        catcher.contentInsetAdjustmentBehavior = .never
+        catcher.showsVerticalScrollIndicator = false
+        catcher.accessibilityElementsHidden = true
+        if #available(iOS 26, *) { catcher.topEdgeEffect.isHidden = true }
+        return catcher
+    }
+
+    func updateUIView(_ catcher: UIScrollView, context: Context) {}
+
+    final class Coordinator: NSObject, UIScrollViewDelegate {
+        private let search: SearchReveal
+
+        init(search: SearchReveal) { self.search = search }
+
+        func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
+            search.timeWasTapped()
+            return false
+        }
     }
 }
 
