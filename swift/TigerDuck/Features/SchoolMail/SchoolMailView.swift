@@ -122,6 +122,7 @@ struct SchoolMailView: View {
         }
         .modifier(MailRowActionsPresenter(list: viewModel, actions: rowActions, compose: $compose))
         .listStyle(.plain)
+        .rowsSwipeRight()
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
         .loadingReveal()
