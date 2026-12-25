@@ -213,9 +213,9 @@ struct PullToRevealSearchTests {
         try await Task.sleep(for: .milliseconds(300))
         frames.stop()
 
-        let highest = try #require(frames.values.max())
+        let highest = try #require(frames.values.max()), lowest = try #require(frames.values.min())
         let steps = zip(frames.values, frames.values.dropFirst()).map { $0 - $1 }
-        #expect(highest > 0 && frames.values.last == frames.values.min(), "\(frames.trace)")
+        #expect(highest - lowest > 10 && frames.values.last == lowest, "\(frames.trace)")
         #expect(try #require(steps.max()) < 5, "\(frames.trace)")
     }
 
