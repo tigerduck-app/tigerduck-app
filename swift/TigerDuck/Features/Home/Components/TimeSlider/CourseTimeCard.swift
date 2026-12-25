@@ -209,10 +209,10 @@ private struct TintedGlassSurface<S: Shape, InnerContent: View>: View {
 
     var body: some View {
         if #available(iOS 26, *) {
-            content().glassEffect(.regular.tint(tint.opacity(0.6)), in: shape)
+            content().glassEffect(.regular.tint(tint.opacity(TigerDuckTheme.CourseFill.glass)), in: shape)
         } else {
             content()
-                .background(tint.opacity(0.55), in: shape)
+                .background(tint.opacity(TigerDuckTheme.CourseFill.glass), in: shape)
                 .background(.ultraThinMaterial, in: shape)
         }
     }

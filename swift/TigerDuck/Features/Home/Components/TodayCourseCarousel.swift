@@ -213,7 +213,7 @@ struct TodayCourseCard: View {
         .frame(width: Self.width, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .cardPadding()
-        .background(course.color.opacity(0.15), in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg))
+        .background(course.color.opacity(TigerDuckTheme.CourseFill.card), in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg))
         .presetCard()
         .assignmentBadge(show: showBadge)
     }

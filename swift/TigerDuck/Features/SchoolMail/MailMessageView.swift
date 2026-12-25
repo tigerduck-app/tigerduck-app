@@ -52,7 +52,7 @@ struct MailMessageView: View {
     var body: some View {
         page
         .toastHost()
-        .background(Color(uiColor: .systemBackground))
+        .background(Color.adaptive(light: .white, dark: .black))
         .onChange(of: colorScheme, initial: true) { _, scheme in viewModel.appearsLight = scheme == .light }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

@@ -94,49 +94,24 @@ struct FluidGlassTrackView: View {
         .frame(height: trackHeight)
     }
 
-    @ViewBuilder
     private func tickMarks(centerX: CGFloat, visibleWidth: CGFloat) -> some View {
-        let markerInterval = TimeSliderMetrics.markerIntervalMinutes * 60
-        let majorInterval = TimeSliderMetrics.majorMarkerIntervalMinutes * 60
+        let selected = viewModel.layout.x(for: viewModel.selectedTime)
+        let visible = selected - centerX - 10...selected + visibleWidth - centerX + 10
+        let marks = viewModel.layout.marks.filter { visible.contains($0.x) }
 
-        let selectedRef = viewModel.selectedTime.timeIntervalSinceReferenceDate
-
-        let visibleMinutes = Double(visibleWidth / TimeSliderMetrics.pointsPerMinute)
-        let rangeStart = selectedRef - visibleMinutes * 60
-        let rangeEnd = selectedRef + visibleMinutes * 60
-
-        let firstMarker = floor(rangeStart / markerInterval) * markerInterval
-
-        Canvas { context, size in
-            var t = firstMarker
-            while t <= rangeEnd {
-                let markerDate = Date(timeIntervalSinceReferenceDate: t)
-                let x = centerX + viewModel.xOffset(for: markerDate)
-
-                if x > -10 && x < size.width + 10 {
-                    let isMajor = t.truncatingRemainder(dividingBy: majorInterval) == 0
-
-                    if isMajor {
-                        let rect = CGRect(
-                            x: x - 0.5,
-                            y: (trackHeight - TimeSliderMetrics.majorMarkerHeight) / 2,
-                            width: 1,
-                            height: TimeSliderMetrics.majorMarkerHeight
-                        )
-                        context.fill(Path(rect), with: .color(Color.textPrimary.opacity(0.15)))
-                    } else {
-                        let dotSize = TimeSliderMetrics.markerDotSize
-                        let rect = CGRect(
-                            x: x - dotSize / 2,
-                            y: trackHeight / 2 - dotSize / 2,
-                            width: dotSize,
-                            height: dotSize
-                        )
-                        context.fill(Path(ellipseIn: rect), with: .color(Color.textPrimary.opacity(0.1)))
-                    }
-                }
-
-                t += markerInterval
+        return Canvas { context, _ in
+            for mark in marks {
+                let size = mark.isLong
+                    ? CGSize(width: 1, height: TimeSliderMetrics.majorMarkerHeight)
+                    : CGSize(width: TimeSliderMetrics.markerDotSize, height: TimeSliderMetrics.markerDotSize)
+                let rect = CGRect(
+                    x: centerX + mark.x - selected - size.width / 2, y: (trackHeight - size.height) / 2,
+                    width: size.width, height: size.height
+                )
+                context.fill(
+                    mark.isLong ? Path(rect) : Path(ellipseIn: rect),
+                    with: .color(Color.textPrimary.opacity(mark.isLong ? 0.15 : 0.1))
+                )
             }
         }
         .allowsHitTesting(false)

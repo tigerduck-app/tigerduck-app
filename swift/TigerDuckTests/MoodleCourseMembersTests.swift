@@ -973,8 +973,8 @@ extension MoodleCourseMembersTests {
         })
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        try await waitUntil { window.descendants(ofType: UIScrollView.self).first.map { $0.contentSize.height > 0 } ?? false }
-        let list = try #require(window.descendants(ofType: UIScrollView.self).first)
+        try await waitUntil { window.descendants(ofType: UICollectionView.self).first.map { $0.contentSize.height > 0 } ?? false }
+        let list = try #require(window.descendants(ofType: UICollectionView.self).first)
         let field = try await pullSearchOpen(in: window)
         field.becomeFirstResponder()
         try await waitUntil { field.isFirstResponder }
@@ -1021,7 +1021,7 @@ extension MoodleCourseMembersTests {
         #expect(!site.pictureCalls.contains(last))
         #expect(site.pictureCalls.count < members.count)
 
-        let list = try #require(window.descendants(ofType: UIScrollView.self).first)
+        let list = try #require(window.descendants(ofType: UICollectionView.self).first)
         let bottom = list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom
         list.setContentOffset(CGPoint(x: 0, y: bottom), animated: false)
         try await waitUntil { site.pictureCalls.contains(last) }

@@ -103,7 +103,7 @@ final class TimeSliderViewModel {
 
     func onDragStarted() {
         isUserDragging = true
-        haptics.start(at: selectedTime)
+        haptics.start(at: layout.mark(atOrBefore: selectedTime)?.time)
     }
 
     /// How far a touch moves before it drags: a tap's touch, such as a double tap's second one,
@@ -122,7 +122,7 @@ final class TimeSliderViewModel {
         let layout = layout
         let newX = layout.x(for: selectedTime) + direction * dx
         selectedTime = layout.time(for: newX, fallback: selectedTime)
-        haptics.move(to: selectedTime)
+        haptics.move(to: layout.mark(atOrBefore: selectedTime)?.time)
 
         checkTimelineRebuildNeeded()
     }

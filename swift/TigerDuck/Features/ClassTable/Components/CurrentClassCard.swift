@@ -40,7 +40,7 @@ struct CurrentClassCard: View {
         .frame(width: width, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .cardPadding()
-        .background(info.course.color.opacity(0.22), in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg))
+        .background(info.course.color.opacity(TigerDuckTheme.CourseFill.card), in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg))
         .presetCard()
         .assignmentBadge(show: hasAssignment)
 

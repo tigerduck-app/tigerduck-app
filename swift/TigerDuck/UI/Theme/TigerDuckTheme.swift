@@ -19,6 +19,11 @@ enum TigerDuckTheme {
         static let xxl: CGFloat = 32
     }
 
+    enum CourseFill {
+        static let card = 0.3
+        static let glass = 0.6
+    }
+
     enum CornerRadius {
         static let xs: CGFloat = 4
         static let sm: CGFloat = 8

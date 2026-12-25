@@ -17,7 +17,8 @@ struct SettingsList: View {
     @Environment(\.settingsState) private var state
     @Environment(\.scenePhase) private var scenePhase
     @State private var query: String
-    @State private var isSearching = false
+    @State private var search = SearchReveal()
+    @FocusState private var isSearchFocused: Bool
     @State private var revealed: SettingsMark?
     @State private var next: SettingsDestination?
     @State private var jump: SettingsJump
@@ -34,7 +35,10 @@ struct SettingsList: View {
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                if query.allSatisfy(\.isWhitespace) {
+                let showsSections = query.allSatisfy(\.isWhitespace)
+                SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
+                    .groupedListRow(revealedBy: search, isAboveHeader: showsSections)
+                if showsSections {
                     Group { sections }
                         .onAppear {
                             guard let mark = revealed else { return }
@@ -42,15 +46,19 @@ struct SettingsList: View {
                             jump.flash(mark, scrolling: proxy)
                         }
                 } else {
-                    SettingsSearchResults(query: query, state: state, open: open)
+                    Section { SettingsSearchResults(query: query, state: state, open: open) }
                 }
             }
+            // SwiftUI reports no scroll phases for a list of the automatic style.
+            .listStyle(.insetGrouped)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .pullToRevealSearch(search, isActive: isSearchFocused || !query.isEmpty)
             .onAppear(perform: endJumpCutShort)
             .onDisappear { jump.left(nil) }
         }
         .navigationDestination(item: $next) { $0.view.environment(jump) }
-        .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .automatic))
         .navigationTitle(String(localized: "feature_settings"))
+        .inlineNavigationTitle()
         .toastHost()
         .syncOnQuestion()
         .task { await refreshNotificationsAuthorization() }
@@ -137,7 +145,7 @@ struct SettingsList: View {
     private func open(_ result: SettingsSearchResult) {
         jump.target = result.route.isEmpty ? nil : result
         guard let first = result.route.first else {
-            (query, isSearching) = ("", false)
+            (query, isSearchFocused) = ("", false)
             revealed = result.mark
             return
         }
