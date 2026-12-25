@@ -75,7 +75,8 @@ struct MoodleAssignmentFileRows: View {
                     state: store.downloadState(of: ref.file, in: ref.owner),
                     tap: { files.tap(ref, among: refs, store: store) },
                     share: { files.share(ref, store: store) },
-                    openInMoodle: openOnMoodle
+                    openInMoodle: openOnMoodle,
+                    removeDownload: { store.removeDownload(of: ref.file, in: ref.owner) }
                 )
             }
         }

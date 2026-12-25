@@ -84,7 +84,7 @@ struct MoodleFileRowScreenTests {
                         if index > 0 { Divider().padding(.leading, MoodleFileRow.textInset) }
                         MoodleFileRow(
                             title: file.name, file: file, state: .notDownloaded, now: MoodleFileRowTests.now,
-                            tap: {}, share: {}, openInMoodle: {}
+                            tap: {}, share: {}, openInMoodle: {}, removeDownload: {}
                         )
                     }
                 }
@@ -92,6 +92,60 @@ struct MoodleFileRowScreenTests {
                 .padding(TigerDuckTheme.Spacing.lg)
             }
             .background(Color.backgroundPrimary)
+        }
+    }
+
+    @Test("the name of a downloaded file takes the room of the download mark, in a row as tall as before")
+    func nameTakesTheMarksRoom() throws {
+        func height(_ title: String, _ state: MoodleDownloadState) -> CGFloat {
+            UIHostingController(rootView: MoodleFileRow(
+                title: title, file: Self.files[1], state: state, now: MoodleFileRowTests.now,
+                tap: {}, share: {}, openInMoodle: {}, removeDownload: {}
+            )).sizeThatFits(in: CGSize(width: 375, height: CGFloat.greatestFiniteMagnitude)).height
+        }
+        func lettersOnOneLine(_ state: MoodleDownloadState) throws -> Int {
+            try #require((1...60).last { height(String(repeating: "W", count: $0), state) == height("W", state) })
+        }
+        let downloaded = MoodleDownloadState.downloaded(URL(fileURLWithPath: "/slides.pdf"))
+
+        #expect(try lettersOnOneLine(downloaded) >= lettersOnOneLine(.notDownloaded) + 2)
+        #expect(height("W", downloaded) == height("W", .notDownloaded))
+    }
+
+    @Test("the menu ends with deleting the copy, for a downloaded file only")
+    func deleteInTheMenu() async throws {
+        let share = String(localized: "school_mail_attachment_share")
+        let open = String(localized: "action_open_in_moodle")
+        let delete = String(localized: "moodle_downloaded_file_delete")
+        let (copied, plain) = (Self.files[1], Self.files[2])
+        var deleted: [String] = []
+        let rows = VStack(spacing: 0) {
+            ForEach([copied, plain], id: \.name) { file in
+                MoodleFileRow(
+                    title: file.name, file: file,
+                    state: file.name == copied.name ? .downloaded(URL(fileURLWithPath: "/slides.pdf")) : .notDownloaded,
+                    now: MoodleFileRowTests.now,
+                    tap: {}, share: {}, openInMoodle: {}, removeDownload: { deleted.append(file.name) }
+                )
+            }
+        }
+        try await withAccessibilityAutomation {
+            let window = try ClubScreensTests.show(rows, look: ClubScreensTests.looks[0], height: 700)
+            defer { window.isHidden = true }
+            let menus = { window.descendants(ofType: ContextMenuAnchorView.self).map(\.sections).filter(\.hasRows) }
+            try await waitUntil { menus().count == 2 }
+            let titles = menus().map { $0.map { $0.rows.map(\.title) } }
+            #expect(Set(titles) == [[[share, open], [delete]], [[share, open]]])
+            let row = menus().flatMap { $0.flatMap(\.rows) }.first { $0.title == delete }
+            try #require(row).perform()
+            #expect(deleted == [copied.name])
+
+            let spoken = { (file: MoodleFile) in
+                Set((accessibilityElement(labeled: file.name, in: window)?.accessibilityCustomActions ?? []).map(\.name))
+            }
+            try await waitUntil { !spoken(copied).isEmpty }
+            #expect(spoken(copied) == [share, open, delete])
+            #expect(spoken(plain) == [share, open])
         }
     }
 

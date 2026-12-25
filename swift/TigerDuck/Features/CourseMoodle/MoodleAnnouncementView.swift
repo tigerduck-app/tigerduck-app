@@ -91,7 +91,8 @@ struct MoodleAnnouncementView: View {
                         openInMoodle: {
                             files.forgetPendingOpen()
                             Task { await openURL(MoodlePage.discussion(discussion.id)) }
-                        }
+                        },
+                        removeDownload: { store.removeDownload(of: ref.file, in: owner) }
                     )
                 }
             }

@@ -52,7 +52,9 @@ struct PullToRevealSearchTests {
                 case .groupedList:
                     List {
                         field.groupedListRow(revealedBy: model.search)
-                        Section { ForEach(0..<model.rows, id: \.self) { Text(verbatim: "row \($0)") } } header: { Text(verbatim: "header") }
+                        ForEach(0..<model.rows / 8, id: \.self) { section in
+                            Section { ForEach(0..<8) { Text(verbatim: "row \($0)") } } header: { Text(verbatim: "header \(section)") }
+                        }
                     }
                     .listStyle(.insetGrouped)
                     .contentMargins(.top, 0, for: .scrollContent)
@@ -211,9 +213,9 @@ struct PullToRevealSearchTests {
         try await Task.sleep(for: .milliseconds(300))
         frames.stop()
 
-        let highest = try #require(frames.values.max())
+        let highest = try #require(frames.values.max()), lowest = try #require(frames.values.min())
         let steps = zip(frames.values, frames.values.dropFirst()).map { $0 - $1 }
-        #expect(highest > 0 && frames.values.last == frames.values.min(), "\(frames.trace)")
+        #expect(highest - lowest > 10 && frames.values.last == lowest, "\(frames.trace)")
         #expect(try #require(steps.max()) < 5, "\(frames.trace)")
     }
 
@@ -269,7 +271,7 @@ struct PullToRevealSearchTests {
         #expect(screen.isOpen && screen.isAtTheTop && screen.model.refreshes == 1)
     }
 
-    @Test("a flick down the page folds the field, and coming back to the top leaves it folded", arguments: [Layout.list, .scrollView])
+    @Test("a flick down the page folds the field, and coming back to the top leaves it folded", arguments: [Layout.list, .groupedList, .scrollView])
     func comingBackKeepsItFolded(layout: Layout) async throws {
         let screen = try await Screen(layout)
         defer { screen.close() }

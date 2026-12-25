@@ -99,6 +99,36 @@ struct VisualStylePolicyTests {
     }
 
     @Test(
+        "A changed room and an exam's line read on the pastel in both appearances",
+        arguments: [ColorScheme.dark, .light], TigerDuckTheme.coursePaletteHexes
+    )
+    func changesOnPastel(scheme: ColorScheme, hex: UInt32) {
+        let environment = Self.environment(scheme)
+        let fill = Self.tat.classTableCourseFill(Color(hex: UInt(hex))).resolve(in: environment)
+
+        #expect(Self.contrast(Self.tat.classTableChangeInk(isCancelled: false), on: fill, in: environment) >= 4.5)
+        #expect(Self.contrast(Self.tat.classTableAssessmentInk, on: fill, in: environment) >= 3)
+    }
+
+    @Test(
+        "A cancelled class's note reads on its faded TAT tile in both appearances",
+        arguments: [ColorScheme.dark, .light], TigerDuckTheme.coursePaletteHexes
+    )
+    func noteOnCancelled(scheme: ColorScheme, hex: UInt32) {
+        let environment = Self.environment(scheme)
+        let fill = Self.tat.classTableCourseFill(Color(hex: UInt(hex))).resolve(in: environment)
+        let page = Color.backgroundPrimary.resolve(in: environment)
+        let share = Float(TimetableFade.fill)
+        let tile = Color.Resolved(
+            red: fill.red * share + page.red * (1 - share),
+            green: fill.green * share + page.green * (1 - share),
+            blue: fill.blue * share + page.blue * (1 - share)
+        )
+
+        #expect(Self.contrast(Self.tat.classTableChangeInk(isCancelled: true), on: tile, in: environment) >= 3)
+    }
+
+    @Test(
         "A required course's outline stands out from its pastel",
         arguments: TigerDuckTheme.coursePaletteHexes + [0x000000, 0xFFFFFF, 0x0000FF, 0xFFFF00]
     )

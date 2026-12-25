@@ -126,7 +126,7 @@ struct ConflictPairView: View {
         return GeometryReader { boxProxy in
             ZStack(alignment: labelAlignment) {
                 policy.classTableCourseFill(course.color)
-                CourseName(course.displayName, isAssessment: cluster.assessed.contains(course.courseNo))
+                CourseName(course.displayName, assessmentInk: cluster.assessed.contains(course.courseNo) ? policy.classTableAssessmentInk : nil)
                     .font(.system(size: cluster.metrics.courseNameSize, weight: policy.classTableCourseNameWeight))
                     .foregroundStyle(policy.classTableCourseTextColor)
                     .lineLimit(2)

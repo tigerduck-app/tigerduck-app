@@ -42,6 +42,7 @@ private struct FlickableDetents: ViewModifier {
         content
             .onPreferenceChange(SheetIsFlickedKey.self) { isFlicked = $0 }
             .presentationDetents(isFlicked ? [.large] : [.medium, .large], selection: $selection)
+            .presentationBackground(Color.backgroundPrimary)
     }
 }
 

@@ -1238,5 +1238,23 @@
         { "symbol": "paintbrush", "title": "Interface", "body": "Fixes display errors; consistent theme, components and text" }
       ]
     }
+  },
+  "4.2.14": {
+    "zh-TW": {
+      "title": "4.2.14 更新內容",
+      "items": [
+        { "symbol": "arrow.down.circle", "title": "課程檔案", "body": "長按可刪除下載快取" },
+        { "symbol": "megaphone", "title": "公告", "body": "修正滑動已讀行為" },
+        { "symbol": "paintbrush", "title": "介面", "body": "修正課程面板與深色模式的顯示" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.14",
+      "items": [
+        { "symbol": "arrow.down.circle", "title": "Course files", "body": "Touch and hold to delete a cached file" },
+        { "symbol": "megaphone", "title": "Bulletins", "body": "Fixes swiping to mark as read" },
+        { "symbol": "paintbrush", "title": "Interface", "body": "Fixes the display of course sheets and dark mode" }
+      ]
+    }
   }
 }

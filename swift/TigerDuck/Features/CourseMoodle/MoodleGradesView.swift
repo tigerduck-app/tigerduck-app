@@ -207,10 +207,7 @@ struct MoodleGradeRow: View {
                 }
             }
             if opensAssignment {
-                Image(systemName: MoodleAssignmentsView.rowAccessory)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.textSecondary.opacity(0.5))
-                    .accessibilityHidden(true)
+                AssignmentRowAccessory()
             }
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)

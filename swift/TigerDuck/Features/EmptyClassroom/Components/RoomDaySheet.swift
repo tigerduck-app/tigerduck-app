@@ -32,6 +32,7 @@ struct RoomDaySheet: View {
         .background(Color.backgroundPrimary)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .presentationBackground(Color.backgroundPrimary)
     }
 
     private var header: some View {
