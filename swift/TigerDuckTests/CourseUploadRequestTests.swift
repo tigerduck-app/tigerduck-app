@@ -14,7 +14,7 @@ struct CourseUploadRequestTests {
         let request = SchoolDataUploader.courseUploadRequest(Self.courses, semester: "1151", rosterTerms: ["1151"])
         let body = try JSONSerialization.jsonObject(with: BackendClient.encoder.encode(request)) as? [String: Any]
 
-        #expect(Set(body?.keys ?? [:].keys) == ["courses", "roster_terms"])
+        #expect(Set(body?.keys ?? [:].keys) == ["courses", "roster_terms", "withdrawn_courses"])
         #expect(request.courses.map(\.courseNo) == ["CS1001301", "MA1001301"])
     }
 }

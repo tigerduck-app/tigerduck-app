@@ -132,7 +132,10 @@ struct CourseDetailSheet: View {
     }
 
     private var headerSection: some View {
-        DetailSheetHeader(title: course.displayName, color: course.color) {
+        DetailSheetHeader(
+            title: course.displayName, subtitle: course.isWithdrawn ? String(localized: "score_grade_withdrew") : nil,
+            subtitleInk: TigerDuckTheme.Tint.red, color: course.color
+        ) {
             if let syllabus {
                 Button {
                     routes.wrappedValue.append(.syllabus(syllabus))
@@ -205,6 +208,7 @@ struct CourseDetailSheet: View {
 struct DetailSheetHeader<Trailing: View>: View {
     let title: String
     var subtitle: String?
+    var subtitleInk = Color.textSecondary
     let color: Color
     @ViewBuilder var trailing: Trailing
 
@@ -221,7 +225,7 @@ struct DetailSheetHeader<Trailing: View>: View {
                 if let subtitle {
                     Text(subtitle)
                         .font(TigerDuckTheme.Typography.body)
-                        .foregroundStyle(Color.textSecondary)
+                        .foregroundStyle(subtitleInk)
                         .lineLimit(2)
                         .truncationMode(.tail)
                 }

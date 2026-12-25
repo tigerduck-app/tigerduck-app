@@ -98,7 +98,8 @@ final class BackendUploads {
 extension PushAPI.CourseUploadRequest {
     nonisolated var listIdentity: PushAPI.CourseUploadRequest {
         PushAPI.CourseUploadRequest(
-            courses: courses.sorted { $0.courseNo < $1.courseNo }, completeRosterTerms: completeRosterTerms?.sorted()
+            courses: courses.sorted { $0.courseNo < $1.courseNo }, completeRosterTerms: completeRosterTerms?.sorted(),
+            withdrawnCourses: withdrawnCourses.flatMap { $0.isEmpty ? nil : $0.sorted { $0.courseNo < $1.courseNo } }
         )
     }
 }

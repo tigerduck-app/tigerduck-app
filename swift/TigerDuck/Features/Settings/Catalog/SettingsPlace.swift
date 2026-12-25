@@ -70,7 +70,7 @@ nonisolated extension SettingsRow {
         case .serverStatus, .feedback, .privacyPolicy, .deleteAccount, .licenses, .sourceCode: .page(.aboutOthers)
         case .invertSlider: .page(.home)
         case .classTableList, .classTableExport, .pinTodayCourses, .showClassroom, .outlineRequiredCourses, .showAllPeriods,
-             .courseNameSize, .englishCourseNames, .englishClassroomNames, .mandarinClassroomNames,
+             .showWithdrawnCourses, .courseNameSize, .englishCourseNames, .englishClassroomNames, .mandarinClassroomNames,
              .reassignCourseColors: .page(.classTable)
         case .mailDisplayName, .mailStorage: .page(.mail)
         case .flipToLibrary: .page(.library)

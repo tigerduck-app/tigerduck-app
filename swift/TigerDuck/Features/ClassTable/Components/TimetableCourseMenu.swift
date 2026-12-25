@@ -30,11 +30,14 @@ enum TimetableFade {
 
 extension View {
     func timetableBlockName(
-        metrics: TimetableCellMetrics, policy: VisualStylePolicy, lineLimit: Int, isCancelled: Bool = false
+        metrics: TimetableCellMetrics, policy: VisualStylePolicy, lineLimit: Int, isCancelled: Bool = false,
+        isWithdrawn: Bool = false
     ) -> some View {
+        let ink = isWithdrawn ? policy.classTableCourseSecondaryTextColor : policy.classTableCourseTextColor
+        return
         font(.system(size: metrics.courseNameSize, weight: policy.classTableCourseNameWeight))
             .strikethrough(isCancelled)
-            .foregroundStyle(isCancelled ? Color.textPrimary.opacity(TimetableFade.text) : policy.classTableCourseTextColor)
+            .foregroundStyle(isCancelled ? Color.textPrimary.opacity(TimetableFade.text) : ink)
             .lineLimit(lineLimit)
             .minimumScaleFactor(0.7)
             .multilineTextAlignment(.center)
@@ -56,6 +59,10 @@ enum TimetableCourseMenu {
         _ course: CourseStore.Course, editor: ClassTableEditor, showsColorDot: Bool = false
     ) -> [ContextMenuRow] {
         let term = editor.owner?.currentSemester
+        let delete = ContextMenuRow(String(localized: "class_table_delete"), systemImage: "trash", isDestructive: true) {
+            editor.startDelete(course, shownIn: term)
+        }
+        guard !course.isWithdrawn else { return [delete] }
         var rows = [
             ContextMenuRow(String(localized: "class_table_rename_title"), systemImage: "pencil") { editor.startRename(course) },
         ]
@@ -71,10 +78,7 @@ enum TimetableCourseMenu {
         if editor.offersIgnoreAssignments {
             rows.append(ignoreRow(course, editor: editor, term: term))
         }
-        rows.append(ContextMenuRow(String(localized: "class_table_delete"), systemImage: "trash", isDestructive: true) {
-            editor.startDelete(course, shownIn: term)
-        })
-        return rows
+        return rows + [delete]
     }
 
     private static func ignoreRow(_ course: CourseStore.Course, editor: ClassTableEditor, term: String?) -> ContextMenuRow {

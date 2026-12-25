@@ -137,6 +137,7 @@ struct AccountSwitchTests {
             try FileManager.default.createDirectory(at: cache.moodleFilesDir, withIntermediateDirectories: true)
             try Data("pdf".utf8).write(to: cache.moodleFilesDir.appendingPathComponent("slides.pdf"))
             try Data("{}".utf8).write(to: cache.persistentDir.appendingPathComponent("imported_class_tables.json"))
+            try Data("{}".utf8).write(to: cache.persistentDir.appendingPathComponent("withdrawn_courses.json"))
             try Data(#"["2"]"#.utf8).write(to: cache.persistentDir.appendingPathComponent("locally_completed_assignments.json"))
             Defaults[.schoolDataSyncedAt, for: testSignIn] = Date()
             Defaults[.classTableSelectedSemester, for: testSignIn] = semester

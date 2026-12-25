@@ -64,6 +64,10 @@ struct CourseRosterReconciler: CategoryReconciler {
                 liveAnswer: studentId.flatMap { CourseSelectionService.lastAnswer(studentId: $0, semester: semester) },
                 courses: .shared
             )
+            WithdrawnCourseStore.shared.keep(
+                Set(term.withdrawnOnServer.map(\.courseNo)), semester: semester, known: term.withdrawnOnServer,
+                for: signIn
+            )
             Self.recordServerDrops(of: term, semester: semester, courses: .shared, for: signIn) {
                 if let studentId { CourseSelectionService.invalidateEnrolledCoursesCache(for: studentId) }
             }
@@ -144,6 +148,7 @@ struct CourseRosterReconciler: CategoryReconciler {
         let unlisted: (hide: Set<String>, drop: Set<String>)
         let serverHoldsNothing: Bool
         let droppedOnServer: Set<String>
+        let withdrawnOnServer: [SDCourse]
         let liveAnswerListsADrop: Bool
     }
 
@@ -177,6 +182,7 @@ struct CourseRosterReconciler: CategoryReconciler {
             rows: rows, serverNos: serverNos, localCourses: localCourses, left: left, unlisted: unlisted,
             serverHoldsNothing: !CourseServerRows.holdsAnyCourse(termRows, listing: serverNos),
             droppedOnServer: droppedOnServer,
+            withdrawnOnServer: CourseServerRows.withdrawnOnServer(termRows, semester: semester, dropped: droppedOnServer),
             liveAnswerListsADrop: liveAnswer?.courseNos.contains(where: droppedOnServer.contains) == true
         )
     }

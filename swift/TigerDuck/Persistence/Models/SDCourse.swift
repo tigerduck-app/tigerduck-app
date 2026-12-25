@@ -18,6 +18,8 @@ final class SDCourse: Identifiable {
     @Transient var customName: String? = nil
     /// Set on a pen pal's course, which is not drawn in the viewer's colour for its number.
     @Transient var ownerColorHex: UInt32? = nil
+    /// Set on a course `WithdrawnCourseStore` answers, which the term no longer holds.
+    @Transient var isWithdrawn = false
 
     var displayName: String { customName ?? courseName }
 
@@ -150,7 +152,8 @@ final class SDCourse: Identifiable {
     }
 
     var color: Color {
-        ownerColorHex.map { Color(hex: UInt($0)) } ?? TigerDuckTheme.courseColor(for: courseNo)
+        if isWithdrawn { return .gray }
+        return ownerColorHex.map { Color(hex: UInt($0)) } ?? TigerDuckTheme.courseColor(for: courseNo)
     }
 
     static func courseNoFromMoodleId(_ moodleId: String) -> String {

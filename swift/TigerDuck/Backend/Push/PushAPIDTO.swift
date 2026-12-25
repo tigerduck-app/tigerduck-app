@@ -279,9 +279,14 @@ enum PushAPI {
         let courses: [CourseUploadEntry]
         var handAddedCourses: [CourseAdd]?
         var completeRosterTerms: [String]?
+        /// Courses withdrawn from in the second round, none of them in `courses`. With a list, empty
+        /// too, the backend unmarks a withdrawn course that `courses` names; with nil it leaves the
+        /// mark. A course in neither keeps its mark either way.
+        var withdrawnCourses: [CourseUploadEntry]?
 
         enum CodingKeys: String, CodingKey {
             case courses
+            case withdrawnCourses = "withdrawn_courses"
             case handAddedCourses = "adds"
             case completeRosterTerms = "roster_terms"
         }

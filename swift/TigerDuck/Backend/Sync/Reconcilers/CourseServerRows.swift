@@ -69,6 +69,14 @@ enum CourseServerRows {
         })
     }
 
+    static func withdrawnOnServer(_ rows: [[String: Any]], semester: String, dropped: Set<String>) -> [SDCourse] {
+        rows.compactMap { row in
+            guard row["withdrawn"] as? Bool == true, isFiled(row, under: semester),
+                  let courseNo = row["course_no"] as? String, dropped.contains(courseNo) else { return nil }
+            return course(fromServerRow: row, courseNo: courseNo, semester: semester, name: nil)
+        }
+    }
+
     static func liveAnswerOutranksDrop(
         _ liveAnswer: CourseSelectionService.LiveAnswer?, of courseNo: String, droppedAt: Date?
     ) -> Bool {
