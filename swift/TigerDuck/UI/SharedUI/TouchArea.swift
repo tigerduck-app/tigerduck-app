@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// A touch area of at least 44 points around a control that is drawn, and laid out, smaller.
 struct TouchArea: Shape {
     var width: CGFloat = 44
     var height: CGFloat = 44

@@ -109,7 +109,6 @@ final class SearchReveal {
         rest()
     }
 
-    /// Scrolls up to the field, which a page folded at its top has under the bar.
     fileprivate func timeWasTapped() {
         guard height > 0 else { return }
         isOpen = true

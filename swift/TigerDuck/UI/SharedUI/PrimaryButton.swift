@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The one action a page or a card is there for, across its whole width.
 struct PrimaryButton: View {
     let title: String
     var isLoading = false
