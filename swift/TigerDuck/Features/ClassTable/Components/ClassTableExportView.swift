@@ -33,6 +33,7 @@ struct ClassTableExportView: View {
                 differentiateWithoutColor: differentiateWithoutColor,
                 showsThisWeek: false
             )
+            .environment(\.hasContextMenus, false)
         }
         .padding(.vertical, TigerDuckTheme.Spacing.lg)
         .frame(width: Self.width)

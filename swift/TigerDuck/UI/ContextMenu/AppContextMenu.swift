@@ -1,5 +1,11 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// Off in a view made into a picture: `ImageRenderer` draws a placeholder where a UIKit view is,
+    /// such as the one behind a view with a menu.
+    @Entry var hasContextMenus = true
+}
+
 extension View {
     /// The view's long-press or right-click menu. Use this instead of SwiftUI's `contextMenu`:
     /// on iOS that one shares one interaction per hosting view, and a view whose menu was shown
@@ -18,6 +24,7 @@ private struct AppContextMenu: ViewModifier {
     let shape: AnyShape
 
     #if os(iOS)
+    @Environment(\.hasContextMenus) private var hasContextMenus
     @State private var isLifted = false
 
     /// The menu lifts a still image of the view, so the view itself steps aside meanwhile.
@@ -25,7 +32,9 @@ private struct AppContextMenu: ViewModifier {
         content
             .opacity(isLifted ? 0 : 1)
             .background {
-                ContextMenuAnchor(sections: sections, shape: shape) { isLifted = $0 }.accessibilityHidden(true)
+                if hasContextMenus {
+                    ContextMenuAnchor(sections: sections, shape: shape) { isLifted = $0 }.accessibilityHidden(true)
+                }
             }
             .accessibilityActions {
                 ForEach(Array(sections.accessibilityRows.enumerated()), id: \.offset) { _, item in
