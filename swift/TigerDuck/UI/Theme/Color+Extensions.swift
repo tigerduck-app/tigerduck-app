@@ -51,8 +51,10 @@ extension Color {
     static let badgeRed = Color(hex: 0xFF3B30)
     static let badgeRedText = adaptive(light: Color(hex: 0xD70015), dark: Color(hex: 0xFF7A72))
     /// A value the school changed for one day, such as a moved room or a new start time.
-    static let changeInk = adaptive(light: Color(hex: 0x7C2D12), dark: Color(hex: 0xFDBA74))
-    static let assessmentInk = adaptive(light: Color(hex: UInt(AssessmentInk.light)), dark: Color(hex: UInt(AssessmentInk.dark)))
+    static let changeInk = adaptive(light: changeInkOnPastel, dark: Color(hex: 0xFDBA74))
+    static let changeInkOnPastel = Color(hex: 0x7C2D12)
+    static let assessmentInk = adaptive(light: assessmentInkOnPastel, dark: Color(hex: UInt(AssessmentInk.dark)))
+    static let assessmentInkOnPastel = Color(hex: UInt(AssessmentInk.light))
     static let rowBand = Color.primary.opacity(0.08)
     static let rowBandAlternate = Color.primary.opacity(0.04)
 

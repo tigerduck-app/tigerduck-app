@@ -130,6 +130,17 @@ struct VisualStylePolicy: Sendable {
         }
     }
 
+    func classTableChangeInk(isCancelled: Bool) -> Color {
+        preset == .tat && !isCancelled ? Color.changeInkOnPastel : Color.changeInk
+    }
+
+    var classTableAssessmentInk: Color {
+        switch preset {
+        case .default, .iosInspired: return Color.assessmentInk
+        case .tat: return Color.assessmentInkOnPastel
+        }
+    }
+
     /// White names at the class table's small sizes look grey in thinner weights.
     var classTableCourseNameWeight: Font.Weight {
         switch preset {

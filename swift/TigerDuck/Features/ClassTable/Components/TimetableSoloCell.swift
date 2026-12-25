@@ -59,7 +59,7 @@ struct TimetableSoloCell: View {
                         if meeting?.notes.isEmpty == false {
                             Image(systemName: "bubble.left.fill")
                                 .font(.system(size: metrics.badgeIconSize + 2))
-                                .foregroundStyle(Color.changeInk)
+                                .foregroundStyle(policy.classTableChangeInk(isCancelled: meeting?.isCancelled == true))
                                 .padding(4)
                                 .accessibilityHidden(true)
                         }
@@ -137,7 +137,7 @@ struct TimetableSoloCell: View {
         case .cancelled:
             Text(String(localized: "course_card_cancelled"))
                 .font(.system(size: metrics.roomHintSize, weight: .semibold))
-                .foregroundStyle(policy.classTableCourseSecondaryTextColor)
+                .foregroundStyle(Color.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
@@ -152,7 +152,7 @@ struct TimetableSoloCell: View {
                 .minimumScaleFactor(0.6)
         }
         .font(.system(size: metrics.roomHintSize, weight: .semibold))
-        .foregroundStyle(Color.changeInk)
+        .foregroundStyle(policy.classTableChangeInk(isCancelled: meeting?.isCancelled == true))
     }
 
     @ViewBuilder
@@ -199,7 +199,7 @@ struct TimetableSoloCell: View {
                 }
             }
             .overlay {
-                CourseName(course.displayName, isAssessment: meeting?.assessment != nil)
+                CourseName(course.displayName, assessmentInk: meeting?.assessment == nil ? nil : policy.classTableAssessmentInk)
                     .timetableBlockName(metrics: metrics, policy: policy, lineLimit: lineLimit, isCancelled: isCancelled)
                     .padding(.bottom, leavesBottomLine ? metrics.roomHintSize + 2 : 0)
                     .padding(.top, leavesTopLine ? metrics.roomHintSize + 2 : 0)
