@@ -16,7 +16,6 @@ final class ClassTableGrid {
         didSet { rebuildLookup() }
     }
 
-    /// Drawn where `courses` and the clubs leave room.
     private(set) var withdrawn: [CourseStore.Course] = [] {
         didSet { invalidateCellRoleCache() }
     }
@@ -137,7 +136,6 @@ final class ClassTableGrid {
         return role
     }
 
-    /// The first of two withdrawn courses takes a period they share.
     private func withdrawnSchedules(withClubs: Bool) -> [String: [Int: [String]]] {
         var taken = Set<[String]>()
         return withdrawn.reduce(into: [:]) { schedules, course in
