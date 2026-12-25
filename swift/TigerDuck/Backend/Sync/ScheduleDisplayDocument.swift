@@ -12,6 +12,7 @@ nonisolated struct ScheduleDisplayDocument: StampedDocument {
         case room
         case pinToday = "pin_today"
         case outlineRequired = "outline_required"
+        case withdrawnCourses = "withdrawn"
 
         var defaultValue: Bool { self == .room }
     }

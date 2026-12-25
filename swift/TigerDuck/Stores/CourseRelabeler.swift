@@ -12,27 +12,35 @@ final class CourseRelabeler {
             let courseAbbrEnabled = Defaults[.useEnglishCourseAbbreviation]
             let classroomAbbrEnabled = Defaults[.useEnglishClassroomAbbreviation]
             let classroomMandarinDisplay = Defaults[.classroomMandarinDisplay]
+            let relabel: @MainActor @Sendable ([SDCourse]) -> Bool = { courses in
+                NameAbbrService.shared.relabelInPlace(
+                    courses,
+                    courseAbbrEnabled: courseAbbrEnabled,
+                    classroomAbbrEnabled: classroomAbbrEnabled,
+                    classroomMandarinDisplay: classroomMandarinDisplay
+                ) && !Task.isCancelled
+            }
 
             var code = CourseSelectionService.currentSemesterCode()
             var consecutiveEmpty = 0
             for _ in 0..<AppConstants.cachedSemesterRelabelDepth {
                 if Task.isCancelled { return }
                 let semesterCode = code
-                let iter = await MainActor.run { () -> (changed: Bool, wasEmpty: Bool) in
+                let wasEmpty = await MainActor.run { () -> Bool in
+                    let withdrawn = WithdrawnCourseStore.shared.load(semester: semesterCode)
+                    if relabel(withdrawn) {
+                        WithdrawnCourseStore.shared.saveLookedUp(
+                            withdrawn, semester: semesterCode, display: CourseStore.shared.currentDisplay(),
+                            since: CourseStore.shared.editToken, for: signIn
+                        )
+                    }
                     let courses = CourseStore.shared.loadCourses(semester: semesterCode)
-                    if courses.isEmpty { return (false, true) }
-                    let changed = NameAbbrService.shared.relabelInPlace(
-                        courses,
-                        courseAbbrEnabled: courseAbbrEnabled,
-                        classroomAbbrEnabled: classroomAbbrEnabled,
-                        classroomMandarinDisplay: classroomMandarinDisplay
-                    )
-                    if changed && !Task.isCancelled {
+                    if relabel(courses) {
                         CourseStore.shared.saveCourses(courses, semester: semesterCode, for: signIn)
                     }
-                    return (changed, false)
+                    return courses.isEmpty
                 }
-                if iter.wasEmpty {
+                if wasEmpty {
                     consecutiveEmpty += 1
                     if consecutiveEmpty >= 2 { break }
                 } else {
@@ -44,14 +52,7 @@ final class CourseRelabeler {
             if Task.isCancelled { return }
             await MainActor.run {
                 let userAdded = CourseStore.shared.loadUserAddedCourses()
-                guard !userAdded.isEmpty else { return }
-                let changed = NameAbbrService.shared.relabelInPlace(
-                    userAdded,
-                    courseAbbrEnabled: courseAbbrEnabled,
-                    classroomAbbrEnabled: classroomAbbrEnabled,
-                    classroomMandarinDisplay: classroomMandarinDisplay
-                )
-                if changed && !Task.isCancelled {
+                if relabel(userAdded) {
                     CourseStore.shared.saveUserAddedCourses(userAdded, for: signIn)
                 }
             }

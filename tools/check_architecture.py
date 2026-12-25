@@ -149,6 +149,7 @@ SIGN_IN_CHECK = re.compile(r"\bisCurrent\b")
 # The persistence types of an account and the stores that write them (docs/account-state.md).
 ACCOUNT_FILES = {
     "CourseFiles": ("Stores/CourseStore.swift",),
+    "WithdrawnCourseFiles": ("Stores/WithdrawnCourseStore.swift",),
     "AssignmentFiles": ("Stores/AssignmentStore.swift",),
     "CalendarEventFiles": ("Stores/AssignmentStore.swift",),
     "CourseColorFiles": ("Stores/CourseColorStore.swift",),

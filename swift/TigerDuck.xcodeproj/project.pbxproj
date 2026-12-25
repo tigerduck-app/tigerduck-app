@@ -2010,6 +2010,8 @@
 					WidgetSnapshotWriter.swift,
 					WidgetTimelineDerivation.swift,
 					WidgetURLRouter.swift,
+					WithdrawnCourseFiles.swift,
+					WithdrawnCourseStore.swift,
 				);
 				INFOPLIST_FILE = TigerDuck/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
@@ -2713,6 +2715,8 @@
 					WidgetSnapshotWriter.swift,
 					WidgetTimelineDerivation.swift,
 					WidgetURLRouter.swift,
+					WithdrawnCourseFiles.swift,
+					WithdrawnCourseStore.swift,
 				);
 				INFOPLIST_FILE = TigerDuck/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;

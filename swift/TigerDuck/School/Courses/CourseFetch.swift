@@ -115,7 +115,10 @@ enum CourseFetch {
         let withdrawn = TermRoster.withdrawnCourseNos(
             listed: selection?.withdrawn ?? [], selectionAnswered: selectionAnswered, report: report, term: semester
         )
-        if !Task.isCancelled { CourseStore.shared.dropWithdrawn(withdrawn, semester: semester, for: signIn) }
+        if !Task.isCancelled {
+            WithdrawnCourseStore.shared.keep(withdrawn, semester: semester, for: signIn)
+            CourseStore.shared.dropWithdrawn(withdrawn, semester: semester, for: signIn)
+        }
         let scoreCoursesForSemester = report.map { TermRoster.classRows(of: $0, term: semester) }
         let cachedCourses = CourseStore.shared.loadCourses(semester: semester)
         let rebuilds = TermRoster.rebuildsFromTranscript(report, term: semester, servedBySelection: servesSelectionSemester)
@@ -150,12 +153,14 @@ enum CourseFetch {
             uniquingKeysWith: { first, _ in first }
         )
 
+        let keptWithdrawn = WithdrawnCourseStore.shared.load(semester: semester)
         let cachedByNo = Dictionary(
-            cachedCourses.map { ($0.courseNo, CourseData($0)) },
+            (cachedCourses + keptWithdrawn).map { ($0.courseNo, CourseData($0)) },
             uniquingKeysWith: { first, _ in first }
         )
 
-        let looked = await concurrentMap(term.courseNos) { @MainActor courseNo -> (data: CourseData?, found: Bool) in
+        let left = withdrawn.union(keptWithdrawn.map(\.courseNo)).subtracting(term.courseNos).sorted()
+        let answers = await concurrentMap(term.courseNos + left) { @MainActor courseNo -> (data: CourseData?, found: Bool) in
             var found = false
             let data = await CourseDetails.refreshedCourseData(
                 courseNo: courseNo,
@@ -173,7 +178,8 @@ enum CourseFetch {
                 return results
             }
             return (data, found)
-        }.compactMap { item in
+        }
+        let looked = answers.prefix(term.courseNos.count).compactMap { item in
             item.data.map { TermRoster.LookedUpCourse(course: $0.course(in: semester), lookup: item.found ? .found : .fallback) }
         }
 
@@ -196,6 +202,10 @@ enum CourseFetch {
         guard !Task.isCancelled, signIn.isCurrent else {
             return CourseStore.shared.loadCourses(semester: semester)
         }
+        WithdrawnCourseStore.shared.saveLookedUp(
+            answers.dropFirst(term.courseNos.count).compactMap { $0.data?.course(in: semester) },
+            semester: semester, display: display, since: editToken, for: signIn
+        )
         guard case .save(let courses) = TermRoster.savedCourses(
             drawn, pastTerm: pastTerm != nil, live: selectionIsLive && term.selectionRoster != nil,
             dropped: CourseStore.shared.loadServerDroppedNos(semester: semester)
