@@ -132,7 +132,7 @@ enum CourseFetch {
                 cached: cachedCourses.map(\.courseNo),
                 dropped: Set(CourseStore.shared.loadSelectionDroppedNos()[semester] ?? [])
             )
-        guard let term else { return cachedCourses }
+        guard term != nil || !withdrawn.isEmpty else { return cachedCourses }
 
         let moodleAll = await moodle()
         // Numeric ids for `SDCourse.moodleDeepLink`: Moodle Mobile rejects `?idnumber=`.
@@ -159,8 +159,9 @@ enum CourseFetch {
             uniquingKeysWith: { first, _ in first }
         )
 
-        let left = withdrawn.union(keptWithdrawn.map(\.courseNo)).subtracting(term.courseNos).sorted()
-        let answers = await concurrentMap(term.courseNos + left) { @MainActor courseNo -> (data: CourseData?, found: Bool) in
+        let termNos = term?.courseNos ?? []
+        let left = withdrawn.union(keptWithdrawn.map(\.courseNo)).subtracting(termNos).sorted()
+        let answers = await concurrentMap(termNos + left) { @MainActor courseNo -> (data: CourseData?, found: Bool) in
             var found = false
             let data = await CourseDetails.refreshedCourseData(
                 courseNo: courseNo,
@@ -179,11 +180,17 @@ enum CourseFetch {
             }
             return (data, found)
         }
-        let looked = answers.prefix(term.courseNos.count).compactMap { item in
+        guard await afterBackendPull() == .completed else { return CourseStore.shared.loadCourses(semester: semester) }
+        if !Task.isCancelled {
+            WithdrawnCourseStore.shared.saveLookedUp(
+                answers.dropFirst(termNos.count).compactMap { $0.data?.course(in: semester) },
+                semester: semester, display: display, since: editToken, for: signIn
+            )
+        }
+        guard let term else { return cachedCourses }
+        let looked = answers.prefix(termNos.count).compactMap { item in
             item.data.map { TermRoster.LookedUpCourse(course: $0.course(in: semester), lookup: item.found ? .found : .fallback) }
         }
-
-        guard await afterBackendPull() == .completed else { return CourseStore.shared.loadCourses(semester: semester) }
         if let roster = term.selectionRoster, !Task.isCancelled {
             CourseStore.shared.recordRoster(.courseSelection(roster), semester: semester, for: signIn)
             if selectionIsLive { CourseStore.shared.forgetServerDrops(listedIn: roster, semester: semester, for: signIn) }
@@ -202,10 +209,6 @@ enum CourseFetch {
         guard !Task.isCancelled, signIn.isCurrent else {
             return CourseStore.shared.loadCourses(semester: semester)
         }
-        WithdrawnCourseStore.shared.saveLookedUp(
-            answers.dropFirst(term.courseNos.count).compactMap { $0.data?.course(in: semester) },
-            semester: semester, display: display, since: editToken, for: signIn
-        )
         guard case .save(let courses) = TermRoster.savedCourses(
             drawn, pastTerm: pastTerm != nil, live: selectionIsLive && term.selectionRoster != nil,
             dropped: CourseStore.shared.loadServerDroppedNos(semester: semester)
