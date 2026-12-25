@@ -52,7 +52,9 @@ struct PullToRevealSearchTests {
                 case .groupedList:
                     List {
                         field.groupedListRow(revealedBy: model.search)
-                        Section { ForEach(0..<model.rows, id: \.self) { Text(verbatim: "row \($0)") } } header: { Text(verbatim: "header") }
+                        ForEach(0..<model.rows / 8, id: \.self) { section in
+                            Section { ForEach(0..<8) { Text(verbatim: "row \($0)") } } header: { Text(verbatim: "header \(section)") }
+                        }
                     }
                     .listStyle(.insetGrouped)
                     .contentMargins(.top, 0, for: .scrollContent)
@@ -78,8 +80,7 @@ struct PullToRevealSearchTests {
         let window: UIWindow
         let model: Model
         let scrollView: UIScrollView
-        /// A list makes a new one for a section header that comes back on screen.
-        var field: UITextField? { window.descendants(ofType: UITextField.self).first }
+        let field: UITextField
 
         init(_ layout: Layout, isActive: Bool = false, pinsHeader: Bool = false) async throws {
             let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -94,20 +95,18 @@ struct PullToRevealSearchTests {
             try await waitUntil { window.descendants(ofType: UITextField.self).first.map { $0.bounds.height > 0 } ?? false }
             self.window = window
             self.model = model
-            scrollView = try #require(window.descendants(ofType: UITextField.self).first?.enclosing(UIScrollView.self))
+            field = try #require(window.descendants(ofType: UITextField.self).first)
+            scrollView = try #require(field.enclosing(UIScrollView.self))
             try await waitUntil { isActive ? isOpen : isFolded }
         }
 
-        var fieldHeight: CGFloat { field?.bounds.height ?? 0 }
-
         /// How much of the field is below the navigation bar.
         var shown: CGFloat {
-            guard let field else { return -.infinity }
             let frame = field.convert(field.bounds, to: window)
             return frame.maxY - scrollView.convert(scrollView.bounds, to: window).minY - scrollView.safeAreaInsets.top
         }
         var isFolded: Bool { shown <= 0 && model.search.field.visibleShare == 0 && !scrollView.isDecelerating }
-        var isOpen: Bool { field != nil && shown >= fieldHeight && model.search.field.visibleShare == 1 && !scrollView.isDecelerating }
+        var isOpen: Bool { shown >= field.bounds.height && model.search.field.visibleShare == 1 && !scrollView.isDecelerating }
 
         var isAtTheTop: Bool { abs(scrollView.contentOffset.y + scrollView.safeAreaInsets.top) < 1 }
 
@@ -171,7 +170,7 @@ struct PullToRevealSearchTests {
         }
         try await waitUntil { screen.isFolded }
 
-        #expect(screen.isFolded && screen.shown > -screen.fieldHeight)
+        #expect(screen.isFolded && screen.shown > -screen.field.bounds.height)
     }
 
     @Test("a pull past half the field leaves it open, and a scroll past half folds it", arguments: Layout.allCases)
@@ -272,7 +271,7 @@ struct PullToRevealSearchTests {
         #expect(screen.isOpen && screen.isAtTheTop && screen.model.refreshes == 1)
     }
 
-    @Test("a flick down the page folds the field, and coming back to the top leaves it folded", arguments: [Layout.list, .scrollView])
+    @Test("a flick down the page folds the field, and coming back to the top leaves it folded", arguments: [Layout.list, .groupedList, .scrollView])
     func comingBackKeepsItFolded(layout: Layout) async throws {
         let screen = try await Screen(layout)
         defer { screen.close() }
@@ -354,7 +353,7 @@ struct PullToRevealSearchTests {
         try await withAccessibilityAutomation {
             try await screen.drag(-30) { pinned = header() }
             try await Task.sleep(for: .milliseconds(500))
-            #expect(pinned > 0 && pinned - header() < screen.fieldHeight, "\(header()) after \(pinned)")
+            #expect(pinned > 0 && pinned - header() < screen.field.bounds.height, "\(header()) after \(pinned)")
         }
     }
 
