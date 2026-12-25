@@ -91,6 +91,11 @@ final class MoodleFileDownloads {
         current.task.cancel()
     }
 
+    func remove(_ location: URL) {
+        try? FileManager.default.removeItem(at: location)
+        revision += 1
+    }
+
     func cancelAll() {
         running.values.forEach { $0.task.cancel() }
         running = [:]
