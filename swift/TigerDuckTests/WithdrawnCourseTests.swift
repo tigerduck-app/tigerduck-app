@@ -125,6 +125,7 @@ struct WithdrawnCourseTests {
         }
     }
 
+    #if os(iOS)
     @Test("the exported picture draws them while the option is on, and is the class table without them while it is off")
     func exportedPicture() async throws {
         try await Self.withTermShown { display in
@@ -148,6 +149,7 @@ struct WithdrawnCourseTests {
             #expect(try picture("off") == without)
         }
     }
+    #endif
 
     @Test("the class table shows them as the option is turned on, and not one taken off it; its menu only takes it off")
     func classTable() async throws {
