@@ -47,7 +47,7 @@ struct TextFileViewer: View {
                         Toggle(String(localized: "file_viewer_line_numbers"), isOn: $showsLineNumbers)
                         Toggle(String(localized: "file_viewer_dark_theme"), isOn: $darkTheme)
                     } label: {
-                        Label(String(localized: "action_more_actions"), systemImage: "ellipsis.circle")
+                        Label(String(localized: "action_more_actions"), systemImage: "ellipsis")
                     }
                 }
             }

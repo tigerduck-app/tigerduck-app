@@ -40,14 +40,11 @@ struct BuildingSection: View {
 
     private var chips: some View {
         ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: TigerDuckTheme.Spacing.sm) {
-                    ForEach(directory.buildings) { building in
-                        chip(building, isSelected: building.code == shown)
-                            .id(building.code)
-                    }
+            ChipStrip {
+                ForEach(directory.buildings) { building in
+                    chip(building, isSelected: building.code == shown)
+                        .id(building.code)
                 }
-                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             }
             .onAppear { proxy.scrollTo(shown, anchor: .center) }
             .onChange(of: shown) { _, code in
@@ -69,6 +66,7 @@ struct BuildingSection: View {
                 count(building.free.count, isSelected: isSelected)
             }
             .presetChip(policy: policy, isSelected: isSelected)
+            .contentShape(TouchArea())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)

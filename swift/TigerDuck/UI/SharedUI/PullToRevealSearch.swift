@@ -172,20 +172,20 @@ extension SearchField {
         padding(.horizontal, TigerDuckTheme.Spacing.lg).clearRow(revealedBy: search)
     }
 
-    /// The field above the sections of a grouped list, which insets its rows itself. A section's
-    /// header brings its own space.
-    func groupedListRow(revealedBy search: SearchReveal, isAboveHeader: Bool = true) -> some View {
-        Section { clearRow(revealedBy: search) }
-            .listSectionSpacing(isAboveHeader ? 0 : TigerDuckTheme.Spacing.sm)
+    /// The field above the sections of a grouped list, which insets its rows itself. On iOS 26 the
+    /// list rounds its sections more than the field, so the space under the field is the row's.
+    func groupedListRow(revealedBy search: SearchReveal) -> some View {
+        Section { clearRow(revealedBy: search, bottom: TigerDuckTheme.Spacing.sm) }
+            .listSectionSpacing(0)
     }
 }
 
 private extension View {
-    func clearRow(revealedBy search: SearchReveal) -> some View {
+    func clearRow(revealedBy search: SearchReveal, bottom: CGFloat = 0) -> some View {
         revealed(by: search)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: TigerDuckTheme.Spacing.md, leading: 0, bottom: 0, trailing: 0))
+            .listRowInsets(EdgeInsets(top: TigerDuckTheme.Spacing.md, leading: 0, bottom: bottom, trailing: 0))
     }
 
     /// UIKit takes the folded field for content under the bar and sets the bar off from it.

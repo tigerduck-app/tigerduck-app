@@ -82,6 +82,23 @@ struct TouchAreaScreenTests {
         }
     }
 
+    @Test("a finger above or below a building's chip picks the building", arguments: [-20, 20] as [CGFloat])
+    func buildingChip(below: CGFloat) async throws {
+        let taps = Taps()
+        let rooms = ["TR-209", "EE-201"].map { RoomUsage(room: $0, slots: Array(repeating: .free, count: 14)) }
+        try await withAccessibilityAutomation {
+            let window = try ClubScreensTests.show(BuildingSection(
+                directory: BuildingDirectory(rooms: rooms, period: 2), shown: "TR", period: 2, ended: 0,
+                policy: VisualStylePolicy(preset: .default), name: { "Building \($0)" },
+                onPick: { taps.names.append($0) }, onNextPeriod: nil, onRoom: { _ in taps.names.append("room") }
+            ), look: ClubScreensTests.looks[0], height: 400)
+            defer { window.isHidden = true }
+
+            try await Self.tap("Building EE", offBy: CGPoint(x: 0, y: below), in: window) { !taps.names.isEmpty }
+            #expect(taps.names.allSatisfy { $0 == "EE" })
+        }
+    }
+
     /// Another suite's window can cover this one, and on iOS 26.5 a new window's first touch can go
     /// nowhere, so a tap that did nothing is made again.
     private static func tap(

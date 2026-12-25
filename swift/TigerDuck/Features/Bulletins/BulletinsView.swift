@@ -114,6 +114,7 @@ struct BulletinsView: View {
             Section { bodySection }
         }
         .listStyle(.plain)
+        .rowsSwipeRight()
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
         .loadingReveal()

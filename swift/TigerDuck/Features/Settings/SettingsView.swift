@@ -37,7 +37,7 @@ struct SettingsList: View {
             List {
                 let showsSections = query.allSatisfy(\.isWhitespace)
                 SearchField(text: $query, prompt: String(localized: "action_search"), isFocused: $isSearchFocused)
-                    .groupedListRow(revealedBy: search, isAboveHeader: showsSections)
+                    .groupedListRow(revealedBy: search)
                 if showsSections {
                     Group { sections }
                         .onAppear {

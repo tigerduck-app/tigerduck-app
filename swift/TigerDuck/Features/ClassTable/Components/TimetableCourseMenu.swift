@@ -34,7 +34,7 @@ extension View {
     ) -> some View {
         font(.system(size: metrics.courseNameSize, weight: policy.classTableCourseNameWeight))
             .strikethrough(isCancelled)
-            .foregroundStyle(policy.classTableCourseTextColor.opacity(isCancelled ? TimetableFade.text : 1))
+            .foregroundStyle(isCancelled ? Color.textPrimary.opacity(TimetableFade.text) : policy.classTableCourseTextColor)
             .lineLimit(lineLimit)
             .minimumScaleFactor(0.7)
             .multilineTextAlignment(.center)

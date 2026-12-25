@@ -16,7 +16,7 @@ struct MoodleArticleView<Header: View, Footer: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.lg) {
                 header
-                Divider().background(Color.textSecondary)
+                Divider()
                 Markdown(BulletinBodyRenderer.normalize(markdown))
                     .markdownTheme(.bulletin(accent: app.preferences.accentColor))
                     .markdownImageProvider(MoodleInlineImageProvider(images: images))

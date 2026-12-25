@@ -15,3 +15,16 @@ struct ButtonDisclosureIndicator: View {
     private static let color = Color(uiColor: .tertiaryLabel)
     #endif
 }
+
+struct AssignmentRowAccessory: View {
+    var body: some View {
+        #if os(macOS)
+        Image(systemName: "arrow.up.right.square")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.textSecondary)
+            .accessibilityHidden(true)
+        #else
+        ButtonDisclosureIndicator()
+        #endif
+    }
+}

@@ -27,7 +27,7 @@ struct SharedAssignmentView: View {
                     }
                 }
                 if !assignment.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Divider().background(Color.textSecondary)
+                    Divider()
                     Text(verbatim: assignment.description)
                         .font(TigerDuckTheme.Typography.body)
                         .foregroundStyle(Color.textPrimary)

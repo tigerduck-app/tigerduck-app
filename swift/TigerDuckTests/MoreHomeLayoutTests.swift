@@ -165,6 +165,50 @@ struct MoreHomeLayoutTests {
         }
     }
 
+    @Observable
+    final class Account { var isSignedIn = true }
+
+    private struct Rows: View {
+        let account: Account
+
+        var body: some View {
+            Group {
+                if account.isSignedIn { List { Text("Row") }.rowsSwipeRight() } else { Text("Sign in") }
+            }
+            .navigationDestination(for: String.self) { Text($0).hidesBackButtonKeepingSwipeBack() }
+        }
+    }
+
+    @Test("a list whose rows swipe right turns the swipe back from anywhere off while it shows, and on for the page it opens")
+    func rowsTakeTheSwipe() async throws {
+        guard #available(iOS 26, *) else { return }
+        let path = MoreScreen.Path()
+        let account = Account()
+        let window = try MoreScreen.window(path: path, width: 402, height: 874, settings: EmptyView(), feature: Rows(account: account))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let shows = { (pages: Int, swipesBack: Bool) in
+            (window.rootViewController.map(MoreScreen.stacks) ?? []).contains {
+                $0.viewControllers.count == pages && $0.transitionCoordinator == nil
+                    && $0.interactiveContentPopGestureRecognizer?.isEnabled == swipesBack
+            }
+        }
+
+        try await waitUntil { shows(1, true) }
+        path.value.append(AppFeature.announcements)
+        try await waitUntil { shows(2, false) }
+        path.value.append("Bulletin")
+        try await waitUntil { shows(3, true) }
+        path.value.removeLast()
+        try await waitUntil { shows(2, false) }
+        account.isSignedIn = false
+        try await waitUntil { shows(2, true) }
+        account.isSignedIn = true
+        try await waitUntil { shows(2, false) }
+        path.value.removeLast()
+        try await waitUntil { shows(1, true) }
+    }
+
     @Test("feature pages pushed from More keep iOS 26's swipe from anywhere, stacked or reopened, and give it back once gone")
     func contentSwipeOnFeaturePages() async throws {
         guard #available(iOS 26, *) else { return }
@@ -172,12 +216,9 @@ struct MoreHomeLayoutTests {
         let window = try MoreScreen.window(path: path, width: 375, height: 812, settings: EmptyView(), feature: Text("Page"))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        func stacks(in controller: UIViewController) -> [UINavigationController] {
-            [controller as? UINavigationController].compactMap { $0 } + controller.children.flatMap(stacks)
-        }
         let root = try #require(window.rootViewController)
-        try await waitUntil { !stacks(in: root).isEmpty }
-        let stack = try #require(stacks(in: root).first)
+        try await waitUntil { !MoreScreen.stacks(in: root).isEmpty }
+        let stack = try #require(MoreScreen.stacks(in: root).first)
         let swipe = try #require(stack.interactiveContentPopGestureRecognizer)
         let system = try #require(swipe.delegate)
         // The system delegate refuses every touch through this callback while the back button is hidden.

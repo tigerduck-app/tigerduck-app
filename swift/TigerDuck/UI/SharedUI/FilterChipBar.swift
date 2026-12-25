@@ -16,22 +16,16 @@ struct FilterChipBar: View {
                     .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: TigerDuckTheme.Spacing.sm) {
-                    ForEach(options, id: \.id) { option in
-                        Button {
-                            onToggle(option.id)
-                        } label: {
-                            FilterChip(label: option.label, isSelected: selected.contains(option.id), policy: policy)
-                        }
-                        .buttonStyle(.plain)
+            ChipStrip {
+                ForEach(options, id: \.id) { option in
+                    Button {
+                        onToggle(option.id)
+                    } label: {
+                        FilterChip(label: option.label, isSelected: selected.contains(option.id), policy: policy)
                     }
+                    .buttonStyle(.plain)
                 }
-                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-                .padding(.vertical, TigerDuckTheme.Spacing.xs)
             }
-            // A scroll view takes no touch outside its frame, which a chip's touch area is taller than.
-            .padding(.vertical, -TigerDuckTheme.Spacing.xs)
         }
     }
 }
@@ -57,5 +51,19 @@ struct FilterChip: View {
         case .filledCapsule:
             return isSelected ? .white : .primary
         }
+    }
+}
+
+struct ChipStrip<Chips: View>: View {
+    @ViewBuilder let chips: Chips
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: TigerDuckTheme.Spacing.sm) { chips }
+                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+                .padding(.vertical, TigerDuckTheme.Spacing.xs)
+        }
+        // A scroll view takes no touch outside its frame, which a chip's touch area is taller than.
+        .padding(.vertical, -TigerDuckTheme.Spacing.xs)
     }
 }

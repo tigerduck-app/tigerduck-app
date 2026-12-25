@@ -12,6 +12,7 @@ struct AddCourseSheet: View {
     @State private var model = CourseSearchModel()
     @State private var searchText = ""
     @State private var showFilters = false
+    @State private var showsPeriods = false
     @State private var sessionAddedCourseNos: Set<String> = []
     @FocusState private var searchFocused: Bool
 
@@ -104,13 +105,14 @@ struct AddCourseSheet: View {
                 }
             }
             .navigationDestination(isPresented: $showFilters) {
-                CourseSearchFilterView(model: model, busy: busySlots, language: language)
+                CourseSearchFilterView(model: model, busy: busySlots, language: language, showsPeriods: $showsPeriods)
             }
         }
         // The Form's `.background` paints only the scrollable area, so at the .medium
         // detent the nav bar and bottom safe area stay translucent and the class table
         // shows through. `.presentationBackground` paints the whole sheet container.
         .presentationBackground(Color.backgroundPrimary)
+        .presentationDetents(showsPeriods ? [.large] : [.medium, .large])
     }
 
     @ViewBuilder

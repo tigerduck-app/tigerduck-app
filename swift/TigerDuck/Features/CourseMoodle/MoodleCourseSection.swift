@@ -15,7 +15,7 @@ struct MoodleCourseSection: View {
         // layout, sliding the content in from a corner.
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.lg) {
             if !rows.isEmpty || summary != nil {
-                Divider().background(Color.textSecondary)
+                Divider()
                     .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                     .padding(.top, TigerDuckTheme.Spacing.lg)
                 header

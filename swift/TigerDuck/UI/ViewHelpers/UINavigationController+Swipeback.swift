@@ -28,6 +28,35 @@ extension View {
         navigationBarBackButtonHidden(true)
             .background { ContentSwipeKeeper().frame(width: 0, height: 0) }
     }
+
+    /// For a list whose rows swipe right. iOS 26's swipe back from anywhere in the page competes with
+    /// theirs: UIKit then takes a short swipe for a tap on the row, or a fast one for the way back.
+    /// The swipe back from the left edge stays.
+    func rowsSwipeRight() -> some View {
+        background { ContentSwipeBlocker().frame(width: 0, height: 0) }
+    }
+}
+
+private struct ContentSwipeBlocker: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Blocker { Blocker() }
+    func updateUIViewController(_ uiViewController: Blocker, context: Context) {}
+
+    /// Appears only once a swipe back to its page has ended, so it never cuts that swipe short.
+    final class Blocker: UIViewController {
+        private weak var blocked: UIGestureRecognizer?
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard #available(iOS 26, *) else { return }
+            blocked = navigationController?.interactiveContentPopGestureRecognizer
+            blocked?.isEnabled = false
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            blocked?.isEnabled = true
+        }
+    }
 }
 
 /// Keeps iOS 26's swipe from anywhere in the content (`interactiveContentPopGestureRecognizer`)

@@ -17,9 +17,6 @@ struct ClassTableCourseEditDialogs: ViewModifier {
                         editor.removeUserAddedCourse(courseNo: courseNo)
                     }
                 )
-                #if os(iOS)
-                .presentationDetents([.medium, .large])
-                #endif
                 // The conflict alert hangs off the sheet's content: on the parent, iOS
                 // would dismiss the sheet to present it (one presentation per host
                 // view). Here it shows above the search results without leaving search.

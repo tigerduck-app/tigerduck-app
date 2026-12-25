@@ -51,6 +51,10 @@ enum MoreScreen {
         return window
     }
 
+    static func stacks(in controller: UIViewController) -> [UINavigationController] {
+        [controller as? UINavigationController].compactMap { $0 } + controller.children.flatMap(stacks)
+    }
+
     /// The elements above the feature cards that VoiceOver reaches; the tab bar repeats the heading's
     /// text, and iOS 26 keeps the removed bar title as a transparent label.
     static func top(in window: UIWindow) -> [NSObject] {
