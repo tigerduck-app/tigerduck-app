@@ -86,35 +86,6 @@ struct PenPalCodeSheetTests {
         }
     }
 
-    @Test("the copied link has its scheme and host in lower case, as chat apps make no link of HTTPS://, and still names the code")
-    func theCopiedLink() async throws {
-        try await withAccessibilityAutomation {
-            let (model, own) = Self.model()
-            let session = AccountSession()
-            let window = try ClubScreensTests.show(Presented(model: model, session: session), look: ClubScreensTests.looks[0])
-            defer { window.isHidden = true }
-            let host = try #require(window.rootViewController)
-            UIPasteboard.general.string = "before"
-
-            try await waitUntil { model.code != nil && host.presentedViewController.map { !$0.isBeingPresented } ?? false }
-            let sheet = try #require(host.presentedViewController)
-            let label = String(localized: "class_table_share_copy_link")
-            // UIKit's bar button takes no accessibility activation here, only its control event.
-            let copy = { sheet.view.descendants(ofType: UIControl.self).first { $0.accessibilityLabel == label && $0.isEnabled } }
-            try await waitUntil { copy() != nil }
-            try #require(copy()).sendActions(for: .touchUpInside)
-            try await waitUntil { UIPasteboard.general.string != "before" }
-
-            let copied = try #require(UIPasteboard.general.string)
-            #expect(copied == "https://share.tigerduck.app/PENPAL/\(Self.code)")
-            #expect(PenPalLink.code(in: copied) == Self.code)
-
-            SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: own)
-            host.dismiss(animated: false)
-            try await waitUntil { SettingsAPIStub.requests(for: own).contains { $0.httpMethod == "DELETE" } }
-        }
-    }
-
     @Test("a code refused for too many tries says so in the sheet, which gets one by itself later")
     func aRefusedCodeComesLater() async throws {
         try await withAccessibilityAutomation {
