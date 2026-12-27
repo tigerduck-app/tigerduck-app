@@ -62,6 +62,16 @@ nonisolated struct ClassTableShareCode: Equatable, Sendable {
         return link.dropFirst(scheme?.count ?? 0)
     }
 
+    /// `code`, the text of a share or pairing QR code, to paste as a link. Chat apps make no link
+    /// of the upper-case scheme that keeps the QR code small, and a pasted link would end at the
+    /// spaces TAT pads a student ID with.
+    static func linkToPaste(_ code: String) -> String {
+        let address = code.dropFirst("HTTPS://".count)
+        let host = address.prefix { $0 != "/" }
+        let path = address.dropFirst(host.count)
+        return "https://" + host.lowercased() + (path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String(path))
+    }
+
     static func withoutTrailingSlash(_ text: Substring) -> Substring {
         text.last == "/" ? text.dropLast() : text
     }
