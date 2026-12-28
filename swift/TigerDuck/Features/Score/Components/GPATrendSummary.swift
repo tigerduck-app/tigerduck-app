@@ -10,7 +10,10 @@ struct GPATrendSummary: View {
 
     var body: some View {
         HStack(spacing: TigerDuckTheme.Spacing.lg) {
-            cell(title: gpaTitle, value: formatGPA(point.flatMap(series.gpa)))
+            let gpa = GPAText(point.flatMap(series.gpa), isEstimate: point.map(series.isEstimate) == true)
+            cell(title: gpaTitle, value: gpa.shown)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("\(gpaTitle), \(gpa.spoken)"))
             cell(
                 title: String(localized: "score_rank_class"),
                 value: formatRank(point.map(series.rank)?.classRank)
@@ -24,11 +27,9 @@ struct GPATrendSummary: View {
     }
 
     private var gpaTitle: String {
-        let base = isPicked
+        isPicked
             ? String(format: String(localized: "score_gpa_term_label"), displayTerm(point?.term ?? ""))
             : String(localized: "score_gpa_latest")
-        guard point?.isProvisional == true else { return base }
-        return base + " · " + String(localized: "score_gpa_provisional")
     }
 
     private func cell(title: String, value: String) -> some View {
@@ -42,17 +43,23 @@ struct GPATrendSummary: View {
         }
     }
 
-    private func formatGPA(_ value: Double?) -> String {
-        guard let value else { return "—" }
-        return String(format: "%.2f", value)
-    }
-
     private func formatRank(_ value: Int?) -> String {
         value.map(String.init) ?? "—"
     }
 
     private func displayTerm(_ code: String) -> String {
         ScoreTermName.short(code)
+    }
+}
+
+struct GPAText {
+    let shown: String
+    let spoken: String
+
+    init(_ gpa: Double?, isEstimate: Bool) {
+        let number = gpa.map { String(format: "%.2f", $0) } ?? "—"
+        shown = isEstimate ? number + "*" : number
+        spoken = isEstimate ? number + ", " + String(localized: "score_gpa_provisional") : number
     }
 }
 
@@ -63,7 +70,7 @@ struct GPATrendSeries {
     var publishedRuns: [[GPATrendPoint]] {
         var runs: [[GPATrendPoint]] = [[]]
         for point in points {
-            if point.isProvisional {
+            if isEstimate(point) {
                 if !runs[runs.count - 1].isEmpty { runs.append([]) }
             } else {
                 runs[runs.count - 1].append(point)
@@ -74,7 +81,7 @@ struct GPATrendSeries {
 
     var provisionalSegments: [[GPATrendPoint]] {
         points.indices.compactMap { index in
-            guard points[index].isProvisional else { return nil }
+            guard isEstimate(points[index]) else { return nil }
             return index > 0 ? [points[index - 1], points[index]] : [points[index]]
         }
     }
@@ -91,6 +98,13 @@ struct GPATrendSeries {
 
     func gpa(for point: GPATrendPoint) -> Double? {
         rank(point).gpa
+    }
+
+    func isEstimate(_ point: GPATrendPoint) -> Bool {
+        switch scope {
+        case .semester: point.semesterIsEstimate
+        case .cumulative: point.cumulativeIsEstimate
+        }
     }
 
     func rank(_ point: GPATrendPoint) -> RankingStats {

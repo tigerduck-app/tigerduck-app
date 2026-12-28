@@ -8,6 +8,7 @@ struct SemesterSection: View {
     let isCollapsed: Bool
     let policy: VisualStylePolicy
     let onToggle: () -> Void
+    let pickGrade: (ManualGrade?, CourseGrade) -> Void
     let onCourseTap: (CourseGrade) -> Void
 
     var body: some View {
@@ -23,7 +24,7 @@ struct SemesterSection: View {
                                 .background(Color.textPrimary.opacity(0.05))
                                 .padding(.leading, TigerDuckTheme.Spacing.md)
                         }
-                        ScoreCourseRow(course: course) { onCourseTap(course) }
+                        ScoreCourseRow(course: course, pickGrade: { pickGrade($0, course) }, onTap: { onCourseTap(course) })
                     }
                 }
             }
@@ -41,8 +42,8 @@ struct SemesterSection: View {
                         .foregroundStyle(Color.textPrimary)
                     HStack(spacing: TigerDuckTheme.Spacing.sm) {
                         statPill(icon: "number", text: creditsText)
-                        if let gpaText {
-                            statPill(icon: "chart.bar", text: gpaText)
+                        if let gpa {
+                            statPill(icon: "chart.bar", text: "GPA " + gpa.shown)
                         }
                         if let rankText {
                             statPill(icon: "person.2", text: rankText)
@@ -59,7 +60,7 @@ struct SemesterSection: View {
         }
         .buttonStyle(.plain)
         .expandedStatus(
-            !isCollapsed, label: [displayTerm, creditsText, gpaText, rankText].compactMap(\.self).joined(separator: ", "),
+            !isCollapsed, label: [displayTerm, creditsText, gpa.map { "GPA " + $0.spoken }, rankText].compactMap(\.self).joined(separator: ", "),
             action: onToggle
         )
     }
@@ -68,10 +69,8 @@ struct SemesterSection: View {
         String(format: String(localized: "score_course_credits"), totalCredits.creditsText)
     }
 
-    private var gpaText: String? {
-        guard let gpa = gpaPoint?.semester.gpa else { return nil }
-        let provisional = gpaPoint?.isProvisional == true ? " · " + String(localized: "score_gpa_provisional") : ""
-        return String(format: "GPA %.2f", gpa) + provisional
+    private var gpa: GPAText? {
+        gpaPoint.flatMap { point in point.semester.gpa.map { GPAText($0, isEstimate: point.semesterIsEstimate) } }
     }
 
     private var rankText: String? {

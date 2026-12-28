@@ -243,6 +243,8 @@ nonisolated extension AccountKeys {
     static let lastSeenCoursesResetAt = AccountKey<Date?>("lastSeenCoursesResetAt")
     static let libraryStoredPasswordRefusals = AccountKey<Int>("libraryStoredPasswordRefusals", default: 0)
     static let libraryStoredPasswordRefusedAt = AccountKey<Date?>("libraryStoredPasswordRefusedAt")
+    /// The grades picked for courses whose own have yet to come, by term and course number.
+    static let manualGrades = AccountKey<[String: String]>("manualGrades", default: [:])
     static let notificationSettingsPushPending = AccountKey<Bool>(
         AppConstants.UserDefaultsKeys.notificationSettingsPushPending,
         default: false

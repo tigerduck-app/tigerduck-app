@@ -35,7 +35,9 @@ struct GPATrendPoint: Equatable, Sendable, Identifiable {
     var term: String
     var semester: RankingStats
     var cumulative: RankingStats
-    var isProvisional: Bool
+    /// Whether a grade it counts is one the student picked, or one it lacks has yet to come.
+    var semesterIsEstimate = false
+    var cumulativeIsEstimate = false
 
     var id: String { term }
 
@@ -43,31 +45,72 @@ struct GPATrendPoint: Equatable, Sendable, Identifiable {
         term = ranking.term
         semester = ranking.semester
         cumulative = ranking.cumulative
-        isProvisional = false
     }
 
-    init(term: String, semesterGPA: Double, cumulativeGPA: Double?) {
+    private init?(term: String, courses: [CourseGrade], coursesSoFar: [CourseGrade]) {
+        guard let gpa = NTUSTGradePoints.gpa(of: courses) else { return nil }
         self.term = term
-        semester = RankingStats(classRank: nil, deptRank: nil, gpa: semesterGPA)
-        cumulative = RankingStats(classRank: nil, deptRank: nil, gpa: cumulativeGPA)
-        isProvisional = true
+        semester = RankingStats(gpa: gpa)
+        cumulative = RankingStats(gpa: NTUSTGradePoints.gpa(of: coursesSoFar))
+        semesterIsEstimate = courses.contains { $0.status == .pending }
+        cumulativeIsEstimate = coursesSoFar.contains { $0.status == .pending }
     }
 
     static func trend(for report: ScoreReport) -> [GPATrendPoint] {
         let coursesByTerm = Dictionary(grouping: report.courses, by: \.term)
         let rankings = Dictionary(report.rankings.map { ($0.term, $0) }, uniquingKeysWith: { first, _ in first })
         return Set(coursesByTerm.keys).union(rankings.keys).sorted(by: AcademicTerm.precedes).compactMap { term in
-            if let ranking = rankings[term], ranking.semester.gpa != nil {
+            let courses = coursesByTerm[term] ?? []
+            if let ranking = rankings[term], ranking.semester.gpa != nil, !courses.contains(where: { $0.manualGrade != nil }) {
                 return GPATrendPoint(ranking: ranking)
             }
-            guard let semesterGPA = NTUSTGradePoints.gpa(of: coursesByTerm[term] ?? []) else { return nil }
             return GPATrendPoint(
-                term: term,
-                semesterGPA: semesterGPA,
-                cumulativeGPA: NTUSTGradePoints.gpa(of: report.courses.filter { !AcademicTerm.precedes(term, $0.term) })
+                term: term, courses: courses, coursesSoFar: report.courses.filter { !AcademicTerm.precedes(term, $0.term) }
             )
         }
     }
+}
+
+extension ScoreReport {
+    func applying(_ manualGrades: [String: String]) -> ScoreReport {
+        var report = self
+        for index in courses.indices where courses[index].status == .pending {
+            report.courses[index].manualGrade = manualGrades[courses[index].manualGradeKey].flatMap(ManualGrade.init)
+        }
+        return report
+    }
+
+    /// The school's table, with the credits of a term it has yet to rank moved from enrolled as each
+    /// grade comes. A grade the student picked moves none.
+    var currentCredits: CreditSummary {
+        let lastRanked = rankings.filter { $0.semester.gpa != nil }.map(\.term).max(by: AcademicTerm.precedes)
+        let graded = courses.filter { course in
+            (course.status == .graded || course.status == .passed)
+                && lastRanked.map { AcademicTerm.precedes($0, course.term) } ?? true
+        }
+        let pending = Self.credits(of: courses.filter { $0.status == .pending })
+        let moved = min(creditSummary.enrolled.total - pending, Self.credits(of: graded))
+        guard moved > 0 else { return creditSummary }
+        var credits = creditSummary
+        credits.enrolled.total -= moved
+        credits.earned.total += max(0, moved - Self.credits(of: graded.filter { $0.isFailed || $0.creditType == .notCounted }))
+        return credits
+    }
+
+    private static func credits(of courses: [CourseGrade]) -> Double {
+        courses.reduce(0) { $0 + ($1.credits ?? 0) }
+    }
+}
+
+/// What the student expects of a course whose grade has yet to come. It stays on this device.
+nonisolated enum ManualGrade: String, Codable, CaseIterable, Sendable {
+    case aPlus = "A+", a = "A", aMinus = "A-"
+    case bPlus = "B+", b = "B", bMinus = "B-"
+    case cPlus = "C+", c = "C", cMinus = "C-"
+    case d = "D", e = "E", x = "X"
+    case withdrew
+
+    var label: String { self == .withdrew ? String(localized: "score_grade_withdrew") : rawValue }
 }
 
 struct CourseGrade: Codable, Equatable, Sendable, Identifiable {
@@ -83,8 +126,18 @@ struct CourseGrade: Codable, Equatable, Sendable, Identifiable {
     var remark: String
     var geDimension: String?
     var distanceLearning: Bool
+    var manualGrade: ManualGrade?
 
     var id: String { "\(term)-\(code)-\(index ?? -1)" }
+    var manualGradeKey: String { "\(term)-\(code)" }
+
+    /// The pass mark is C-, except for a graduate student, whose failed course the school's table
+    /// writes with its credits in brackets.
+    var isFailed: Bool {
+        if creditType == .notEarned { return true }
+        if status == .passed { return !isPassStatusPassed }
+        return NTUSTGradePoints.points(forGrade: grade).map { $0 < 1.7 } ?? false
+    }
 
     /// The school backend returns pass/fail as Chinese text whatever the UI
     /// language, so this must be derived from raw payload values rather than

@@ -7,14 +7,6 @@ struct CourseRoster: Equatable {
     let classroom: String
     let schedule: [Int: [String]]
 
-    static func find(courseNo: String, term: String, in store: CourseStore = .shared) -> CourseRoster? {
-        let course = store.loadCourses(semester: term).first { $0.courseNo == courseNo }
-            ?? store.loadUserAddedCourses().first {
-                $0.courseNo == courseNo && ($0.semester == term || $0.semester.isEmpty)
-            }
-        return course.map(CourseRoster.init)
-    }
-
     /// The letters the school's course pages write a weekday with, as in `T3` or `R10`.
     private static let dayCodes = [1: "M", 2: "T", 3: "W", 4: "R", 5: "F", 6: "S", 7: "U"]
 
