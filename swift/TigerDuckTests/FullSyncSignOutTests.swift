@@ -129,9 +129,11 @@ struct ConflictCheckRetryTests {
         retry.note(.dropped, at: Self.start, signIn: testSignIn)
         #expect(!Self.isDue(retry, after: 1))
         #expect(Self.isDue(retry, after: SyncConflicts.ConflictCheckRetry.firstDelay))
+        #expect(retry.isOwed)
 
         retry.note(.conflict([.assignments]), at: Self.start, signIn: testSignIn)
         #expect(!Self.isDue(retry, after: 3600))
+        #expect(!retry.isOwed)
         retry.noteFailure(at: Self.start, signIn: testSignIn)
         #expect(Self.isDue(retry, after: SyncConflicts.ConflictCheckRetry.firstDelay))
     }
