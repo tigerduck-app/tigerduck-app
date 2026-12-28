@@ -6,6 +6,7 @@ final class SceneActivation {
     private unowned let app: AppEnvironment
     private var refreshTask: Task<Void, Never>?
     private var returnTask: Task<Void, Never>?
+    private var launchRefresh = LaunchRefresh()
     private var courseChangeList: StoreObservation?
     private lazy var offlineRetry = OfflineRetry { [weak self] in self?.refresh() }
 
@@ -16,6 +17,7 @@ final class SceneActivation {
     func sceneAppeared() {
         followCourseChangeList()
         refresh()
+        if refreshTask != nil { launchRefresh.started() }
         startCloudSyncIfEnabled()
         #if os(iOS)
         Task { await LibraryService.signInIfCredentialed() }
@@ -58,7 +60,8 @@ final class SceneActivation {
             return
         }
         let refreshesFully = app.hasCompletedOnboarding && offlineRetry.isDue
-        if !refreshesFully {
+        let isCovered = launchRefresh.coversActivation() && !refreshesFully
+        if !refreshesFully, !isCovered {
             SchoolRefresh.backendFeeds(for: app.authService.session.currentSignIn)
             refreshAppHome()
         }
@@ -70,7 +73,7 @@ final class SceneActivation {
             app.pushSchedule.requestSync()
             await app.authService.session.withSignIn { await app.pushSchedule.refreshMoodleCredentials(for: $0) }
         }
-        if refreshesFully { refresh() } else { refreshOnReturn() }
+        if refreshesFully { refresh() } else if !isCovered { refreshOnReturn() }
         #if os(iOS)
         Task { await LibraryService.signInIfCredentialed() }
         #endif
@@ -80,6 +83,7 @@ final class SceneActivation {
 
     func enteredBackground() {
         offlineRetry.isInFront = false
+        launchRefresh = LaunchRefresh()
         app.feed.stopPolling()
     }
 
@@ -167,13 +171,12 @@ final class SceneActivation {
     private static func fetchSchoolData(
         _ authService: AuthService, _ recheckSubmissions: Bool, afterBackendPull: @escaping PullGate, for signIn: SignIn
     ) async {
-        _ = await AssignmentFetch.fetchAssignments(
+        async let assignments = AssignmentFetch.fetchAssignments(
             authService: authService, recheckSubmissions: recheckSubmissions, afterBackendPull: afterBackendPull, for: signIn
         )
         async let schoolEvents = CalendarService.fetchAndParseICS()
         async let courses: Void = fetchCurrentTerm(authService, afterBackendPull: afterBackendPull, for: signIn)
-        let fetchedSchoolEvents = await schoolEvents
-        await courses
+        let (_, fetchedSchoolEvents, _) = await (assignments, schoolEvents, courses)
         guard !Task.isCancelled, let fetchedSchoolEvents else { return }
         var calendarCache = AssignmentStore.shared.loadCalendarEvents()
         calendarCache.removeAll { $0.source == .school }
@@ -192,6 +195,19 @@ final class SceneActivation {
             await authService.ensureBackendSignedIn()
         }
         _ = await CourseFetch.fetchCourses(authService: authService, semester: semester, afterBackendPull: afterBackendPull, for: signIn)
+    }
+}
+
+/// A launch both shows the scene and activates it, so the refresh the first starts covers the
+/// second. A scene shown in the background is activated later and refreshes then.
+struct LaunchRefresh {
+    private var startedAt: ContinuousClock.Instant?
+
+    mutating func started(at now: ContinuousClock.Instant = .now) { startedAt = now }
+
+    mutating func coversActivation(at now: ContinuousClock.Instant = .now) -> Bool {
+        defer { startedAt = nil }
+        return startedAt.map { now - $0 < .seconds(5) } ?? false
     }
 }
 
