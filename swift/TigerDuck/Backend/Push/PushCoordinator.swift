@@ -194,6 +194,12 @@ final class PushCoordinator {
         try await uploads.uploadAssignmentsIfChanged(request, for: signIn, while: wanted)
     }
 
+    func uploadDepartmentIfChanged(
+        _ name: String, for signIn: SignIn, while wanted: @escaping @MainActor () -> Bool = { true }
+    ) async throws -> Bool {
+        try await uploads.uploadDepartmentIfChanged(name, for: signIn, while: wanted)
+    }
+
     func forgetUploads(semester: String? = nil) {
         uploads.forgetUploads(semester: semester)
     }

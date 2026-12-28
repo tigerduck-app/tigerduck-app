@@ -115,6 +115,7 @@ struct DemoAccount: AccountScoped {
         if let scores = fixture.scores?.report(in: language, currentTerm: semester, enrolledCredits: enrolled) {
             stores.keepScores(scores, fixture.normalizedStudentId, signIn)
         }
+        if let department = fixture.department { stores.keepDepartment(department, now(), signIn) }
         showUnstored(of: fixture)
     }
 
@@ -186,6 +187,9 @@ struct DemoStores {
     var keepCourseChanges: (_ feed: Data, _ signIn: SignIn) -> Void = { CourseChangeStore.shared.replaceFeed($0, for: $1) }
     var keepScores: (_ report: ScoreReport, _ studentId: String, _ signIn: SignIn) -> Void = {
         NTUSTScoreService.keep($0, studentId: $1, for: $2)
+    }
+    var keepDepartment: (_ name: String, _ checkedAt: Date, _ signIn: SignIn) -> Void = {
+        SchoolAccountKeys.noteDepartment($0, checkedAt: $1, for: $2)
     }
     var showClubs: (_ clubs: [ClubCard], _ activities: [ClubActivity]) -> Void = {
         ClubDirectory.shared.show($0)

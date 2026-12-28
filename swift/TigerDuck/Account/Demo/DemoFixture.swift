@@ -4,6 +4,7 @@ import TigerDuckCore
 /// `demo.json` is the Android app's file too.
 nonisolated struct DemoFixture: Decodable, Sendable {
     let studentId: String
+    let department: String?
     let schoolPassword: String
     let libraryPassword: String
     let libraryQr: LibraryQR?
@@ -22,8 +23,8 @@ nonisolated struct DemoFixture: Decodable, Sendable {
     let courseEvaluations: CourseEvaluations?
 
     enum CodingKeys: String, CodingKey {
-        case studentId, libraryQr, courses, classmates, penPal, assignments, bulletins, calendar, moodle, emptyClassroom
-        case informationSystem, courseChanges, scores, clubs, courseEvaluations
+        case studentId, department, libraryQr, courses, classmates, penPal, assignments, bulletins, calendar, moodle
+        case emptyClassroom, informationSystem, courseChanges, scores, clubs, courseEvaluations
         case schoolPassword = "school-password"
         case libraryPassword = "library-password"
     }

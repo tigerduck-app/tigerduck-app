@@ -276,6 +276,7 @@ nonisolated extension AccountKeys {
     static let scheduleDisplayPushPending = AccountKey<Bool>("scheduleDisplayPushPending", default: false)
     static let pendingConflictCategories = AccountKey<Set<SyncCategory>>("pendingConflictCategories", default: [])
     static let schoolDataSyncedAt = AccountKey<Date?>("schoolDataSyncedAt")
+    static let schoolDepartment = AccountKey<SchoolDepartment?>("schoolDepartment")
     static let semesterResetAt = AccountKey<[String: Date]>("semesterResetAt", default: [:])
     static let semesterResetClocks = AccountKey<[String: Int64]>("semesterResetClocks", default: [:])
     static let ssoLoginTimestamp = AccountKey<Double?>(AppConstants.UserDefaultsKeys.ssoLoginTimestamp)

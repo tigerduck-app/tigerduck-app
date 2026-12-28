@@ -7,6 +7,7 @@ import Foundation
 final class SendLedger {
     nonisolated enum Channel {
         static let assignments = "assignments"
+        static let department = "department"
         static let schedule = "schedule"
         static let credentials = "credentials"
         static func courses(_ semester: String) -> String { "courses:\(semester)" }

@@ -124,7 +124,18 @@ final class SceneActivation {
             #if os(iOS)
             CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
             #endif
+            await self.refreshDepartment(for: signIn)
         }
+    }
+
+    private func refreshDepartment(for signIn: SignIn) async {
+        await SchoolRefresh.department(of: app.authService.storedStudentId, for: signIn) { [auth = app.authService] in
+            guard await auth.ensureAuthenticated(for: signIn) else { throw CourseServiceError.notAuthenticated }
+            return try await StudentDepartmentService.fetch(
+                studentId: $0, session: NTUSTSessionManager.shared.session, for: signIn
+            )
+        }
+        app.uploads.uploadDepartment(for: signIn)
     }
 
     func cancelRefresh() {
@@ -149,6 +160,7 @@ final class SceneActivation {
             #if os(iOS)
             CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
             #endif
+            app.uploads.uploadDepartment(for: signIn)
         }
     }
 

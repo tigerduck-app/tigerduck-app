@@ -44,6 +44,7 @@ struct DemoAccountTests {
     final class Calls {
         var syncTurnedOff = 0
         var library: [String] = []
+        var department: String?
         var schoolSignIns = 0
         var courseChanges: [Data] = []
         var clubs: [ClubCard] = []
@@ -87,6 +88,7 @@ struct DemoAccountTests {
             keepBulletins: { BulletinFeed.keep($0, files: cache.bulletins, for: $1) },
             keepCourseChanges: courseChanges ?? { feed, _ in calls.courseChanges.append(feed) },
             keepScores: { NTUSTScoreService.keep($0, studentId: $1, files: ScoreReportFiles(folders: cache.folders), for: $2) },
+            keepDepartment: { name, _, _ in calls.department = name },
             showClubs: { clubs, activities in
                 calls.clubs = clubs
                 calls.clubActivities = activities
@@ -108,7 +110,7 @@ struct DemoAccountTests {
         let url = try #require(Bundle.main.url(forResource: "demo", withExtension: "json"))
         let raw = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         #expect(Set(raw.keys) == [
-            "anchor", "studentId", "school-password", "library-password", "mail", "libraryQr", "courses", "classmates",
+            "anchor", "studentId", "department", "school-password", "library-password", "mail", "libraryQr", "courses", "classmates",
             "penPal", "assignments", "bulletins", "calendar", "courseChanges", "scores", "clubs", "moodle", "emptyClassroom",
             "informationSystem", "courseEvaluations",
         ])
@@ -266,6 +268,7 @@ struct DemoAccountTests {
         #expect(calls.clubs.count == 2)
         #expect(ServerKind.allCases.allSatisfy { statuses.status(for: $0) == .ok })
         #expect(calls.library == [Self.studentId])
+        #expect(calls.department == "企業管理系")
         #expect(calls.syncTurnedOff == 1)
     }
 

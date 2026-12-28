@@ -3,12 +3,19 @@ import Foundation
 
 enum SchoolAccountKeys: AccountScoped {
     static func forgetAccount(in storage: AccountStorage) {
-        Defaults.reset(.schoolDataSyncedAt, .classTableSelectedSemester, .emptyClassroomBuilding, .manualGrades)
+        Defaults.reset(.schoolDataSyncedAt, .schoolDepartment, .classTableSelectedSemester, .emptyClassroomBuilding, .manualGrades)
         SyncProgress.forget()
     }
 
     static func noteSchoolDataSynced(for signIn: SignIn) {
         Defaults[.schoolDataSyncedAt, for: signIn] = Date()
+    }
+
+    /// An answer that names no department keeps the one named before.
+    static func noteDepartment(_ name: String?, checkedAt: Date, for signIn: SignIn) {
+        Defaults[.schoolDepartment, for: signIn] = SchoolDepartment(
+            name: name ?? Defaults[.schoolDepartment]?.name, checkedAt: checkedAt, isConfirmed: name != nil
+        )
     }
 
     /// A pick of the current term is not kept, so the class table moves on with the current term.

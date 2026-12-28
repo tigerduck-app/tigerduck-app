@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 import os
 
@@ -9,6 +10,9 @@ protocol SchoolDataBackend: AnyObject {
     ) async throws -> Bool
     func uploadAssignmentsIfChanged(
         _ request: PushAPI.AssignmentUploadRequest, for signIn: SignIn, while wanted: @escaping @MainActor () -> Bool
+    ) async throws -> Bool
+    func uploadDepartmentIfChanged(
+        _ name: String, for signIn: SignIn, while wanted: @escaping @MainActor () -> Bool
     ) async throws -> Bool
 }
 
@@ -69,6 +73,17 @@ final class SchoolDataUploader {
         Task { [weak self] in
             await self?.sendUpload("uploadAssignments", allowedBy: \.uploadsAssignments, for: signIn) { wanted in
                 try await backend.uploadAssignmentsIfChanged(request, for: signIn, while: wanted)
+            }
+        }
+    }
+
+    /// Goes under the class table's switch, with which the backend deletes it.
+    func uploadDepartment(for signIn: SignIn) {
+        guard uploadsCourses, signIn.isCurrent, let name = Defaults[.schoolDepartment]?.name else { return }
+        let backend = backend
+        Task { [weak self] in
+            await self?.sendUpload("uploadDepartment", allowedBy: \.uploadsCourses, for: signIn) { wanted in
+                try await backend.uploadDepartmentIfChanged(name, for: signIn, while: wanted)
             }
         }
     }

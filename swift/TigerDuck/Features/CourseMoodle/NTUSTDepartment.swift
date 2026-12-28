@@ -1,11 +1,12 @@
 import Foundation
+import TigerDuckCore
 
 /// The department, graduate institute or program a student ID names, the one the student was
 /// admitted to. A bachelor's ID starts with B, a master's with M and a doctoral student's with D,
 /// then the entry year in three digits, the department's code in two and a serial in three. Each
 /// case is the department's course code, which names its strings, under the name the school's
 /// course department code table gives it (`app-translation/CONVENTIONS.md`).
-nonisolated enum NTUSTDepartment: String {
+nonisolated enum NTUSTDepartment: String, CaseIterable {
     case im = "01", et = "02", me = "03", tx = "04", ct = "05", ch = "06", ee = "07", ba = "08"
     case mi = "09", dt = "10", ve = "11", ac = "12", ad = "13", cs = "15", mg = "16", fl = "17"
     case fn = "18", eo = "19", tm = "20", ma = "21", en = "22", be = "23", pa = "24", ci = "25"
@@ -19,42 +20,53 @@ nonisolated enum NTUSTDepartment: String {
         self.init(rawValue: String(match.1))
     }
 
-    var name: String {
+    /// The department the school writes as `schoolName`, which is how the zh-Hant strings name it.
+    init?(schoolName: String) {
+        let chinese = AppLanguage(tag: "zh-Hant")
+        guard let match = Self.allCases.first(where: { chinese.string($0.nameKey) == schoolName }) else { return nil }
+        self = match
+    }
+
+    var courseCode: String { "\(self)".uppercased() }
+
+    var name: String { String(localized: nameKey) }
+
+    private var nameKey: LocalizedStringResource {
         switch self {
-        case .im: String(localized: "course_member_department_im")
-        case .et: String(localized: "course_member_department_et")
-        case .me: String(localized: "course_member_department_me")
-        case .tx: String(localized: "course_member_department_tx")
-        case .ct: String(localized: "course_member_department_ct")
-        case .ch: String(localized: "course_member_department_ch")
-        case .ee: String(localized: "course_member_department_ee")
-        case .ba: String(localized: "course_member_department_ba")
-        case .mi: String(localized: "course_member_department_mi")
-        case .dt: String(localized: "course_member_department_dt")
-        case .ve: String(localized: "course_member_department_ve")
-        case .ac: String(localized: "course_member_department_ac")
-        case .ad: String(localized: "course_member_department_ad")
-        case .cs: String(localized: "course_member_department_cs")
-        case .mg: String(localized: "course_member_department_mg")
-        case .fl: String(localized: "course_member_department_fl")
-        case .fn: String(localized: "course_member_department_fn")
-        case .eo: String(localized: "course_member_department_eo")
-        case .tm: String(localized: "course_member_department_tm")
-        case .ma: String(localized: "course_member_department_ma")
-        case .en: String(localized: "course_member_department_en")
-        case .be: String(localized: "course_member_department_be")
-        case .pa: String(localized: "course_member_department_pa")
-        case .ci: String(localized: "course_member_department_ci")
-        case .ic: String(localized: "course_member_department_ic")
-        case .hc: String(localized: "course_member_department_hc")
-        case .ce: String(localized: "course_member_department_ce")
-        case .ec: String(localized: "course_member_department_ec")
-        case .mb: String(localized: "course_member_department_mb")
-        case .gd: String(localized: "course_member_department_gd")
-        case .si: String(localized: "course_member_department_si")
-        case .ai: String(localized: "course_member_department_ai")
-        case .es: String(localized: "course_member_department_es")
-        case .`as`: String(localized: "course_member_department_as")
+        case .im: "course_member_department_im"
+        case .et: "course_member_department_et"
+        case .me: "course_member_department_me"
+        case .tx: "course_member_department_tx"
+        case .ct: "course_member_department_ct"
+        case .ch: "course_member_department_ch"
+        case .ee: "course_member_department_ee"
+        case .ba: "course_member_department_ba"
+        case .mi: "course_member_department_mi"
+        case .dt: "course_member_department_dt"
+        case .ve: "course_member_department_ve"
+        case .ac: "course_member_department_ac"
+        case .ad: "course_member_department_ad"
+        case .cs: "course_member_department_cs"
+        case .mg: "course_member_department_mg"
+        case .fl: "course_member_department_fl"
+        case .fn: "course_member_department_fn"
+        case .eo: "course_member_department_eo"
+        case .tm: "course_member_department_tm"
+        case .ma: "course_member_department_ma"
+        case .en: "course_member_department_en"
+        case .be: "course_member_department_be"
+        case .pa: "course_member_department_pa"
+        case .ci: "course_member_department_ci"
+        case .ic: "course_member_department_ic"
+        case .hc: "course_member_department_hc"
+        case .ce: "course_member_department_ce"
+        case .ec: "course_member_department_ec"
+        case .mb: "course_member_department_mb"
+        case .gd: "course_member_department_gd"
+        case .si: "course_member_department_si"
+        case .ai: "course_member_department_ai"
+        case .es: "course_member_department_es"
+        case .`as`: "course_member_department_as"
         }
     }
 
