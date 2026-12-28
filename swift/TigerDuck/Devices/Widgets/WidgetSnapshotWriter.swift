@@ -105,12 +105,15 @@ final class WidgetSnapshotWriter {
             accentGradient: accentGradient
         )
         let snapshot = WidgetSnapshotBuilder.build(input)
-        let people = importedPeople().map { person in
+        let importedPeople = importedPeople()
+        let othersQuietDayKeys = importedPeople.isEmpty || optedIn.isEmpty
+            ? input.quietDayKeys : Self.quietDayKeys(calendar: calendar, optedIn: [], now: now)
+        let people = importedPeople.map { person in
             var friend = input
             friend.courses = person.courses(in: semester)
             if person.penPal != nil { friend.colorMap = person.ownerColors(in: semester) }
             friend.customNames = [:]
-            friend.quietDayKeys = Self.quietDayKeys(calendar: calendar, optedIn: [], now: now)
+            friend.quietDayKeys = othersQuietDayKeys
             return WidgetPersonSnapshot(
                 id: person.id.uuidString, name: person.nickname, snapshot: WidgetSnapshotBuilder.build(friend),
                 importID: person.importID?.uuidString

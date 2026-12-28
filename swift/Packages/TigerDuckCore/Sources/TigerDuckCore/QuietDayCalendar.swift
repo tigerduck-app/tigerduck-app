@@ -14,8 +14,11 @@ public struct QuietDayCalendar: Sendable {
         }
 
         public func contains(_ day: Date) -> Bool {
-            let start = TaipeiTime.calendar.startOfDay(for: day)
-            return start >= self.start && start <= end
+            covers(dayStartingAt: TaipeiTime.calendar.startOfDay(for: day))
+        }
+
+        func covers(dayStartingAt start: Date) -> Bool {
+            start >= self.start && start <= end
         }
 
         public func week(on day: Date) -> Int? {
@@ -49,7 +52,11 @@ public struct QuietDayCalendar: Sendable {
     }
 
     public func isInSession(_ day: Date) -> Bool {
-        terms.isEmpty || terms.contains { $0.contains(day) }
+        isInSession(dayStartingAt: TaipeiTime.calendar.startOfDay(for: day))
+    }
+
+    private func isInSession(dayStartingAt start: Date) -> Bool {
+        terms.isEmpty || terms.contains { $0.covers(dayStartingAt: start) }
     }
 
     public func suppressesClasses(on day: Date) -> Bool {
@@ -67,7 +74,7 @@ public struct QuietDayCalendar: Sendable {
         let calendar = TaipeiTime.calendar
         let today = calendar.startOfDay(for: now)
         var keys = Set((0..<days).compactMap { offset -> String? in
-            guard let day = calendar.date(byAdding: .day, value: offset, to: today), !isInSession(day) else { return nil }
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today), !isInSession(dayStartingAt: day) else { return nil }
             return TaipeiTime.dayKey(for: day)
         })
         for holiday in holidays {

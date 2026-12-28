@@ -196,7 +196,7 @@ final class SceneActivation {
         async let assignments = AssignmentFetch.fetchAssignments(
             authService: authService, recheckSubmissions: recheckSubmissions, afterBackendPull: afterBackendPull, for: signIn
         )
-        async let schoolEvents = CalendarService.fetchAndParseICS()
+        async let schoolEvents = SchoolRefresh.schoolEvents(authService: authService, for: signIn)
         async let courses: Void = fetchCurrentTerm(authService, afterBackendPull: afterBackendPull, for: signIn)
         let (_, fetchedSchoolEvents, _) = await (assignments, schoolEvents, courses)
         guard !Task.isCancelled, let fetchedSchoolEvents else { return }
