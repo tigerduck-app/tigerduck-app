@@ -129,7 +129,7 @@ enum AssignmentFetch {
             // Most rounds find the courses of the last one, so their assignments are asked for meanwhile.
             let knownIds = CourseLookup.moodleCourseIds(semester: currentSemester)
             async let earlyRecords = try? MoodleAssignmentService.fetchAssignments(
-                courseIds: knownIds, tokens: .keychain(for: signIn)
+                courseIds: knownIds, tokens: .keychain(for: signIn).withoutRenewal
             )
 
             let moodleEnrolled = try await TransientRetry.run(for: .moodle) {

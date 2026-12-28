@@ -49,6 +49,12 @@ nonisolated enum MoodleWebserviceClient {
                 signIn: signIn
             )
         }
+
+        /// For a request that is asked again when it fails: a renewal posts the stored password,
+        /// and a post whose answer was lost must not be followed by another.
+        var withoutRenewal: TokenSource {
+            TokenSource(stored: stored, renew: { _ in throw MoodleWebserviceError.invalidToken }, signIn: signIn)
+        }
     }
 
     /// An access error gets one more try with the same token: Moodle answers an expired token

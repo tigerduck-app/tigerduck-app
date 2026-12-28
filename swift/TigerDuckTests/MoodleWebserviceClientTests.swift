@@ -167,6 +167,17 @@ struct MoodleWebserviceClientTests {
         #expect(attempts == 2)
     }
 
+    @Test("a source without renewal fails on a token that is missing or refused, and renews nothing", arguments: ["old", nil])
+    func withoutRenewal(stored: String?) async {
+        let log = TokenLog()
+        await #expect(throws: MoodleWebserviceError.invalidToken) {
+            try await MoodleWebserviceClient.withRenewingToken(
+                Self.tokens(stored: stored, renewed: "new", log: log).withoutRenewal
+            ) { _ -> String in throw MoodleWebserviceError.invalidToken }
+        }
+        #expect(await log.events.isEmpty)
+    }
+
     @Test("an access error is tried once more with the same token and renews nothing")
     func accessErrorIsNotRenewed() async {
         let log = TokenLog()
