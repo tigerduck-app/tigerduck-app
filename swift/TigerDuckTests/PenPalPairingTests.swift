@@ -119,6 +119,9 @@ struct PenPalPairingTests {
 
         await model.poll()
         #expect(model.code == .init(id: id, link: "HTTPS://SHARE.TIGERDUCK.APP/PENPAL/\(Self.code)", expiresAt: world.now.addingTimeInterval(600)))
+        let pasted = try #require(model.code?.linkToPaste)
+        #expect(pasted == "https://share.tigerduck.app/PENPAL/\(Self.code)")
+        #expect(PenPalLink.code(in: pasted) == Self.code)
         #expect(model.owner?.label == "陳怡君 B11300000")
         #expect(model.asker == nil)
 

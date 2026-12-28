@@ -92,6 +92,8 @@ final class PenPalCodeModel: Identifiable {
         let id: UUID
         let link: String
         let expiresAt: Date
+
+        var linkToPaste: String { ClassTableShareCode.linkToPaste(link) }
     }
 
     private(set) var code: Code?

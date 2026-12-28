@@ -43,7 +43,7 @@ struct PenPalCodeSheet: View {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    CopyLinkButton(link: model.code?.link)
+                    CopyLinkButton(link: model.code?.linkToPaste)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "action_done")) { dismiss() }
