@@ -222,7 +222,7 @@ struct PenPalCodeSheetTests {
         try await waitUntil { window.rootViewController?.presentedViewController == nil }
     }
 
-    @Test("a scanned pairing link asks the backend whose it is, and a link opened over the wait takes the request back and shows its own once the alert has gone")
+    @Test("a scanned pairing link asks the backend whose it is, and another link opened over the wait takes the request back and shows its own once the alert has gone")
     func theImportReadsAPairingLink() async throws {
         let base = SettingsAPIStub.uniqueBaseURL()
         let config = URLSessionConfiguration.ephemeral
@@ -253,7 +253,7 @@ struct PenPalCodeSheetTests {
         let withdraw = URL(string: base.absoluteString + "/pen-pals/codes/withdraw")!
         SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: withdraw)
         SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(state.utf8)), for: look)
-        model.linkOpened(Self.link)
+        model.linkOpened(Self.link.replacingOccurrences(of: Self.code, with: String(repeating: "1", count: 26)))
         #expect(model.pairing.step == nil)
         #expect(!model.isIdle)
         await model.linkTask?.value
