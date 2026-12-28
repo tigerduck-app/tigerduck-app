@@ -23,6 +23,19 @@ struct LostCoursesTests {
         ("1142", [], [course("PE3", "1142")]), ("1141", [], []),
     ]
 
+    private static func sendBack(
+        _ terms: [LostCourses.Term], hides: [LostCourses.Hide] = [], after gate: FirstPullGate? = nil, on server: FakeCourseServer,
+        madeAt: EditTime, while syncs: () -> Bool = { true },
+        queueDelete: (LostCourses.Hide, Date) async -> Void = { _, _ in }, noteAdded: (String) -> Void = { _ in }
+    ) async throws {
+        let pulled = FirstPullGate()
+        pulled.notePull(testSignIn)
+        try await LostCourses.sendBack(
+            (terms, hides), after: gate ?? pulled, on: server, madeAt: madeAt, for: testSignIn, while: syncs,
+            queueDelete: queueDelete, noteAdded: noteAdded
+        )
+    }
+
     private static func missing(
         _ changes: [String: Any] = [:], lastSeenReset: Date? = resetDate
     ) -> (courses: [String], hides: [String]) {
@@ -84,8 +97,8 @@ struct LostCoursesTests {
         var landed: Set<String> = []
         let readAt = EditTime.now()
 
-        try await LostCourses.sendBack(
-            terms, on: server, addedAt: readAt, for: testSignIn, while: { server.uploads.count < 2 }, noteAdded: { landed.insert($0) }
+        try await Self.sendBack(
+            terms, on: server, madeAt: readAt, while: { server.uploads.count < 2 }, noteAdded: { landed.insert($0) }
         )
 
         #expect(server.uploads.map { $0.request.courses.map(\.courseNo) } == [["CS1", "GE1", "MG4"], ["PE3"]])
@@ -93,6 +106,42 @@ struct LostCoursesTests {
         #expect(server.uploads.map(\.addedAt) == [readAt, readAt])
         #expect(server.resets.isEmpty)
         #expect(landed == ["1151:GE1", "1151:MG4", "1142:PE3"])
+    }
+
+    @Test("nothing goes back before the sign-in's first pull, and a deletion is as old as the snapshot it was missing from")
+    func waitsForTheFirstPull() async throws {
+        let server = FakeCourseServer(rows: [])
+        let gate = FirstPullGate()
+        let readAt = EditTime.stamped(Date(timeIntervalSinceNow: -60))
+        var deleted: [(key: String, stamp: Date)] = []
+        let run = Task {
+            try await Self.sendBack(
+                [("1151", [Self.course("CS1", "1151")], [])], hides: [("1151", "CS2")], after: gate, on: server, madeAt: readAt,
+                queueDelete: { deleted.append(("\($0.semester):\($0.courseNo)", $1)) }
+            )
+        }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(server.uploads.isEmpty && deleted.isEmpty)
+
+        gate.notePull(testSignIn)
+        try await run.value
+
+        #expect(server.uploads.map { $0.request.courses.map(\.courseNo) } == [["CS1"]])
+        #expect(deleted.map(\.key) == ["1151:CS2"])
+        #expect(deleted.map(\.stamp) == [readAt.wall])
+    }
+
+    @Test("a sign-out while it waits for the first pull sends nothing back")
+    func signOutBeforeTheFirstPull() async {
+        let server = FakeCourseServer(rows: [])
+        let gate = FirstPullGate()
+        let run = Task {
+            try await Self.sendBack([("1151", [Self.course("CS1", "1151")], [])], after: gate, on: server, madeAt: .now())
+        }
+        for _ in 0..<20 { await Task.yield() }
+        gate.signedOut()
+        await #expect(throws: FullSyncAbandoned.self) { try await run.value }
+        #expect(server.uploads.isEmpty)
     }
 
     @Test("the pull after it keeps the hand-added course, which a pull of the emptied account drops")
@@ -114,9 +163,7 @@ struct LostCoursesTests {
         #expect(dropped() == ["GE1"])
         let readAt = EditTime.now()
 
-        try await LostCourses.sendBack(
-            [("1151", [Self.course("CS1", "1151")], [Self.course("GE1", "1151")])], on: server, addedAt: readAt, for: testSignIn, while: { true }, noteAdded: { _ in }
-        )
+        try await Self.sendBack([("1151", [Self.course("CS1", "1151")], [Self.course("GE1", "1151")])], on: server, madeAt: readAt)
 
         #expect(dropped().isEmpty)
     }
@@ -129,8 +176,8 @@ struct LostCoursesTests {
         let readAt = EditTime.now()
 
         await #expect(throws: URLError.self) {
-            try await LostCourses.sendBack(
-                [("1151", [], [Self.course("GE1", "1151")])], on: server, addedAt: readAt, for: testSignIn, while: { true }, noteAdded: { landed.append($0) }
+            try await Self.sendBack(
+                [("1151", [], [Self.course("GE1", "1151")])], on: server, madeAt: readAt, noteAdded: { landed.append($0) }
             )
         }
 
