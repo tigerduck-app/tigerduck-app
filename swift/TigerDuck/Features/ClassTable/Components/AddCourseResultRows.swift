@@ -33,7 +33,7 @@ struct AddCourseResultRows: View {
                             .font(TigerDuckTheme.Typography.caption)
                             .foregroundStyle(Color.textSecondary)
                         if !group.classroom.isEmpty {
-                            Text(group.classroom)
+                            Text(CourseStore.Course.dedup(group.classroom))
                                 .font(TigerDuckTheme.Typography.caption)
                                 .foregroundStyle(Color.textSecondary)
                         }

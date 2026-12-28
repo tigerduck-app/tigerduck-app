@@ -19,6 +19,7 @@ struct AddCourseSheet: View {
     private struct SearchKey: Equatable {
         let text: String
         let filters: CourseSearchFilters
+        let table: [CourseSearchTableCourse]
         let searchAgainCount: Int
     }
 
@@ -26,32 +27,30 @@ struct AddCourseSheet: View {
         #if os(macOS)
         AddCourseMacLayout(
             model: model, searchText: $searchText, showFilters: $showFilters, searchFocused: $searchFocused,
-            shown: shownCourses, rows: resultRows(shownCourses), failureText: failureText,
+            rows: resultRows, failureText: failureText,
             busySlots: busySlots, language: language
         )
         .onAppear { searchFocused = true }
-        .task(id: searchKey) {
-            await model.search(searchText, semester: semester, fetch: fetchCatalog)
-        }
+        .task(id: searchKey) { await search() }
         #else
         iosBody
             .onAppear { searchFocused = true }
-            .task(id: searchKey) {
-                await model.search(searchText, semester: semester, fetch: fetchCatalog)
-            }
+            .task(id: searchKey) { await search() }
         #endif
     }
 
     private var searchKey: SearchKey {
-        SearchKey(text: trimmedQuery, filters: model.filters.searched, searchAgainCount: model.searchAgainCount)
+        SearchKey(
+            text: searchText.trimmingCharacters(in: .whitespaces), filters: model.filters, table: table,
+            searchAgainCount: model.searchAgainCount
+        )
     }
 
-    private var fetchCatalog: CourseSearchModel.FetchCatalog {
-        CourseCatalogStore.fetch(auth: app.authTokenManager.backendAuth, for: app.authService.session.currentSignIn)
-    }
-
-    private var trimmedQuery: String {
-        searchText.trimmingCharacters(in: .whitespaces)
+    private func search() async {
+        await model.search(
+            searchText, semester: semester, language: language, table: table,
+            fetch: CourseCatalogStore.fetch(auth: app.authTokenManager.backendAuth, for: app.authService.session.currentSignIn)
+        )
     }
 
     private var language: String {
@@ -67,20 +66,19 @@ struct AddCourseSheet: View {
     #if !os(macOS)
     private var iosBody: some View {
         NavigationStack {
-            let shown = shownCourses
             Form {
                 SearchSheetStatus(
                     searching: model.isSearching ? String(localized: "add_course_searching") : nil, failure: failureText
                 )
 
-                if !shown.isEmpty {
+                if !model.shown.isEmpty {
                     Section {
-                        resultRows(shown)
+                        resultRows
                     }
                 }
             }
             .overlay {
-                emptyState(shown)
+                emptyState
                     .allowsHitTesting(false)
             }
             .searchSheetChrome(
@@ -119,10 +117,12 @@ struct AddCourseSheet: View {
     }
 
     @ViewBuilder
-    private func emptyState(_ shown: [AddCourseResults.Shown]) -> some View {
-        if trimmedQuery.isEmpty {
+    private var emptyState: some View {
+        if model.isSearching || model.failure != nil {
+            EmptyView()
+        } else if !model.hasSearched {
             ContentUnavailableView(String(localized: "add_course_placeholder"), systemImage: "magnifyingglass")
-        } else if model.hasSearched, !model.isSearching, model.failure == nil, shown.isEmpty {
+        } else if model.shown.isEmpty {
             ContentUnavailableView(String(localized: "add_course_not_found"), systemImage: "magnifyingglass")
         }
     }
@@ -136,13 +136,9 @@ struct AddCourseSheet: View {
         Set(table.flatMap(\.slots))
     }
 
-    private var shownCourses: [AddCourseResults.Shown] {
-        AddCourseResults.shown(model.results, language: language, table: table, filters: model.filters)
-    }
-
-    private func resultRows(_ shown: [AddCourseResults.Shown]) -> AddCourseResultRows {
+    private var resultRows: AddCourseResultRows {
         AddCourseResultRows(
-            shown: shown, tableCourses: tableCourses, addedHere: $sessionAddedCourseNos, add: addCourse, remove: onRemove
+            shown: model.shown, tableCourses: tableCourses, addedHere: $sessionAddedCourseNos, add: addCourse, remove: onRemove
         )
     }
 

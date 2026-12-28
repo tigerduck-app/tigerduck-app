@@ -192,16 +192,35 @@ struct CourseSearchTests {
         #expect(!filters.isDefault)
     }
 
-    @Test("hide conflicts and periods stay on the device, and reset means every default")
-    func deviceFilters() {
-        var filters = CourseSearchFilters()
-        #expect(filters.isDefault)
-        filters.hideConflicts = true
-        filters.periods = [CourseSlot(day: 1, period: "3")]
-        #expect(!filters.isDefault)
-        #expect(filters.searched == CourseSearchFilters())
-        filters.generalOnly = true
-        #expect(filters.searched != CourseSearchFilters())
+    @Test("any filter alone lists the courses that pass it, and every filter at its default lists none")
+    func filtersWithoutAQuery() async throws {
+        let cache = Self.cache()
+        for language in CourseCatalogStore.languages {
+            cache.catalog.saveCourseCatalog(try Self.stored(language, etag: "1"), semester: "1151", language: language)
+        }
+        let model = CourseSearchModel(catalog: cache.catalog)
+        let fetch = Self.backend(Box<[String]>([])) { _ in .notModified }
+        func listed(_ change: (inout CourseSearchFilters) -> Void) async -> [String]? {
+            model.filters = CourseSearchFilters()
+            change(&model.filters)
+            await model.search(" ", semester: "1151", fetch: fetch)
+            return model.hasSearched ? model.shown.map(\.course.courseNo) : nil
+        }
+
+        #expect(await listed { _ in } == nil)
+        #expect(model.shown.isEmpty)
+        func courses(_ change: (inout CourseSearchFilters) -> Void) throws -> [String] {
+            try Self.admitted(change).reduce(into: []) { if $0.last != $1 { $0.append($1) } }
+        }
+        #expect(await listed { $0.hideConflicts = true } == (try courses { _ in }))
+        #expect(await listed { $0.department = "CS" } == (try courses { $0.department = "CS" }))
+        #expect(await listed { $0.level = .graduate } == (try courses { $0.level = .graduate }))
+        #expect(await listed { $0.dimension = "A" } == (try courses { $0.dimension = "A" }))
+        #expect(await listed { $0.generalOnly = true } == (try courses { $0.generalOnly = true }))
+        #expect(await listed { $0.englishTaught = true } == (try courses { $0.englishTaught = true }))
+        #expect(await listed { $0.intensiveOnly = true } == (try courses { $0.intensiveOnly = true }))
+        #expect(await listed { $0.excludeAlliance = true } == (try courses { $0.excludeAlliance = true }))
+        #expect(await listed { $0.periods = CourseSearch.freeSlots(busy: []) }?.isEmpty == false)
     }
 
     @Test("a picked period range keeps only courses that meet inside it")
@@ -228,6 +247,12 @@ struct CourseSearchTests {
         #expect(free.count == 6 * AppConstants.Periods.chronologicalOrder.count - 1)
         #expect(!free.contains(CourseSlot(day: 2, period: "3")))
         #expect(free.contains(CourseSlot(day: 6, period: "D")))
+
+        #expect(!CourseSearch.picksEveryFreeSlot([], busy: busy))
+        #expect(!CourseSearch.picksEveryFreeSlot(free.subtracting([CourseSlot(day: 6, period: "D")]), busy: busy))
+        #expect(CourseSearch.picksEveryFreeSlot(free, busy: busy))
+        #expect(CourseSearch.picksEveryFreeSlot(free.union(busy), busy: busy))
+        #expect(!CourseSearch.picksEveryFreeSlot(CourseSearch.freeSlots(busy: []), busy: CourseSearch.freeSlots(busy: [])))
     }
 
     // MARK: Conflicts
@@ -431,8 +456,8 @@ struct CourseSearchTests {
         let model = CourseSearchModel(catalog: cache.catalog)
 
         await model.search("CS10", semester: "1151", fetch: fetch)
-        #expect(model.results["zh"]?.map(\.CourseNo) == ["CS1001301", "CS1002301"])
-        #expect(model.results["en"]?.first?.CourseName == "Introduction to Computers")
+        #expect(model.shown.map(\.course.courseNo) == ["CS1001301", "CS1002301"])
+        #expect(model.shown.first?.course.secondaryName == "Introduction to Computers")
         #expect(model.options.dimensions.map(\.code) == ["A"])
         #expect(!model.isSearching)
 
@@ -450,7 +475,7 @@ struct CourseSearchTests {
         #expect(cache.catalog.loadCourseCatalog(semester: "1151", language: "en") == freshEn)
 
         await model.search("computing", semester: "1151", fetch: fetch)
-        #expect(model.results.mapValues { $0.map(\.CourseNo) } == ["en": ["CS1001301"]])
+        #expect(model.shown.map(\.course.courseNo) == ["CS1001301"])
         #expect(sent.value.count == 2)
 
         let nextSheet = CourseSearchModel(catalog: cache.catalog)
@@ -475,6 +500,7 @@ struct CourseSearchTests {
             await Task.yield()
         }
         #expect(model.isSearching)
+        #expect(!model.hasSearched)
         #expect(model.failure == nil)
         model.submit()
         #expect(model.searchAgainCount == 0)
@@ -482,7 +508,7 @@ struct CourseSearchTests {
         gate.open()
         await search.value
         #expect(!model.isSearching)
-        #expect(model.results.mapValues { $0.map(\.CourseNo) } == ["en": ["CS1002301"]])
+        #expect(model.shown.map(\.course.courseNo) == ["CS1002301"])
         #expect(model.searchAgainCount == 0)
         #expect(cache.catalog.loadCourseCatalog(semester: "1151", language: "zh")?.etag == #"W/"zh""#)
         #expect(cache.catalog.loadCourseCatalog(semester: "1151", language: "en")?.etag == #"W/"en""#)
@@ -503,7 +529,7 @@ struct CourseSearchTests {
 
         await model.search("CS", semester: "1151", fetch: fetch)
         #expect(model.failure?.localizedDescription == error.localizedDescription)
-        #expect(model.results.isEmpty)
+        #expect(model.shown.isEmpty)
         #expect(!model.isSearching)
 
         await model.search(" ", semester: "1151", fetch: fetch)
@@ -531,7 +557,7 @@ struct CourseSearchTests {
         #expect(model.searchAgainCount == 1)
         await model.search("CS1", semester: "1151", fetch: fetch)
         #expect(model.failure == nil)
-        #expect(model.results["zh"]?.map(\.CourseNo) == ["CS1001301", "CS1002301"])
+        #expect(model.shown.map(\.course.courseNo) == ["CS1001301", "CS1002301"])
         #expect(sent.value.count == 4)
 
         model.submit()
@@ -551,7 +577,7 @@ struct CourseSearchTests {
 
         await model.search("data", semester: "1151", fetch: fetch)
         #expect(model.failure == nil)
-        #expect(model.results.isEmpty)
+        #expect(model.shown.isEmpty)
 
         online.value = true
         model.submit()
@@ -561,7 +587,7 @@ struct CourseSearchTests {
             await Task.yield()
         }
         await model.search("data", semester: "1151", fetch: fetch)
-        #expect(model.results.mapValues { $0.map(\.CourseNo) } == ["en": ["CS1002301"]])
+        #expect(model.shown.map(\.course.courseNo) == ["CS1002301"])
         #expect(Set(sent.value.dropFirst(2)) == [#"zh W/"1""#, "en -"])
 
         model.submit()
@@ -594,7 +620,7 @@ struct CourseSearchTests {
 
         enAnswer.open()
         await second.value
-        #expect(model.results.mapValues { $0.map(\.CourseNo) } == ["en": ["CS1002301"]])
+        #expect(model.shown.map(\.course.courseNo) == ["CS1002301"])
         #expect(model.searchAgainCount == 0)
     }
 
@@ -615,5 +641,11 @@ private final class Box<Value> {
 
     init(_ value: Value) {
         self.value = value
+    }
+}
+
+private extension CourseSearchModel {
+    func search(_ query: String, semester: String, fetch: @escaping FetchCatalog) async {
+        await search(query, semester: semester, language: "zh", table: [], fetch: fetch)
     }
 }

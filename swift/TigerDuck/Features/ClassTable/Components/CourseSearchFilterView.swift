@@ -229,12 +229,10 @@ private struct CoursePeriodsPage: View {
     var body: some View {
         VStack(spacing: TigerDuckTheme.Spacing.md) {
             CoursePeriodGrid(selection: $selection, busy: busy)
-            Button(String(localized: "course_search_select_free_periods")) {
-                selection = CourseSearch.freeSlots(busy: busy)
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .controlSize(.large)
+            freePeriodsButton
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
         }
         .padding()
         .background(Color.backgroundPrimary)
@@ -245,6 +243,15 @@ private struct CoursePeriodsPage: View {
                 Button(String(localized: "course_search_clear_periods")) { selection = [] }
                     .disabled(selection.isEmpty)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var freePeriodsButton: some View {
+        if CourseSearch.picksEveryFreeSlot(selection, busy: busy) {
+            Button(String(localized: "course_search_clear_periods")) { selection = [] }
+        } else {
+            Button(String(localized: "course_search_select_free_periods")) { selection = CourseSearch.freeSlots(busy: busy) }
         }
     }
 }
