@@ -1,3 +1,4 @@
+import Defaults
 import SwiftUI
 
 /// The Add Course filters. On iOS the sheet pushes this page; the Mac shows it in a popover, which
@@ -9,6 +10,8 @@ struct CourseSearchFilterView: View {
     #if os(iOS)
     @Binding var showsPeriods: Bool
     #endif
+    @Environment(AppEnvironment.self) private var app
+    @AccountDefault(.schoolDepartment) private var schoolDepartment
 
     var body: some View {
         #if os(macOS)
@@ -82,10 +85,14 @@ struct CourseSearchFilterView: View {
 
     @ViewBuilder
     private var departmentRow: some View {
+        let (own, others) = CourseSearch.ownFirst(
+            model.options.colleges, schoolName: schoolDepartment?.name, studentId: app.authService.storedStudentId
+        )
         #if os(macOS)
         Picker(String(localized: "course_search_department"), selection: $model.filters.department) {
             Text(String(localized: "course_search_any")).tag(String?.none)
-            ForEach(model.options.colleges, id: \.name) { college in
+            if let own { Text(own.name(in: language)).tag(Optional(own.code)) }
+            ForEach(others, id: \.name) { college in
                 Section(college.name(in: language)) {
                     ForEach(college.departments, id: \.code) { department in
                         Text(department.name(in: language)).tag(Optional(department.code))
@@ -97,7 +104,9 @@ struct CourseSearchFilterView: View {
         NavigationLink {
             CourseDepartmentPage(
                 selection: $model.filters.department,
-                colleges: model.options.colleges,
+                own: own,
+                others: others,
+                all: model.options.colleges,
                 language: language
             )
         } label: {
@@ -161,16 +170,20 @@ struct CourseSearchFilterView: View {
 private struct CourseDepartmentPage: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var selection: String?
-    let colleges: [CourseCatalogStore.Options.College]
+    let own: CourseCatalogStore.Options.Option?
+    let others: [CourseCatalogStore.Options.College]
+    let all: [CourseCatalogStore.Options.College]
     let language: String
     @State private var query = ""
 
     var body: some View {
+        let isSearching = !query.trimmingCharacters(in: .whitespaces).isEmpty
         List {
-            if query.trimmingCharacters(in: .whitespaces).isEmpty {
+            if !isSearching {
                 row(nil, name: String(localized: "course_search_any"))
+                if let own { row(own.code, name: own.name(in: language)) }
             }
-            ForEach(CourseSearch.colleges(colleges, matching: query), id: \.name) { college in
+            ForEach(isSearching ? CourseSearch.colleges(all, matching: query) : others, id: \.name) { college in
                 Section(college.name(in: language)) {
                     ForEach(college.departments, id: \.code) { department in
                         row(department.code, name: department.name(in: language))

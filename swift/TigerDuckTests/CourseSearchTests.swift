@@ -348,6 +348,29 @@ struct CourseSearchTests {
         #expect(shown.otherNames["CS1001301"] == "Introduction to Computers")
     }
 
+    @Test("the student's own department leaves its college for the top, the school's word for it before the student ID's")
+    func ownDepartmentFirst() {
+        let colleges = [
+            CourseSearchOptions.College(name: "電資學院", englishName: "EECS", departments: [
+                .init(code: "CS", name: "資訊工程系", englishName: "Computer Science"),
+                .init(code: "EE", name: "電機工程系", englishName: "Electrical Engineering"),
+            ]),
+            CourseSearchOptions.College(name: "管理學院", englishName: "Management", departments: [
+                .init(code: "IM", name: "資訊管理系", englishName: "Information Management"),
+            ]),
+        ]
+        func listed(_ schoolName: String?, _ studentId: String?) -> (own: String?, others: [[String]]) {
+            let (own, others) = CourseSearch.ownFirst(colleges, schoolName: schoolName, studentId: studentId)
+            return (own?.code, others.map { $0.departments.map(\.code) })
+        }
+
+        #expect(listed("電機工程系", "B11315001") == ("EE", [["CS"], ["IM"]]))
+        #expect(listed(nil, "B11315001") == ("CS", [["EE"], ["IM"]]))
+        #expect(listed("沒有開課的系", "B11301001") == (nil, [["CS", "EE"], ["IM"]]))
+        #expect(listed(nil, "B11303001") == (nil, [["CS", "EE"], ["IM"]]))
+        #expect(listed(nil, nil) == (nil, [["CS", "EE"], ["IM"]]))
+    }
+
     @Test("department search ignores case and matches codes and either name")
     func departmentSearch() {
         let colleges = [
