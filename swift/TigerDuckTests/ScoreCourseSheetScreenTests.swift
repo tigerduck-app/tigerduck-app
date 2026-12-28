@@ -40,10 +40,53 @@ struct ScoreCourseSheetScreenTests {
         func remove() { try? FileManager.default.removeItem(at: url) }
     }
 
-    static func sheet(_ grade: CourseGrade, roster: SDCourse?, in folder: Folder) -> ScoreCourseDetailSheet {
-        let courses = CourseStore(folders: CacheFolders(root: folder.url))
+    static func sheet(
+        _ grade: CourseGrade, roster: SDCourse?, in folder: Folder, listed: SDCourse? = nil
+    ) -> ScoreCourseDetailSheet {
+        let folders = CacheFolders(root: folder.url)
+        let courses = CourseStore(folders: folders)
         if let roster { courses.apply(.addByHand(roster, semester: term), for: testSignIn) }
-        return ScoreCourseDetailSheet(course: grade, policy: Copy.policy, courses: courses)
+        return ScoreCourseDetailSheet(
+            course: grade, policy: Copy.policy, courses: courses, withdrawn: WithdrawnCourseStore(folders: folders, courses: courses),
+            lookUp: { semester, courseNo in listed.flatMap { $0.semester == semester && $0.courseNo == courseNo ? $0 : nil } }
+        )
+    }
+
+    @Test("the grade a course waits for is a button of its own beside the row's, named after the course")
+    func pendingGradeInTheRow() async throws {
+        try await withAccessibilityAutomation {
+            var grade = Self.grade()
+            grade.status = .pending
+            grade.manualGrade = .aPlus
+            let row = ScoreCourseRow(course: grade, pickGrade: { _ in }, onTap: {})
+            let window = try ClubScreensTests.show(row, look: ClubScreensTests.looks[0])
+            defer { window.isHidden = true }
+
+            let menu = try await Copy.element("\(grade.name), \(String(localized: "desktop_score_grade_column"))", in: window)
+            #expect(menu.accessibilityValue == "\(String(localized: "score_grade_pending")), A+")
+            #expect(menu.accessibilityTraits.contains(.button))
+        }
+    }
+
+    @Test("a withdrawn course shows what the device kept of it, or what the school's course search answers", arguments: [true, false])
+    func withdrawnCourse(isKept: Bool) async throws {
+        try await withAccessibilityAutomation {
+            let folder = Folder()
+            defer { folder.remove() }
+            var grade = Self.grade()
+            grade.status = .withdrew
+            var sheet = Self.sheet(grade, roster: nil, in: folder, listed: isKept ? nil : Self.roster())
+            if isKept {
+                sheet.withdrawn.keep([grade.code], semester: Self.term, known: [Self.roster()], for: testSignIn)
+            }
+            sheet.pickGrade = { _ in Issue.record("a withdrawn course takes no grade") }
+            let window = try ClubScreensTests.show(sheet, look: ClubScreensTests.looks[0], height: 874)
+            defer { window.isHidden = true }
+
+            _ = try await Copy.element("\(Copy.instructorLabel), 王大明", in: window)
+            #expect(!Self.order(of: ["40 / 60", "\(Self.locationLabel), TR-313", "M2, M3"], in: window).contains(nil))
+            #expect(accessibilityElement(labeled: Self.noRoster, in: window) == nil)
+        }
     }
 
     /// The index of each label among the sheet's elements, top to bottom; nil for one it lacks.

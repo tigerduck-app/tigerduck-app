@@ -81,11 +81,11 @@ struct HeaderControlMetricsTests {
         #expect(capsule >= today - 1, "capsule \(capsule)pt is shorter than Today \(today)pt")
     }
 
-    @Test("the mail filter is a circle the size of the menu button")
-    func unreadFilterMatchesMenuButton() {
+    @Test("the mail filter is a circle the size of the menu button", arguments: [false, true])
+    func unreadFilterMatchesMenuButton(isOn: Bool) {
         let menu = renderedSize(headerCapsule)
         let filter = renderedSize(
-            HeaderUnreadFilter(unreadOnly: .constant(false), accessibilityLabel: "", markAllReadTitle: "", markAllRead: nil)
+            HeaderUnreadFilter(unreadOnly: .constant(isOn), accessibilityLabel: "", markAllReadTitle: "", markAllRead: nil)
         )
         #expect(filter == menu, "filter \(filter) vs menu \(menu)")
         #expect(filter.width == filter.height, "filter \(filter)")

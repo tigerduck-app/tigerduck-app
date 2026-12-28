@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 import SwiftUI
 import TigerDuckCore
@@ -49,13 +50,28 @@ final class ScoreViewModel {
     }
 
     private func apply(_ newReport: ScoreReport, cachedAt date: Date) {
-        report = newReport
         cachedAt = date
+        show(newReport)
+        applyDefaultCollapseRule()
+    }
+
+    private func show(_ schoolReport: ScoreReport) {
+        let newReport = schoolReport.applying(Defaults[.manualGrades])
+        report = newReport
         groupedCourses = Dictionary(grouping: newReport.courses, by: \.term)
             .map { (term: $0.key, courses: $0.value.sorted { ($0.index ?? 0) < ($1.index ?? 0) }) }
             .sorted { AcademicTerm.precedes($1.term, $0.term) }
         gpaTrend = GPATrendPoint.trend(for: newReport)
-        applyDefaultCollapseRule()
+    }
+
+    func pickGrade(_ grade: ManualGrade?, for course: CourseGrade, signIn: SignIn) {
+        guard report.courses.contains(where: { $0.id == course.id }) else { return }
+        SchoolAccountKeys.pickGrade(grade, for: course, signIn: signIn)
+        show(report)
+    }
+
+    func current(_ course: CourseGrade) -> CourseGrade {
+        report.courses.first { $0.id == course.id } ?? course
     }
 
     func gpaPoint(for term: String) -> GPATrendPoint? {

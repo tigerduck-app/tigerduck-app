@@ -67,7 +67,12 @@ struct ScoreView: View {
         }
         .refreshesScoresOnceOnline(viewModel, authService: app.authService)
         .queuedSheet(item: $selectedCourse) { course in
-            ScoreCourseDetailSheet(course: course, policy: app.preferences.visualStylePolicy)
+            let signIn = app.authService.session.currentSignIn
+            ScoreCourseDetailSheet(
+                course: viewModel.current(course), policy: app.preferences.visualStylePolicy,
+                pickGrade: { viewModel.pickGrade($0, for: course, signIn: signIn) },
+                lookUp: { await SchoolRefresh.listedCourse(semester: $0, courseNo: $1, for: signIn) }
+            )
         }
     }
 
@@ -94,9 +99,7 @@ struct ScoreTranscript: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        StudentHeaderCard(student: viewModel.report.student, currentTerm: viewModel.report.currentTerm, policy: policy)
-
-        CreditSummaryBento(summary: viewModel.report.creditSummary, policy: policy)
+        CreditSummaryBento(summary: viewModel.report.currentCredits, policy: policy)
 
         RankingsTrendCard(
             points: viewModel.gpaTrend,
@@ -120,6 +123,7 @@ struct ScoreTranscript: View {
                             viewModel.toggleCollapse(term: group.term)
                         }
                     },
+                    pickGrade: { viewModel.pickGrade($0, for: $1, signIn: AccountSession.school.currentSignIn) },
                     onCourseTap: onCourseTap
                 )
             }

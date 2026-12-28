@@ -253,6 +253,11 @@ final class PenPalRequest {
 
     var isIdle: Bool { step == nil && !isBusy }
 
+    func isUnderWay(with code: String) -> Bool {
+        if case .failed = step { return false }
+        return !isIdle && asked?.code == code
+    }
+
     func opened(_ code: String, for signIn: SignIn) async {
         guard isIdle, signIn.isCurrent else { return }
         asked = (code, signIn)

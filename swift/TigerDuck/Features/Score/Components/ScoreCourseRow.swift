@@ -2,9 +2,24 @@ import SwiftUI
 
 struct ScoreCourseRow: View {
     let course: CourseGrade
+    let pickGrade: (ManualGrade?) -> Void
     let onTap: () -> Void
 
     var body: some View {
+        HStack(spacing: 0) {
+            details
+            if course.status == .pending {
+                ManualGradeMenu(course: course, pick: pickGrade, showsIndicator: false) {
+                    GradeChip(course: course)
+                        .padding(.vertical, TigerDuckTheme.Spacing.sm)
+                        .padding(.trailing, TigerDuckTheme.Spacing.md)
+                        .contentShape(.rect)
+                }
+            }
+        }
+    }
+
+    private var details: some View {
         Button(action: onTap) {
             HStack(alignment: .center, spacing: TigerDuckTheme.Spacing.md) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -48,7 +63,7 @@ struct ScoreCourseRow: View {
                     }
                 }
                 Spacer()
-                GradeChip(course: course)
+                if course.status != .pending { GradeChip(course: course) }
             }
             .padding(.vertical, TigerDuckTheme.Spacing.sm)
             .padding(.horizontal, TigerDuckTheme.Spacing.md)
@@ -83,7 +98,10 @@ private struct GradeChip: View {
     private func resolveDescriptor() -> (label: String, color: Color, icon: String?) {
         switch course.status {
         case .pending:
-            return (String(localized: "score_grade_pending"), TigerDuckTheme.Tint.grey, "hourglass")
+            return (
+                course.manualGrade?.label ?? String(localized: "score_grade_pending"),
+                course.manualGrade.map(ScoreColor.manual) ?? TigerDuckTheme.Tint.grey, "hourglass"
+            )
         case .withdrew:
             return (String(localized: "score_grade_withdrew"), TigerDuckTheme.Tint.grey, "xmark.circle")
         case .exempted:

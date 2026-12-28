@@ -27,7 +27,7 @@ struct AddCourseSheet: View {
         AddCourseMacLayout(
             model: model, searchText: $searchText, showFilters: $showFilters, searchFocused: $searchFocused,
             shown: shownCourses, rows: resultRows(shownCourses), failureText: failureText,
-            filterSymbol: filterSymbol, busySlots: busySlots, language: language
+            busySlots: busySlots, language: language
         )
         .onAppear { searchFocused = true }
         .task(id: searchKey) {
@@ -64,10 +64,6 @@ struct AddCourseSheet: View {
         }
     }
 
-    private var filterSymbol: String {
-        model.filters.isDefault ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
-    }
-
     #if !os(macOS)
     private var iosBody: some View {
         NavigationStack {
@@ -96,12 +92,14 @@ struct AddCourseSheet: View {
             .onSubmit(of: .search) { model.submit() }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        showFilters = true
-                    } label: {
-                        Image(systemName: filterSymbol)
+                    if model.filters.isDefault {
+                        filterButton
+                    } else {
+                        filterButton
+                            .buttonStyle(.borderedProminent)
+                            .buttonBorderShape(.circle)
+                            .accessibilityAddTraits(.isSelected)
                     }
-                    .accessibilityLabel(String(localized: "course_search_filters"))
                 }
             }
             .navigationDestination(isPresented: $showFilters) {
@@ -113,6 +111,11 @@ struct AddCourseSheet: View {
         // shows through. `.presentationBackground` paints the whole sheet container.
         .presentationBackground(Color.backgroundPrimary)
         .presentationDetents(showsPeriods ? [.large] : [.medium, .large])
+    }
+
+    private var filterButton: some View {
+        Button(String(localized: "course_search_filters"), systemImage: "line.3.horizontal.decrease") { showFilters = true }
+            .labelStyle(.iconOnly)
     }
 
     @ViewBuilder

@@ -143,20 +143,20 @@ struct MoodleMemberCoursesTests {
 
         #expect(terms == [
             MoodleCommonTerm(term: "1141", courses: [
-                MoodleCommonCourse(id: 30001, name: "Algorithms", details: ["CS2001301", "Wang"], colorKey: "CS2001301"),
-                MoodleCommonCourse(id: 30002, name: "Ethics", details: ["GE3105701"], colorKey: "GE3105701"),
-                MoodleCommonCourse(id: 30003, name: "Operating Systems", details: ["CS3001302"], colorKey: "CS3001302"),
+                MoodleCommonCourse(id: 30001, name: "Algorithms", details: ["CS2001301", "Wang"], courseNo: "CS2001301"),
+                MoodleCommonCourse(id: 30002, name: "Ethics", details: ["GE3105701"], courseNo: "GE3105701"),
+                MoodleCommonCourse(id: 30003, name: "Operating Systems", details: ["CS3001302"], courseNo: "CS3001302"),
             ]),
             MoodleCommonTerm(term: "113H", courses: [
-                MoodleCommonCourse(id: 20500, name: "Swimming", details: ["PE1001301"], colorKey: "PE1001301"),
+                MoodleCommonCourse(id: 20500, name: "Swimming", details: ["PE1001301"], courseNo: "PE1001301"),
             ]),
             MoodleCommonTerm(term: "1132", courses: [
                 MoodleCommonCourse(
-                    id: 20001, name: "Introduction to Computers", details: ["CS1002301", "Chen"], colorKey: "CS1002301"
+                    id: 20001, name: "Introduction to Computers", details: ["CS1002301", "Chen"], courseNo: "CS1002301"
                 ),
             ]),
             MoodleCommonTerm(term: "1131", courses: [
-                MoodleCommonCourse(id: 10001, name: "Calculus", details: ["MA1001301", "Lin"], colorKey: "MA1001301"),
+                MoodleCommonCourse(id: 10001, name: "Calculus", details: ["MA1001301", "Lin"], courseNo: "MA1001301"),
             ]),
         ])
     }
@@ -180,9 +180,9 @@ struct MoodleMemberCoursesTests {
 
         #expect(terms.map(\.term) == ["1141", nil])
         #expect(terms.last?.courses == [
-            MoodleCommonCourse(id: 902, name: "CS Department News", details: [], colorKey: "902"),
-            MoodleCommonCourse(id: 900, name: "Department Notices", details: [], colorKey: "900"),
-            MoodleCommonCourse(id: 901, name: "Orientation 2025", details: [], colorKey: "901"),
+            MoodleCommonCourse(id: 902, name: "CS Department News", details: [], courseNo: nil),
+            MoodleCommonCourse(id: 900, name: "Department Notices", details: [], courseNo: nil),
+            MoodleCommonCourse(id: 901, name: "Orientation 2025", details: [], courseNo: nil),
         ])
     }
 
@@ -242,7 +242,7 @@ struct MoodleMemberCoursesTests {
         await store.memberCourses.refresh(with: Self.classmate)
 
         #expect(store.memberCourses.terms(with: Self.classmate) == [MoodleCommonTerm(term: "1141", courses: [
-            MoodleCommonCourse(id: 30001, name: "Algorithms", details: ["CS2001301"], colorKey: "CS2001301"),
+            MoodleCommonCourse(id: 30001, name: "Algorithms", details: ["CS2001301"], courseNo: "CS2001301"),
         ])])
         #expect(Self.kept(folder)?.map(\.id) == [Self.courseId, 30001])
     }
@@ -261,10 +261,10 @@ struct MoodleMemberCoursesTests {
 
         #expect(store.memberCourses.terms(with: Self.classmate) == [
             MoodleCommonTerm(term: "1141", courses: [
-                MoodleCommonCourse(id: 30001, name: "Algorithms", details: ["CS2001301"], colorKey: "CS2001301"),
+                MoodleCommonCourse(id: 30001, name: "Algorithms", details: ["CS2001301"], courseNo: "CS2001301"),
             ]),
             MoodleCommonTerm(term: nil, courses: [
-                MoodleCommonCourse(id: 900, name: "Department Notices", details: [], colorKey: "900"),
+                MoodleCommonCourse(id: 900, name: "Department Notices", details: [], courseNo: nil),
             ]),
         ])
         #expect(Self.kept(folder)?.map(\.id) == [Self.courseId, 30001, 900])
@@ -305,7 +305,7 @@ struct MoodleMemberCoursesTests {
         await store.memberCourses.refresh(with: Self.classmate)
 
         let expected = [MoodleCommonTerm(term: "1141", courses: [
-            MoodleCommonCourse(id: 30001, name: "Algorithms", details: ["CS2001301"], colorKey: "CS2001301"),
+            MoodleCommonCourse(id: 30001, name: "Algorithms", details: ["CS2001301"], courseNo: "CS2001301"),
         ])]
         #expect(site.calls == [43])
         #expect(store.memberCourses.terms(with: Self.classmate) == expected)
@@ -461,17 +461,17 @@ struct MoodleMemberCommonCoursesScreenTests {
 
     private static let terms = [
         MoodleCommonTerm(term: "1141", courses: [
-            MoodleCommonCourse(id: 1, name: "Algorithms", details: ["CS2001301", "Wang"], colorKey: "CS2001301"),
-            MoodleCommonCourse(id: 2, name: longName, details: ["CS5145701", "Professor Long Surname"], colorKey: "CS5145701"),
+            MoodleCommonCourse(id: 1, name: "Algorithms", details: ["CS2001301", "Wang"], courseNo: "CS2001301"),
+            MoodleCommonCourse(id: 2, name: longName, details: ["CS5145701", "Professor Long Surname"], courseNo: "CS5145701"),
         ]),
         MoodleCommonTerm(term: "113H", courses: [
-            MoodleCommonCourse(id: 3, name: "Swimming", details: ["PE1001301"], colorKey: "PE1001301"),
+            MoodleCommonCourse(id: 3, name: "Swimming", details: ["PE1001301"], courseNo: "PE1001301"),
         ]),
         MoodleCommonTerm(term: "1132", courses: [
-            MoodleCommonCourse(id: 4, name: "Introduction to Computers", details: ["CS1002301", "Chen"], colorKey: "CS1002301"),
+            MoodleCommonCourse(id: 4, name: "Introduction to Computers", details: ["CS1002301", "Chen"], courseNo: "CS1002301"),
         ]),
         MoodleCommonTerm(term: nil, courses: [
-            MoodleCommonCourse(id: 900, name: "Department Notices", details: [], colorKey: "900"),
+            MoodleCommonCourse(id: 900, name: "Department Notices", details: [], courseNo: nil),
         ]),
     ]
 
@@ -512,10 +512,27 @@ struct MoodleMemberCommonCoursesScreenTests {
                 "Introduction to Computers, CS1002301, Chen", "Department Notices",
             ] {
                 let row = try #require(accessibilityElement(labeled: label, in: window), "\(label)")
-                #expect(!row.accessibilityTraits.contains(.button), "\(label)")
+                #expect(row.accessibilityTraits.contains(.button) == (label != "Department Notices"), "\(label)")
                 #expect(row.accessibilityFrame.minX >= 0 && row.accessibilityFrame.maxX <= window.bounds.maxX + 0.5, "\(label)")
             }
         }
+    }
+
+    @Test("a course is looked up only for a sign-in that lasts until the answer")
+    func lookUpEndsWithTheSignIn() async {
+        let account = TestSignIn()
+        var searches = 0
+        func look(endsMeanwhile: Bool) async -> String? {
+            await SchoolRefresh.listedCourse(semester: "1151", courseNo: "CS1", for: account.signIn) { semester, courseNos in
+                searches += 1
+                if endsMeanwhile { account.signOut() }
+                return courseNos.map { SDCourse(courseNo: $0, courseName: $0, semester: semester) }
+            }?.courseNo
+        }
+        #expect(await look(endsMeanwhile: false) == "CS1")
+        #expect(await look(endsMeanwhile: true) == nil)
+        #expect(await look(endsMeanwhile: false) == nil)
+        #expect(searches == 2)
     }
 
     @Test("a member page with no courses in common has no such heading")

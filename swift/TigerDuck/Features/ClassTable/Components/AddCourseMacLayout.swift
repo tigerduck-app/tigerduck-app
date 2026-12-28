@@ -9,7 +9,6 @@ struct AddCourseMacLayout: View {
     let shown: [AddCourseResults.Shown]
     let rows: AddCourseResultRows
     let failureText: String?
-    let filterSymbol: String
     let busySlots: Set<CourseSlot>
     let language: String
 
@@ -66,12 +65,14 @@ struct AddCourseMacLayout: View {
                 Button {
                     showFilters = true
                 } label: {
-                    Image(systemName: filterSymbol)
+                    Image(systemName: "line.3.horizontal.decrease")
                         .font(.title3)
+                        .foregroundStyle(model.filters.isDefault ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
                 }
                 .buttonStyle(.plain)
                 .help(String(localized: "course_search_filters"))
                 .accessibilityLabel(String(localized: "course_search_filters"))
+                .accessibilityAddTraits(model.filters.isDefault ? [] : .isSelected)
                 .popover(isPresented: $showFilters, arrowEdge: .bottom) {
                     CourseSearchFilterView(model: model, busy: busySlots, language: language)
                 }

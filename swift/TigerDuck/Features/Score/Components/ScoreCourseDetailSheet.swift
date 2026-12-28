@@ -5,8 +5,12 @@ struct ScoreCourseDetailSheet: View {
     let course: CourseGrade
     let policy: VisualStylePolicy
     var courses: CourseStore = .shared
+    var withdrawn: WithdrawnCourseStore = .shared
+    var pickGrade: (ManualGrade?) -> Void = { _ in }
+    var lookUp: (_ semester: String, _ courseNo: String) async -> CourseStore.Course? = { _, _ in nil }
 
     @State private var rosterCourse: CourseRoster?
+    @State private var isLookingUp = true
     @State private var detent: PresentationDetent = .medium
 
     var body: some View {
@@ -15,7 +19,11 @@ struct ScoreCourseDetailSheet: View {
                 headerCard
                 infoRows
                 if rosterCourse == nil {
-                    unavailableCard
+                    if isLookingUp {
+                        ProgressView().frame(maxWidth: .infinity)
+                    } else {
+                        unavailableCard
+                    }
                 }
                 if !course.remark.isEmpty {
                     remarkSection
@@ -28,7 +36,7 @@ struct ScoreCourseDetailSheet: View {
         .flickClosesSheet(at: detent)
         .toastHost()
         .flickableDetents(selection: $detent)
-        .onAppear(perform: resolveRosterCourse)
+        .task { await resolveRosterCourse() }
     }
 
     private var headerCard: some View {
@@ -42,11 +50,13 @@ struct ScoreCourseDetailSheet: View {
                     .foregroundStyle(Color.textSecondary)
             }
             Spacer()
-            Text(gradeDisplay)
-                .font(.system(.largeTitle, design: .rounded).weight(.bold).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .foregroundStyle(gradeColor)
+            ManualGradeMenu(course: course, pick: pickGrade) {
+                Text(gradeDisplay)
+                    .font(.system(.largeTitle, design: .rounded).weight(.bold).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .foregroundStyle(gradeColor)
+            }
         }
         .padding(TigerDuckTheme.Spacing.md)
         .presetCard(policy: policy)
@@ -70,7 +80,7 @@ struct ScoreCourseDetailSheet: View {
                     )
                 }
                 CopyableDetailRow.location(rosterCourse.classroom)
-                let scheduleCode = formatScheduleCode(rosterCourse.schedule)
+                let scheduleCode = rosterCourse.scheduleCode
                 if !scheduleCode.isEmpty {
                     DetailInfoRow(label: String(localized: "score_course_detail_schedule_label"), value: scheduleCode)
                 }
@@ -107,33 +117,10 @@ struct ScoreCourseDetailSheet: View {
         }
     }
 
-    private func resolveRosterCourse() {
-        guard rosterCourse == nil else { return }
-        rosterCourse = CourseRoster.find(courseNo: course.code, term: course.term, in: courses)
-    }
-
-    /// Day-code mapping aligned with `CourseLookupService.parseNodeToSchedule`:
-    ///   M=Mon · T=Tue · W=Wed · R=Thu · F=Fri · S=Sat · U=Sun
-    /// Inverse direction here — turn `[weekday: [periods]]` back into the
-    /// NTUST course-selection node string the school uses on its own pages.
-    private static let dayCodes: [Int: String] = [
-        1: "M", 2: "T", 3: "W", 4: "R", 5: "F", 6: "S", 7: "U"
-    ]
-
-    private func formatScheduleCode(_ schedule: [Int: [String]]) -> String {
-        let order = AppConstants.Periods.chronologicalOrder
-        let entries = schedule
-            .sorted { $0.key < $1.key }
-            .flatMap { weekday, periods -> [String] in
-                guard let dayCode = Self.dayCodes[weekday] else { return [] }
-                return periods
-                    .sorted {
-                        (order.firstIndex(of: $0) ?? Int.max) <
-                        (order.firstIndex(of: $1) ?? Int.max)
-                    }
-                    .map { "\(dayCode)\($0)" }
-            }
-        return entries.joined(separator: ", ")
+    private func resolveRosterCourse() async {
+        rosterCourse = CourseRoster.held(course.code, semester: course.term, in: courses, withdrawn: withdrawn).map(CourseRoster.init)
+        if rosterCourse == nil { rosterCourse = await lookUp(course.term, course.code).map(CourseRoster.init) }
+        isLookingUp = false
     }
 
     private var displayTerm: String {
@@ -148,7 +135,7 @@ struct ScoreCourseDetailSheet: View {
 
     private var gradeDisplay: String {
         switch course.status {
-        case .pending:  return String(localized: "score_grade_pending")
+        case .pending:  return course.manualGrade?.label ?? String(localized: "score_grade_pending")
         case .withdrew: return String(localized: "score_grade_withdrew")
         case .exempted: return String(localized: "score_grade_exempted")
         case .passed:   return course.grade.isEmpty ? String(localized: "score_grade_passed") : course.grade
@@ -159,7 +146,9 @@ struct ScoreCourseDetailSheet: View {
 
     private var gradeColor: Color {
         switch course.status {
-        case .pending, .withdrew, .unknown:
+        case .pending:
+            return course.manualGrade.map(ScoreColor.manual) ?? Color.textSecondary
+        case .withdrew, .unknown:
             return Color.textSecondary
         case .exempted:
             return TigerDuckTheme.Tint.skyBlue

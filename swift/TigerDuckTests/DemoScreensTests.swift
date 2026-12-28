@@ -141,7 +141,7 @@ struct DemoScreensTests {
             try await Task.sleep(for: .milliseconds(400))
             window.saveSnapshot(as: Self.name("scores", look))
 
-            #expect(ClubScreensTests.shows("Demo Student", in: window))
+            #expect(!ClubScreensTests.shows("Demo Student", in: window))
         }
     }
 

@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 import os
 import Testing
@@ -102,6 +103,41 @@ struct ScoreViewModelAccountTests {
             fetch: { await school.fetch(report(for: studentId)) },
             reports: ScoreReports(indicator: indicator ?? Indicator())
         )
+    }
+
+    @Test("a picked grade changes the report shown at once, survives a new load, and can be cleared")
+    func pickedGrade() throws {
+        let saved = Defaults[.manualGrades]
+        defer { Defaults[.manualGrades, for: testSignIn] = saved }
+        let studentId = Self.testStudentId()
+        var report = Self.report(for: studentId)
+        report.courses[0].status = .pending
+        report.courses[0].grade = "成績未到"
+        ScoreReportFiles.shared.saveScoreReport(report, studentId: studentId)
+        defer { ScoreReportFiles.shared.invalidateScoreReport(studentId: studentId) }
+        let model = ScoreViewModel()
+        model.showCachedReport(for: studentId)
+        let course = try #require(model.report.courses.first)
+        #expect(model.gpaTrend.map(\.term) == ["1142"])
+
+        model.pickGrade(.aPlus, for: course, signIn: testSignIn)
+        #expect(model.current(course).manualGrade == .aPlus)
+        #expect(model.gpaTrend.last?.semester.gpa == 4.3)
+        #expect(model.gpaTrend.last?.semesterIsEstimate == true)
+        #expect(model.groupedCourses.first?.courses.first?.manualGrade == .aPlus)
+        let relaunched = ScoreViewModel()
+        relaunched.showCachedReport(for: studentId)
+        #expect(relaunched.current(course).manualGrade == .aPlus)
+        #expect(ScoreReportFiles.shared.loadScoreReport(studentId: studentId)?.report.courses.first?.manualGrade == nil)
+
+        var another = course
+        another.code = "XX1001301"
+        model.pickGrade(.b, for: another, signIn: testSignIn)
+        #expect(Defaults[.manualGrades] == [course.manualGradeKey: "A+"], "a course of a report no longer shown takes no grade")
+
+        model.pickGrade(nil, for: course, signIn: testSignIn)
+        #expect(model.current(course).manualGrade == nil)
+        #expect(Defaults[.manualGrades].isEmpty)
     }
 
     @Test("a pull waiting on the refreshing signal resumes only once the refresh ends")
