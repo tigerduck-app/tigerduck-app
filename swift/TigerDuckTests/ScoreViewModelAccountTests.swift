@@ -109,6 +109,7 @@ struct ScoreViewModelAccountTests {
     func pickedGrade() throws {
         let saved = Defaults[.manualGrades]
         defer { Defaults[.manualGrades, for: testSignIn] = saved }
+        Defaults[.manualGrades, for: testSignIn] = [:]
         let studentId = Self.testStudentId()
         var report = Self.report(for: studentId)
         report.courses[0].status = .pending
