@@ -20,24 +20,40 @@ struct AssignmentStatusRequestTests {
         )
     }
 
-    @Test("each answer keeps when its own request went out, and one that fails is left out")
+    @Test("each answer keeps when its own request went out, and a request that fails leaves out only its own")
     func eachAnswerKeepsItsAskTime() async throws {
-        let started = OSAllocatedUnfairLock<[Int: ContinuousClock.Instant]>(initialState: [:])
-        let records = [1, 2, 3].map { Self.record($0, cutoff: nil) }
+        let started = OSAllocatedUnfairLock<[[Int]: ContinuousClock.Instant]>(initialState: [:])
+        let records = (1...25).map { Self.record($0, cutoff: nil) }
 
-        let answers = await AssignmentAnswers.askStatuses(of: records, limit: 1) { id in
-            started.withLock { $0[id] = .now }
+        let answers = await AssignmentAnswers.askStatuses(of: records, limit: 1) { ids in
+            started.withLock { $0[ids] = .now }
             try await Task.sleep(for: .milliseconds(5))
-            guard id != 3 else { throw URLError(.timedOut) }
-            return MoodleSubmissionStatus(
-                assignId: id, submissionStatus: id == 2 ? "submitted" : "new", gradingStatus: nil, submittedAt: nil
-            )
+            guard !ids.contains(25) else { throw URLError(.timedOut) }
+            return Dictionary(uniqueKeysWithValues: ids.map { id in
+                (id, MoodleSubmissionStatus(
+                    assignId: id, submissionStatus: id == 9 ? "submitted" : "new", gradingStatus: nil, submittedAt: nil
+                ))
+            })
         }
 
-        #expect(answers.keys.sorted() == [1, 2])
-        #expect(answers[2]?.status.isSubmitted == true)
-        let firstStarted = try #require(started.withLock { $0[1] })
-        #expect(try #require(answers[2]?.askedAt) > firstStarted)
+        #expect(answers.keys.sorted() == Array(1...16))
+        #expect(answers[9]?.status.isSubmitted == true)
+        let firstStarted = try #require(started.withLock { $0[Array(1...8)] })
+        #expect(try #require(answers[9]?.askedAt) > firstStarted)
+    }
+
+    @Test("the assignments are spread over the requests at once, and no request asks about more than ten")
+    func statusesAreAskedTogether() async {
+        for (count, sizes) in [(0, []), (4, [1, 1, 1, 1]), (34, [5, 6, 6, 5, 6, 6]), (61, [8, 9, 9, 8, 9, 9, 9])] {
+            let asked = OSAllocatedUnfairLock<[[Int]]>(initialState: [])
+            _ = await AssignmentAnswers.askStatuses(of: (0..<count).map { Self.record($0, cutoff: nil) }, limit: 6) { ids in
+                asked.withLock { $0.append(ids) }
+                return [:]
+            }
+            let requests = asked.withLock { $0 }.sorted { $0[0] < $1[0] }
+            #expect(requests.map(\.count) == sizes)
+            #expect(requests.flatMap { $0 } == Array(0..<count))
+        }
     }
 
     @Test("a closed assignment is not asked about again until its cutoff moves past the answer")

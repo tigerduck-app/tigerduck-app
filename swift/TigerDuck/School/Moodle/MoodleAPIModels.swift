@@ -3,6 +3,7 @@ import TigerDuckCore
 
 nonisolated enum MoodleWebserviceClient {
     static let webservicePath = "/webservice/rest/server.php"
+    static let connections = 6
     static let session: URLSession = {
         let userAgent = (
             "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) "
@@ -11,6 +12,7 @@ nonisolated enum MoodleWebserviceClient {
         )
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 20
+        config.httpMaximumConnectionsPerHost = connections
         config.httpAdditionalHeaders = [
             "User-Agent": userAgent,
             "Accept-Language": "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7",
@@ -127,6 +129,40 @@ nonisolated enum MoodleWebserviceClient {
         }.value
     }
 
+    static let togetherFunction = "tool_mobile_call_external_functions"
+
+    /// One call of `function` for each of `arguments`, all in one request, and the answers in that
+    /// order; nil for one Moodle refused. Moodle runs none after a refused one, so those go again,
+    /// and stay nil when that fails.
+    static func callTogether<Arguments: Encodable & Sendable, T: Decodable & Sendable>(
+        _ function: String,
+        arguments: [Arguments],
+        token: String,
+        as type: T.Type,
+        session: URLSession = MoodleWebserviceClient.session,
+        siteURL: URL = AppConstants.moodleBaseURL
+    ) async throws -> [T?] {
+        let encoded = try arguments.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+        var answers: [T?] = []
+        while answers.count < encoded.count {
+            let params = encoded.dropFirst(answers.count).enumerated().flatMap { index, arguments in
+                [("requests[\(index)][function]", function), ("requests[\(index)][arguments]", arguments)]
+            }
+            do {
+                let answered = try await call(
+                    togetherFunction, params: params, token: token, as: TogetherAnswer<T>.self, session: session, siteURL: siteURL
+                ).responses
+                guard !answered.isEmpty else {
+                    throw MoodleWebserviceError.malformedResponse(detail: "no answer to \(function) in \(togetherFunction)")
+                }
+                answers += answered.map(\.answer)
+            } catch where !answers.isEmpty {
+                return answers + Array(repeating: nil, count: encoded.count - answers.count)
+            }
+        }
+        return answers
+    }
+
     /// Server and proxy access logs keep URLs, so a token goes only in a form body.
     static func formCarrying(token: String, as field: String = "wstoken", _ params: [(String, String)] = []) -> Data {
         Data(formBody([(field, token)] + params).utf8)
@@ -141,6 +177,25 @@ nonisolated enum MoodleWebserviceClient {
         }
         .joined(separator: "&")
     }
+}
+
+/// Each call's own answer comes as JSON in a string.
+nonisolated private struct TogetherAnswer<T: Decodable & Sendable>: Decodable, Sendable {
+    struct Response: Decodable, Sendable {
+        let answer: T?
+
+        private enum CodingKeys: String, CodingKey {
+            case error, data
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            let data = try container.decode(Bool.self, forKey: .error) ? nil : container.decodeIfPresent(String.self, forKey: .data)
+            answer = data.flatMap { try? JSONDecoder().decode(T.self, from: Data($0.utf8)) }
+        }
+    }
+
+    let responses: [Response]
 }
 
 nonisolated struct MoodleEnrolledCourse: Codable, Sendable {

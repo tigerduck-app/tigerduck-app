@@ -126,6 +126,12 @@ enum AssignmentFetch {
             let currentSemester = CourseSelectionService.currentSemesterCode()
             let currentCourses = CourseStore.shared.loadCourses(semester: currentSemester)
 
+            // Most rounds find the courses of the last one, so their assignments are asked for meanwhile.
+            let knownIds = CourseLookup.moodleCourseIds(semester: currentSemester)
+            async let earlyRecords = try? MoodleAssignmentService.fetchAssignments(
+                courseIds: knownIds, tokens: .keychain(for: signIn)
+            )
+
             let moodleEnrolled = try await TransientRetry.run(for: .moodle) {
                 #if DEBUG
                 try await ServerFailureSimulator.shared.check(.moodle)
@@ -158,11 +164,12 @@ enum AssignmentFetch {
                 return AssignmentStore.shared.loadAssignments()
             }
 
-            let records = try await TransientRetry.run(for: .moodle) {
-                try await MoodleAssignmentService.fetchAssignments(
-                    courseIds: relevantMoodleCourseIds, tokens: .keychain(for: signIn)
-                )
-            }
+            let recordsOfKnown = await earlyRecords
+            let idsToFetch = relevantMoodleCourseIds.filter { recordsOfKnown == nil || !knownIds.contains($0) }
+            let records = try await (recordsOfKnown ?? []).filter { relevantMoodleCourseIds.contains($0.courseId) }
+                + TransientRetry.run(for: .moodle) {
+                    try await MoodleAssignmentService.fetchAssignments(courseIds: idsToFetch, tokens: .keychain(for: signIn))
+                }
             let moodleCoursesById = Dictionary(
                 uniqueKeysWithValues: relevantCourses.map { ($0.id, $0) }
             )
@@ -180,7 +187,7 @@ enum AssignmentFetch {
             )
             let askedAt = Date()
             let answers = await AssignmentAnswers.askStatuses(of: recordsToAsk) {
-                try await MoodleAssignmentService.fetchSubmissionStatus(assignId: $0, for: signIn)
+                try await MoodleAssignmentService.fetchSubmissionStatuses(assignIds: $0, for: signIn)
             }
             let statuses = answers.mapValues(\.status)
             guard await afterBackendPull() == .completed else { return AssignmentStore.shared.loadAssignments() }

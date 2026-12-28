@@ -3,6 +3,7 @@ import Foundation
 nonisolated enum MoodleAssignmentService {
     static let commentsFunction = "core_comment_get_comments"
     static let groupsFunction = "core_group_get_course_user_groups"
+    static let statusFunction = "mod_assign_get_submission_status"
 
     /// Asks only for the courses where the user can submit, so Moodle leaves out a course they
     /// are a TA in, whose assignments they grade
@@ -13,36 +14,65 @@ nonisolated enum MoodleAssignmentService {
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws -> [MoodleAssignmentRecord] {
-        try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
-            try await MoodleWebserviceClient.call(
-                "mod_assign_get_assignments",
-                params: courseIds.enumerated().map { ("courseids[\($0.offset)]", String($0.element)) }
-                    + [("capabilities[0]", "mod/assign:submit")],
-                token: token,
-                as: RawAssignmentsResponse.self,
-                session: session,
-                siteURL: siteURL
-            ).toRecords()
+        guard !courseIds.isEmpty else { return [] }
+        return try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
+            let answers = await concurrentMap(courseIds.grouped(into: maxConcurrentRequests)) { ids in
+                do {
+                    return Result<_, any Error>.success(try await MoodleWebserviceClient.call(
+                        "mod_assign_get_assignments",
+                        params: ids.enumerated().map { ("courseids[\($0.offset)]", String($0.element)) }
+                            + [("capabilities[0]", "mod/assign:submit")],
+                        token: token,
+                        as: RawAssignmentsResponse.self,
+                        session: session,
+                        siteURL: siteURL
+                    ).toRecords())
+                } catch {
+                    return .failure(error)
+                }
+            }
+            return try answers.flatMap { try $0.get() }
         }
     }
 
-    static func fetchSubmissionStatus(assignId: Int, for signIn: SignIn) async throws -> MoodleSubmissionStatus {
-        try await submissionStatus(assignId: assignId, for: signIn).toMoodleSubmissionStatus(assignId: assignId)
+    /// Leaves out an assignment whose status Moodle refused.
+    static func fetchSubmissionStatuses(assignIds: [Int], for signIn: SignIn) async throws -> [Int: MoodleSubmissionStatus] {
+        try await MoodleWebserviceClient.withRenewingToken(.keychain(for: signIn)) { token in
+            let userId = try await MoodleSiteInfoService.shared.userId(token: token, for: signIn)
+            return try await submissionStatuses(assignIds: assignIds, userId: userId, token: token)
+        }
+    }
+
+    static func submissionStatuses(
+        assignIds: [Int],
+        userId: Int,
+        token: String,
+        session: URLSession = MoodleWebserviceClient.session,
+        siteURL: URL = AppConstants.moodleBaseURL
+    ) async throws -> [Int: MoodleSubmissionStatus] {
+        let answers = try await MoodleWebserviceClient.callTogether(
+            statusFunction,
+            arguments: assignIds.map { ["assignid": $0, "userid": userId] },
+            token: token,
+            as: RawSubmissionStatusResponse.self,
+            session: session,
+            siteURL: siteURL
+        )
+        return Dictionary(
+            zip(assignIds, answers).compactMap { id, answer in answer.map { (id, $0.toMoodleSubmissionStatus(assignId: id)) } },
+            uniquingKeysWith: { first, _ in first }
+        )
     }
 
     static func submission(assignId: Int, for signIn: SignIn) async throws -> MoodleAssignmentSubmission {
-        try await submissionStatus(assignId: assignId, for: signIn).submission
-    }
-
-    private static func submissionStatus(assignId: Int, for signIn: SignIn) async throws -> RawSubmissionStatusResponse {
         try await MoodleWebserviceClient.withRenewingToken(.keychain(for: signIn)) { token in
             let userId = try await MoodleSiteInfoService.shared.userId(token: token, for: signIn)
             return try await MoodleWebserviceClient.call(
-                "mod_assign_get_submission_status",
+                statusFunction,
                 params: [("assignid", String(assignId)), ("userid", String(userId))],
                 token: token,
                 as: RawSubmissionStatusResponse.self
-            )
+            ).submission
         }
     }
 
