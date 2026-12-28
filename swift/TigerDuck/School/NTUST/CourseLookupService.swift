@@ -13,6 +13,8 @@ enum CourseLookupService {
     }()
 
     static let lookupFreshness = FreshnessPolicy(lifetime: 30 * 60)
+    /// One refresh looks a course up from several places, and each asks for a fresh answer.
+    static let refreshedLookupFreshness = FreshnessPolicy(lifetime: 10)
 
     struct LookupKey: Hashable {
         let semester: String
@@ -20,7 +22,7 @@ enum CourseLookupService {
         let language: String
     }
 
-    private static var lookups: [LookupKey: CachedValue<[CourseSearchResult]>] = [:]
+    private static let lookups = SharedAnswers<LookupKey, [CourseSearchResult]>()
 
     static func lookupCourse(
         semester: String,
@@ -38,19 +40,14 @@ enum CourseLookupService {
         _ key: LookupKey,
         now: Date,
         fresh: Bool,
-        search: () async throws -> [CourseSearchResult]
+        search: @escaping () async throws -> [CourseSearchResult]
     ) async throws -> [CourseSearchResult] {
-        if !fresh, let kept = lookups[key]?.fresh(under: lookupFreshness, now: now) {
-            return kept
-        }
-        let results = try await search()
-        lookups[key] = CachedValue(value: results, storedAt: now)
-        return results
+        try await lookups.answer(for: key, under: fresh ? refreshedLookupFreshness : lookupFreshness, now: now, ask: search)
     }
 
     private static let syllabusAPI = URL.knownGood("https://querycourse.ntust.edu.tw/querycourse/api/coursedetials")
 
-    private static var syllabi: [LookupKey: Task<CourseSyllabus?, any Error>] = [:]
+    private static let syllabi = SharedAnswers<LookupKey, CourseSyllabus?>()
 
     static func syllabus(semester: String, courseNo: String, language: String) async throws -> CourseSyllabus? {
         let key = LookupKey(semester: semester, courseNo: courseNo, language: language)
@@ -69,15 +66,7 @@ enum CourseLookupService {
         _ key: LookupKey,
         fetch: @escaping () async throws -> CourseSyllabus?
     ) async throws -> CourseSyllabus? {
-        if let kept = syllabi[key] { return try await kept.value }
-        let task = Task { try await fetch() }
-        syllabi[key] = task
-        do {
-            return try await task.value
-        } catch {
-            if syllabi[key] == task { syllabi[key] = nil }
-            throw error
-        }
+        try await syllabi.answer(for: key, under: FreshnessPolicy(lifetime: .infinity), ask: fetch)
     }
 
     /// The first syllabus of the array the service answers. For a course it has no row for, it
