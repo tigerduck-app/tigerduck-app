@@ -8,7 +8,7 @@ nonisolated struct CourseSlot: Hashable {
 }
 
 /// A timetable course, as the search compares results with it.
-struct CourseSearchTableCourse {
+nonisolated struct CourseSearchTableCourse: Hashable {
     let courseNo: String
     let name: String
     let slots: Set<CourseSlot>
@@ -31,15 +31,6 @@ nonisolated struct CourseSearchFilters: Hashable {
     var excludeAlliance = false
 
     var isDefault: Bool { self == Self() }
-
-    /// The filters the catalog search applies. The others only narrow its results in the view,
-    /// so a change to them runs no search.
-    var searched: Self {
-        var sent = self
-        sent.hideConflicts = Self().hideConflicts
-        sent.periods = []
-        return sent
-    }
 }
 
 enum CourseSearch {
@@ -54,12 +45,14 @@ enum CourseSearch {
 
     /// Each language's rows that pass the filters and match, in catalog order; a language that
     /// found nothing has no entry. A query of letters and digits is first a course-number prefix,
-    /// and the name and teacher are matched only when no course number starts with it.
+    /// and the name and teacher are matched only when no course number starts with it. An empty
+    /// query matches every course.
     nonisolated static func search(
         _ query: String,
         in catalogs: [String: [CourseCatalogStore.Catalog.Course]],
         filters: CourseSearchFilters
     ) -> [String: [CourseCatalogStore.Row]] {
+        guard !query.isEmpty else { return rows(in: catalogs, filters) { _, _ in true } }
         if query.range(of: courseNoPattern, options: .regularExpression) != nil {
             let prefix = query.uppercased()
             let found = rows(in: catalogs, filters) { _, course in course.numberKey.hasPrefix(prefix) }
@@ -112,7 +105,7 @@ enum CourseSearch {
 
     /// The rows to show: the primary language's, then the courses only another language found,
     /// with each course's name in the other language.
-    static func shown(
+    nonisolated static func shown(
         _ results: [String: [CourseCatalogStore.Row]],
         primary: String
     ) -> (rows: [CourseCatalogStore.Row], otherNames: [String: String]) {
@@ -123,14 +116,14 @@ enum CourseSearch {
         return (mine + other.filter { !mineNos.contains($0.CourseNo) }, otherNames)
     }
 
-    static func slots(_ schedule: [Int: [String]]) -> Set<CourseSlot> {
+    nonisolated static func slots(_ schedule: [Int: [String]]) -> Set<CourseSlot> {
         Set(schedule.flatMap { day, periods in periods.map { CourseSlot(day: day, period: $0) } })
     }
 
     /// The names of the timetable courses a result clashes with, or nil when the device-only
     /// filters hide it. A course already in the timetable clashes with nothing. With periods
     /// picked, a course must meet in them only, so one without class times is hidden.
-    static func visibleConflicts(
+    nonisolated static func visibleConflicts(
         courseNo: String,
         schedule: [Int: [String]],
         table: [CourseSearchTableCourse],
@@ -149,6 +142,11 @@ enum CourseSearch {
         Set(gridDays.flatMap { day in
             AppConstants.Periods.chronologicalOrder.map { CourseSlot(day: day, period: $0) }
         }).subtracting(busy)
+    }
+
+    static func picksEveryFreeSlot(_ picked: Set<CourseSlot>, busy: Set<CourseSlot>) -> Bool {
+        let free = freeSlots(busy: busy)
+        return !free.isEmpty && free.isSubset(of: picked)
     }
 
     /// The student's own department, taken out of its college to be listed first: the one the school

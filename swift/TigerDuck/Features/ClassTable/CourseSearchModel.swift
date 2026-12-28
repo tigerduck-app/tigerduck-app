@@ -8,8 +8,7 @@ final class CourseSearchModel {
     typealias FetchCatalog = CourseCatalogStore.Fetch
 
     var filters = CourseSearchFilters()
-    /// Rows per catalog language, none repeated. A language that found nothing has no entry.
-    private(set) var results: [String: [CourseCatalogStore.Row]] = [:]
+    private(set) var shown: [AddCourseResults.Shown] = []
     private(set) var isSearching = false
     private(set) var hasSearched = false
     private(set) var failure: (any Error)?
@@ -24,33 +23,41 @@ final class CourseSearchModel {
 
     var searchAgainCount: Int { retries &+ catalog.staleSearchGeneration }
 
-    /// Searches the catalog, once it is loaded, off the main thread. A blank query only clears.
-    func search(_ query: String, semester: String, fetch: @escaping FetchCatalog) async {
+    /// Searches the catalog, once it is loaded, off the main thread: filters alone can list
+    /// thousands of courses. A blank query with every filter at its default only clears.
+    func search(
+        _ query: String, semester: String, language: String, table: [CourseSearchTableCourse],
+        fetch: @escaping FetchCatalog
+    ) async {
         let query = query.trimmingCharacters(in: .whitespaces)
-        hasSearched = !query.isEmpty
-        if query.isEmpty { results = [:] }
+        let filters = filters
+        let searches = !query.isEmpty || !filters.isDefault
+        if !searches { (shown, hasSearched) = ([], false) }
         if catalog.catalogs.isEmpty {
             failure = nil
-            isSearching = !query.isEmpty
+            isSearching = searches
         }
         await catalog.load(semester: semester, fetch: fetch)
         guard !Task.isCancelled else { return }
-        guard !query.isEmpty else {
+        guard searches else {
             failure = nil
             isSearching = false
             return
         }
         guard !catalog.catalogs.isEmpty else {
-            results = [:]
+            (shown, hasSearched) = ([], true)
             failure = catalog.loadFailure ?? CourseCatalogStore.Failure.unavailable
             isSearching = false
             return
         }
         let courses = catalog.catalogs.mapValues(\.courses)
-        let filters = filters
-        let found = await Task.detached { CourseSearch.search(query, in: courses, filters: filters) }.value
+        let found = await Task.detached {
+            AddCourseResults.shown(
+                CourseSearch.search(query, in: courses, filters: filters), language: language, table: table, filters: filters
+            )
+        }.value
         guard !Task.isCancelled else { return }
-        results = found
+        (shown, hasSearched) = (found, true)
         failure = nil
         isSearching = false
     }

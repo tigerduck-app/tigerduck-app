@@ -6,17 +6,12 @@ struct AddCourseMacLayout: View {
     @Binding var searchText: String
     @Binding var showFilters: Bool
     let searchFocused: FocusState<Bool>.Binding
-    let shown: [AddCourseResults.Shown]
     let rows: AddCourseResultRows
     let failureText: String?
     let busySlots: Set<CourseSlot>
     let language: String
 
     @Environment(\.dismiss) private var dismiss
-
-    private var trimmedQuery: String {
-        searchText.trimmingCharacters(in: .whitespaces)
-    }
 
     // No `Form`: on macOS it makes the search field tiny.
     var body: some View {
@@ -85,7 +80,7 @@ struct AddCourseMacLayout: View {
 
     @ViewBuilder
     private var macResultsArea: some View {
-                if model.isSearching && shown.isEmpty {
+        if model.isSearching && model.shown.isEmpty {
             VStack(spacing: 8) {
                 ProgressView()
                 Text(String(localized: "add_course_searching"))
@@ -105,14 +100,14 @@ struct AddCourseMacLayout: View {
             }
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if shown.isEmpty {
+        } else if model.shown.isEmpty {
             VStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .font(.title2)
                     .foregroundStyle(.secondary)
-                Text(trimmedQuery.isEmpty
-                     ? String(localized: "add_course_placeholder")
-                     : String(localized: "add_course_not_found"))
+                Text(model.hasSearched
+                     ? String(localized: "add_course_not_found")
+                     : String(localized: "add_course_placeholder"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
