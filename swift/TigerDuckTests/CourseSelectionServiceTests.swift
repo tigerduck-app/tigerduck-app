@@ -45,6 +45,44 @@ struct CourseSelectionServiceTests {
         #expect(courses.withdrawn == (isWithdrawn ? ["MA1010002"] : []))
     }
 
+    private static func timetable(_ cells: [String: String]) -> String {
+        let days = ["一", "二", "三", "四", "五", "六", "日"]
+        let rows = ["1", "2", "A"].map { period in
+            let slots = (1...7).map { "<td align=\"center\">\(cells["\($0)-\(period)"] ?? "")</td>" }
+            return "<tr><td> \(period) </td><td>08:10～<br />09:00</td>\(slots.joined())</tr>"
+        }
+        return """
+        <table><tr><td>節次</td><td>時間</td>\(days.map { "<td>星期\($0)</td>" }.joined())</tr>
+        \(rows.joined(separator: "\n"))
+        </table>
+        """
+    }
+
+    private static func cell(_ name: String, _ room: String, warning: String = "") -> String {
+        "\(name)<br>\(room)<br> <span style=\"background-color:Red;color:white\">\(warning)</span> <br> "
+    }
+
+    @Test("the timetable under the list gives a room for each period, with none for a course without one, of a name two courses share or not in the list")
+    func roomsInTheTimetable() {
+        let html = """
+        <table><tr><td>課碼</td><td>課程名稱</td></tr>
+        <tr><td>CS1010001 </td><td> 程式設計 &amp; 實作</td></tr><tr><td>MA1010002</td><td>微積分</td></tr>
+        <tr><td>PE1010003</td><td>排球</td></tr><tr><td>GE1010004</td><td>專題</td></tr><tr><td>GE1010005</td><td>專題</td></tr>
+        </table>
+        """ + Self.timetable([
+            "1-1": Self.cell("程式設計 &amp; 實作", "TR-313"), "1-2": Self.cell("程式設計 &amp; 實作", "TR-313", warning: "衝堂"),
+            "3-A": Self.cell("程式設計 &amp; 實作", " TR-409-2 "), "2-1": Self.cell("微積分", "IB-101"),
+            "2-2": "微積分</br>IB-103<BR>", "4-1": Self.cell("排球", ""), "5-1": Self.cell("專題", "TR-101"), "5-2": Self.cell("別的課", "TR-102"),
+            "7-2": Self.cell("微積分", "IB-102") + Self.cell("程式設計 &amp; 實作", "TR-314"),
+        ])
+
+        #expect(CourseListTimetable.rooms(in: html) == [
+            "CS1010001": ["1-1": "TR-313", "1-2": "TR-313", "3-A": "TR-409-2", "7-2": "TR-314"],
+            "MA1010002": ["2-1": "IB-101", "2-2": "IB-103", "7-2": "IB-102"],
+        ])
+        #expect(CourseSelectionService.courses(inListPage: html).enrolled.count == 5)
+    }
+
     @Test("a course number is a head of 3 and two letters, two letters, or 3 and one letter, then 6 or 7 letters or digits",
           arguments: [
               ("CS1010001", true), ("CS101001", true), ("3CS1010002", true), ("3N1010003", true), ("3T101004", true),

@@ -105,6 +105,7 @@ enum CourseFetch {
             ? await CourseSources.selectionCourseNos(authService: authService, studentId: studentId, password: password,
                                                      semester: semester, forceRefresh: forceRefresh, for: signIn)
             : nil
+        let rooms = servesSelectionSemester ? CourseSelectionService.lastRooms(studentId: studentId, semester: semester) : [:]
         let courseSelectionNos = selection?.courseNos
         let selectionIsLive = selection?.live ?? false
 
@@ -169,6 +170,7 @@ enum CourseFetch {
                 cached: cachedByNo[courseNo],
                 moodle: moodleByNo[courseNo],
                 grade: scoreByNo[courseNo],
+                rooms: rooms[courseNo] ?? [:],
                 display: display
             ) {
                 let results = try await CourseLookupService.lookupCourse(

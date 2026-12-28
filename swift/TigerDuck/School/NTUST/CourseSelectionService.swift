@@ -52,21 +52,21 @@ enum CourseSelectionService {
         let listedNextTerm = Self.nextTerm(inListPage: html)
         // Without its term the second list may hold either term, and so may the first.
         if listedNextTerm == nil, html.contains(Self.nextTermLink) { throw CourseServiceError.noCourseData }
-        let courses: (enrolled: [String], withdrawn: [String])
+        let list: String
         switch page(for: semester, nextTerm: listedNextTerm) {
         case .termInSession:
-            courses = Self.courses(inListPage: html)
+            list = html
         case .nextTerm:
-            let nextTermHTML = try await listPage(
-                nextTermListURL, session: session, studentId: studentId, password: password, for: signIn
-            )
-            courses = Self.courses(inListPage: nextTermHTML)
+            list = try await listPage(nextTermListURL, session: session, studentId: studentId, password: password, for: signIn)
         case nil:
             return ([], [], false)
         }
+        let courses = Self.courses(inListPage: list)
         if signIn.isCurrent {
             if courses.enrolled.isEmpty, !courses.withdrawn.isEmpty { invalidateEnrolledCoursesCache(for: studentId) }
-            saveEnrolledCoursesCache(studentId: studentId, semester: semester, courseNos: courses.enrolled)
+            saveEnrolledCoursesCache(
+                studentId: studentId, semester: semester, courseNos: courses.enrolled, rooms: CourseListTimetable.rooms(in: list)
+            )
         }
         return (courses.enrolled, courses.withdrawn, true)
     }
@@ -188,6 +188,7 @@ enum CourseSelectionService {
     nonisolated private struct CachedCourseNos: Codable {
         let courseNos: [String]
         let cachedAt: TimeInterval
+        let rooms: CourseListTimetable.Rooms
     }
 
     nonisolated static func invalidateEnrolledCoursesCache(for studentId: String? = nil) {
@@ -217,11 +218,20 @@ enum CourseSelectionService {
         }
     }
 
-    nonisolated static func saveEnrolledCoursesCache(studentId: String, semester: String, courseNos: [String]) {
+    /// The rooms the last list gave, however old: the course query may have none to put in their place.
+    nonisolated static func lastRooms(studentId: String, semester: String) -> CourseListTimetable.Rooms {
+        cacheLock.withLock { readCacheDict()["\(studentId):\(semester)"]?.rooms ?? [:] }
+    }
+
+    nonisolated static func saveEnrolledCoursesCache(
+        studentId: String, semester: String, courseNos: [String], rooms: CourseListTimetable.Rooms = [:]
+    ) {
         guard !courseNos.isEmpty else { return }
         cacheLock.withLock {
             var dict = readCacheDict()
-            dict["\(studentId):\(semester)"] = CachedCourseNos(courseNos: courseNos, cachedAt: Date().timeIntervalSince1970)
+            dict["\(studentId):\(semester)"] = CachedCourseNos(
+                courseNos: courseNos, cachedAt: Date().timeIntervalSince1970, rooms: rooms
+            )
             writeCacheDict(dict)
         }
     }
