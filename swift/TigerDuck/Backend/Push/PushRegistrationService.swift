@@ -206,6 +206,7 @@ actor PushRegistrationService {
     }
 
     var cloudSyncPatchesInLine: Int { chains.cloudSync.inLine }
+    var switchesUnderWay: [Task<Void, Error>] { [chains.syncPreferences.last, chains.cloudSync.last].compactMap(\.self) }
 
     private func waitOutRunningRegistrations() async {
         guard running.isRegistering else { return }
