@@ -70,7 +70,7 @@ env:
     TigerDuckTests/ClubScreensTests
     TigerDuckTests/ContextMenuScreenTests
     TigerDuckTests/CopyToastScreenTests
-    TigerDuckTests/LocationCardScreenTests
+    TigerDuckTests/ExpandableCardScreenTests
     TigerDuckTests/CourseChangeScreensTests
     TigerDuckTests/ScoreCourseSheetScreenTests
     TigerDuckTests/SheetFlickTests

@@ -14,14 +14,13 @@ struct ClubActivityDetailSheet: View {
                     title: club.clubName, subtitle: club.name.isEmpty ? nil : club.name, color: Color(hex: UInt(club.color))
                 )
                 EmphasisCards {
-                    LocationCard(
-                        label: String(localized: "class_table_club_location_label"), location: club.location, policy: policy
+                    ExpandableCard.location(
+                        club.location, label: String(localized: "class_table_club_location_label"), policy: policy
                     )
-                    EmphasisCard(
-                        label: String(localized: "class_table_club_time_label"),
-                        value: TimeRange.text(from: club.start, to: club.end),
-                        spokenValue: TimeRange.spoken(from: club.start, to: club.end),
-                        policy: policy
+                    ExpandableCard.time(
+                        TimeRange.text(from: club.start, to: club.end),
+                        spoken: TimeRange.spoken(from: club.start, to: club.end),
+                        label: String(localized: "class_table_club_time_label"), policy: policy
                     )
                 }
                 DetailInfoRow(label: String(localized: "class_table_club_activity_type_label"), value: kindText)
@@ -40,7 +39,7 @@ struct ClubActivityDetailSheet: View {
             .padding(.bottom, TigerDuckTheme.Spacing.lg)
         }
         .background(Color.backgroundPrimary)
-        .locationCardHost()
+        .expandableCardHost()
         .flickClosesSheet(at: detent)
         .toastHost()
         .flickableDetents(selection: $detent)

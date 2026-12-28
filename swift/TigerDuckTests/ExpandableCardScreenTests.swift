@@ -1,12 +1,13 @@
 #if os(iOS)
 import SwiftUI
 import Testing
+import TigerDuckCore
 import UIKit
 @testable import TigerDuck
 
 @MainActor
 @Suite(.serialized)
-struct LocationCardScreenTests {
+struct ExpandableCardScreenTests {
     typealias Copy = CopyToastScreenTests
     typealias Look = ClubScreensTests.Look
 
@@ -271,7 +272,8 @@ struct LocationCardScreenTests {
                 try Self.sheet(at: Self.long, onClubSheet: true), look: ClubScreensTests.looks[2], height: 874
             )
             defer { window.isHidden = true }
-            let timeLabel = String(localized: "class_table_club_time_label")
+            let club = try Copy.club(at: Self.long)
+            let timeLabel = "\(String(localized: "class_table_club_time_label")), \(TimeRange.spoken(from: club.start, to: club.end))"
             _ = try await Self.settledFrame(label, in: window)
             let timeBefore = try await Self.frame(timeLabel, in: window)
 
@@ -280,6 +282,67 @@ struct LocationCardScreenTests {
             try await Task.sleep(for: .milliseconds(600))
             window.saveSnapshot(as: "location-card-open-stacked")
         }
+    }
+
+    static let wholeWeek = [1: ["2", "3", "4"], 3: ["6", "7"], 5: ["2", "3", "4", "6", "7"]]
+
+    @Test(
+        "a tap or a held press on a time cut short opens its card across the row and copies nothing; a tap elsewhere closes it",
+        arguments: [Duration.milliseconds(50), .seconds(1)]
+    )
+    func timeOpensAndCloses(holding: Duration) async throws {
+        try await withAccessibilityAutomation {
+            let label = "\(Copy.courseTime), M2, M3, M4, W6, W7, F2, F3, F4, F6, F7"
+            let sheet = Copy.CourseSheet(course: Copy.course(schedule: Self.wholeWeek), weekday: nil)
+            let window = try ClubScreensTests.show(AnyView(sheet), look: ClubScreensTests.looks[0], height: 874)
+            defer { window.isHidden = true }
+            UIPasteboard.general.string = "before"
+            let rest = try await Self.settledFrame(label, in: window)
+            let openOnly = [CGPoint(x: rest.minX - 6, y: rest.minY + 14), CGPoint(x: rest.minX - rest.width, y: rest.maxY + 6)]
+                .map { window.convert($0, from: window.screen.coordinateSpace) }
+            func brightness() -> [CGFloat] {
+                let picture = window.picture()
+                return openOnly.map { picture.brightness(at: $0) ?? 0.99 }
+            }
+            #expect(brightness().allSatisfy { $0 < 0.98 })
+
+            window.makeKeyAndVisible()
+            let center = window.convert(Self.center(rest), from: window.screen.coordinateSpace)
+            try await fingerTap(at: center, in: window, holding: holding)
+            try await waitUntil(timeout: Self.pictureWait) { brightness().allSatisfy { $0 > 0.99 } }
+            try await Task.sleep(for: .milliseconds(600))
+            window.saveSnapshot(as: "time-card-open")
+            #expect(brightness().allSatisfy { $0 > 0.99 })
+            #expect(UIPasteboard.general.string == "before")
+            let location = Self.label("TR-313", onClubSheet: false)
+            #expect(accessibilityElement(labeled: location, in: window) == nil, "the covered card still draws its shadow")
+
+            let screen = window.convert(window.bounds, to: window.screen.coordinateSpace)
+            try await Self.tap(CGPoint(x: screen.midX, y: screen.maxY - 40), in: window)
+            try await waitUntil(timeout: Self.pictureWait) { brightness().allSatisfy { $0 < 0.98 } }
+            _ = try await Copy.element(location, in: window)
+        }
+    }
+
+    @Test("one card opens at a time, the last one opened on top, and a tap outside it closes it")
+    func oneOpenCard() {
+        let expansion = CardExpansion()
+        expansion.cardMoved(.leading, to: CGRect(x: 0, y: 0, width: 100, height: 50), overhang: 0)
+        expansion.cardMoved(.trailing, to: CGRect(x: 110, y: 0, width: 100, height: 50), overhang: 0)
+        expansion.open(.leading)
+        expansion.cardMoved(.leading, to: CGRect(x: 0, y: 0, width: 210, height: 80), overhang: 30)
+        #expect(expansion.overhang == 30)
+        expansion.tapped(at: CGPoint(x: 160, y: 20))
+        #expect(expansion.open == .leading)
+
+        expansion.open(.trailing)
+        #expect(expansion.open == .trailing && expansion.front == .trailing)
+        expansion.tapped(at: CGPoint(x: 160, y: 20))
+        #expect(expansion.open == .trailing)
+        expansion.tapped(at: CGPoint(x: 20, y: 20))
+        #expect(expansion.open == nil && expansion.front == .trailing)
+        expansion.cardMoved(.leading, to: CGRect(x: 0, y: 0, width: 100, height: 50), overhang: 0)
+        #expect(expansion.overhang == 0)
     }
 
     @Test("holding a location cut short copies it and opens its card before the finger lifts")

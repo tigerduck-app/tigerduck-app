@@ -13,6 +13,7 @@ struct CopyToastScreenTests {
     static let policy = VisualStylePolicy(preset: .default)
     static let courseLocation = String(localized: "course_detail_location_label")
     static let clubLocation = String(localized: "class_table_club_location_label")
+    static let courseTime = String(localized: "course_detail_time_label")
     static let copyLocation = String(localized: "class_table_copy_location")
     static let locationCopied = String(localized: "class_table_location_copied")
     static let codeLabel = String(localized: "course_detail_code_label")
@@ -36,11 +37,12 @@ struct CopyToastScreenTests {
     ]
 
     static func course(
-        classroom: String = "TR-313", instructor: String = "王大明", name: String = "資料結構與演算法"
+        classroom: String = "TR-313", instructor: String = "王大明", name: String = "資料結構與演算法",
+        schedule: [Int: [String]] = [1: ["2", "3"]]
     ) -> CourseStore.Course {
         CourseStore.Course(
             courseNo: "CS2001301", courseName: name, instructor: instructor, credits: 3,
-            classroom: classroom, enrolledCount: 40, maxCount: 60, schedule: [1: ["2", "3"]], semester: ""
+            classroom: classroom, enrolledCount: 40, maxCount: 60, schedule: schedule, semester: ""
         )
     }
 
@@ -67,6 +69,7 @@ struct CopyToastScreenTests {
     /// this lays out its cards and rows the same way under the same toast host.
     struct CourseSheet: View {
         let course: CourseStore.Course
+        var weekday: Int? = 1
         var meeting: CourseTimeSlot?
         var detents: Set<PresentationDetent> = [.medium, .large]
         var moodleHeight: CGFloat?
@@ -76,7 +79,7 @@ struct CopyToastScreenTests {
                 CourseDetailStack {
                     DetailSheetHeader(title: course.displayName, subtitle: nil, color: course.color)
                     CourseDetailRoomAndTime(
-                        course: course, times: nil, weekday: 1, periods: nil, meeting: meeting,
+                        course: course, times: nil, weekday: weekday, periods: nil, meeting: meeting,
                         policy: CopyToastScreenTests.policy
                     )
                     CourseDetailInfoRows(course: course)
@@ -87,7 +90,7 @@ struct CopyToastScreenTests {
                 .padding(.bottom, TigerDuckTheme.Spacing.lg)
             }
             .background(Color.backgroundPrimary)
-            .locationCardHost()
+            .expandableCardHost()
             .toastHost()
             .presentationDetents(detents)
         }
