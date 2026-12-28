@@ -83,7 +83,7 @@ private struct GradeChip: View {
                 Image(systemName: icon)
                     .font(.caption2)
             }
-            Text(descriptor.label)
+            Text(course.shownGrade)
                 .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -95,30 +95,14 @@ private struct GradeChip: View {
         .frame(minWidth: 64)
     }
 
-    private func resolveDescriptor() -> (label: String, color: Color, icon: String?) {
+    private func resolveDescriptor() -> (color: Color, icon: String?) {
         switch course.status {
-        case .pending:
-            return (
-                course.manualGrade?.label ?? String(localized: "score_grade_pending"),
-                course.manualGrade.map(ScoreColor.manual) ?? TigerDuckTheme.Tint.grey, "hourglass"
-            )
-        case .withdrew:
-            return (String(localized: "score_grade_withdrew"), TigerDuckTheme.Tint.grey, "xmark.circle")
-        case .exempted:
-            return (String(localized: "score_grade_exempted"), TigerDuckTheme.Tint.skyBlue, "checkmark.seal")
-        case .passed:
-            let passed = course.isPassStatusPassed
-            return (
-                passed
-                    ? String(localized: "score_grade_passed")
-                    : String(localized: "score_grade_failed"),
-                passed ? TigerDuckTheme.Tint.teal : TigerDuckTheme.Tint.red,
-                passed ? "checkmark" : "xmark"
-            )
-        case .graded:
-            return (course.grade, ScoreColor.grade(course.grade), nil)
-        case .unknown:
-            return (course.grade.orDash, Color.textSecondary, nil)
+        case .pending: (course.manualGrade.map(ScoreColor.manual) ?? TigerDuckTheme.Tint.grey, "hourglass")
+        case .withdrew: (TigerDuckTheme.Tint.grey, "xmark.circle")
+        case .exempted: (TigerDuckTheme.Tint.skyBlue, "checkmark.seal")
+        case .passed: course.isPassStatusPassed ? (TigerDuckTheme.Tint.teal, "checkmark") : (TigerDuckTheme.Tint.red, "xmark")
+        case .graded: (ScoreColor.grade(course.grade), nil)
+        case .unknown: (Color.textSecondary, nil)
         }
     }
 }

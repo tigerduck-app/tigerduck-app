@@ -54,8 +54,30 @@ struct CourseDetailRoomAndTime: View {
 
 }
 
+/// The info rows with the grade the signed-in student got, which another student's course never shows.
+struct CourseDetailInfo: View {
+    @Environment(AppEnvironment.self) private var app
+    let course: CourseStore.Course
+    let isOwn: Bool
+    @State private var finalGrade: String?
+
+    var body: some View {
+        CourseDetailInfoRows(
+            course: course, grade: finalGrade ?? (course.isWithdrawn ? String(localized: "score_grade_withdrew") : nil)
+        )
+        .task(id: [course.semester, course.courseNo, studentId]) {
+            finalGrade = studentId.flatMap {
+                ScoreReports().finalGrade(of: course.courseNo, in: course.semester, studentId: $0)
+            }
+        }
+    }
+
+    private var studentId: String? { isOwn ? app.authService.storedStudentId : nil }
+}
+
 struct CourseDetailInfoRows: View {
     let course: CourseStore.Course
+    var grade: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.md) {
@@ -88,6 +110,9 @@ struct CourseDetailInfoRows: View {
                     label: String(localized: "course_detail_enrollment_label"),
                     value: "\(course.enrolledCount) / \(course.maxCount)"
                 )
+            }
+            if let grade {
+                DetailInfoRow(label: String(localized: "course_detail_grade_label"), value: grade)
             }
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
