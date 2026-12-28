@@ -55,6 +55,35 @@ struct SyncStatusDotDetailsTests {
         }
     }
 
+    @Test("once a load ends the page's dot stays as a dot, then fades and goes")
+    func aFinishedLoadFadesOut() async throws {
+        try await withAccessibilityAutomation {
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
+            func page(isLoading: Bool) -> some View {
+                NavigationStack {
+                    Text(verbatim: "row").toolbar {
+                        SyncStatusDot(
+                            status: .ok, label: Self.name, icon: "envelope.fill", text: "answered", isLoading: isLoading,
+                            lastSynced: .hidden
+                        )
+                    }
+                }
+            }
+            let host = UIHostingController(rootView: page(isLoading: true))
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            let syncing = "\(String(localized: "sync_status_syncing")), answered"
+            try await waitUntil(timeout: .seconds(10)) { accessibilityElement(labeled: syncing, in: host.view) != nil }
+
+            host.rootView = page(isLoading: false)
+            try await waitUntil { accessibilityElement(labeled: "answered", in: host.view) != nil }
+            try await waitUntil(timeout: .seconds(10)) { accessibilityElement(labeled: "answered", in: host.view) == nil }
+        }
+    }
+
     @Test("a page whose source answered, or was not asked yet, shows no dot", arguments: [ServerStatus.ok, .unknown])
     func anAnsweredPageShowsNothing(status: ServerStatus) async throws {
         try await withAccessibilityAutomation {
