@@ -18,7 +18,7 @@ struct OpenedCourse: Identifiable {
 
 extension View {
     func courseDetailSheet(_ opened: Binding<OpenedCourse?>) -> some View {
-        sheet(item: opened) { course in
+        queuedSheet(item: opened) { course in
             OpenedCourseDetail(course: course.course, isHeld: course.isHeld)
                 #if os(iOS)
                 .linkRouting()
