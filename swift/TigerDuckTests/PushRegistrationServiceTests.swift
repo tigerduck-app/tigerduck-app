@@ -706,6 +706,27 @@ struct PushRegistrationServiceTests {
         #expect(SettingsAPIStub.requests(for: Self.preferencesURL(baseURL)).count == 2)
     }
 
+    @Test("a switch is under way until the backend has answered it", arguments: [PenPalPausingSwitch.tigerSync, .courses])
+    func switchUnderWay(which: PenPalPausingSwitch) async throws {
+        try await Self.withSyncPreferences {
+            let baseURL = SettingsAPIStub.uniqueBaseURL()
+            let service = Self.makeService(baseURL: baseURL)
+            let gate = SettingsAPIStub.ReplyGate()
+            defer { gate.open() }
+            SettingsAPIStub.enqueue(
+                .init(statusCode: 200, body: Self.preferencesBody(bulletinPushEnabled: true), gate: gate), for: Self.preferencesURL(baseURL)
+            )
+            let switched = Task {
+                if which == .tigerSync { await service.updateCloudSyncEnabled(false) } else { await service.updateSyncPreferences() }
+            }
+            try await waitUntil { SettingsAPIStub.requests(for: Self.preferencesURL(baseURL)).count == 1 }
+            #expect(await service.switchesUnderWay.count == 1)
+            gate.open()
+            await switched.value
+            #expect(await service.switchesUnderWay.isEmpty)
+        }
+    }
+
     @Test("turning TigerSync off while a registration is out leaves the server off")
     func switchTurnedOffDuringARegistrationEndsOff() async throws {
         try await Self.withSyncPreferences {

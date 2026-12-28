@@ -32,6 +32,12 @@ final class CloudSyncLifecycle {
         }
     }
 
+    /// Turning TigerSync off drops the queued edits after its request, so work that queues some
+    /// for a switch just turned on again waits for both.
+    func awaitTransitions() async {
+        await transitionChain?.value
+    }
+
     func settleForSignOut() async {
         drain.beginSignOut()
         defer { drain.endSignOut() }

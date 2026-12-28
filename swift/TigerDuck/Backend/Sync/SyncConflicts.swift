@@ -68,8 +68,8 @@ final class SyncConflicts {
                 Task { @MainActor in self.endConflictCheck(checked: pending, startedIn: signIn) }
             }
             do {
-                let (json, courseDeletes) = try await app.cloudSyncCoordinator.courseDeletes(around: {
-                    try await app.pushCoordinator.fetchFullSync(for: signIn)
+                let (json, courseDeletes) = try await LostCourses.snapshot(from: app, for: signIn, checksCourses: {
+                    Self.categoriesToCheck(pending: Defaults[.pendingConflictCategories], answering: useLocalHold.held).contains(.courses)
                 })
                 let found = ReenableDifferences.find(
                     in: json, checking: pending, courseDeletes: courseDeletes,

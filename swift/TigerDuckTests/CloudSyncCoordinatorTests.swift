@@ -323,6 +323,19 @@ struct CloudSyncCoordinatorTests {
         #expect(await coordinator.outbox.pendingCount() == 0)
     }
 
+    @available(iOS 26.0, macOS 26.0, *)
+    @Test("Waiting for the switches ends once the edits a switch going off drops are gone")
+    func transitionsAreAwaited() async {
+        let coordinator = Self.makeCoordinator(Backend())
+        await coordinator.enqueueCourseColorOverride(moodleId: "1151CS1", semester: "1151", colorHex: "#FF6B6B")?.value
+
+        let signOut = Task.immediate { await coordinator.settleForSignOut() }
+        await coordinator.awaitTransitions()
+
+        #expect(await coordinator.outbox.pendingCount() == 0)
+        await signOut.value
+    }
+
     /// The drain asks whether colours sync for the second edit after it sent the first, so holding
     /// that answer starts the sign-out while the drain is between two requests.
     @available(iOS 26.0, macOS 26.0, *)
