@@ -63,10 +63,13 @@ extension PenPalRequest.Step {
 }
 
 extension PenPalCodeModel {
-    /// The sheet shows a passing failure in the code's place, so the alert is for one with a code.
+    var failureInPlaceOfCode: PenPalPairingFailure? {
+        code == nil && failure?.mayPassByItself == true ? failure : nil
+    }
+
     var prompt: PenPalPrompt? {
         if let paired { return .paired(paired) }
-        if let failure, !failure.mayPassByItself || code != nil { return .failed(failure) }
+        if let failure, failureInPlaceOfCode == nil { return .failed(failure) }
         return asker.map { .asked($0) }
     }
 }

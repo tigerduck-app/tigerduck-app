@@ -281,9 +281,9 @@ struct PenPalPairingTests {
 
         world.answer(own, Self.state("asked", student: true))
         await model.poll()
-        #expect(model.prompt == .failed(.unreachable))
+        #expect(model.failure == .unreachable)
+        #expect(model.asker == Self.ming)
         model.failure = nil
-        #expect(model.prompt == .asked(Self.ming))
 
         SettingsAPIStub.enqueue(.noReply, for: world.url(own + "/accept"))
         await model.accept()

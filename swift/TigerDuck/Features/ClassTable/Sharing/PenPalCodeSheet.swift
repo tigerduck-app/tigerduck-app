@@ -90,7 +90,7 @@ struct PenPalCodeSheet: View {
                         .frame(width: Self.codeSide * Self.iconShare, height: Self.codeSide * Self.iconShare)
                         .accessibilityHidden(true)
                 }
-        } else if let failure = model.failure, failure.mayPassByItself {
+        } else if let failure = model.failureInPlaceOfCode {
             Text(failure.title)
                 .font(TigerDuckTheme.Typography.body)
                 .foregroundStyle(.secondary)
