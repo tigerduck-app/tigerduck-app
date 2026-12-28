@@ -91,7 +91,10 @@ Each rule below has one home; call it instead of writing the rule again.
   and drops the course cache. The Moodle token renews itself on `.invalidToken`.
 - Launch code contacts the TigerDuck backend only once onboarding is complete; a fresh install
   builds `AppEnvironment` before the user has seen a screen. Check `hasCompletedOnboarding` as
-  `AppEnvironment.init` and `SceneActivation.refresh()` do; `completeOnboarding()` starts both.
+  `AppEnvironment.init` and `SceneActivation.refresh()` do; `completeOnboarding()` starts both. A
+  sign-in on its login page, past the privacy and TigerSync pages, already loads the data.
+- `AuthService.login` returns once the school took the password. What needs Moodle or the backend
+  after it calls `refreshTokenIfNeeded` or `ensureBackendSignedIn`, which join the sign-in under way.
 - `TigerDuckApp.init` reads `UserDefaults`, the Keychain and the app's files only in the closure
   `TigerDuckApp.makeLaunch` hands `AfterFirstUnlock`, since before the first unlock after a
   restart they read as empty. A background entry point that can run earlier, as School Mail's

@@ -7,6 +7,7 @@ final class SceneActivation {
     private var refreshTask: Task<Void, Never>?
     private var returnTask: Task<Void, Never>?
     private var launchRefresh = LaunchRefresh()
+    private var loadsBehindOnboarding = false
     private var courseChangeList: StoreObservation?
     private lazy var offlineRetry = OfflineRetry { [weak self] in self?.refresh() }
 
@@ -103,8 +104,29 @@ final class SceneActivation {
         }
     }
 
+    /// The data loads while the student reads onboarding's last pages.
+    func signedInDuringOnboarding() {
+        loadsBehindOnboarding = true
+        refresh()
+    }
+
+    func onboardingCompleted() {
+        guard loadsBehindOnboarding, let refreshTask else { return refresh() }
+        loadsBehindOnboarding = false
+        refreshAppHome()
+        let signIn = app.authService.session.currentSignIn
+        Task { await SchoolRefresh.courseChanges(for: signIn) }
+        Task { [app] in
+            await refreshTask.value
+            guard !offlineRetry.isDue else { return refresh() }
+            #if os(iOS)
+            CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
+            #endif
+        }
+    }
+
     func refresh(recheckSubmissions: Bool = false) {
-        guard app.hasCompletedOnboarding, !app.authService.session.currentSignIn.isDemo else { return }
+        guard app.hasCompletedOnboarding || loadsBehindOnboarding, !app.authService.session.currentSignIn.isDemo else { return }
         app.feed.startPolling(pollNow: false)
         SchoolRefresh.backendFeeds(for: app.authService.session.currentSignIn)
         refreshAppHome()
@@ -143,6 +165,7 @@ final class SceneActivation {
     }
 
     func cancelRefresh() {
+        loadsBehindOnboarding = false
         refreshTask?.cancel()
         refreshTask = nil
     }
@@ -192,7 +215,7 @@ final class SceneActivation {
         if CourseSelectionService.needsSchoolSession(studentId: studentId, semester: semester) {
             guard await authService.ensureAuthenticated(for: signIn) else { return }
         } else {
-            await authService.ensureBackendSignedIn()
+            Task { await authService.ensureBackendSignedIn() }
         }
         _ = await CourseFetch.fetchCourses(authService: authService, semester: semester, afterBackendPull: afterBackendPull, for: signIn)
     }

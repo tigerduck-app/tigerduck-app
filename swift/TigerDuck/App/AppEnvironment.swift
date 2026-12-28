@@ -177,7 +177,7 @@ final class AppEnvironment {
         hasCompletedOnboarding = true
         Defaults[.hasCompletedOnboarding] = true
         pushCoordinator.enable()
-        activation.refresh()
+        activation.onboardingCompleted()
         Task { await TLSPinDocumentFetcher.shared.fetchIfDue() }
         Task { await CrashReportUploads.send() }
     }

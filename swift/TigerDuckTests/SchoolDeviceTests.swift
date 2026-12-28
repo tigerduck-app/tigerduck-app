@@ -10,9 +10,9 @@ struct SchoolDeviceTests {
         ]))
     }
 
-    static func ssoSession() throws -> HTTPCookie {
+    static func ssoSession(_ value: String = "live") throws -> HTTPCookie {
         try #require(HTTPCookie(properties: [
-            .domain: ".ntust.edu.tw", .path: "/", .name: "AuthServer", .value: "live",
+            .domain: ".ntust.edu.tw", .path: "/", .name: "AuthServer", .value: value,
         ]))
     }
 
@@ -47,6 +47,20 @@ struct SchoolDeviceTests {
         }
 
         #expect([schoolJar, moodleJar].map { $0.cookies?.map(\.value) } == [["newer"], ["newer"]])
+    }
+
+    @Test("Moodle's sign-in goes on the school's live session, which another account's never replaces")
+    func moodleSignsInOnTheSchoolsSession() async throws {
+        let (schoolJar, moodleJar) = (try Self.jar(["school"]), try Self.jar([]))
+        moodleJar.setCookie(try Self.ssoSession("another account's"))
+        schoolJar.setCookie(try Self.ssoSession())
+
+        try await SchoolDevice.signingIn(from: moodleJar, sharedWith: schoolJar) {
+            #expect(moodleJar.cookies?.filter(SchoolDevice.isSession).map(\.value) == ["live"])
+            moodleJar.setCookie(try Self.ssoSession("Moodle's"))
+        }
+
+        #expect(schoolJar.cookies?.filter(SchoolDevice.isSession).map(\.value) == ["live"])
     }
 
     @Test("dropping Moodle's sign-in keeps the device the school knows")

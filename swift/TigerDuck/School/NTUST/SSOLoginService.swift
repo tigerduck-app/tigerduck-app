@@ -262,6 +262,7 @@ private struct ServiceVisit {
     let signIn: SignIn
 
     func dropLiveServiceSession() async throws {
+        guard serviceURL.host != SchoolDevice.host else { return }
         let (html, url) = try await SSOForms.visit(serviceURL, session: session, signIn: signIn)
         if !HTMLParser.isSSOLoginPage(html: html, url: url) {
             NTUSTSessionManager.shared.dropServiceCookies(for: serviceURL)
@@ -283,10 +284,8 @@ private struct ServiceVisit {
         return true
     }
 
-    /// ssoam2 keeps its session in `AuthServer`, on `.ntust.edu.tw` rather than its own host, and
-    /// skips its form on that alone.
     private static func belongsToSSOSession(_ cookie: HTTPCookie) -> Bool {
-        cookie.name == "AuthServer" || (cookie.domain.contains(SchoolDevice.host) && !SchoolDevice.isIdentity(cookie))
+        SchoolDevice.isSession(cookie) || (cookie.domain.contains(SchoolDevice.host) && !SchoolDevice.isIdentity(cookie))
     }
 
     func endSSOSessionAndVisit() async throws -> (String, URL) {

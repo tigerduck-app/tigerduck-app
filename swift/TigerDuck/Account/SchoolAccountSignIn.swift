@@ -49,9 +49,7 @@ enum SchoolAccountSignIn {
                 if isDemo {
                     demo.enter(for: signIn)
                 } else {
-                    await Task {
-                        await auth.signInToServices(studentId: normalizedId, password: password, signIn: signIn)
-                    }.value
+                    auth.signInToServices(studentId: normalizedId, password: password, signIn: signIn)
                 }
             }
 
@@ -79,7 +77,7 @@ enum SchoolAccountSignIn {
         if await auth.deps.schoolSessionIsLive(signIn) {
             NTUSTSessionManager.shared.markLoginSuccess(for: signIn)
             auth.status.reauthErrorMessage = nil
-            await auth.ensureBackendSignedIn()
+            Task { await auth.ensureBackendSignedIn() }
             return true
         }
 
@@ -126,7 +124,7 @@ enum SchoolAccountSignIn {
             return false
         }
         auth.noteSchoolSignInRenewed()
-        await auth.ensureBackendSignedIn()
+        Task { await auth.ensureBackendSignedIn() }
         return true
     }
 }
