@@ -8,6 +8,7 @@ struct MoodleAssignmentView: View {
     let courseName: String
     let policy: VisualStylePolicy
     let accent: Color
+    var openCourse: (() -> Void)?
     var noteSleep: @Sendable (Duration) async -> Void = { try? await AppClock.sleep(until: ContinuousClock.now + $0) }
 
     @Environment(\.openURL) private var openURL
@@ -87,15 +88,24 @@ struct MoodleAssignmentView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
-            Text(courseName)
-                .font(.subheadline)
-                .foregroundStyle(Color.textSecondary)
+            if let openCourse {
+                Button(action: openCourse) { courseLabel.contentShape(.rect.inset(by: -TigerDuckTheme.Spacing.md)) }
+                    .buttonStyle(.plain)
+            } else {
+                courseLabel
+            }
             Text(entry.title)
                 .font(TigerDuckTheme.Typography.title)
                 .foregroundStyle(Color.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHeading(.h1)
         }
+    }
+
+    private var courseLabel: some View {
+        Text(courseName)
+            .font(.subheadline)
+            .foregroundStyle(Color.textSecondary)
     }
 
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
@@ -121,6 +131,7 @@ struct MoodleAssignmentPage: Hashable {
     let entry: MoodleCourseAssignments.Entry
     let store: MoodleCourseStore
     let courseName: String
+    var course: OpenedCourse?
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.entry == rhs.entry && lhs.store === rhs.store && lhs.courseName == rhs.courseName
@@ -138,9 +149,13 @@ struct MoodleAssignmentPage: Hashable {
         if let context = MoodleCacheContext.signedIn(authService, for: authService.session.currentSignIn),
            let store = MoodleCourseStore.forAssignment(assignment.assignmentId, context: context),
            let entry = store.assignments.entry(for: assignment) {
-            let course = CourseStore.shared.loadCourses(semester: assignment.semester ?? SchoolTerms.current)
-                .first { $0.courseNo == assignment.courseNo }
-            show(MoodleAssignmentPage(entry: entry, store: store, courseName: assignment.displayCourseName(matching: course)))
+            let course = assignment.courseNo.isEmpty ? nil : OpenedCourse(
+                assignment.courseNo, named: assignment.displayCourseName(matching: nil),
+                in: assignment.semester ?? SchoolTerms.current
+            )
+            show(MoodleAssignmentPage(
+                entry: entry, store: store, courseName: assignment.displayCourseName(matching: course?.course), course: course
+            ))
         } else {
             Task { await openURL(assignment) }
         }
@@ -159,17 +174,21 @@ private struct MoodleAssignmentDestination: ViewModifier {
     @Binding var page: MoodleAssignmentPage?
     let signIn: SignIn
     let preferences: AppPreferences
+    @State private var openedCourse: OpenedCourse?
 
     func body(content: Content) -> some View {
         content
             .navigationDestination(item: $page) { page in
                 MoodleAssignmentView(
                     store: page.store, entry: page.entry, courseName: page.courseName,
-                    policy: preferences.visualStylePolicy, accent: preferences.accentColor
+                    policy: preferences.visualStylePolicy, accent: preferences.accentColor,
+                    openCourse: page.course.map { course in { openedCourse = course } }
                 )
                 .moodleLinkOpening()
+                .courseDetailSheet($openedCourse)
             }
             .onChange(of: signIn) { page = nil }
+            .onChange(of: page) { openedCourse = nil }
     }
 }
 #endif

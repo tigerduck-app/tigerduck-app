@@ -53,6 +53,15 @@ final class ScreenCheckTests: XCTestCase {
         shoot("assignment")
     }
 
+    @MainActor
+    func test103AssignmentCourse() {
+        driver.tap(assignmentRow)
+        XCTAssertTrue(assignmentRow.waitForNonExistence(timeout: 15))
+        driver.tap(app.buttons[DemoFixture.shared.moodleCourseName].firstMatch)
+        XCTAssertTrue(app.buttons.matching(labelStartingWith: driver.text("course_detail_files_label")).firstMatch.waitForExistence(timeout: 15))
+        shoot("assignment-course")
+    }
+
     // MARK: - Class table
 
     @MainActor

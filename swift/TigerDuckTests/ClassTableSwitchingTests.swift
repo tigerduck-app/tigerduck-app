@@ -218,8 +218,8 @@ struct ClassTableSwitchingTests {
         }
     }
 
-    @Test("someone else's class table without the term on screen opens on their latest term")
-    func switchFallsBackToTheirLatestTerm() throws {
+    @Test("someone else's class table without the current term opens on the nearest of theirs, which is no pick")
+    func switchOpensTheirNearestTerm() throws {
         try Self.withCatalogue(["1151", "1142", "1141"], storedPick: nil) {
             let people = try Self.people(Folder())
             let viewModel = ClassTableViewModel(importedTables: people.store)
@@ -233,8 +233,8 @@ struct ClassTableSwitchingTests {
         }
     }
 
-    @Test("a term picked on someone else's class table is not stored as the user's pick")
-    func pickOnAnotherTableIsNotStored() throws {
+    @Test("a term picked on any class table stays through every switch, and a table without it opens on its nearest term")
+    func aPickHoldsForEveryTable() throws {
         try Self.withCatalogue(["1151", "1142", "1141"], storedPick: "1142") {
             let people = try Self.people(Folder())
             let viewModel = ClassTableViewModel(importedTables: people.store)
@@ -243,14 +243,37 @@ struct ClassTableSwitchingTests {
             viewModel.pickSemester("1141", for: AccountSession.school.currentSignIn)
 
             #expect(viewModel.courses.map(\.courseNo) == ["MA1010001"])
-            #expect(Defaults[.classTableSelectedSemester] == "1142")
+            #expect(Defaults[.classTableSelectedSemester] == "1141")
+
+            Self.show(people.ming.id, in: people, on: viewModel)
+            #expect(viewModel.currentSemester == "1142")
+            #expect(Defaults[.classTableSelectedSemester] == "1141")
+
+            Self.show(nil, in: people, on: viewModel)
+            #expect(viewModel.shownPerson == nil)
+            #expect(viewModel.currentSemester == "1141")
+            #expect(viewModel.availableSemesters == ["1151", "1142", "1141"])
+        }
+    }
+
+    @Test("the user's own class table opens on its nearest term to one picked on someone else's that it does not offer")
+    func ownTableWithoutThePickedTerm() throws {
+        try Self.withCatalogue(["1151", "1142"], storedPick: nil) {
+            let people = try Self.people(Folder())
+            let viewModel = ClassTableViewModel(importedTables: people.store)
+            Self.show(people.hua.id, in: people, on: viewModel)
+            viewModel.pickSemester("1141", for: AccountSession.school.currentSignIn)
 
             Self.show(nil, in: people, on: viewModel)
 
-            #expect(viewModel.shownPerson == nil)
             #expect(viewModel.currentSemester == "1142")
-            #expect(viewModel.availableSemesters == ["1151", "1142", "1141"])
-            #expect(Defaults[.classTableSelectedSemester] == "1142")
+            #expect(viewModel.availableSemesters == ["1151", "1142"])
+            #expect(Defaults[.classTableSelectedSemester] == "1141")
+            #expect(ClassTableViewModel(importedTables: people.store).currentSemester == "1142")
+
+            UserDefaults.standard.set(["1151", "1142", "1141"], forKey: Self.catalogueKey)
+            viewModel.reloadFromCache()
+            #expect(viewModel.currentSemester == "1141")
         }
     }
 

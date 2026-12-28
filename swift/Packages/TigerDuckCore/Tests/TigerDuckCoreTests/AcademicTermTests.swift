@@ -48,6 +48,16 @@ struct AcademicTermTests {
         #expect(!AcademicTerm.precedes("1142", "1142"))
     }
 
+    @Test func theNearestTermIsTheFewestTermsAwayAndTheLaterOfTwo() {
+        #expect(AcademicTerm.nearest(to: "1142", in: ["1151", "1142", "1141"]) == "1142")
+        #expect(AcademicTerm.nearest(to: "1151", in: ["1142", "1141"]) == "1142")
+        #expect(AcademicTerm.nearest(to: "1121", in: ["1151", "1142", "1131"]) == "1131")
+        #expect(AcademicTerm.nearest(to: "1142", in: ["1151", "1141"]) == "1141")
+        #expect(AcademicTerm.nearest(to: "1142", in: ["114H", "1141"]) == "114H")
+        #expect(AcademicTerm.nearest(to: "X", in: ["1151", "1142"]) == "1151")
+        #expect(AcademicTerm.nearest(to: "1151", in: []) == nil)
+    }
+
     @Test func aWalkBackSkipsSummerTerms() {
         #expect(AcademicTerm(code: "1151")!.previousRegular.code == "1142")
         #expect(AcademicTerm(code: "1142")!.previousRegular.code == "1141")

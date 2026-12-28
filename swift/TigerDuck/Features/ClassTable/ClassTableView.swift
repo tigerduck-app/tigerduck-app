@@ -109,7 +109,7 @@ struct ClassTableView: View {
                     let _ = AppClockState.shared.version
                     let now = AppClock.now()
                     Color.clear.onChange(of: TaipeiTime.dayKey(for: now)) {
-                        viewModel.followCurrentSemesterIfUnpicked()
+                        viewModel.followSelectedSemester()
                         viewModel.refreshClubs(now: now)
                     }
                 }

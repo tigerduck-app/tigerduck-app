@@ -1,4 +1,5 @@
 import Foundation
+import TigerDuckCore
 
 nonisolated enum SchoolTerms {
     /// The term in session today, or the one the calendar estimates.
@@ -15,9 +16,11 @@ nonisolated enum SchoolTerms {
         return term.code
     }
 
-    /// The term picked before, or else the current one.
+    /// The term the user's own class table opens on: the one picked last, or else the current one.
+    /// A term picked on someone else's class table may be missing from it; the nearest one opens then.
     static func selected(storedPick: String?) -> String {
-        storedPick ?? current
+        guard let storedPick else { return current }
+        return AcademicTerm.nearest(to: storedPick, in: available() + [current]) ?? current
     }
 
     static func isCourseNo(_ text: Substring) -> Bool { CourseSelectionService.isCourseNo(text) }

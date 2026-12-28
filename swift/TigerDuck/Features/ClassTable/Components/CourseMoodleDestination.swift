@@ -41,7 +41,8 @@ struct CourseMoodleDestination: View {
             #if os(iOS)
             MoodleAssignmentView(
                 store: store, entry: entry, courseName: courseName,
-                policy: app.preferences.visualStylePolicy, accent: app.preferences.accentColor
+                policy: app.preferences.visualStylePolicy, accent: app.preferences.accentColor,
+                openCourse: { path = [] }
             )
             #else
             EmptyView()

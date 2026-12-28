@@ -238,7 +238,7 @@ struct ImportedClassTableStoreTests {
         #expect(store.shownTable != before)
     }
 
-    @Test("someone's class table opens on the term on screen when they shared it, else on their latest")
+    @Test("someone's class table opens on the wanted term when they shared it, else on the nearest they did")
     func termToOpenOn() throws {
         let folder = Folder()
         let store = Self.store(folder)
@@ -248,8 +248,9 @@ struct ImportedClassTableStoreTests {
         ))
 
         #expect(ming.semesters == ["1151", "114H", "1142"])
-        #expect(ming.semester(keeping: "1142") == "1142")
-        #expect(ming.semester(keeping: "1141") == "1151")
+        #expect(ming.semester(nearest: "1142") == "1142")
+        #expect(ming.semester(nearest: "1141") == "1142")
+        #expect(ming.semester(nearest: "1152") == "1151")
     }
 
     @Test("a new store reads back everything the last one kept")
