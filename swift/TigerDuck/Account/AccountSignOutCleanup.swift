@@ -9,6 +9,7 @@ enum AccountSignOutCleanup {
         ClassroomUsageService.shared.forget()
         NTUSTSessionManager.shared.cancelTasksAndForgetSignIn()
         CourseSelectionService.invalidateEnrolledCoursesCache(for: studentId)
+        NameAbbrService.shared.clearRawNameCache()
         CourseEvaluationUnsure.forgetAccount()
         CourseEvaluationReminder.forgetAccount()
     }

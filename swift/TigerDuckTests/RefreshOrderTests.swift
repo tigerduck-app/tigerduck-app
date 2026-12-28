@@ -66,6 +66,23 @@ struct RefreshOrderTests {
         #expect(log.events.sorted() == uploads)
     }
 
+    @Test("The class table waits while the check a re-enabled course sync owes has not run", arguments: [true, false])
+    func anOwedCheckHoldsTheClassTable(isOwed: Bool) async throws {
+        let account = AccountSession()
+        let target = FirstPullGate()
+        let log = Log()
+        let uploader = Self.uploader(target, log)
+        uploader.owesCourseCheck = { isOwed }
+        target.notePull(account.signIns.currentSignIn)
+
+        uploader.uploadCourses([Self.course], semester: "1151", asRoster: true, resend: true, for: account.signIns.currentSignIn)
+
+        let uploads = isOwed ? [] : ["upload"]
+        try await waitUntil { log.events.count == uploads.count }
+        for _ in 0..<50 { await Task.yield() }
+        #expect(log.events == uploads)
+    }
+
     @Test("A school fetch that finishes before the pull applies and uploads only after the pull and the outbox")
     func aSchoolFetchFinishingFirstUploadsAfterThePull() async throws {
         let account = AccountSession()

@@ -25,6 +25,7 @@ enum CourseDetails {
         cached: CourseData?,
         moodle: MoodleEnrolledCourse?,
         grade: CourseGrade?,
+        rooms: [String: String] = [:],
         display: CourseDisplayPreferences,
         lookup: () async throws -> [CourseSearchResult]
     ) async -> CourseData? {
@@ -37,6 +38,7 @@ enum CourseDetails {
                 from: results,
                 semester: semester,
                 fallbackMoodleIdNumber: moodle?.idnumber,
+                rooms: rooms,
                 display: display
             )
         } catch {
@@ -83,13 +85,15 @@ enum CourseDetails {
         from results: [CourseSearchResult],
         semester: String,
         fallbackMoodleIdNumber: String?,
+        rooms: [String: String] = [:],
         display: CourseDisplayPreferences,
         recordsRawLabels: Bool = true
     ) -> CourseData {
         let course = CourseDataBuilder.buildSDCourse(
             from: results,
             semester: semester,
-            fallbackMoodleIdNumber: fallbackMoodleIdNumber
+            fallbackMoodleIdNumber: fallbackMoodleIdNumber,
+            rooms: rooms
         )
         var data = CourseData(
             courseNo: course.courseNo,

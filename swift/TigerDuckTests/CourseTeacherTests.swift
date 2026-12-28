@@ -20,6 +20,17 @@ struct CourseTeacherTests {
         #expect(course.instructor == "Wang")
     }
 
+    @Test("the course selection list's room goes ahead of the course query's, which fills the periods the list has none for")
+    func listedRoomsGoFirst() {
+        let course = CourseDataBuilder.buildSDCourse(
+            from: [Self.row(teacher: "Wang", node: "M3,M4"), Self.row(teacher: "Wang", node: "R6")],
+            semester: "1152", fallbackMoodleIdNumber: nil, rooms: ["1-3": "IB-609", "1-4": "IB-609, IB-609", "2-1": "IB-1"]
+        )
+        #expect(course.classroomMap == ["1-3": "IB-609", "1-4": "IB-609", "4-6": "TR-313"])
+        #expect(course.classroom == "IB-609, TR-313")
+        #expect(course.schedule == [1: ["3", "4"], 4: ["6"]])
+    }
+
     @Test("a course with no teacher yet shows a dash in its result line, as course details do") @MainActor
     func addCourseLineWithoutTeacher() throws {
         let course = try #require(AddCourseResults.grouped(["en": [Self.row(teacher: "", node: "M3")]], language: "en").first)

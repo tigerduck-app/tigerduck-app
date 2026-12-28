@@ -151,6 +151,7 @@ final class AppEnvironment {
             relabeler.relabelAll(for: authService.session.currentSignIn)
         }
 
+        uploads.owesCourseCheck = { [weak self] in self?.conflicts.owesCourseCheck == true }
         CourseUpload.courseUploader = { [weak self] courses, semester, kind, signIn in
             self?.uploads.uploadCourses(courses, semester: semester, asRoster: kind.asRoster, resend: kind.resend, for: signIn)
         }
