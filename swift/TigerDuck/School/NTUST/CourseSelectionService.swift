@@ -188,7 +188,7 @@ enum CourseSelectionService {
     nonisolated private struct CachedCourseNos: Codable {
         let courseNos: [String]
         let cachedAt: TimeInterval
-        let rooms: CourseListTimetable.Rooms
+        let rooms: CourseListTimetable.Rooms?
     }
 
     nonisolated static func invalidateEnrolledCoursesCache(for studentId: String? = nil) {
@@ -218,9 +218,12 @@ enum CourseSelectionService {
         }
     }
 
-    /// The rooms the last list gave, however old: the course query may have none to put in their place.
-    nonisolated static func lastRooms(studentId: String, semester: String) -> CourseListTimetable.Rooms {
-        cacheLock.withLock { readCacheDict()["\(studentId):\(semester)"]?.rooms ?? [:] }
+    nonisolated static func lastRooms(studentId: String, semester: String) -> ListedRooms {
+        cacheLock.withLock {
+            guard let entry = readCacheDict()["\(studentId):\(semester)"] else { return ListedRooms() }
+            let isFresh = enrolledCoursesFreshness.isFresh(storedAt: Date(timeIntervalSince1970: entry.cachedAt))
+            return ListedRooms(byCourse: entry.rooms ?? [:], isFresh: isFresh)
+        }
     }
 
     nonisolated static func saveEnrolledCoursesCache(

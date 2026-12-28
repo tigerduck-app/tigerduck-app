@@ -30,3 +30,15 @@ nonisolated enum CourseListTimetable {
         return rooms
     }
 }
+
+/// The rooms of the last list the site gave. Once that list is old, a room the course query names
+/// may be the newer one.
+nonisolated struct ListedRooms: Equatable {
+    var byCourse: CourseListTimetable.Rooms = [:]
+    var isFresh = false
+
+    func rooms(of courseNo: String, queried: [CourseSearchResult]) -> [String: String] {
+        let queryNamesRoom = queried.contains { !SDCourse.splitRoom($0.ClassRoomNo ?? "").isEmpty }
+        return isFresh || !queryNamesRoom ? byCourse[courseNo] ?? [:] : [:]
+    }
+}

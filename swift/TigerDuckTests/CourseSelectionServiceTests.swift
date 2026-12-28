@@ -132,4 +132,21 @@ struct CourseSelectionServiceTests {
             #expect(abs(last.at.timeIntervalSince(savedAt)) < 5)
         }
     }
+
+    @Test("a list 4.2.16 kept, which has no rooms, is still read, and its rooms are old after a day", arguments: [(1.0, true), (25.0, false)])
+    func listKeptWithoutRooms(hours: Double, isFresh: Bool) async throws {
+        try await withExclusiveRealDefaults {
+            let studentId = "T\(UUID().uuidString.prefix(8))"
+            let key = "enrolledCourseNosCache"
+            let kept = AppUserDefaults.standard.data(forKey: key)
+            defer { AppUserDefaults.standard.set(kept, forKey: key) }
+            let cachedAt = Date().timeIntervalSince1970 - hours * 3600
+            let list = #"{"\#(studentId):1152":{"courseNos":["CS1001301"],"cachedAt":\#(cachedAt)}}"#
+            AppUserDefaults.standard.set(Data(list.utf8), forKey: key)
+
+            let answer = CourseSelectionService.lastAnswer(studentId: studentId, semester: "1152")
+            #expect(answer?.courseNos == (isFresh ? ["CS1001301"] : nil))
+            #expect(CourseSelectionService.lastRooms(studentId: studentId, semester: "1152") == ListedRooms(isFresh: isFresh))
+        }
+    }
 }

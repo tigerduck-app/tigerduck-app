@@ -37,7 +37,8 @@ extension SSOServiceLoginTests {
 
             #expect(answer.courseNos == ["CS3010301"])
             #expect(answer.live)
-            #expect(CourseSelectionService.lastRooms(studentId: studentId, semester: semester) == ["CS3010301": ["1-1": "301"]])
+            #expect(CourseSelectionService.lastRooms(studentId: studentId, semester: semester)
+                == ListedRooms(byCourse: ["CS3010301": ["1-1": "301"]], isFresh: true))
             #expect(posts.isEmpty)
         }
     }

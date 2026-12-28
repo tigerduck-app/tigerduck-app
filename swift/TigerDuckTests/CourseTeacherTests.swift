@@ -4,12 +4,12 @@ import Testing
 
 struct CourseTeacherTests {
 
-    private static func row(teacher: String, node: String) -> CourseSearchResult {
+    private static func row(teacher: String, node: String, room: String? = "TR-313") -> CourseSearchResult {
         CourseSearchResult(
             Semester: "1152", CourseNo: "AI6002301", CourseName: "Deep Learning",
             CourseTeacher: teacher, Dimension: "", CreditPoint: "3", RequireOption: "",
             AllYear: "H", ChooseStudent: 0, Restrict1: "0", Restrict2: "60", CourseTimes: "3",
-            PracticalTimes: "0", ClassRoomNo: "TR-313", Node: node, Contents: ""
+            PracticalTimes: "0", ClassRoomNo: room, Node: node, Contents: ""
         )
     }
 
@@ -18,6 +18,16 @@ struct CourseTeacherTests {
     @Test func importTakesTheFirstNamedTeacher() {
         let course = CourseDataBuilder.buildSDCourse(from: Self.rows, semester: "1152", fallbackMoodleIdNumber: nil)
         #expect(course.instructor == "Wang")
+    }
+
+    @Test("a room of an old list gives way to the one the course query names", arguments: [
+        (true, "TR-313", ["1-3": "IB-609"]), (false, "TR-313", [:]), (false, " ", ["1-3": "IB-609"]), (false, nil, ["1-3": "IB-609"]),
+    ] as [(Bool, String?, [String: String])])
+    func oldListedRooms(isFresh: Bool, queriedRoom: String?, expected: [String: String]) {
+        let listed = ListedRooms(byCourse: ["AI6002301": ["1-3": "IB-609"]], isFresh: isFresh)
+        let queried = [Self.row(teacher: "Wang", node: "M3", room: queriedRoom)]
+        #expect(listed.rooms(of: "AI6002301", queried: queried) == expected)
+        #expect(listed.rooms(of: "CS1001301", queried: queried).isEmpty)
     }
 
     @Test("the course selection list's room goes ahead of the course query's, which fills the periods the list has none for")
