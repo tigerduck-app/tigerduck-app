@@ -36,6 +36,16 @@ enum CourseLookupService {
         }
     }
 
+    static func lookupResult(
+        semester: String, courseNo: String, language: String, fresh: Bool
+    ) async -> Result<[CourseSearchResult], any Error> {
+        do {
+            return .success(try await lookupCourse(semester: semester, courseNo: courseNo, language: language, fresh: fresh))
+        } catch {
+            return .failure(error)
+        }
+    }
+
     static func kept(
         _ key: LookupKey,
         now: Date,
