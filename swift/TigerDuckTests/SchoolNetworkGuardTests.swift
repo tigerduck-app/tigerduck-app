@@ -98,7 +98,7 @@ struct SchoolNetworkGuardTests {
             }
 
             #expect(!signedIn)
-            #expect(blocked.map(\.seam) == ["SSO probe", "SSO sign-in"])
+            #expect(blocked.map(\.seam) == ["SSO probe or sign-in page", "SSO probe or sign-in page"])
         }
     }
 

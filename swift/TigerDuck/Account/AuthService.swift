@@ -181,15 +181,20 @@ final class AuthService {
         await SchoolAccountSignIn.login(studentId: studentId, password: password, auth: self)
     }
 
-    func signInToServices(studentId: String, password: String, signIn: SignIn) async {
-        guard signIn.isCurrent else { return }
-        do {
-            _ = try await deps.moodleTokens.obtainToken(studentId: studentId, password: password, for: signIn)
-        } catch {
-            AppLogger.captureError(error, context: ["flow": "moodleTokenObtain"])
+    /// The part of a typed sign-in the student does not wait for. Whatever needs Moodle or the
+    /// backend meanwhile joins it.
+    @discardableResult
+    func signInToServices(studentId: String, password: String, signIn: SignIn) -> Task<Void, Never> {
+        backend.run { [self] in
+            guard signIn.isCurrent else { return }
+            do {
+                _ = try await deps.moodleTokens.obtainToken(studentId: studentId, password: password, for: signIn)
+            } catch {
+                AppLogger.captureError(error, context: ["flow": "moodleTokenObtain"])
+            }
+            guard signIn.isCurrent else { return }
+            await backend.signIn(studentId: studentId, for: signIn)
         }
-        guard signIn.isCurrent else { return }
-        await backend.signIn(studentId: studentId, for: signIn)
     }
 
     func reloginToBackend(replacing refused: String? = nil, for signIn: SignIn) async -> Bool {

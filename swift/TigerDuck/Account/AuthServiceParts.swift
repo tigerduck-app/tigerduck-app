@@ -44,12 +44,16 @@ struct AuthServiceHooks {
 }
 
 enum SchoolSignIn {
-    private static let sharedSessionService = URL.knownGood("https://courseselection.ntust.edu.tw/")
+    /// ssoam2's own page, which shows its form only without a session; each school site then signs
+    /// itself in through that session.
+    static let ssoSignInPage = URL.knownGood("https://ssoam2.ntust.edu.tw/")
 
+    /// The password takes the school over a second to check, time enough to open what follows it.
     static func signIn(studentId: String, password: String, for signIn: SignIn) async throws -> Bool {
-        try await SSOLoginService.ensureServiceLogin(
+        await MoodleSignInOpening.shared.start()
+        return try await SSOLoginService.ensureServiceLogin(
             session: NTUSTSessionManager.shared.session,
-            serviceURL: sharedSessionService,
+            serviceURL: ssoSignInPage,
             studentId: studentId,
             password: password,
             for: signIn,
@@ -60,7 +64,7 @@ enum SchoolSignIn {
     static func renew(studentId: String, password: String, for signIn: SignIn) async throws -> Bool {
         try await SSOLoginService.ensureServiceLogin(
             session: NTUSTSessionManager.shared.session,
-            serviceURL: sharedSessionService,
+            serviceURL: ssoSignInPage,
             studentId: studentId,
             password: password,
             for: signIn
@@ -72,7 +76,7 @@ enum SchoolSignIn {
     ) async throws -> Bool {
         try await SSOLoginService.signInAgain(
             session: NTUSTSessionManager.shared.session,
-            serviceURL: sharedSessionService,
+            serviceURL: ssoSignInPage,
             studentId: studentId,
             password: password,
             for: signIn,

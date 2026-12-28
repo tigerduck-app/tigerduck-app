@@ -284,6 +284,7 @@ struct AccountSwitchTests {
                 #endif
 
                 #expect(await auth.login(studentId: Self.second, password: "second-password"))
+                await auth.ensureBackendSignedIn()
 
                 #expect(signedIn.withLock { $0 } == [Self.first, Self.second])
                 #expect(!firstSignIn.isCurrent)

@@ -4,7 +4,8 @@ import os
 @MainActor
 @Observable
 final class BackendSignIn {
-    private(set) var isSigningIn = false
+    var isSigningIn: Bool { signingIn > 0 }
+    private var signingIn = 0
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private(set) var departingUnregister: Task<Void, Never>?
     @ObservationIgnored private var failedAt: Date?
@@ -80,10 +81,23 @@ final class BackendSignIn {
     func ensureSignedIn() async {
         if let running { return await running.value }
         guard let auth else { return }
-        let task = auth.session.task { [weak self] signIn in await self?.signInIfSignedOut(signIn) }
+        await follow(auth.session.task { [weak self] signIn in await self?.signInIfSignedOut(signIn) }).value
+    }
+
+    func run(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        signingIn += 1
+        return follow(Task {
+            await work()
+            signingIn -= 1
+        })
+    }
+
+    private func follow(_ task: Task<Void, Never>) -> Task<Void, Never> {
         running = task
-        await task.value
-        if running == task { running = nil }
+        return Task {
+            await task.value
+            if running == task { running = nil }
+        }
     }
 
     func retryDepartingUnregisterBeforeSigningIn(_ retry: @escaping @MainActor () async -> Void) {
@@ -116,8 +130,8 @@ final class BackendSignIn {
         guard let atm = auth.authTokenManager, !(await atm.isLoggedIn),
               Self.isDue(lastFailure: failedAt, now: Date()),
               let studentId = auth.storedStudentId, auth.storedPassword != nil else { return }
-        isSigningIn = true
-        defer { isSigningIn = false }
+        signingIn += 1
+        defer { signingIn -= 1 }
         if await !self.signIn(studentId: studentId, harvesting: true, for: signIn) {
             noteFailure(of: signIn)
         }

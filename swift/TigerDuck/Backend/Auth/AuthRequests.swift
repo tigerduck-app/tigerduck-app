@@ -56,6 +56,7 @@ nonisolated struct AuthRequests: Sendable {
         request.postsCredentials = true
         request.reportsVersion = true
         request.acceptsEveryStatus = true
+        request.timeout = refreshTimeout
         request.baseURLOverride = baseURL
         return request
     }

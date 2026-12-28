@@ -39,7 +39,6 @@ struct OnboardingView: View {
             )
             .tag(Page.privacy.rawValue)
             OnboardingCloudSyncPage(syncEnabled: $syncEnabled) {
-                app.cloudSyncPreference.setEnabled(syncEnabled, for: app.authService.session.currentSignIn)
                 go(to: showsWatchPage ? .watchOS : .login)
             }
             .tag(Page.cloudSync.rawValue)
@@ -51,7 +50,10 @@ struct OnboardingView: View {
                 password: $password,
                 focusedField: $focusedField,
                 onSkip: { go(to: .notifications) },
-                onSignedIn: { go(to: .notifications) }
+                onSignedIn: {
+                    app.activation.signedInDuringOnboarding()
+                    go(to: .notifications)
+                }
             )
             .tag(Page.login.rawValue)
             OnboardingNotificationsPage(
@@ -70,8 +72,11 @@ struct OnboardingView: View {
         // tap-to-dismiss and the ScrollView's scroll-to-dismiss still clear the keyboard.
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .contentShape(Rectangle())
-        .onChange(of: currentPage) { _, page in
+        .onChange(of: currentPage) { left, page in
             focusedField = nil
+            if left == Page.cloudSync.rawValue {
+                app.cloudSyncPreference.setEnabled(syncEnabled, for: app.authService.session.currentSignIn)
+            }
             if page > Page.privacy.rawValue, !hasAgreedToTerms {
                 currentPage = Page.privacy.rawValue
             }
