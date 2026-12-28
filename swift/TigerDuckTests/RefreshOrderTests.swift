@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 import Testing
 @testable import TigerDuck
@@ -29,6 +30,13 @@ struct RefreshOrderTests {
             _ request: PushAPI.AssignmentUploadRequest, for signIn: SignIn, while wanted: @escaping @MainActor () -> Bool
         ) async throws -> Bool {
             log.events.append("assignment upload")
+            return true
+        }
+
+        func uploadDepartmentIfChanged(
+            _ name: String, for signIn: SignIn, while wanted: @escaping @MainActor () -> Bool
+        ) async throws -> Bool {
+            log.events.append("department \(name)")
             return true
         }
     }
@@ -64,6 +72,30 @@ struct RefreshOrderTests {
         try await waitUntil { log.events.count == uploads.count }
         for _ in 0..<50 { await Task.yield() }
         #expect(log.events.sorted() == uploads)
+    }
+
+    @Test("The department is uploaded under the class table's switch, and only once the school named one")
+    func theDepartmentGoesUnderTheClassTablesSwitch() async throws {
+        try await withExclusiveRealDefaults {
+            let saved = Defaults[.schoolDepartment]
+            defer { Defaults[.schoolDepartment, for: testSignIn] = saved }
+            for (name, categories, uploads) in [
+                ("資訊工程系", [.courses], ["department 資訊工程系"]), ("資訊工程系", [.assignments], []), (nil, [.courses], []),
+            ] as [(String?, Set<SyncCategory>, [String])] {
+                Defaults[.schoolDepartment, for: testSignIn] = SchoolDepartment(name: name, checkedAt: Date())
+                let account = AccountSession()
+                let target = FirstPullGate()
+                let log = Log()
+                let uploader = Self.uploader(target, log, syncing: categories)
+                target.notePull(account.signIns.currentSignIn)
+
+                uploader.uploadDepartment(for: account.signIns.currentSignIn)
+
+                try await waitUntil { log.events.count == uploads.count }
+                for _ in 0..<50 { await Task.yield() }
+                #expect(log.events == uploads)
+            }
+        }
     }
 
     @Test("The class table waits while the check a re-enabled course sync owes has not run", arguments: [true, false])

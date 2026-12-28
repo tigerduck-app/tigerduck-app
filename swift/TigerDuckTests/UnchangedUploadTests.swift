@@ -130,6 +130,25 @@ struct UnchangedUploadTests {
         #expect(backend.uploads == 5)
     }
 
+    @Test("The department goes up as the major alone, and again only once it changes or the uploads are forgotten")
+    func department() async throws {
+        let backend = Backend()
+        let url = backend.baseURL.appendingPathComponent("departments")
+        for _ in 0..<3 { SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: url) }
+        let coordinator = backend.makeCoordinator()
+
+        #expect(try await coordinator.uploadDepartmentIfChanged("資訊工程系", for: testSignIn))
+        #expect(try await !coordinator.uploadDepartmentIfChanged("資訊工程系", for: testSignIn))
+        #expect(try await coordinator.uploadDepartmentIfChanged("電機工程系", for: testSignIn))
+        coordinator.forgetUploads()
+        #expect(try await coordinator.uploadDepartmentIfChanged("電機工程系", for: testSignIn))
+
+        let sent = SettingsAPIStub.requests(for: url)
+        #expect(sent.map(\.httpMethod) == ["PATCH", "PATCH", "PATCH"])
+        let bodies = try sent.map { try JSONSerialization.jsonObject(with: $0.httpBody ?? Data()) as? [String: String] }
+        #expect(bodies == [["major": "資訊工程系"], ["major": "電機工程系"], ["major": "電機工程系"]])
+    }
+
     @MainActor
     private final class Clock {
         var now = Date()

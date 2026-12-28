@@ -151,6 +151,24 @@ enum CourseSearch {
         }).subtracting(busy)
     }
 
+    /// The student's own department, taken out of its college to be listed first: the one the school
+    /// names, or until it names one the student ID's, which a transfer leaves behind.
+    static func ownFirst(
+        _ colleges: [CourseCatalogStore.Options.College], schoolName: String?, studentId: String?
+    ) -> (own: CourseCatalogStore.Options.Option?, others: [CourseCatalogStore.Options.College]) {
+        let departments = colleges.flatMap(\.departments)
+        let guess = NTUSTDepartment(studentId: studentId)?.courseCode
+        guard let own = schoolName.map({ name in departments.first { $0.name == name } })
+                ?? departments.first(where: { $0.code == guess }) else { return (nil, colleges) }
+        let others = colleges.map { college in
+            CourseCatalogStore.Options.College(
+                name: college.name, englishName: college.englishName,
+                departments: college.departments.filter { $0.code != own.code }
+            )
+        }
+        return (own, others.filter { !$0.departments.isEmpty })
+    }
+
     /// The colleges with only the departments whose code or name holds `query`, ignoring case.
     static func colleges(
         _ colleges: [CourseCatalogStore.Options.College],

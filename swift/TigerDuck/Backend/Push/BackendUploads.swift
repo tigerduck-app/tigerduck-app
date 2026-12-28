@@ -72,11 +72,26 @@ final class BackendUploads {
         } == .sent
     }
 
+    /// Names only the department the student is in; the kinds left out, double majors and minors, keep
+    /// what the backend holds.
+    func uploadDepartmentIfChanged(
+        _ name: String, for signIn: SignIn, while wanted: @escaping @MainActor () -> Bool
+    ) async throws -> Bool {
+        let backend = client.backend
+        return try await ledger.send(
+            SendLedger.Channel.department, fingerprint: name, resend: .never, pausesAfterRefusal: true, for: signIn, while: wanted
+        ) {
+            _ = try await backend.send(BackendRequest("PATCH", "departments").json(["major": name]).sent(for: signIn))
+        } == .sent
+    }
+
     func forgetUploads(semester: String?) {
         if let semester {
             ledger.forget(SendLedger.Channel.courses(semester))
         } else {
-            ledger.forget(prefixes: [SendLedger.Channel.courses(""), SendLedger.Channel.assignments])
+            ledger.forget(prefixes: [
+                SendLedger.Channel.courses(""), SendLedger.Channel.assignments, SendLedger.Channel.department,
+            ])
         }
     }
 

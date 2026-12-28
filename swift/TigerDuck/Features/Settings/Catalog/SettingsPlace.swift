@@ -75,7 +75,7 @@ nonisolated extension SettingsRow {
         case .mailDisplayName, .mailStorage: .page(.mail)
         case .flipToLibrary: .page(.library)
         case .addressBar, .websiteData: .page(.browser)
-        case .moodleOpenIn, .pinMyself, .moodleStorage: .page(.moodle)
+        case .moodleOpenIn, .pinMyself, .guessDepartments, .moodleStorage: .page(.moodle)
         }
     }
 

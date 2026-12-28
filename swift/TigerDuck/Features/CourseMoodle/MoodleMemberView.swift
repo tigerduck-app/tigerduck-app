@@ -1,6 +1,7 @@
 #if os(iOS)
 import PhotosUI
 #endif
+import Defaults
 import QuickLook
 import SwiftUI
 
@@ -10,6 +11,8 @@ struct MoodleMemberView: View {
 
     @Environment(AppEnvironment.self) private var app
     @Environment(\.openURL) private var openURL
+    @Default(.guessDepartmentsInCourseMembers) private var guessesDepartments
+    @AccountDefault(.schoolDepartment) private var schoolDepartment
     @State private var picturePreview: URL?
     @State private var isOpeningPicture = false
     #if os(iOS)
@@ -28,6 +31,11 @@ struct MoodleMemberView: View {
     /// The list's copy, so a new picture shows once the members are fetched again.
     private var shown: MoodleMember { store.member(member.id) ?? member }
     private var isOwn: Bool { member.id == store.members.value?.ownId }
+    private var department: String? {
+        MoodleMemberDepartments(
+            ownId: store.members.value?.ownId, ownSchoolName: schoolDepartment?.name, showsGuesses: guessesDepartments
+        ).name(of: shown)?.full
+    }
 
     var body: some View {
         let shared = store.memberCourses.feed(of: member)
@@ -45,6 +53,7 @@ struct MoodleMemberView: View {
                 #endif
                 MoodleMemberProfile(
                     member: shown,
+                    department: department,
                     picture: shown.pictureURL.flatMap { store.pictures[$0] },
                     policy: app.preferences.visualStylePolicy,
                     writeTo: writeTo,
@@ -184,6 +193,7 @@ struct MoodleMemberView: View {
 
 struct MoodleMemberProfile: View {
     let member: MoodleMember
+    var department: String? = nil
     let picture: CGImage?
     let policy: VisualStylePolicy
     let writeTo: (String) -> Void
@@ -201,7 +211,7 @@ struct MoodleMemberProfile: View {
     var body: some View {
         VStack(spacing: TigerDuckTheme.Spacing.lg) {
             header
-            let rows = Self.rows(of: member)
+            let rows = Self.rows(of: member, department: department)
             if !rows.isEmpty {
                 details(rows)
             }
@@ -289,13 +299,13 @@ struct MoodleMemberProfile: View {
         let value: Value
     }
 
-    nonisolated static func rows(of member: MoodleMember) -> [Row] {
+    nonisolated static func rows(of member: MoodleMember, department: String? = nil) -> [Row] {
         var rows: [Row] = []
         if let studentId = member.studentId {
             rows.append(Row(label: String(localized: "sign_in_student_id"), value: .text(studentId)))
         }
-        if let department = member.department {
-            rows.append(Row(label: String(localized: "course_member_department"), value: .text(department.name)))
+        if let department {
+            rows.append(Row(label: String(localized: "course_member_department"), value: .text(department)))
         }
         if let email = member.email {
             rows.append(Row(label: String(localized: "course_member_email"), value: .email(email)))

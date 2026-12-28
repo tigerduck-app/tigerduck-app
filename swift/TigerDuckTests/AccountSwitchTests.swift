@@ -26,6 +26,7 @@ struct AccountSwitchTests {
         init() {
             keep(.ntustCredentialsPresent)
             keep(.schoolDataSyncedAt)
+            keep(.schoolDepartment)
             keep(.classTableSelectedSemester)
             keep(.emptyClassroomBuilding)
             keep(.manualGrades)
@@ -141,6 +142,7 @@ struct AccountSwitchTests {
             try Data("{}".utf8).write(to: cache.persistentDir.appendingPathComponent("withdrawn_courses.json"))
             try Data(#"["2"]"#.utf8).write(to: cache.persistentDir.appendingPathComponent("locally_completed_assignments.json"))
             Defaults[.schoolDataSyncedAt, for: testSignIn] = Date()
+            Defaults[.schoolDepartment, for: testSignIn] = SchoolDepartment(name: "資訊工程系", checkedAt: Date())
             Defaults[.classTableSelectedSemester, for: testSignIn] = semester
             Defaults[.emptyClassroomBuilding, for: testSignIn] = "TR"
             Defaults[.manualGrades, for: testSignIn] = ["1151-CS1001301": "A"]
@@ -166,6 +168,7 @@ struct AccountSwitchTests {
             var empty = files.isEmpty && cache.courses.loadDeletedCourseNos().isEmpty && cache.moodle.loadMoodleCourseIdMap().isEmpty
                 && cache.moodle.loadEnrolledMoodleCourseIds().isEmpty
                 && Defaults[.schoolDataSyncedAt] == nil && Defaults[.classTableSelectedSemester] == nil
+                && Defaults[.schoolDepartment] == nil
                 && Defaults[.emptyClassroomBuilding] == nil && Defaults[.manualGrades].isEmpty && Defaults[.categoriesSyncedOnce].isEmpty
                 && Defaults[.courseRowIdsSeen].isEmpty && Defaults[.pendingConflictCategories].isEmpty
                 && !Defaults[.assignmentMarksSyncedOnce] && Defaults[.lastSeenCoursesResetAt] == nil
