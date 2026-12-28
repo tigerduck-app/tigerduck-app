@@ -1272,5 +1272,21 @@
         { "symbol": "square.and.arrow.up", "title": "Class table export", "body": "Fixes the no-entry signs in the picture" }
       ]
     }
+  },
+  "4.2.16": {
+    "zh-TW": {
+      "title": "4.2.16 更新內容",
+      "items": [
+        { "symbol": "person.2.fill", "title": "筆友", "body": "新增「筆友清單」" },
+        { "symbol": "graduationcap.fill", "title": "歷年成績", "body": "可調整未到的成績，即時計算 GPA" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.16",
+      "items": [
+        { "symbol": "person.2.fill", "title": "Pen pals", "body": "Adds a list of your pen pals" },
+        { "symbol": "graduationcap.fill", "title": "Scores", "body": "Adjust pending grades and see your GPA right away" }
+      ]
+    }
   }
 }
