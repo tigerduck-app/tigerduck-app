@@ -264,6 +264,35 @@ struct PenPalPairingTests {
         #expect(world.methods(own) == (pairs ? ["GET"] : ["GET", "DELETE"]))
     }
 
+    @Test("an accept that got no answer says so until it is answered, keeps the question, and gives way to what another read tells")
+    func theAcceptGotNoAnswer() async throws {
+        let world = World()
+        let id = UUID()
+        let own = "/\(id.uuidString.lowercased())"
+        world.issues(id)
+        world.answer("/inviter", status: 404, Self.refusal("code_not_found"))
+        world.answer(own, Self.state("asked", student: true))
+        let model = world.codeModel()
+        await model.poll()
+        await model.poll()
+        SettingsAPIStub.enqueue(.noReply, for: world.url(own + "/accept"))
+
+        await model.accept()
+
+        world.answer(own, Self.state("asked", student: true))
+        await model.poll()
+        #expect(model.prompt == .failed(.unreachable))
+        model.failure = nil
+        #expect(model.prompt == .asked(Self.ming))
+
+        SettingsAPIStub.enqueue(.noReply, for: world.url(own + "/accept"))
+        await model.accept()
+        world.answer(own, Self.state("paired", paired: true))
+        await model.poll()
+        #expect(model.failure == nil)
+        #expect(model.paired?.student == Self.ming)
+    }
+
     @Test("the demo account shows a code no backend issued, asks for nothing, and reads a pairing link as unavailable")
     func theDemoAccount() async throws {
         let world = World()

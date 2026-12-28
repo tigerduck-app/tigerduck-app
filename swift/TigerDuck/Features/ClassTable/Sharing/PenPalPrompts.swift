@@ -62,6 +62,15 @@ extension PenPalRequest.Step {
     }
 }
 
+extension PenPalCodeModel {
+    /// The sheet shows a passing failure in the code's place, so the alert is for one with a code.
+    var prompt: PenPalPrompt? {
+        if let paired { return .paired(paired) }
+        if let failure, !failure.mayPassByItself || code != nil { return .failed(failure) }
+        return asker.map { .asked($0) }
+    }
+}
+
 private struct PenPalPrompts: ViewModifier {
     let prompt: PenPalPrompt?
     let answer: (PenPalPrompt.Answer) -> Void

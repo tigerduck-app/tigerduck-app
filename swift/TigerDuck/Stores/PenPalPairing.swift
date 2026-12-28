@@ -132,7 +132,7 @@ final class PenPalCodeModel: Identifiable {
         do {
             let state = try await world.client.code(code.id, for: signIn)
             guard self.code == code, !isClosed, !isAnswering else { return }
-            failure = nil
+            if state.status != .asked { failure = nil }
             switch state.status {
             case .waiting: asker = nil
             case .asked: asker = state.student.map(PenPalStudent.init)
@@ -157,7 +157,7 @@ final class PenPalCodeModel: Identifiable {
             finish(penPal)
         } catch {
             let failure = PenPalPairingFailure(error)
-            asker = nil
+            if !failure.mayPassByItself { asker = nil }
             if isClosed { return await takeBack(code.id) }
             // A request that left spent the code, and the screen shows the next one without a word.
             if failure == .codeGone { self.code = nil } else { self.failure = failure }

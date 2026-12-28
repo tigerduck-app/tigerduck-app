@@ -58,7 +58,7 @@ struct PenPalCodeSheet: View {
             }
         }
         .onDisappear { model.close() }
-        .penPalPrompts(prompt) { answer in
+        .penPalPrompts(model.prompt) { answer in
             switch answer {
             case .accept: Task { await model.accept() }
             case .refuse: Task { await model.refuse() }
@@ -71,12 +71,6 @@ struct PenPalCodeSheet: View {
             case .invite, .cancel: break
             }
         }
-    }
-
-    private var prompt: PenPalPrompt? {
-        if let paired = model.paired { return .paired(paired) }
-        if let failure = model.failure, !failure.mayPassByItself { return .failed(failure) }
-        return model.asker.map { .asked($0) }
     }
 
     @ViewBuilder
