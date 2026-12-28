@@ -74,6 +74,17 @@ public struct AcademicTerm: Hashable, Comparable, Sendable {
         return left < right
     }
 
+    /// The code whose term is the fewest terms away, the later one of two as near.
+    public static func nearest(to code: String, in codes: [String]) -> String? {
+        if codes.contains(code) { return code }
+        guard let term = AcademicTerm(code: code) else { return codes.first }
+        let distance = { (other: AcademicTerm) in
+            abs((other.year - term.year) * Season.allCases.count + other.season.rawValue - term.season.rawValue)
+        }
+        let terms = codes.compactMap { code in AcademicTerm(code: code).map { (code: code, term: $0) } }
+        return terms.min { (distance($0.term), $1.term) < (distance($1.term), $0.term) }?.code ?? codes.first
+    }
+
     /// The year of any code that ends in one season character, read numerically so `99 1` is 99.
     public static func year(of code: String) -> Int? {
         Int(code.dropLast().trimmingCharacters(in: .whitespaces))
