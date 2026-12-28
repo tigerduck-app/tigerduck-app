@@ -71,8 +71,8 @@ nonisolated extension SettingsRow {
              .pinTodayCourses,
              .showClassroom, .outlineRequiredCourses, .showAllPeriods, .showWithdrawnCourses, .englishCourseNames,
              .englishClassroomNames, .mandarinClassroomNames, .reassignCourseColors, .mailDisplayName, .flipToLibrary,
-             .language, .addressBar, .moodleOpenIn, .pinMyself, .version, .checkForUpdates, .whatsNew, .website,
-             .aboutOthers, .serverStatus, .feedback, .privacyPolicy, .deleteAccount, .licenses, .sourceCode: nil
+             .language, .addressBar, .moodleOpenIn, .pinMyself, .guessDepartments, .version, .checkForUpdates, .whatsNew,
+             .website, .aboutOthers, .serverStatus, .feedback, .privacyPolicy, .deleteAccount, .licenses, .sourceCode: nil
         }
     }
 }

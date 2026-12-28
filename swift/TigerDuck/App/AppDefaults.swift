@@ -64,6 +64,10 @@ nonisolated extension Defaults.Keys {
         AppConstants.UserDefaultsKeys.pinMyselfInCourseMembers,
         default: true
     )
+    static let guessDepartmentsInCourseMembers = Key<Bool>(
+        AppConstants.UserDefaultsKeys.guessDepartmentsInCourseMembers,
+        default: false
+    )
     static let configuredTabsData = Key<Data?>(
         AppConstants.UserDefaultsKeys.configuredTabs
     )

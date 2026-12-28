@@ -5,6 +5,7 @@ struct MoodlePageSettingsView: View {
     @Environment(\.settingsState) private var state
     @Default(.moodleOpenTarget) private var openTarget
     @Default(.pinMyselfInCourseMembers) private var pinsMyself
+    @Default(.guessDepartmentsInCourseMembers) private var guessesDepartments
 
     var body: some View {
         List {
@@ -21,6 +22,8 @@ struct MoodlePageSettingsView: View {
             Section {
                 Toggle(SettingsRow.pinMyself.label, isOn: $pinsMyself)
                     .settingsRow(.pinMyself)
+                Toggle(SettingsRow.guessDepartments.label, isOn: $guessesDepartments)
+                    .settingsRow(.guessDepartments)
             }
             StorageKindSection(row: .moodleStorage)
         }

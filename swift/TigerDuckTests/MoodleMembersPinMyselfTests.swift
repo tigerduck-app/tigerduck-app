@@ -166,7 +166,9 @@ struct MoodleMembersPinMyselfScreenTests {
                 window.saveSnapshot(as: "members-pin-myself-list-\(name)")
 
                 let items = try await Menu.openMenu(labeled: String(localized: "action_more_actions"), in: window)
-                #expect(items.compactMap(\.accessibilityLabel) == [SettingsRow.pinMyself.label, String(localized: "action_settings")])
+                #expect(items.compactMap(\.accessibilityLabel) == [
+                    SettingsRow.pinMyself.label, SettingsRow.guessDepartments.label, String(localized: "action_settings"),
+                ])
                 let toggle = try #require(items.first)
                 #expect(toggle.accessibilityTraits.contains(.button))
                 #expect(toggle.accessibilityTraits.contains(.selected) == startsOn)
