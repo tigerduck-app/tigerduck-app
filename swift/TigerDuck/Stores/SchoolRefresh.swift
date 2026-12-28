@@ -42,8 +42,9 @@ enum SchoolRefresh {
     }
 
     /// The school calendar's events; nil when the fetch fails.
-    static func schoolEvents() async -> [SDCalendarEvent]? {
-        await CalendarService.fetchAndParseICS()
+    static func schoolEvents(authService: AuthService, for signIn: SignIn) async -> [SDCalendarEvent]? {
+        await authService.ensureBackendSignedIn()
+        return await CalendarService.schoolEvents(for: signIn)
     }
 
     static func courses(_ semester: String, authService: AuthService, force: Bool = false, for signIn: SignIn) async {
