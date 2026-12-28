@@ -178,6 +178,11 @@ struct GPATrendPointTests {
             course("113H", "S", credits: 3, grade: "E"), course("1142", "B", credits: 2, grade: "B"), pending("1142", "P", credits: 3),
         ]
         #expect(credits(enrolled: 5, afterAFailedSummer) == [62, 3])
+        let afterAnUnrankedFailedSummer = [
+            course("114H", "S", credits: 3, grade: "E"), course("1151", "B", credits: 2, grade: "B"), pending("1151", "P", credits: 3),
+        ]
+        #expect(credits(enrolled: 5, afterAnUnrankedFailedSummer) == [62, 3])
+        #expect(credits(enrolled: 8, afterAnUnrankedFailedSummer) == [62, 3])
         #expect(credits(enrolled: 0, [course("1142", "W", credits: 3, grade: "二次退選", status: .withdrew)]) == [60, 0])
     }
 

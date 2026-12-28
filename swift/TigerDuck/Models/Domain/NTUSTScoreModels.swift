@@ -86,6 +86,7 @@ extension ScoreReport {
     }
 
     /// The school's table keeps a course under enrolled after its grade came, until the term is ranked.
+    /// A summer term may get no ranking, so an enrolled total below the grades' credits is the latest terms'.
     var currentCredits: CreditSummary {
         let lastRanked = rankings.filter { $0.semester.gpa != nil }.map(\.term).max(by: AcademicTerm.precedes)
         let graded = courses.filter { course in
@@ -97,7 +98,16 @@ extension ScoreReport {
         guard moved > 0 else { return creditSummary }
         var credits = creditSummary
         credits.enrolled.total -= moved
-        credits.earned.total += max(0, moved - Self.credits(of: graded.filter { $0.isFailed || $0.creditType == .notCounted }))
+        let isUnearned = { (course: CourseGrade) in course.isFailed || course.creditType == .notCounted }
+        let latestFirst = graded.sorted {
+            $0.term == $1.term ? isUnearned($0) && !isUnearned($1) : AcademicTerm.precedes($1.term, $0.term)
+        }
+        var left = moved
+        for course in latestFirst {
+            let moving = min(left, course.credits ?? 0)
+            left -= moving
+            if !isUnearned(course) { credits.earned.total += moving }
+        }
         return credits
     }
 
