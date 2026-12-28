@@ -67,8 +67,8 @@ final class ShownPersonModel {
         if store.delete(personInAlert.id, for: AccountSession.school.currentSignIn) == .failed { failures.showsSaveFailed = true }
     }
 
-    func startEndingPenPal() {
-        guard let person = shownPerson, person.penPal != nil else { return }
+    func startEndingPenPal(_ person: ImportedPerson? = nil) {
+        guard let person = person ?? shownPerson, person.penPal != nil, !penPal.isBusy else { return }
         personInAlert = person
         penPal.asksToEnd = true
     }

@@ -260,8 +260,15 @@ struct ClassTableListTests {
         #expect(live.accessibilityTraits.contains(.button))
         #expect(live.accessibilityCustomActions?.map(\.name) == [
             Self.rename, String(localized: "class_table_list_section_long_press"), String(localized: "class_table_list_section_other"),
+            String(localized: "pen_pal_end"),
         ])
-        #expect(coordinator.deleteAction(at: IndexPath(item: 1, section: 0)) == nil)
+        #expect(coordinator.deleteAction(at: IndexPath(item: 0, section: 0)) == nil)
+        let remove = try #require(coordinator.deleteAction(at: IndexPath(item: 1, section: 0))?.actions.first)
+        #expect(remove.accessibilityLabel == String(localized: "pen_pal_end"))
+        remove.handler(remove, list) { _ in }
+        #expect(dialogs.personInAlert?.id == pals[0].id)
+        #expect(!dialogs.isDeletingPerson)
+        #expect(people.store.people.contains { $0.id == pals[0].id })
         #expect(coordinator.deleteAction(at: IndexPath(item: 0, section: 2)) != nil)
         let detail = try #require(live.descendants(ofType: UIControl.self).first { !String(describing: type(of: $0)).contains("Reorder") })
         #expect((detail as? UIButton)?.preferredSymbolConfigurationForImage(in: .normal) == UIImage.SymbolConfiguration(textStyle: .body))

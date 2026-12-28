@@ -204,15 +204,27 @@ struct ClassTableListRows: UIViewRepresentable {
         }
 
         func deleteAction(at indexPath: IndexPath) -> UISwipeActionsConfiguration? {
-            guard let person = person(dataSource?.itemIdentifier(for: indexPath)?.id), person.penPal == nil else { return nil }
+            guard let person = person(dataSource?.itemIdentifier(for: indexPath)?.id) else { return nil }
             let delete = UIContextualAction(style: .normal, title: nil) { [weak self] _, _, done in
-                self?.parent?.dialogs.startDeletingPerson(person)
+                self?.askToRemove(person)
                 done(true)
             }
             delete.image = UIImage(systemName: "minus.circle")
             delete.backgroundColor = .systemRed
-            delete.accessibilityLabel = String(localized: "class_table_remove")
+            delete.accessibilityLabel = String(localized: Self.removeKey(of: person))
             return UISwipeActionsConfiguration(actions: [delete])
+        }
+
+        private static func removeKey(of person: ImportedPerson) -> LocalizedStringResource {
+            person.penPal == nil ? "class_table_remove" : "pen_pal_end"
+        }
+
+        private func askToRemove(_ person: ImportedPerson) {
+            if person.penPal == nil {
+                parent?.dialogs.startDeletingPerson(person)
+            } else {
+                parent?.dialogs.startEndingPenPal(person)
+            }
         }
 
         func actions(for id: UUID?) -> [UIAccessibilityCustomAction] {
@@ -227,12 +239,12 @@ struct ClassTableListRows: UIViewRepresentable {
                     return true
                 }
             }
-            let delete = UIAccessibilityCustomAction(name: String(localized: "class_table_remove")) { [weak self] _ in
+            let delete = UIAccessibilityCustomAction(name: String(localized: Self.removeKey(of: person))) { [weak self] _ in
                 guard let person = self?.person(id) else { return false }
-                self?.parent?.dialogs.startDeletingPerson(person)
+                self?.askToRemove(person)
                 return true
             }
-            return [rename] + moves + (person.penPal == nil ? [delete] : [])
+            return [rename] + moves + [delete]
         }
 
         /// The user's row stays first in the rotation.

@@ -112,6 +112,7 @@ SearchSheetChrome.swift
 ClassTableListMark.swift
 ClassTableListView.swift
 PenPalCodeSheet.swift
+PenPalListView.swift
 PenPalPrompts.swift
 PenPalSwitchesView.swift
 
