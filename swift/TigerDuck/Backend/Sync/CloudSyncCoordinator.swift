@@ -83,6 +83,10 @@ final class CloudSyncCoordinator {
         lifecycle.followPreference()
     }
 
+    func awaitTransitions() async {
+        await lifecycle.awaitTransitions()
+    }
+
     func settleForSignOut() async {
         await lifecycle.settleForSignOut()
     }
@@ -204,6 +208,8 @@ final class CloudSyncCoordinator {
     }
 
     func courseAddKeys(unlandedAt date: Date) async -> Set<String> { await edits.courseAddKeys(unlandedAt: date) }
+
+    func noteCourseAddLanded(_ key: String) { edits.noteCourseAddLanded(key) }
 
     nonisolated static let clockSkewMargin: TimeInterval = 2 * 60
 

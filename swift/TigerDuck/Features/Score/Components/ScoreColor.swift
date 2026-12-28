@@ -11,4 +11,8 @@ enum ScoreColor {
         }
         return Color.textPrimary
     }
+
+    static func manual(_ grade: ManualGrade) -> Color {
+        grade == .withdrew ? TigerDuckTheme.Tint.grey : self.grade(grade.rawValue)
+    }
 }

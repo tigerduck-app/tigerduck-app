@@ -23,7 +23,7 @@ struct VoiceOverStateTests {
         try await withAccessibilityAutomation {
             let section = SemesterSection(
                 term: "1141", courses: [], gpaPoint: nil, isCollapsed: collapsed,
-                policy: VisualStylePolicy(preset: .default), onToggle: {}, onCourseTap: { _ in }
+                policy: VisualStylePolicy(preset: .default), onToggle: {}, pickGrade: { _, _ in }, onCourseTap: { _ in }
             )
             let window = Self.show(section)
             defer { window.isHidden = true }

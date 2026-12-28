@@ -92,6 +92,8 @@ final class PenPalCodeModel: Identifiable {
         let id: UUID
         let link: String
         let expiresAt: Date
+
+        var linkToPaste: String { ClassTableShareCode.linkToPaste(link) }
     }
 
     private(set) var code: Code?
@@ -130,7 +132,7 @@ final class PenPalCodeModel: Identifiable {
         do {
             let state = try await world.client.code(code.id, for: signIn)
             guard self.code == code, !isClosed, !isAnswering else { return }
-            failure = nil
+            if state.status != .asked { failure = nil }
             switch state.status {
             case .waiting: asker = nil
             case .asked: asker = state.student.map(PenPalStudent.init)
@@ -155,7 +157,7 @@ final class PenPalCodeModel: Identifiable {
             finish(penPal)
         } catch {
             let failure = PenPalPairingFailure(error)
-            asker = nil
+            if !failure.mayPassByItself { asker = nil }
             if isClosed { return await takeBack(code.id) }
             // A request that left spent the code, and the screen shows the next one without a word.
             if failure == .codeGone { self.code = nil } else { self.failure = failure }
@@ -250,6 +252,11 @@ final class PenPalRequest {
     }
 
     var isIdle: Bool { step == nil && !isBusy }
+
+    func isUnderWay(with code: String) -> Bool {
+        if case .failed = step { return false }
+        return !isIdle && asked?.code == code
+    }
 
     func opened(_ code: String, for signIn: SignIn) async {
         guard isIdle, signIn.isCurrent else { return }

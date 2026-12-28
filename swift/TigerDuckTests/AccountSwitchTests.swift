@@ -28,6 +28,7 @@ struct AccountSwitchTests {
             keep(.schoolDataSyncedAt)
             keep(.classTableSelectedSemester)
             keep(.emptyClassroomBuilding)
+            keep(.manualGrades)
             keep(.categoriesSyncedOnce)
             keep(.courseRowIdsSeen)
             keep(.pendingConflictCategories)
@@ -142,6 +143,7 @@ struct AccountSwitchTests {
             Defaults[.schoolDataSyncedAt, for: testSignIn] = Date()
             Defaults[.classTableSelectedSemester, for: testSignIn] = semester
             Defaults[.emptyClassroomBuilding, for: testSignIn] = "TR"
+            Defaults[.manualGrades, for: testSignIn] = ["1151-CS1001301": "A"]
             Defaults[.categoriesSyncedOnce, for: testSignIn] = [.courses]
             Defaults[.courseRowIdsSeen, for: testSignIn] = [semester: 3]
             Defaults[.pendingConflictCategories, for: testSignIn] = [.courses]
@@ -164,7 +166,7 @@ struct AccountSwitchTests {
             var empty = files.isEmpty && cache.courses.loadDeletedCourseNos().isEmpty && cache.moodle.loadMoodleCourseIdMap().isEmpty
                 && cache.moodle.loadEnrolledMoodleCourseIds().isEmpty
                 && Defaults[.schoolDataSyncedAt] == nil && Defaults[.classTableSelectedSemester] == nil
-                && Defaults[.emptyClassroomBuilding] == nil && Defaults[.categoriesSyncedOnce].isEmpty
+                && Defaults[.emptyClassroomBuilding] == nil && Defaults[.manualGrades].isEmpty && Defaults[.categoriesSyncedOnce].isEmpty
                 && Defaults[.courseRowIdsSeen].isEmpty && Defaults[.pendingConflictCategories].isEmpty
                 && !Defaults[.assignmentMarksSyncedOnce] && Defaults[.lastSeenCoursesResetAt] == nil
                 && Defaults[.holidayNotifyOverrides].isEmpty && Defaults[.holidayOverridesAwaitingUpload].isEmpty

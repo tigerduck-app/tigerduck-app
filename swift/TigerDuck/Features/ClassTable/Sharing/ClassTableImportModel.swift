@@ -117,6 +117,7 @@ final class ClassTableImportModel: Identifiable {
     /// there to try another code with.
     func linkOpened(_ text: String, fromAlert: Bool = false) {
         guard !isFinished else { return }
+        if case .pairing(let code) = ShareCodeReading(text), pairing.isUnderWay(with: code) { return }
         let closesAlert = fromAlert || prompt != nil || linkTask != nil || pairing.step != nil
         cancel()
         guard closesAlert else {

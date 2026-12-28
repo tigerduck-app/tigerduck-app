@@ -14,12 +14,13 @@ struct MacScoreTermCard: View {
                     .font(.title3.bold())
                 Spacer()
                 if let point = viewModel.gpaPoint(for: term) {
-                    let stats = viewModel.rankingScope == .semester ? point.semester : point.cumulative
+                    let series = GPATrendSeries(points: [], scope: viewModel.rankingScope)
+                    let stats = series.rank(point)
                     HStack(spacing: 12) {
-                        if let gpa = stats.gpa {
-                            let provisional = point.isProvisional
-                                ? " · " + String(localized: "score_gpa_provisional") : ""
-                            Text(String(format: "GPA %.2f", gpa) + provisional)
+                        if stats.gpa != nil {
+                            let gpa = GPAText(stats.gpa, isEstimate: series.isEstimate(point))
+                            Text("GPA " + gpa.shown)
+                                .accessibilityLabel(Text("GPA " + gpa.spoken))
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
@@ -88,10 +89,13 @@ struct MacScoreTermCard: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 64, alignment: .trailing)
 
-            Text(course.grade.orDash)
-                .font(.callout.monospacedDigit().weight(.semibold))
-                .foregroundStyle(course.isPassStatusPassed ? Color.primary : Color.red)
-                .frame(width: 80, alignment: .trailing)
+            ManualGradeMenu(course: course, pick: { viewModel.pickGrade($0, for: course, signIn: AccountSession.school.currentSignIn) }) {
+                if course.manualGrade != nil { Image(systemName: "hourglass").font(.caption2).foregroundStyle(.secondary) }
+                Text(course.manualGrade?.label ?? course.grade.orDash)
+                    .font(.callout.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(course.isPassStatusPassed ? Color.primary : Color.red)
+            }
+            .frame(width: 80, alignment: .trailing)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

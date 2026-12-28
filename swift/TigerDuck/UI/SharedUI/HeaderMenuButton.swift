@@ -37,14 +37,14 @@ extension View {
     /// Sized outside the control: a menu closing back into its label resizes the label for a
     /// moment, and glass sized by the label squashes with it.
     @ViewBuilder
-    func headerCircle() -> some View {
+    func headerCircle(tint: Color? = nil) -> some View {
         let control = frame(width: HeaderMenuButton<EmptyView>.height, height: HeaderMenuButton<EmptyView>.height)
         if #available(iOS 26, *) {
-            control.glassEffect(.regular.interactive(), in: .circle)
+            control.glassEffect(.regular.tint(tint).interactive(), in: .circle)
         } else {
             // Below 26 no glass supplies a backing, and a bare glyph reads as unfinished beside
             // Today's filled pill. `.secondarySystemFill` is what `.bordered` fills with.
-            control.background(Circle().fill(Color(uiColor: .secondarySystemFill)))
+            control.background(Circle().fill(tint ?? Color(uiColor: .secondarySystemFill)))
         }
     }
 }

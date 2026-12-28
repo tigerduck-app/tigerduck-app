@@ -132,7 +132,7 @@ struct GPATrendChart: View {
     @ViewBuilder
     private func symbol(for point: GPATrendPoint) -> some View {
         let size: CGFloat = isSelected(point.term) ? 14 : 9
-        if point.isProvisional {
+        if series.isEstimate(point) {
             Circle()
                 .strokeBorder(lineColor, lineWidth: 2)
                 .background(Circle().fill(ringFill))
@@ -191,7 +191,7 @@ struct GPATrendChart: View {
             ScoreTermName.long(point.term) as CVarArg,
             value.formatted(.number.precision(.fractionLength(2))) as CVarArg
         )
-        guard point.isProvisional else { return base }
+        guard series.isEstimate(point) else { return base }
         return base + " · " + String(localized: "score_gpa_provisional")
     }
 

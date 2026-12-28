@@ -7,27 +7,27 @@ struct ClassTablePageSettingsView: View {
 
     var body: some View {
         List {
-            if SettingsRow.classTableList.isShown(in: state) || SettingsRow.classTableExport.isShown(in: state) {
-                Section {
-                    if SettingsRow.classTableList.isShown(in: state) {
-                        NavigationLink(SettingsRow.classTableList.label) {
-                            AppDestination { app in
-                                ClassTableListView(
-                                    store: .shared,
-                                    userName: ClassTableSwitcherEntry.userName(studentId: app.authService.storedStudentId)
-                                )
-                            }
+            Section {
+                if SettingsRow.classTableList.isShown(in: state) {
+                    NavigationLink(SettingsRow.classTableList.label) {
+                        AppDestination { app in
+                            ClassTableListView(
+                                store: .shared,
+                                userName: ClassTableSwitcherEntry.userName(studentId: app.authService.storedStudentId)
+                            )
                         }
-                        .settingsRow(.classTableList)
                     }
-                    if SettingsRow.classTableExport.isShown(in: state) {
-                        NavigationLink(SettingsRow.classTableExport.label) {
-                            AppDestination { ClassTableExportPage(studentId: $0.authService.storedStudentId) }
-                        }
-                        .settingsRow(.classTableExport)
-                        .disabled(!canExport)
-                        .onAppear { canExport = !ClassTableExportPage.terms().isEmpty }
+                    .settingsRow(.classTableList)
+                }
+                NavigationLink(SettingsRow.penPalList.label) { PenPalListView(store: .shared) }
+                    .settingsRow(.penPalList)
+                if SettingsRow.classTableExport.isShown(in: state) {
+                    NavigationLink(SettingsRow.classTableExport.label) {
+                        AppDestination { ClassTableExportPage(studentId: $0.authService.storedStudentId) }
                     }
+                    .settingsRow(.classTableExport)
+                    .disabled(!canExport)
+                    .onAppear { canExport = !ClassTableExportPage.terms().isEmpty }
                 }
             }
             Section {

@@ -34,7 +34,7 @@ nonisolated enum MailRowAction: Hashable {
         case .toggleFlag: summary?.isFlagged == true ? "flag.slash" : "flag"
         case .move: "folder"
         case .trash: "trash"
-        case .more: "ellipsis.circle"
+        case .more: "ellipsis"
         }
     }
 }

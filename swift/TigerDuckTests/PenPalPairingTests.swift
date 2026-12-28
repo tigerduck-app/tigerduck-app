@@ -119,6 +119,9 @@ struct PenPalPairingTests {
 
         await model.poll()
         #expect(model.code == .init(id: id, link: "HTTPS://SHARE.TIGERDUCK.APP/PENPAL/\(Self.code)", expiresAt: world.now.addingTimeInterval(600)))
+        let pasted = try #require(model.code?.linkToPaste)
+        #expect(pasted == "https://share.tigerduck.app/PENPAL/\(Self.code)")
+        #expect(PenPalLink.code(in: pasted) == Self.code)
         #expect(model.owner?.label == "陳怡君 B11300000")
         #expect(model.asker == nil)
 
@@ -261,6 +264,35 @@ struct PenPalPairingTests {
         #expect(world.methods(own) == (pairs ? ["GET"] : ["GET", "DELETE"]))
     }
 
+    @Test("an accept that got no answer says so until it is answered, keeps the question, and gives way to what another read tells")
+    func theAcceptGotNoAnswer() async throws {
+        let world = World()
+        let id = UUID()
+        let own = "/\(id.uuidString.lowercased())"
+        world.issues(id)
+        world.answer("/inviter", status: 404, Self.refusal("code_not_found"))
+        world.answer(own, Self.state("asked", student: true))
+        let model = world.codeModel()
+        await model.poll()
+        await model.poll()
+        SettingsAPIStub.enqueue(.noReply, for: world.url(own + "/accept"))
+
+        await model.accept()
+
+        world.answer(own, Self.state("asked", student: true))
+        await model.poll()
+        #expect(model.failure == .unreachable)
+        #expect(model.asker == Self.ming)
+        model.failure = nil
+
+        SettingsAPIStub.enqueue(.noReply, for: world.url(own + "/accept"))
+        await model.accept()
+        world.answer(own, Self.state("paired", paired: true))
+        await model.poll()
+        #expect(model.failure == nil)
+        #expect(model.paired?.student == Self.ming)
+    }
+
     @Test("the demo account shows a code no backend issued, asks for nothing, and reads a pairing link as unavailable")
     func theDemoAccount() async throws {
         let world = World()
@@ -343,6 +375,48 @@ struct PenPalPairingTests {
         let bodies = SettingsAPIStub.requests(under: world.base).compactMap(SettingsAPIStub.bodyData(from:))
         #expect(bodies.count == 5)
         #expect(bodies.allSatisfy { (try? JSONSerialization.jsonObject(with: $0) as? [String: String]) == ["code": Self.code] })
+    }
+
+    @Test("leaving while naming the pen pal keeps the pairing, which the list shows by the school's name")
+    func leavingTheNaming() async throws {
+        let world = World()
+        let request = PenPalRequest(world: world.pairing)
+        world.answer("/look", Self.state("waiting", student: true))
+        await request.opened(Self.code, for: testSignIn)
+        world.answer("/ask", Self.state("asked"))
+        await request.invite()
+        world.answer("/look", Self.state("paired", paired: true))
+        await request.poll()
+        #expect(request.step == .paired(PairedPenPal(id: Self.pairing, student: Self.ming)))
+
+        request.cancel()
+        #expect(request.isIdle)
+        try await waitUntil { world.nickname == "王小明" }
+        #expect(world.methods("/withdraw").isEmpty)
+    }
+
+    @Test("the link of a request under way opened again leaves the request as it is, and one of another code replaces it")
+    func theSameLinkAgain() async throws {
+        let world = World()
+        let request = PenPalRequest(world: world.pairing)
+        let model = ClassTableImportModel(
+            store: world.list, signedInStudentId: { "B11300000" }, signIn: testSignIn, lookup: { _, _ in [] }, pairing: request
+        )
+        world.answer("/look", Self.state("waiting", student: true))
+        await request.opened(Self.code, for: testSignIn)
+        world.answer("/ask", Self.state("asked"))
+        await request.invite()
+
+        model.linkOpened("https://share.tigerduck.app/penpal/\(Self.code)")
+        #expect(request.step == .waiting(Self.ming))
+        #expect(model.linkTask == nil)
+        #expect(world.methods("/withdraw").isEmpty)
+
+        world.answer("/withdraw", status: 204)
+        model.linkOpened("https://share.tigerduck.app/penpal/" + String(repeating: "1", count: 26))
+        #expect(request.step == nil)
+        model.cancel()
+        try await waitUntil { world.methods("/withdraw").count == 1 }
     }
 
     @Test("leaving the wait takes the request back, leaving the confirmation sends nothing, and a refusal while waiting or in the invite's own answer says so")

@@ -157,7 +157,7 @@ struct KeepLocalCoursesTests {
 }
 
 @MainActor
-private final class FakeCourseServer: CourseSyncBackend {
+final class FakeCourseServer: CourseSyncBackend {
     private(set) var rows: Set<String>
     private(set) var tombstones: [String: Bool]
     private(set) var fullResets = 0
@@ -166,6 +166,7 @@ private final class FakeCourseServer: CourseSyncBackend {
     private(set) var uploads: [(request: PushAPI.CourseUploadRequest, addedAt: EditTime?)] = []
     private(set) var deletes: [(key: String, kind: PushAPI.CourseDeleteKind?)] = []
     var failingDeletes = 0
+    var failingUploads = 0
     var afterSend: () -> Void = {}
 
     init(rows: Set<String>, tombstones: [String: Bool] = [:]) {
@@ -195,6 +196,10 @@ private final class FakeCourseServer: CourseSyncBackend {
         guard signIn.isCurrent else { throw PushAPIError.notSignedIn }
         defer { afterSend() }
         uploads.append((request, addedAt))
+        if failingUploads > 0 {
+            failingUploads -= 1
+            throw URLError(.networkConnectionLost)
+        }
         for add in request.handAddedCourses ?? [] { tombstones[add.courseKey] = nil }
         let keys = request.courses.map { "client:\($0.semester):\($0.courseNo)" }
         for key in keys where tombstones[key] == true { tombstones[key] = nil }

@@ -49,14 +49,24 @@ enum ReenableAnswer {
         effects.noteAnswered(coursesSaveFailed)
     }
 
+    static func localTerms() -> [LostCourses.Term] {
+        SemesterCatalog.availableSemesters().map { semester in
+            (semester: semester, fetched: CourseStore.shared.loadCourses(semester: semester),
+             userAdded: CourseStore.shared.loadUserAddedCourses(semester: semester))
+        }
+    }
+
+    static func handAdds(in semester: String, fetched: [SDCourse], userAdded: [SDCourse]) -> [PushAPI.CourseAdd] {
+        Set(userAdded.filter { $0.userAddedOrigin == .addedHere }.map(\.courseNo))
+            .subtracting(fetched.map(\.courseNo)).sorted()
+            .map { PushAPI.CourseAdd(courseKey: CourseTombstone.serverKey(semester: semester, courseNo: $0)) }
+    }
+
     static func sendLocalCourses(
         localEdits: LocalEdits, push: PushCoordinator, for signIn: SignIn
     ) async throws {
         guard SyncPolicy.current.uploadsCourses else { return }
-        let terms = SemesterCatalog.availableSemesters().map { semester in
-            (semester: semester, fetched: CourseStore.shared.loadCourses(semester: semester),
-             userAdded: CourseStore.shared.loadUserAddedCourses(semester: semester))
-        }
+        let terms = localTerms()
         let latched = Set(terms.map(\.semester))
         localEdits.resettingSemesters.formUnion(latched)
         var resetClocks: [String: Int64] = [:]
@@ -169,14 +179,9 @@ enum ReenableAnswer {
                 let resetClock = try await backend.deleteAllCourses(semester: semester, madeAt: .now(), for: signIn)
                 noteReset(semester, resetClock)
             }
-            let adds = Set(userAdded.filter { $0.userAddedOrigin == .addedHere }.map(\.courseNo))
-                .subtracting(fetched.map(\.courseNo)).subtracting(hiddenNos).sorted()
+            let adds = handAdds(in: semester, fetched: fetched, userAdded: userAdded.filter { !hiddenNos.contains($0.courseNo) })
             var request = SchoolDataUploader.courseUploadRequest(courses + stubs, semester: semester)
-            if !adds.isEmpty {
-                request.handAddedCourses = adds.map {
-                    PushAPI.CourseAdd(courseKey: CourseTombstone.serverKey(semester: semester, courseNo: $0))
-                }
-            }
+            if !adds.isEmpty { request.handAddedCourses = adds }
             try await backend.uploadCourses(request, addedAt: adds.isEmpty ? nil : .now(), for: signIn)
             for courseNo in hiddenNos.sorted() {
                 try await backend.deleteCourse(

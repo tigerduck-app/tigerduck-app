@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated struct RequestChain {
-    private var last: Task<Void, Error>?
+    private(set) var last: Task<Void, Error>?
     private(set) var inLine = 0
 
     mutating func append(_ request: @escaping @Sendable () async throws -> Void) -> Task<Void, Error> {

@@ -91,6 +91,16 @@ with no rows for the term and a tombstone for every course it held.
   the colours, of every course this device holds again, hidden ones included. The backend holds
   no row of a hidden course, so such an edit waits in the outbox until a course upload brings
   the row back.
+- The backend deletes an account's courses, tombstones and term resets once no device syncs
+  courses, and keeps only the time of its last reset of every term. A pull would take every term
+  for a reset one and drop its hand-added courses, and it never sends the deletions
+  (tigerduck-app/tigerduck-app#1303). So the check that runs when the switch goes on again first
+  uploads each term the backend holds nothing of, its hand-added courses in `adds`, and queues its
+  deletions (`LostCourses`). It resets no term, so what another device sent back in the meantime
+  stays, and it leaves out a course another device's tombstone names. A term the backend lists is
+  left alone: a pull hides a course the backend does not list, and such a hide is no deletion to
+  send. A deletion made on another device while this one did not sync is gone with the tombstones,
+  so a hand-added course deleted only there comes back.
 - A hand-added course deleted before this rule keeps its local hide, since nothing recorded
   which hides came from one, and so does a course a `remove` tombstone hid before the reconcile
   told the kinds apart, until the snapshot lists the course again with no delete of it queued

@@ -38,9 +38,9 @@ nonisolated enum NTUSTGradePoints {
     static func gpa(of courses: [CourseGrade]) -> Double? {
         var weighted = 0.0
         var credits = 0.0
-        for course in courses where course.status == .graded {
-            guard let credit = course.credits, credit > 0,
-                  let points = points(forGrade: course.grade) else { continue }
+        for course in courses {
+            guard let grade = course.status == .graded ? course.grade : course.manualGrade?.rawValue,
+                  let credit = course.credits, credit > 0, let points = points(forGrade: grade) else { continue }
             weighted += points * credit
             credits += credit
         }

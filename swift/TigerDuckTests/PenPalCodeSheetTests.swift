@@ -109,6 +109,30 @@ struct PenPalCodeSheetTests {
         }
     }
 
+    @Test("an accept without a network says so over the code, and then asks again")
+    func anAcceptWithoutANetwork() async throws {
+        let (model, own) = Self.model()
+        let session = AccountSession()
+        let window = try ClubScreensTests.show(Presented(model: model, session: session), look: ClubScreensTests.looks[0])
+        defer { window.isHidden = true }
+        let host = try #require(window.rootViewController)
+        func title() -> String? { (host.presentedViewController?.presentedViewController as? UIAlertController)?.title }
+        SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(#"""
+        {"status": "asked", "expires_at": "2026-12-09T01:55:00+00:00", "student": {"student_id": "B11300009", "name": "王小明"}, "pen_pal": null}
+        """#.utf8)), for: own)
+        try await waitUntil { title() == String(localized: "pen_pal_request_title") }
+        SettingsAPIStub.enqueue(.noReply, for: own.appending(path: "accept"))
+
+        await model.accept()
+
+        try await waitUntil { title() == String(localized: "error_network_unavailable") }
+        #expect(model.code != nil)
+        model.failure = nil
+        try await waitUntil { title() == String(localized: "pen_pal_request_title") }
+        SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: own)
+        host.dismiss(animated: false)
+    }
+
     @Test("a sign-out closes the sheet")
     func aSignOutClosesTheSheet() async throws {
         let (model, own) = Self.model()
@@ -198,7 +222,7 @@ struct PenPalCodeSheetTests {
         try await waitUntil { window.rootViewController?.presentedViewController == nil }
     }
 
-    @Test("a scanned pairing link asks the backend whose it is, and a link opened over the wait takes the request back and shows its own once the alert has gone")
+    @Test("a scanned pairing link asks the backend whose it is, and another link opened over the wait takes the request back and shows its own once the alert has gone")
     func theImportReadsAPairingLink() async throws {
         let base = SettingsAPIStub.uniqueBaseURL()
         let config = URLSessionConfiguration.ephemeral
@@ -229,7 +253,7 @@ struct PenPalCodeSheetTests {
         let withdraw = URL(string: base.absoluteString + "/pen-pals/codes/withdraw")!
         SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: withdraw)
         SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(state.utf8)), for: look)
-        model.linkOpened(Self.link)
+        model.linkOpened(Self.link.replacingOccurrences(of: Self.code, with: String(repeating: "1", count: 26)))
         #expect(model.pairing.step == nil)
         #expect(!model.isIdle)
         await model.linkTask?.value
