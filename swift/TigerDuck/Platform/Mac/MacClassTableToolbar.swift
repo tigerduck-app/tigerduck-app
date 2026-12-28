@@ -111,7 +111,7 @@ struct MacClassTableToolbar: ToolbarContent {
                 }
             }
         } label: {
-            Label(String(localized: "class_table_more_actions"), systemImage: "ellipsis.circle")
+            Label(String(localized: "class_table_more_actions"), systemImage: "ellipsis")
         }
         .help(String(localized: "class_table_more_actions"))
     }
