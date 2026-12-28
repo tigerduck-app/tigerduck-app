@@ -35,7 +35,6 @@ struct GPATrendPoint: Equatable, Sendable, Identifiable {
     var term: String
     var semester: RankingStats
     var cumulative: RankingStats
-    /// Whether a grade it counts is one the student picked, or one it lacks has yet to come.
     var semesterIsEstimate = false
     var cumulativeIsEstimate = false
 
@@ -51,8 +50,13 @@ struct GPATrendPoint: Equatable, Sendable, Identifiable {
         guard let gpa = NTUSTGradePoints.gpa(of: courses) else { return nil }
         self.term = term
         semester = RankingStats(gpa: gpa)
-        cumulative = RankingStats(gpa: NTUSTGradePoints.gpa(of: coursesSoFar))
+        cumulative = RankingStats()
         semesterIsEstimate = courses.contains { $0.status == .pending }
+        computeCumulative(of: coursesSoFar)
+    }
+
+    private mutating func computeCumulative(of coursesSoFar: [CourseGrade]) {
+        cumulative = RankingStats(gpa: NTUSTGradePoints.gpa(of: coursesSoFar))
         cumulativeIsEstimate = coursesSoFar.contains { $0.status == .pending }
     }
 
@@ -61,12 +65,13 @@ struct GPATrendPoint: Equatable, Sendable, Identifiable {
         let rankings = Dictionary(report.rankings.map { ($0.term, $0) }, uniquingKeysWith: { first, _ in first })
         return Set(coursesByTerm.keys).union(rankings.keys).sorted(by: AcademicTerm.precedes).compactMap { term in
             let courses = coursesByTerm[term] ?? []
-            if let ranking = rankings[term], ranking.semester.gpa != nil, !courses.contains(where: { $0.manualGrade != nil }) {
-                return GPATrendPoint(ranking: ranking)
+            let coursesSoFar = report.courses.filter { !AcademicTerm.precedes(term, $0.term) }
+            guard let ranking = rankings[term], ranking.semester.gpa != nil, !courses.contains(where: { $0.manualGrade != nil }) else {
+                return GPATrendPoint(term: term, courses: courses, coursesSoFar: coursesSoFar)
             }
-            return GPATrendPoint(
-                term: term, courses: courses, coursesSoFar: report.courses.filter { !AcademicTerm.precedes(term, $0.term) }
-            )
+            var point = GPATrendPoint(ranking: ranking)
+            if coursesSoFar.contains(where: { $0.manualGrade != nil }) { point.computeCumulative(of: coursesSoFar) }
+            return point
         }
     }
 }
@@ -80,8 +85,7 @@ extension ScoreReport {
         return report
     }
 
-    /// The school's table, with the credits of a term it has yet to rank moved from enrolled as each
-    /// grade comes. A grade the student picked moves none.
+    /// The school's table keeps a course under enrolled after its grade came, until the term is ranked.
     var currentCredits: CreditSummary {
         let lastRanked = rankings.filter { $0.semester.gpa != nil }.map(\.term).max(by: AcademicTerm.precedes)
         let graded = courses.filter { course in
@@ -102,7 +106,6 @@ extension ScoreReport {
     }
 }
 
-/// What the student expects of a course whose grade has yet to come. It stays on this device.
 nonisolated enum ManualGrade: String, Codable, CaseIterable, Sendable {
     case aPlus = "A+", a = "A", aMinus = "A-"
     case bPlus = "B+", b = "B", bMinus = "B-"

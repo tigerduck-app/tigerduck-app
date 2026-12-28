@@ -80,10 +80,7 @@ struct GPATrendSeries {
     }
 
     var provisionalSegments: [[GPATrendPoint]] {
-        points.indices.compactMap { index in
-            guard isEstimate(points[index]) else { return nil }
-            return index > 0 ? [points[index - 1], points[index]] : [points[index]]
-        }
+        zip(points, points.dropFirst()).filter { isEstimate($0) || isEstimate($1) }.map { [$0, $1] }
     }
 
     var yDomain: ClosedRange<Double> {

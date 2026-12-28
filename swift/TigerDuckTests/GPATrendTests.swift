@@ -124,6 +124,35 @@ struct GPATrendPointTests {
         #expect(GPATrendPoint.trend(for: report.applying(picked))[0].semester.gpa == 3.9)
     }
 
+    @Test("a grade picked in an earlier term makes the later cumulative GPAs estimates and leaves their terms as published")
+    func manualGradeInAnEarlierTerm() {
+        func ranking(_ term: String) -> SemesterRanking {
+            let stats = RankingStats(classRank: 1, deptRank: 2, gpa: 4)
+            return SemesterRanking(term: term, semester: stats, cumulative: stats)
+        }
+        let report = ScoreReport(
+            student: "", currentTerm: "1142", rankings: ["1132", "1141", "1142"].map(ranking),
+            courses: [
+                course("1132", "A", credits: 3, grade: "A"), course("1141", "B", credits: 3, grade: "A"),
+                pending("1141", "P", credits: 3), course("1142", "C", credits: 3, grade: "A"),
+            ],
+            creditSummary: .empty
+        )
+        #expect(GPATrendPoint.trend(for: report).allSatisfy { !$0.cumulativeIsEstimate && $0.cumulative.gpa == 4 })
+
+        let trend = GPATrendPoint.trend(for: report.applying(["1141-P": "E"]))
+        #expect(trend.map(\.semester.gpa) == [4, 2, 4])
+        #expect(trend.map(\.semesterIsEstimate) == [false, true, false])
+        #expect(trend.map(\.semester.classRank) == [1, nil, 1])
+        #expect(trend.map(\.cumulative.gpa) == [4, 24.0 / 9, 3])
+        #expect(trend.map(\.cumulativeIsEstimate) == [false, true, true])
+        #expect(trend.map(\.cumulative.classRank) == [1, nil, nil])
+
+        let semesters = GPATrendSeries(points: trend, scope: .semester)
+        #expect(semesters.publishedRuns.map { $0.map(\.term) } == [["1132"], ["1142"]])
+        #expect(semesters.provisionalSegments.map { $0.map(\.term) } == [["1132", "1141"], ["1141", "1142"]])
+    }
+
     @Test("credits move from enrolled to earned as the grades of a term come, one failed or not counted to neither, until the school's table has them")
     func currentCredits() {
         func credits(enrolled: Double, _ now: [CourseGrade]) -> [Double] {
