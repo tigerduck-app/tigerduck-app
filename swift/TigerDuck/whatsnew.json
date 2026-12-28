@@ -1288,5 +1288,27 @@
         { "symbol": "graduationcap.fill", "title": "Scores", "body": "Adjust pending grades and see your GPA right away" }
       ]
     }
+  },
+  "4.2.17": {
+    "zh-TW": {
+      "title": "4.2.17 更新內容",
+      "items": [
+        { "symbol": "graduationcap.fill", "title": "課程資訊", "body": "可在課表詳細資訊內看到成績" },
+        { "symbol": "mappin.and.ellipse", "title": "教室", "body": "相容於選課系統教室" },
+        { "symbol": "person.2.fill", "title": "課程成員", "body": "可於設定中開啟「顯示推測系別」" },
+        { "symbol": "line.3.horizontal.decrease", "title": "新增課程", "body": "改善篩選器搜尋方式" },
+        { "symbol": "bolt.fill", "title": "速度", "body": "網路響應時間大幅縮短" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.17",
+      "items": [
+        { "symbol": "graduationcap.fill", "title": "Course details", "body": "See your grade in a course's details" },
+        { "symbol": "mappin.and.ellipse", "title": "Classrooms", "body": "Supports classrooms from the course selection system" },
+        { "symbol": "person.2.fill", "title": "Course members", "body": "Turn on \"Show guessed departments\" in Settings" },
+        { "symbol": "line.3.horizontal.decrease", "title": "Add Course", "body": "Pick a filter to list courses, no search needed" },
+        { "symbol": "bolt.fill", "title": "Speed", "body": "Signing in, opening the app and pulling to refresh take far less time" }
+      ]
+    }
   }
 }
