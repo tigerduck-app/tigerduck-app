@@ -12,18 +12,13 @@ struct CourseDetailRoomAndTime: View {
     var body: some View {
         let time = Self.time(of: course, times: times, weekday: weekday, meeting: meeting)
         EmphasisCards {
-            LocationCard(
-                label: String(localized: "course_detail_location_label"),
-                location: location,
-                isChanged: meeting?.hasChangedRoom == true,
-                policy: policy
+            ExpandableCard.location(
+                location, label: String(localized: "course_detail_location_label"),
+                isChanged: meeting?.hasChangedRoom == true, policy: policy
             )
-            EmphasisCard(
-                label: String(localized: "course_detail_time_label"),
-                value: time.text,
-                spokenValue: time.spoken,
-                isChanged: time.isChanged,
-                policy: policy
+            ExpandableCard.time(
+                time.text, spoken: time.spoken, label: String(localized: "course_detail_time_label"),
+                isChanged: time.isChanged, policy: policy
             )
         }
     }
@@ -134,7 +129,7 @@ struct EmphasisCards<Content: View>: View {
 }
 
 extension EnvironmentValues {
-    /// The width the emphasis cards share, which an open location card spans.
+    /// The width the emphasis cards share, which an open card spans.
     @Entry var emphasisCardsWidth: CGFloat? = nil
 }
 
@@ -143,7 +138,7 @@ extension DynamicTypeSize {
 }
 
 extension View {
-    /// Lets an open location card inside cover the views after this one. `zIndex` orders only
+    /// Lets an open card inside cover the views after this one. `zIndex` orders only
     /// siblings, so each stack between the card and those views needs it.
     func drawnOverFollowingRows() -> some View { zIndex(1) }
 }
@@ -155,8 +150,9 @@ struct EmphasisCard: View {
     var isChanged = false
     /// The whole value wrapped at full size, where it otherwise takes one line that shrinks to fit.
     var showsWhole = false
-    /// Holds the one-line value this wide, so it stays in place while its card grows.
+    /// Holds the one-line value this wide at `edge`, so it stays in place while its card grows.
     var lineWidth: CGFloat? = nil
+    var edge: HorizontalEdge = .leading
     let policy: VisualStylePolicy
 
     static let valueFont = Font.system(.title2, design: .rounded).weight(.semibold).monospacedDigit()
@@ -182,6 +178,7 @@ struct EmphasisCard: View {
                         .allowsTightening(true)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: lineWidth ?? .infinity)
+                        .frame(maxWidth: .infinity, alignment: edge == .leading ? .leading : .trailing)
                         .transition(.opacity)
                 }
             }

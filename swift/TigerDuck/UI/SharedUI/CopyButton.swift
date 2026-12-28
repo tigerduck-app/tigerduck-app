@@ -7,34 +7,22 @@ struct CopyButton<Label: View>: View {
     let toast: LocalizedStringResource
     /// What a tap does with the copy; the default copies.
     var tap: (_ copy: () -> Void) -> Void = { $0() }
-    /// Set, a press held this long acts as a tap does before the finger lifts, and the label
-    /// shrinks a little while pressed.
+    /// Set, a press held this long acts as a tap does, as `TapOrHoldButton` has it.
     var holdDelay: Duration? = nil
     @ViewBuilder let label: () -> Label
 
     @Environment(\.showToast) private var showToast
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copies = 0
-    @State private var isPressed = false
-    @State private var hold: Task<Void, Never>?
-    @State private var pressEnded: Date?
-    @State private var actedOnHold = false
 
     var body: some View {
-        if holdDelay == nil {
-            Button(action: act) { label() }
-                .sensoryFeedback(.success, trigger: copies)
-        } else {
-            Button(action: released) {
-                label()
-                    .contentShape(Rectangle())
-                    .scaleEffect(isPressed ? 0.97 : 1)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isPressed)
+        Group {
+            if let holdDelay {
+                TapOrHoldButton(holdDelay: holdDelay, action: act, label: label)
+            } else {
+                Button(action: act) { label() }
             }
-            .buttonStyle(ScrollSafeButtonStyle(onPressChanged: pressChanged))
-            .sensoryFeedback(.success, trigger: copies)
-            .onDisappear { hold?.cancel() }
         }
+        .sensoryFeedback(.success, trigger: copies)
     }
 
     private func act() { tap(copy) }
@@ -43,6 +31,31 @@ struct CopyButton<Label: View>: View {
         Pasteboard.copy(text)
         copies += 1
         showToast(toast)
+    }
+}
+
+/// A press held for `holdDelay` acts as a tap does before the finger lifts, and the label shrinks a
+/// little while pressed.
+struct TapOrHoldButton<Label: View>: View {
+    let holdDelay: Duration
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isPressed = false
+    @State private var hold: Task<Void, Never>?
+    @State private var pressEnded: Date?
+    @State private var actedOnHold = false
+
+    var body: some View {
+        Button(action: released) {
+            label()
+                .contentShape(Rectangle())
+                .scaleEffect(isPressed ? 0.97 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isPressed)
+        }
+        .buttonStyle(ScrollSafeButtonStyle(onPressChanged: pressChanged))
+        .onDisappear { hold?.cancel() }
     }
 
     /// The lift that ends a press arrives within `liftGrace` of it, so an action later than that
@@ -57,12 +70,11 @@ struct CopyButton<Label: View>: View {
             return
         }
         actedOnHold = false
-        guard let holdDelay else { return }
         hold = Task {
             do { try await AppClock.sleep(until: .now + holdDelay) } catch { return }
             guard !Task.isCancelled else { return }
             actedOnHold = true
-            act()
+            action()
         }
     }
 
@@ -71,6 +83,6 @@ struct CopyButton<Label: View>: View {
         let liftsHeldPress = actedOnHold
             && (isPressed || pressEnded.map { AppClock.now().timeIntervalSince($0) < Self.liftGrace } == true)
         actedOnHold = false
-        if !liftsHeldPress { act() }
+        if !liftsHeldPress { action() }
     }
 }
