@@ -104,7 +104,6 @@ final class SceneActivation {
         }
     }
 
-    /// The data loads while the student reads onboarding's last pages.
     func signedInDuringOnboarding() {
         loadsBehindOnboarding = true
         refresh()
