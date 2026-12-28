@@ -79,7 +79,10 @@ nonisolated struct MoodleCommonCourse: Identifiable, Equatable {
     let id: Int
     let name: String
     let details: [String]
-    let colorKey: String
+    /// Nil for a Moodle page that belongs to no term.
+    let courseNo: String?
+
+    var colorKey: String { courseNo ?? String(id) }
 }
 
 @MainActor
@@ -107,15 +110,15 @@ extension MoodleCommonCourse {
     static func listing(_ course: MoodleEnrolledCourse, inTermOf table: [CourseStore.Course]?) -> MoodleCommonCourse {
         let moodleName = AssignmentRecords.courseName(from: course.fullname)
         guard let table else {
-            return MoodleCommonCourse(id: course.id, name: moodleName, details: [], colorKey: String(course.id))
+            return MoodleCommonCourse(id: course.id, name: moodleName, details: [], courseNo: nil)
         }
         let courseNo = AssignmentRecords.assignmentCourseNo(for: course, localCourseNos: Set(table.map(\.courseNo)))
         guard let known = table.first(where: { $0.courseNo == courseNo }) else {
-            return MoodleCommonCourse(id: course.id, name: moodleName, details: [courseNo], colorKey: courseNo)
+            return MoodleCommonCourse(id: course.id, name: moodleName, details: [courseNo], courseNo: courseNo)
         }
         return MoodleCommonCourse(
             id: course.id, name: known.displayName,
-            details: [known.courseNo, known.instructor].filter { !$0.isEmpty }, colorKey: known.courseNo
+            details: [known.courseNo, known.instructor].filter { !$0.isEmpty }, courseNo: known.courseNo
         )
     }
 

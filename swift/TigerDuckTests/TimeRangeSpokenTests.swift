@@ -33,7 +33,9 @@ struct TimeRangeSpokenTests {
         #expect(tapped.text == TimeRange.text("14:20", "16:20"))
         #expect(tapped.spoken == TimeRange.spoken("14:20", "16:20"))
 
-        let unscheduled = CourseDetailRoomAndTime.time(of: course, times: nil, weekday: nil, meeting: nil)
-        #expect(unscheduled.text == "—")
+        let wholeWeek = SDCourse(courseNo: "TEST411", courseName: "Test", schedule: [4: ["10", "3"], 2: ["3", "4"]])
+        #expect(CourseDetailRoomAndTime.time(of: wholeWeek, times: nil, weekday: nil, meeting: nil).text == "T3, T4, R3, R10")
+        let unscheduled = SDCourse(courseNo: "TEST412", courseName: "Test")
+        #expect(CourseDetailRoomAndTime.time(of: unscheduled, times: nil, weekday: nil, meeting: nil).text == "—")
     }
 }

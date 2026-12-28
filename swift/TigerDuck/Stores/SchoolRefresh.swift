@@ -132,4 +132,19 @@ enum SchoolRefresh {
     static func importedCourses(semester: String, courseNos: [String]) async throws -> [SDCourse] {
         try await CourseDetails.importedCourses(semester: semester, courseNos: courseNos)
     }
+
+    /// A course the class table does not hold, as the school's course search lists it.
+    static func listedCourse(
+        semester: String, courseNo: String, for signIn: SignIn,
+        search: @MainActor (_ semester: String, _ courseNos: [String]) async throws -> [SDCourse] = importedCourses
+    ) async -> SDCourse? {
+        guard signIn.isCurrent, !signIn.isDemo else { return nil }
+        do {
+            let listed = try await search(semester, [courseNo]).first
+            return signIn.isCurrent ? listed : nil
+        } catch {
+            AppLogger.breadcrumb("course not looked up: \(error)", category: "courses")
+            return nil
+        }
+    }
 }

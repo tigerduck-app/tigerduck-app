@@ -39,7 +39,10 @@ struct CourseDetailRoomAndTime: View {
             let start = meeting.start.timeString, end = meeting.end.timeString
             return (TimeRange.text(start, end), TimeRange.spoken(start, end), true)
         }
-        guard let shown = times ?? weekday.flatMap({ course.times(for: $0) }) else { return ("—", "—", false) }
+        guard let shown = times ?? weekday.flatMap({ course.times(for: $0) }) else {
+            let weekly = weekday == nil ? CourseRoster(course).scheduleCode.orDash : "—"
+            return (weekly, weekly, false)
+        }
         return (TimeRange.text(shown.start, shown.end), TimeRange.spoken(shown.start, shown.end), false)
     }
 
@@ -81,14 +84,16 @@ struct CourseDetailInfoRows: View {
                     value: requireOption
                 )
             }
-            DetailInfoRow(
-                label: String(localized: "course_detail_credits_label"),
-                value: course.credits.creditsText
-            )
-            DetailInfoRow(
-                label: String(localized: "course_detail_enrollment_label"),
-                value: "\(course.enrolledCount) / \(course.maxCount)"
-            )
+            if course.credits > 0 || course.maxCount > 0 {
+                DetailInfoRow(
+                    label: String(localized: "course_detail_credits_label"),
+                    value: course.credits.creditsText
+                )
+                DetailInfoRow(
+                    label: String(localized: "course_detail_enrollment_label"),
+                    value: "\(course.enrolledCount) / \(course.maxCount)"
+                )
+            }
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
     }
