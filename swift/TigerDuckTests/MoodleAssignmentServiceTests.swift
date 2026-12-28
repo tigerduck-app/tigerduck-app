@@ -70,6 +70,100 @@ struct MoodleAssignmentServiceTests {
         #expect(records[1].teamSubmission)
     }
 
+    @Test("the courses' assignments are asked for in several requests, and one that fails fails them all")
+    func assignmentsOfManyCourses() async throws {
+        let function = "mod_assign_get_assignments"
+        let token = UUID().uuidString
+        let courseIds = Array(1...8)
+        func fetch() async throws -> [MoodleAssignmentRecord] {
+            try await MoodleAssignmentService.fetchAssignments(
+                courseIds: courseIds, tokens: .init(stored: { token }, renew: { _ in token }),
+                session: Self.session(), siteURL: Self.site
+            )
+        }
+        func enqueue(_ requests: Int) {
+            for id in 1...requests {
+                Self.answer(#"""
+                {"courses": [{"id": \#(id), "assignments": [{"id": \#(700 + id), "cmid": \#(id), "name": "HW", "nosubmissions": 0,
+                  "duedate": 0, "allowsubmissionsfromdate": 0, "cutoffdate": 0, "intro": ""}]}], "warnings": []}
+                """#, function: function, token: token)
+            }
+        }
+
+        enqueue(maxConcurrentRequests)
+        #expect(try await fetch().map(\.assignId).sorted() == (1...maxConcurrentRequests).map { 700 + $0 })
+        let asked = SettingsAPIStub.requests(for: Self.endpoint(function, token: token)).flatMap { request in
+            String(decoding: SettingsAPIStub.bodyData(from: request) ?? Data(), as: UTF8.self)
+                .split(separator: "&").filter { $0.hasPrefix("courseids") }.compactMap { Int($0.split(separator: "=")[1]) }
+        }
+        #expect(asked.sorted() == courseIds)
+
+        enqueue(maxConcurrentRequests - 1)
+        await #expect(throws: MoodleWebserviceError.self) { try await fetch() }
+    }
+
+    private static func statuses(_ assignIds: [Int], token: String) async throws -> [Int: MoodleSubmissionStatus] {
+        try await MoodleAssignmentService.submissionStatuses(
+            assignIds: assignIds, userId: 42, token: token, session: session(), siteURL: site
+        )
+    }
+
+    private static func together(_ states: [String?]) -> String {
+        let responses = states.map { state in
+            state.map { #"{"error": false, "data": "{\"lastattempt\": {\"submission\": {\"status\": \"\#($0)\"}}}"}"# }
+                ?? #"{"error": true, "exception": "{\"errorcode\": \"nopermission\"}"}"#
+        }
+        return "{\"responses\": [" + responses.joined(separator: ",") + "]}"
+    }
+
+    @Test("one request asks for the status of several assignments")
+    func statusesTogether() async throws {
+        let token = UUID().uuidString
+        let function = MoodleWebserviceClient.togetherFunction
+        Self.answer(Self.together(["submitted", "new"]), function: function, token: token)
+
+        let statuses = try await Self.statuses([701, 702], token: token)
+
+        #expect(statuses.mapValues(\.submissionStatus) == [701: "submitted", 702: "new"])
+        let body = try #require(try Self.body(of: function, token: token)?.removingPercentEncoding)
+        #expect(body.contains("requests[0][function]=mod_assign_get_submission_status"))
+        #expect(body.contains("requests[1][function]=mod_assign_get_submission_status"))
+        #expect(body.contains(#""assignid":702"#) && body.contains(#""userid":42"#))
+    }
+
+    @Test("Moodle stops at a call it refuses, so the ones after it are asked for again without it")
+    func statusesAfterARefusal() async throws {
+        let token = UUID().uuidString
+        let function = MoodleWebserviceClient.togetherFunction
+        Self.answer(Self.together(["submitted", nil]), function: function, token: token)
+        Self.answer(Self.together(["new", "draft"]), function: function, token: token)
+
+        let statuses = try await Self.statuses([701, 702, 703, 704], token: token)
+
+        #expect(statuses.mapValues(\.submissionStatus) == [701: "submitted", 703: "new", 704: "draft"])
+        #expect(SettingsAPIStub.requests(for: Self.endpoint(function, token: token)).count == 2)
+    }
+
+    @Test("the answers before a refused call stay when asking for the rest fails")
+    func statusesBeforeAFailure() async throws {
+        let token = UUID().uuidString
+        Self.answer(Self.together(["submitted", nil]), function: MoodleWebserviceClient.togetherFunction, token: token)
+
+        #expect(try await Self.statuses([701, 702, 703], token: token).mapValues(\.submissionStatus) == [701: "submitted"])
+    }
+
+    @Test("an answer to none of the calls, or a refused token, is a failure")
+    func statusesNotAnswered() async throws {
+        let function = MoodleWebserviceClient.togetherFunction
+        let unanswered = UUID().uuidString
+        Self.answer(#"{"responses": []}"#, function: function, token: unanswered)
+        await #expect(throws: MoodleWebserviceError.self) { try await Self.statuses([701], token: unanswered) }
+
+        let refused = UUID().uuidString
+        Self.answer(#"{"exception": "moodle_exception", "errorcode": "invalidtoken"}"#, function: function, token: refused)
+        await #expect(throws: MoodleWebserviceError.invalidToken) { try await Self.statuses([701], token: refused) }
+    }
+
     @Test("an assignment Moodle gives no due date is listed after the dated ones, one taking no submissions among them")
     @MainActor
     func undatedAssignmentIsListed() async throws {

@@ -41,6 +41,8 @@ fails without the change:
 - a shared indicator or status the previous account left set, such as an error or a loading state
 - the sync switch turned off or on mid-flight
 - a retry and a duplicate submit
+- a request that is asked again after it fails, such as one sent early with a fallback: the first
+  try posts no stored password (`TokenSource.withoutRenewal`)
 - a second cache of the same data (another language, a fallback)
 - a background refresh, a relaunch, the Watch, widgets and macOS
 - a return to the foreground: a refresh added to the first load runs there too

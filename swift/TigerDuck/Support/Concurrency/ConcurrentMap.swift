@@ -4,6 +4,14 @@ import Foundation
 /// queue, and each one's timeout runs while it waits.
 nonisolated let maxConcurrentRequests = 4
 
+nonisolated extension Array {
+    /// At most `count` groups of nearly equal size, which keep the order; none for no elements.
+    func grouped(into count: Int) -> [[Element]] {
+        let groups = Swift.min(count, self.count)
+        return (0..<groups).map { Array(self[$0 * self.count / groups..<($0 + 1) * self.count / groups]) }
+    }
+}
+
 func concurrentMap<Item: Sendable, Output: Sendable>(
     _ items: [Item],
     limit: Int = maxConcurrentRequests,

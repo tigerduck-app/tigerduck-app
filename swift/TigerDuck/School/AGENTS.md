@@ -13,8 +13,10 @@ school's pages and their parsers, and the TLS pins of the school's hosts.
   renews the SSO session alone. SSO logins queue through `SSOLoginService.oneAtATime`, and
   automatic posts of the stored password, an SSO sign-in's or a Moodle token renewal's, through
   `SchoolPasswordPosts.postingStoredPassword`; a sign-in the user typed does not wait for it.
-- School answers are kept for a while and shared between callers (`FreshnessPolicy`); a pull
+- School answers are kept for a while and shared between callers (`SharedAnswers`); a pull
   fetches them again.
+- A Moodle function that takes one id, asked about many, goes through
+  `MoodleWebserviceClient.callTogether`: each request to Moodle costs over 200 ms.
 
 ## Anti-patterns
 

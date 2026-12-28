@@ -718,7 +718,7 @@ struct MoodleHomeworkRegressionTests {
 
     @Test func moodleAssignmentService_exposesModAssignEntryPoints() async {
         let assignEntry = MoodleAssignmentService.fetchAssignments(courseIds:tokens:session:siteURL:)
-        let statusEntry = MoodleAssignmentService.fetchSubmissionStatus(assignId:for:)
+        let statusEntry = MoodleAssignmentService.fetchSubmissionStatuses(assignIds:for:)
         #expect(String(describing: assignEntry).isEmpty == false)
         #expect(String(describing: statusEntry).isEmpty == false)
     }

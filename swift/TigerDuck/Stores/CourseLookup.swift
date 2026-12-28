@@ -1,4 +1,5 @@
 import Foundation
+import TigerDuckCore
 
 enum CourseLookup {
     typealias Syllabus = CourseSyllabus
@@ -22,6 +23,10 @@ enum CourseLookup {
     /// Every Moodle course id stored, by its Moodle id number.
     static func moodleCourseIds() -> [String: Int] {
         MoodleFiles.shared.loadMoodleCourseIdMap()
+    }
+
+    static func moodleCourseIds(semester: String, in ids: [String: Int] = moodleCourseIds()) -> [Int] {
+        Set(ids.filter { AcademicTerm.codePrefix(ofMoodleId: $0.key) == semester }.values).sorted()
     }
 
     static func replaceMoodleCourseIds(of courses: [MoodleEnrolledCourse], for signIn: SignIn) {

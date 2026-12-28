@@ -251,4 +251,18 @@ struct RefreshOrderTests {
 
     private static let colourReply =
         ##"{"id":1,"color_hex":"#FF6B6B","custom_names":{},"ignore_assignments":false,"updated_at":"2026-10-12T00:00:00+00:00","applied":["color_hex","custom_name","ignore_assignments"]}"##
+
+    @Test("the launch's refresh covers the activation that follows it at once, and only that one")
+    func launchRefreshCoversOneActivation() {
+        let launch = ContinuousClock.now
+        func covered(startedAt start: ContinuousClock.Instant?, activations: [Duration]) -> [Bool] {
+            var refresh = LaunchRefresh()
+            if let start { refresh.started(at: start) }
+            return activations.map { refresh.coversActivation(at: launch + $0) }
+        }
+
+        #expect(covered(startedAt: nil, activations: [.zero]) == [false])
+        #expect(covered(startedAt: launch, activations: [.milliseconds(300), .milliseconds(600)]) == [true, false])
+        #expect(covered(startedAt: launch, activations: [.seconds(60)]) == [false])
+    }
 }

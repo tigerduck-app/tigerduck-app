@@ -10,21 +10,19 @@ enum AssignmentAnswers {
         cache.saveCalendarEvents(calendarEvents, for: signIn)
     }
 
+    private static let mostStatusesInARequest = 10
+
     static func askStatuses(
         of records: [MoodleAssignmentRecord],
-        limit: Int = maxConcurrentRequests,
-        fetch: @escaping @Sendable (_ assignId: Int) async throws -> MoodleSubmissionStatus
+        limit: Int = MoodleWebserviceClient.connections,
+        fetch: @escaping @Sendable (_ assignIds: [Int]) async throws -> [Int: MoodleSubmissionStatus]
     ) async -> [Int: (status: MoodleSubmissionStatus, askedAt: ContinuousClock.Instant)] {
-        typealias Answer = (Int, MoodleSubmissionStatus, ContinuousClock.Instant)
-        let answers = await concurrentMap(records, limit: limit) { record -> Answer? in
+        let requests = max(limit, (records.count + mostStatusesInARequest - 1) / mostStatusesInARequest)
+        let answers = await concurrentMap(records.map(\.assignId).grouped(into: requests), limit: limit) { ids in
             let askedAt = ContinuousClock.now
-            guard let status = try? await fetch(record.assignId) else { return nil }
-            return (record.assignId, status, askedAt)
+            return ((try? await fetch(ids)) ?? [:]).mapValues { (status: $0, askedAt: askedAt) }
         }
-        return Dictionary(
-            answers.compactMap { $0.map { ($0.0, (status: $0.1, askedAt: $0.2)) } },
-            uniquingKeysWith: { first, _ in first }
-        )
+        return answers.reduce(into: [:]) { all, some in all.merge(some) { first, _ in first } }
     }
 
     static func uploadForReminders(_ assignments: [SDAssignment], for signIn: SignIn) {
