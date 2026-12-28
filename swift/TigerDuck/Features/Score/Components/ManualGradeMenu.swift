@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Lets the student pick a grade for a course whose own has yet to come; any other course shows its label alone.
 struct ManualGradeMenu<Label: View>: View {
     let course: CourseGrade
     let pick: (ManualGrade?) -> Void

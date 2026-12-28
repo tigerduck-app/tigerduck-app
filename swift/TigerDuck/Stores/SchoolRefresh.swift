@@ -133,7 +133,6 @@ enum SchoolRefresh {
         try await CourseDetails.importedCourses(semester: semester, courseNos: courseNos)
     }
 
-    /// A course the class table does not hold, as the school's course search lists it.
     static func listedCourse(
         semester: String, courseNo: String, for signIn: SignIn,
         search: @MainActor (_ semester: String, _ courseNos: [String]) async throws -> [SDCourse] = importedCourses

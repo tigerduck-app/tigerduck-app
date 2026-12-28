@@ -69,7 +69,6 @@ struct MoodleMemberCommonCourses: View {
     }
 }
 
-/// Opens with what Moodle says of a course the app does not hold, until the school's course search answers.
 private struct CommonCourseDetail: View {
     @State var course: CourseStore.Course
     let isHeld: Bool

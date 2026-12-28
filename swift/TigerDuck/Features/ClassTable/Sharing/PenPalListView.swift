@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Every pen pal by nickname, with what each may see.
 struct PenPalListView: View {
     let store: ImportedClassTableStore
     @State private var dialogs: ShownPersonModel

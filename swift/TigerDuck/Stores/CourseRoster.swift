@@ -23,7 +23,6 @@ struct CourseRoster: Equatable {
 }
 
 extension CourseRoster {
-    /// A course of the class table, one the user added or one withdrawn from.
     static func held(
         _ courseNo: String, semester: String, in courses: CourseStore = .shared, withdrawn: WithdrawnCourseStore = .shared
     ) -> CourseStore.Course? {
