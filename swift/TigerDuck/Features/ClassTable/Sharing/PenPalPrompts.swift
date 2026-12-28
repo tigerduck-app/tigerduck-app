@@ -62,6 +62,18 @@ extension PenPalRequest.Step {
     }
 }
 
+extension PenPalCodeModel {
+    var failureInPlaceOfCode: PenPalPairingFailure? {
+        code == nil && failure?.mayPassByItself == true ? failure : nil
+    }
+
+    var prompt: PenPalPrompt? {
+        if let paired { return .paired(paired) }
+        if let failure, failureInPlaceOfCode == nil { return .failed(failure) }
+        return asker.map { .asked($0) }
+    }
+}
+
 private struct PenPalPrompts: ViewModifier {
     let prompt: PenPalPrompt?
     let answer: (PenPalPrompt.Answer) -> Void
