@@ -56,13 +56,21 @@ struct MailMessageHeader: View {
     }
 }
 
+struct MailWarningBanners: View {
+    let warnings: [MailWarning]
+
+    var body: some View {
+        ForEach(Array(warnings.enumerated()), id: \.offset) { _, warning in
+            WarningBanner(message: MailMessageBanners.text(for: warning))
+        }
+    }
+}
+
 struct MailMessageBanners: View {
     let viewModel: MailMessageViewModel
 
     var body: some View {
-        ForEach(Array(viewModel.warnings.enumerated()), id: \.offset) { _, warning in
-            WarningBanner(message: Self.text(for: warning))
-        }
+        MailWarningBanners(warnings: viewModel.warnings)
         if let blocked = viewModel.sanitized?.blockedRemoteImages, blocked > 0, viewModel.mode == .formatted {
             WarningBanner(
                 message: String(localized: "school_mail_remote_images_blocked"),

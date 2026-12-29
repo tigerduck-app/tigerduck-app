@@ -13,9 +13,12 @@ struct MailMessagePeek: View {
         ScrollView {
             VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.lg) {
                 if let summary = viewModel.summary { MailMessageHeader(summary: summary) }
+                MailWarningBanners(warnings: viewModel.warnings)
                 if !viewModel.showsWhitePageOnBlack { Divider() }
-                MailMessageContentView(viewModel: viewModel, webHeight: $webHeight, webLoaded: $webLoaded,
-                                       pendingLinkTarget: .constant(nil), onImageTap: { _ in })
+                if !viewModel.hasNothingRenderable {
+                    MailMessageContentView(viewModel: viewModel, webHeight: $webHeight, webLoaded: $webLoaded,
+                                           pendingLinkTarget: .constant(nil), onImageTap: { _ in })
+                }
             }
             .padding(.horizontal, MailMessageView.sideInset)
             .padding(.vertical, TigerDuckTheme.Spacing.xl)

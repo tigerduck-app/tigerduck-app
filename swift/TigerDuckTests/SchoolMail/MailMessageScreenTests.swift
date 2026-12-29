@@ -49,11 +49,15 @@ struct MailMessageScreenTests {
     }
 
     static func show(_ model: MailMessageViewModel, style: UIUserInterfaceStyle) throws -> UIWindow {
+        try show(NavigationStack { MailMessageView(viewModel: model) }, style: style)
+    }
+
+    static func show(_ page: some View, style: UIUserInterfaceStyle) throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: width, height: 812)
         window.overrideUserInterfaceStyle = style
-        window.rootViewController = UIHostingController(rootView: NavigationStack { MailMessageView(viewModel: model) })
+        window.rootViewController = UIHostingController(rootView: page)
         window.makeKeyAndVisible()
         return window
     }
@@ -89,6 +93,36 @@ struct MailMessageScreenTests {
             Page(name: "dark-page", style: .dark, lightPage: false),
             Page(name: "light-page-dark-app-150", style: .dark, lightPage: true, zoom: 150),
         ]
+    }
+
+    @Test func aPreviewShowsTheWarningsOfItsMail() async throws {
+        try await withAccessibilityAutomation {
+            let h = MailMessageViewModelTests.harness(FakeMailClient.message(uid: 5, from: "admin@evil.example", subject: "您的信箱容量已滿", text: "請立即驗證"))
+            let window = try Self.show(MailMessagePeek(viewModel: h.model), style: .light)
+            defer { window.isHidden = true }
+            let root = try #require(window.rootViewController?.view)
+            try await waitUntil { !h.model.warnings.isEmpty }
+            let warnings = h.model.warnings.map(MailMessageBanners.text(for:))
+            try await waitUntil {
+                let texts = exposedAccessibilityTexts(in: root)
+                return warnings.allSatisfy { warning in texts.contains { $0.contains(warning) } }
+            }
+        }
+    }
+
+    @Test func aPreviewOfAMailWithNothingInItStopsLoading() async throws {
+        try await withAccessibilityAutomation {
+            let h = MailMessageViewModelTests.harness(FakeMailClient.message(uid: 5, subject: "空白信", text: nil))
+            let window = try Self.show(MailMessagePeek(viewModel: h.model), style: .light)
+            defer { window.isHidden = true }
+            let root = try #require(window.rootViewController?.view)
+            try await waitUntil { h.model.hasNothingRenderable }
+            try await waitUntil {
+                let shown = exposedAccessibilityElements(in: root)
+                return shown.contains { $0.accessibilityLabel?.contains("空白信") == true }
+                    && !shown.contains { $0.accessibilityTraits.contains(.updatesFrequently) }
+            }
+        }
     }
 
     @Test("the body runs from edge to edge, its text in line with the header, at each page and size",
