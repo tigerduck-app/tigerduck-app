@@ -21,7 +21,6 @@ nonisolated enum MailRecipientTokens {
     /// by its text getting shorter, and an empty one has nothing to lose.
     static let mark = "\u{200B}"
 
-    /// A contact picked for a name typed in part takes its place.
     static func dropping(unfinished typed: String, from tokens: [String]) -> [String] {
         guard let typed = trimmed(typed), tokens.last == typed, MailRecipients.sendableAddress(typed) == nil else { return tokens }
         return tokens.dropLast()
