@@ -28,20 +28,18 @@ enum MailComposeFiles {
         }.value
     }
 
-    static func loadPhotos(
-        _ items: [PhotosPickerItem], limit: Int, add: (String, String, Data) -> Void
-    ) async -> [PhotosPickerItem] {
-        var (unreadable, bytes): ([PhotosPickerItem], Int) = ([], 0)
+    static func loadPhotos(_ items: [PhotosPickerItem], add: (String, String, Data) -> Bool) async -> [PhotosPickerItem] {
+        var unreadable: [PhotosPickerItem] = []
         for (index, item) in items.enumerated() {
             guard let data = try? await item.loadTransferable(type: Data.self) else {
                 unreadable.append(item)
                 continue
             }
-            bytes += data.count
-            guard bytes <= limit else { return unreadable + items[index...] }
             let type = item.supportedContentTypes.first
             let ext = type?.preferredFilenameExtension ?? "jpg"
-            add("IMG_\(index + 1).\(ext)", type?.preferredMIMEType ?? "image/jpeg", data)
+            guard add("IMG_\(index + 1).\(ext)", type?.preferredMIMEType ?? "image/jpeg", data) else {
+                return unreadable + items[index...]
+            }
         }
         return unreadable
     }

@@ -141,10 +141,14 @@ final class MailComposeViewModel: Identifiable {
         tracking.prefillApplied = true
     }
 
-    func addAttachment(filename: String, mimeType: String, data: Data) {
-        guard !isSending else { return }
+    var attachmentRoom: Int { MailConstants.maxEncodedMessageBytes - attachments.reduce(0) { $0 + $1.data.count } }
+
+    @discardableResult
+    func addAttachment(filename: String, mimeType: String, data: Data) -> Bool {
+        guard !isSending, data.count <= attachmentRoom else { return false }
         draft.attachments.append(Attachment(filename: filename, mimeType: mimeType, data: data))
         status.error = nil
+        return true
     }
 
     func removeAttachment(_ id: Attachment.ID) {

@@ -51,17 +51,17 @@ struct MailAttachPresenter: ViewModifier {
         content
             .fileImporter(isPresented: shows(.files), allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
                 guard case .success(let urls) = result else { return }
-                attach { add(await MailComposeFiles.read(urls, limit: room)) }
+                attach { add(await MailComposeFiles.read(urls, limit: viewModel.attachmentRoom)) }
             }
             .photosPicker(isPresented: shows(.photos), selection: $photoItems, matching: .images)
             .onChange(of: photoItems) { _, items in
                 guard !items.isEmpty else { return }
+                photoItems = []
                 attach {
-                    let unreadable = await MailComposeFiles.loadPhotos(items, limit: room) { filename, mimeType, data in
+                    let unreadable = await MailComposeFiles.loadPhotos(items) { filename, mimeType, data in
                         viewModel.addAttachment(filename: filename, mimeType: mimeType, data: data)
                     }
                     if !unreadable.isEmpty { viewModel.attachmentReadFailed() }
-                    photoItems = []
                 }
             }
             .task(id: source) {
@@ -87,8 +87,6 @@ struct MailAttachPresenter: ViewModifier {
             }
     }
 
-    private var room: Int { MailConstants.maxEncodedMessageBytes - viewModel.attachments.reduce(0) { $0 + $1.data.count } }
-
     private func shows(_ wanted: MailAttachSource) -> Binding<Bool> {
         Binding(get: { source == wanted }, set: { if !$0, source == wanted { source = nil } })
     }
@@ -103,7 +101,7 @@ struct MailAttachPresenter: ViewModifier {
     private func scanned(_ scan: VNDocumentCameraScan) {
         let name = String(localized: "school_mail_scan_document") + ".pdf"
         attach {
-            let data = await MailComposeFiles.pdf(pages: scan.pageCount, limit: room) { scan.imageOfPage(at: $0) }
+            let data = await MailComposeFiles.pdf(pages: scan.pageCount, limit: viewModel.attachmentRoom) { scan.imageOfPage(at: $0) }
             add([data.map { ($0, "application/pdf", name) }])
         }
     }
@@ -117,10 +115,10 @@ struct MailAttachPresenter: ViewModifier {
     }
 
     private func add(_ files: [MailComposeFiles.File?]) {
-        for file in files.compactMap(\.self) {
-            viewModel.addAttachment(filename: file.filename, mimeType: file.mimeType, data: file.data)
+        let added = files.map { file in
+            file.map { viewModel.addAttachment(filename: $0.filename, mimeType: $0.mimeType, data: $0.data) } ?? false
         }
-        if files.contains(where: { $0 == nil }) { viewModel.attachmentReadFailed() }
+        if added.contains(false) { viewModel.attachmentReadFailed() }
     }
 }
 #endif

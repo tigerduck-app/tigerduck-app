@@ -13,7 +13,7 @@ enum DemoClubsPurgeMigration {
         guard var stored = Defaults[.clubSubscriptions].map(ClubSubscriptionsDocument.init(json:)),
               demoIDs.contains(where: { stored.clubs[$0] != nil }) else { return }
         let signIn = AccountSession.school.currentSignIn
-        if stored.clubs.keys.allSatisfy(demoIDs.contains) {
+        if stored.clubs.keys.allSatisfy(demoIDs.contains), stored.ignored.isEmpty {
             Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending)
         } else {
             let stamp = stored.stamp(at: Date())
