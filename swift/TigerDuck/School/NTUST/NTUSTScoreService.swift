@@ -60,6 +60,8 @@ enum NTUSTScoreService {
         return (report, Date())
     }
 
+    static var cachedReportRevision: Int { ScoreReportFiles.shared.revision }
+
     static func cachedScoreReport(
         studentId: String, files: ScoreReportFiles = .shared
     ) -> (report: ScoreReport, cachedAt: Date)? {

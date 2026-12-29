@@ -65,7 +65,7 @@ struct CourseDetailInfo: View {
         CourseDetailInfoRows(
             course: course, grade: finalGrade ?? (course.isWithdrawn ? String(localized: "score_grade_withdrew") : nil)
         )
-        .task(id: [course.semester, course.courseNo, studentId]) {
+        .task(id: [course.semester, course.courseNo, studentId, "\(ScoreReports.revision)"]) {
             finalGrade = studentId.flatMap {
                 ScoreReports().finalGrade(of: course.courseNo, in: course.semester, studentId: $0)
             }
