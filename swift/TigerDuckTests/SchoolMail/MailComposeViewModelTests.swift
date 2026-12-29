@@ -334,6 +334,8 @@ struct MailComposeViewModelTests {
         }
         #expect(model.attachments.map(\.filename) == ["30.bin", "1.bin"])
         #expect(model.error != nil, "the file that arrived after the refused one hid the refusal")
+        model.startAttaching()
+        #expect(model.error == nil && !model.errorNeedsAcknowledging)
     }
 
     @Test func draftsAreSavedWithTheDraftFlag() async {
@@ -737,7 +739,8 @@ struct MailComposeViewModelTests {
         let send = Task { await model.send() }
         await fake.waitForArrival("send")
         model.addAttachment(filename: "late.pdf", mimeType: "application/pdf", data: Data("%PDF".utf8))
-        #expect(model.attachments.isEmpty)
+        model.attachmentReadFailed()
+        #expect(model.attachments.isEmpty && model.error == nil)
         await fake.release("send")
         await send.value
         #expect(model.didFinish)

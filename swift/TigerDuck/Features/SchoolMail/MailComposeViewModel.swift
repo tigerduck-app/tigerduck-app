@@ -156,7 +156,7 @@ final class MailComposeViewModel: Identifiable {
     }
 
     func startAttaching() { status.error = nil }
-    func attachmentReadFailed() { status.error = String(localized: "school_mail_too_large") }
+    func attachmentReadFailed() { if !isSending { status.error = String(localized: "school_mail_too_large") } }
     func acknowledgeError() { status.errorNeedsAcknowledging = false }
 
     /// A password the server rejected is never sent again: repeated failures lock the school
