@@ -71,6 +71,7 @@ enum SSOLoginService {
         password: String,
         for signIn: SignIn,
         interactive: Bool = false,
+        postsPassword: Bool = true,
         now: () -> Date = { Date() },
         logFailure: @escaping @MainActor (any Error) -> Void = {
             AppLogger.captureError($0, context: ["service": "ssoEnsureServiceLogin"])
@@ -85,7 +86,7 @@ enum SSOLoginService {
         return try await SchoolPasswordPosts.postingStoredPassword {
             try await Self.signIn(
                 session: session, serviceURL: serviceURL, studentId: studentId, password: password,
-                signIn: signIn, interactive: false, now: now, logFailure: logFailure
+                signIn: signIn, interactive: false, postsPassword: postsPassword, now: now, logFailure: logFailure
             )
         }
     }
@@ -127,6 +128,7 @@ enum SSOLoginService {
         password: String,
         signIn: SignIn,
         interactive: Bool,
+        postsPassword: Bool = true,
         now: () -> Date,
         logFailure: @escaping @MainActor (any Error) -> Void
     ) async throws -> Bool {
@@ -134,7 +136,7 @@ enum SSOLoginService {
             try checkSignedIn(signIn)
             try await performServiceLogin(
                 session: session, serviceURL: serviceURL, studentId: studentId, password: password,
-                signIn: signIn, interactive: interactive, retry: false, now: now,
+                signIn: signIn, interactive: interactive, retry: false, postsPassword: postsPassword, now: now,
                 logFailure: logFailure
             )
             if interactive { SchoolPasswordPosts.forgetStoredPasswordRefusals(for: signIn) }
@@ -154,6 +156,7 @@ enum SSOLoginService {
         signIn: SignIn,
         interactive: Bool,
         retry: Bool,
+        postsPassword: Bool = true,
         now: () -> Date,
         logFailure: @MainActor (any Error) -> Void
     ) async throws {
@@ -164,6 +167,7 @@ enum SSOLoginService {
             } else if try await visit.findsSignedIn() {
                 return
             }
+            guard postsPassword else { throw SSOLoginError.interactiveLoginRequired }
             if !interactive, SchoolPasswordPosts.storedPasswordPostMustWait(now: now()) { throw SSOLoginError.storedPasswordWait }
 
             let (html, url) = try await visit.endSSOSessionAndVisit()
@@ -183,6 +187,8 @@ enum SSOLoginService {
             if !interactive, !retry { SchoolPasswordPosts.forgetStoredPasswordRefusals(for: signIn) }
         } catch let error as SSOLoginError where error.isSchoolAnswer {
             throw error
+        } catch SSOLoginError.interactiveLoginRequired where !postsPassword {
+            throw SSOLoginError.interactiveLoginRequired
         } catch {
             if !AppLogger.isCancellation(error) { logFailure(error) }
             throw error
