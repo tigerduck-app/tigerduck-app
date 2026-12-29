@@ -168,14 +168,7 @@ struct ClassTableImportScannerView: View {
     }
 
     private static func cameraState() async -> Camera {
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized:
-            break
-        case .notDetermined:
-            guard await AVCaptureDevice.requestAccess(for: .video) else { return .denied }
-        default:
-            return .denied
-        }
+        guard await CameraAccess.request() else { return .denied }
         if DataScannerViewController.isSupported, DataScannerViewController.isAvailable { return .dataScanner }
         return AVCaptureDevice.default(for: .video) == nil ? .missing : .captureSession
     }

@@ -166,7 +166,7 @@ struct SchoolMailView: View {
 
     private func open(_ row: MailListRow) {
         if row.folder == viewModel.folderRoles[.drafts] {
-            compose = MailComposeContext(mode: .draft, folder: row.folder, uid: row.uid)
+            compose = MailComposeContext(mode: .draft, folder: row.folder, uid: row.uid, uidValidity: row.uidValidity)
         } else {
             openMessage.set(MailMessageRoute(folder: row.folder, uid: row.uid, uidValidity: row.uidValidity), for: account.session.currentSignIn)
         }

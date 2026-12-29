@@ -161,6 +161,7 @@ nonisolated struct MailMessageDetail: Codable, Sendable {
     var references: [String]?
     var returnPath: String? = nil
     var replyTo: String? = nil
+    var bcc: [String]? = nil
     var parts: [MailBodyPart]
     var textBody: String?
     var htmlBody: String?

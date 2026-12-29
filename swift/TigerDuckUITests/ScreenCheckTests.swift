@@ -233,7 +233,7 @@ final class ScreenCheckTests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS %@", DemoFixture.shared.newestInboxSubject)).firstMatch
         driver.tap(message)
         XCTAssertTrue(message.waitForNonExistence(timeout: 15))
-        XCTAssertFalse(app.buttons[driver.text("school_mail_show_cc_bcc")].exists, "opened the editor")
+        XCTAssertFalse(app.buttons[driver.text("school_mail_send")].exists, "opened the editor")
         shoot("mail-message")
     }
 
