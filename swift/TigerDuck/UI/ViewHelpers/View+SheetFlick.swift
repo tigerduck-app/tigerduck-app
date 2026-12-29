@@ -50,6 +50,7 @@ private struct FlickClosesSheet: ViewModifier {
     let isLarge: Bool
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.hostWindow) private var hostWindow
     @GestureState private var isFingerDown = false
     @State private var isAtTop = true
     @State private var dragStart: (location: CGPoint, wasAtTop: Bool, wasLarge: Bool)?
@@ -75,9 +76,10 @@ private struct FlickClosesSheet: ViewModifier {
                     .onEnded { value in
                         defer { dragStart = nil }
                         guard let dragStart, dragStart.location == value.startLocation else { return }
-                        // UIKit has already closed a sheet flicked in time; one whose steps came
-                        // too late for its detents to change still closes here.
-                        if closes(value, from: dragStart) { dismiss() }
+                        // UIKit already closes a sheet flicked in time, and passes a second
+                        // dismissal on to the sheet under it. One whose steps came too late for
+                        // its detents to change still closes here.
+                        if closes(value, from: dragStart), !hostWindow.isClosingPresentation { dismiss() }
                     }
             )
             .task(id: lastFlickedSample) {

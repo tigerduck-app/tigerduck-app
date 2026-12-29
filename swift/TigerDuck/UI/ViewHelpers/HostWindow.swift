@@ -50,6 +50,8 @@ final class HostWindow {
         }
     }
 
+    var isClosingPresentation: Bool { closingPresentation != nil }
+
     private var closingPresentation: UIViewController? {
         var next = rootOrForegroundRoot?.presentedViewController
         while let shown = next, !shown.isBeingDismissed { next = shown.presentedViewController }

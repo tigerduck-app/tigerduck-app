@@ -14,7 +14,7 @@ enum TigerDuckLauncher {
             return
         }
         #if DEBUG && os(iOS)
-        if ProcessInfo.processInfo.arguments.contains(UITestFixtureApp.classTableSwitcher) {
+        if UITestFixtureApp.isRequested {
             UITestFixtureApp.main()
             return
         }
