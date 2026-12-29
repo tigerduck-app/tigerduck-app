@@ -60,7 +60,7 @@ struct MailComposeView: View {
             .safeAreaInset(edge: .bottom, alignment: .trailing) {
                 if ![.to, .cc, .bcc].contains(focused) {
                     MailAttachMenu(source: $attaching, scanText: scanText)
-                        .disabled(viewModel.isSending)
+                        .disabled(viewModel.isSending || savesOnceAttached)
                         .padding(TigerDuckTheme.Spacing.md)
                 }
             }
