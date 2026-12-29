@@ -48,6 +48,7 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
     @State private var tokens: [String] = []
     @State private var draft = ""
     @State private var contacts = MailContactPicker()
+    @ScaledMetric private var halfCapHeight: CGFloat = 6
     @Environment(\.hostWindow) private var hostWindow
 
     var body: some View {
@@ -74,7 +75,7 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
                         .accessibilityLabel(title)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if focus.wrappedValue == field { contactButton }
+                if focus.wrappedValue == field { contactButton } else { contactButton.hidden() }
             }
         }
         // SwiftUI runs a simultaneous tap on a view along with the menu inside it that was tapped.
@@ -148,8 +149,9 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
                 .contentShape(TouchArea())
         }
         .buttonStyle(.plain)
-        .padding(.vertical, -TigerDuckTheme.Spacing.sm)
         .accessibilityLabel(String(localized: "school_mail_add_contact"))
+        .frame(height: 0)
+        .alignmentGuide(.firstTextBaseline) { _ in halfCapHeight }
     }
 
     private func recipient(_ token: String, at index: Int) -> some View {
