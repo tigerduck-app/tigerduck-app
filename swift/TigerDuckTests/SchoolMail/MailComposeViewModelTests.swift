@@ -322,6 +322,16 @@ struct MailComposeViewModelTests {
         #expect(await fake.sent.isEmpty)
     }
 
+    @Test func picksThatLoadTogetherShareTheRoomLeft() async {
+        let model = Self.model(MailComposeContext(mode: .new), fake: Self.fake())
+        await model.prepare()
+        let added = [30, 30, 1].map {
+            model.addAttachment(filename: "\($0).bin", mimeType: "application/octet-stream", data: Data(count: $0 * 1024 * 1024))
+        }
+        #expect(added == [true, false, true])
+        #expect(model.attachments.map(\.filename) == ["30.bin", "1.bin"])
+    }
+
     @Test func draftsAreSavedWithTheDraftFlag() async {
         let fake = Self.fake()
         let model = Self.model(MailComposeContext(mode: .new), fake: fake)
