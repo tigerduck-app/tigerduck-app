@@ -5,23 +5,26 @@ struct MailComposeFields: View {
     @Bindable var viewModel: MailComposeViewModel
     let focused: FocusState<MailComposeField?>.Binding
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        recipients(String(localized: "school_mail_to"), $viewModel.to, .to)
-        if viewModel.showCcBcc {
-            recipients(String(localized: "school_mail_cc"), $viewModel.cc, .cc)
-            recipients(String(localized: "school_mail_bcc"), $viewModel.bcc, .bcc)
-        } else {
-            Button {
-                viewModel.showCcBcc = true
-                focused.wrappedValue = .cc
-            } label: {
-                MailComposeRow(title: [String(localized: "school_mail_cc"), String(localized: "school_mail_bcc")].joined(separator: "/")) {
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+        VStack(alignment: .leading, spacing: 0) {
+            recipients(String(localized: "school_mail_to"), $viewModel.to, .to)
+            recipients(viewModel.showCcBcc ? cc : "\(cc)/\(bcc)", $viewModel.cc, .cc)
+            if viewModel.showCcBcc { recipients(bcc, $viewModel.bcc, .bcc) }
+            subject
         }
+        .onChange(of: focused.wrappedValue) { _, now in
+            guard let now else { return }
+            let shows = [.cc, .bcc].contains(now) || !viewModel.cc.isEmpty || !viewModel.bcc.isEmpty
+            if shows != viewModel.showCcBcc { withAnimation(reduceMotion ? nil : .default) { viewModel.showCcBcc = shows } }
+        }
+    }
+
+    private var cc: String { String(localized: "school_mail_cc") }
+    private var bcc: String { String(localized: "school_mail_bcc") }
+
+    private var subject: some View {
         MailComposeRow(title: String(localized: "school_mail_subject")) {
             TextField("", text: $viewModel.subject)
                 .focused(focused, equals: .subject)
@@ -62,19 +65,20 @@ struct MailComposeRow<Content: View>: View {
 
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TigerDuckTheme.Spacing.xs))
         layout {
             Text(String(format: String(localized: "school_mail_field_label"), title))
                 .foregroundStyle(Color.textSecondary)
+                .padding(.vertical, TigerDuckTheme.Spacing.sm)
+                .frame(minHeight: 48)
                 .layoutPriority(1)
                 .allowsHitTesting(false)
-            content.frame(maxWidth: .infinity, alignment: .leading)
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, TigerDuckTheme.Spacing.sm)
         }
-        .padding(.vertical, TigerDuckTheme.Spacing.sm)
-        .frame(minHeight: 48)
-        // In a button's label a bare divider stands upright.
-        .overlay(alignment: .bottom) { VStack { Divider() } }
+        .overlay(alignment: .bottom) { Divider() }
     }
 }
 #endif

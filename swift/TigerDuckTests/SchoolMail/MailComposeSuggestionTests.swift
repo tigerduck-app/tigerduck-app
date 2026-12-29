@@ -137,5 +137,94 @@ struct MailComposeSuggestionScreenTests {
             window.saveSnapshot(as: "mail-picked-\(look.testDescription)-\(Self.language)")
         }
     }
+
+    private static func name(_ keys: String.LocalizationValue...) -> String {
+        keys.map { String(localized: $0) }.joined(separator: "/")
+    }
+
+    private static func title(_ name: String, in window: UIWindow) -> CGRect? {
+        accessibilityElement(labeled: String(format: String(localized: "school_mail_field_label"), name), in: window)?.accessibilityFrame
+    }
+
+    /// SwiftUI labels its text fields only when the accessibility tree is read.
+    private static func field(_ name: String, in window: UIWindow) -> UITextField? {
+        guard exposedAccessibilityLabels(in: window).contains(name) else { return nil }
+        return window.descendants(ofType: UITextField.self).first { $0.accessibilityLabel == name }
+    }
+
+    private static func contactButton(in window: UIWindow) -> CGRect? {
+        exposedAccessibilityElements(in: window)
+            .first { $0.accessibilityLabel == String(localized: "school_mail_add_contact") }?.accessibilityFrame
+    }
+
+    @Test("a row's title keeps its place whichever row is written in", arguments: ClubScreensTests.looks)
+    func titlesStayPut(look: ClubScreensTests.Look) async throws {
+        try await withAccessibilityAutomation {
+            let model = MailComposeViewModelTests.suggestingModel(cache: SchoolMailTestDoubles.temporaryCache())
+            (model.to, model.cc, model.showCcBcc) = ("陳怡君 <yichun@mail.example.edu.tw>", "phchen@mail.example.edu.tw", true)
+            let window = try ClubScreensTests.show(MailComposeView(viewModel: model), look: look, height: 1600)
+            defer { window.isHidden = true }
+            let names = [Self.name("school_mail_to"), Self.name("school_mail_cc"), Self.name("school_mail_bcc"), Self.name("school_mail_subject")]
+            // iOS 18 scrolls to the row written in, so each title is measured from the first one.
+            @MainActor func titles() -> [CGFloat] {
+                let tops = names.compactMap { Self.title($0, in: window)?.minY }
+                return tops.map { $0 - (tops.first ?? 0) }
+            }
+            try await waitUntil { titles().count == names.count && Self.contactButton(in: window) == nil }
+            let atRest = titles()
+            if look.textSize == .large { #expect(zip(atRest, atRest.dropFirst()).allSatisfy { abs($1 - $0 - 48) < 0.5 }, "\(atRest)") }
+
+            for (index, name) in names.enumerated() {
+                let field = try #require(Self.field(name, in: window))
+                field.becomeFirstResponder()
+                try await waitUntil {
+                    let button = Self.contactButton(in: window)
+                    guard field.isFirstResponder, name != names.last else { return field.isFirstResponder && button == nil }
+                    let top = (Self.title(names[0], in: window)?.minY ?? 0)
+                    return button.map { atRest[index] < $0.midY - top && $0.midY - top < atRest[index + 1] } ?? false
+                }
+                // The largest text field grows by a point the first time it is written in.
+                #expect(zip(titles(), atRest).allSatisfy { abs($0 - $1) < (look.textSize == .large ? 0.1 : 1.1) }, "\(titles()) \(atRest)")
+            }
+        }
+    }
+
+    @Test("Cc and Bcc fold into one row again once both are empty and another row is written in")
+    func emptyCopiesFold() async throws {
+        try await withAccessibilityAutomation {
+            let model = MailComposeViewModelTests.suggestingModel(cache: SchoolMailTestDoubles.temporaryCache())
+            let window = try ClubScreensTests.show(MailComposeView(viewModel: model), look: ClubScreensTests.looks[0], height: 812)
+            defer { window.isHidden = true }
+            let (folded, cc, bcc) = (Self.name("school_mail_cc", "school_mail_bcc"), Self.name("school_mail_cc"), Self.name("school_mail_bcc"))
+            @MainActor func write(in name: String) async throws {
+                try await waitUntil { Self.field(name, in: window) != nil }
+                let field = try #require(Self.field(name, in: window))
+                field.becomeFirstResponder()
+                try await waitUntil { field.isFirstResponder }
+            }
+
+            try await waitUntil { Self.field(Self.name("school_mail_to"), in: window)?.isFirstResponder == true }
+            for other in [Self.name("school_mail_subject"), Self.name("school_mail_to")] {
+                try await write(in: folded)
+                try await waitUntil { Self.field(bcc, in: window) != nil }
+                try await waitUntil { Self.field(cc, in: window)?.isFirstResponder == true }
+                try await write(in: bcc)
+                Self.field(bcc, in: window)?.resignFirstResponder()
+                try await waitUntil { Self.contactButton(in: window) == nil }
+                #expect(model.showCcBcc)
+                try await write(in: other)
+                try await waitUntil { Self.field(folded, in: window) != nil && Self.field(bcc, in: window) == nil }
+            }
+
+            try await write(in: folded)
+            try await waitUntil { Self.field(cc, in: window)?.isFirstResponder == true }
+            Self.field(cc, in: window)?.insertText("yichun")
+            try await waitUntil { model.cc == "yichun" }
+            try await write(in: Self.name("school_mail_subject"))
+            try await waitUntil { Self.contactButton(in: window) == nil }
+            #expect(model.showCcBcc)
+            #expect(model.cc == "yichun")
+        }
+    }
 }
 #endif
