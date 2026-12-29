@@ -107,6 +107,7 @@ struct MailAttachPresenter: ViewModifier {
     }
 
     private func attach(_ work: @escaping () async -> Void) {
+        if pendingPicks == 0 { viewModel.startAttaching() }
         pendingPicks += 1
         Task {
             await work()

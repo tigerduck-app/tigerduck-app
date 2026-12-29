@@ -147,7 +147,6 @@ final class MailComposeViewModel: Identifiable {
     func addAttachment(filename: String, mimeType: String, data: Data) -> Bool {
         guard !isSending, data.count <= attachmentRoom else { return false }
         draft.attachments.append(Attachment(filename: filename, mimeType: mimeType, data: data))
-        status.error = nil
         return true
     }
 
@@ -156,7 +155,8 @@ final class MailComposeViewModel: Identifiable {
         draft.attachments.removeAll { $0.id == id }
     }
 
-    func attachmentReadFailed() { status.error = String(localized: "school_mail_too_large") }
+    func startAttaching() { status.error = nil }
+    func attachmentReadFailed() { if !isSending { status.error = String(localized: "school_mail_too_large") } }
     func acknowledgeError() { status.errorNeedsAcknowledging = false }
 
     /// A password the server rejected is never sent again: repeated failures lock the school

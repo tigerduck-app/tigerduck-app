@@ -325,11 +325,17 @@ struct MailComposeViewModelTests {
     @Test func picksThatLoadTogetherShareTheRoomLeft() async {
         let model = Self.model(MailComposeContext(mode: .new), fake: Self.fake())
         await model.prepare()
-        let added = [30, 30, 1].map {
-            model.addAttachment(filename: "\($0).bin", mimeType: "application/octet-stream", data: Data(count: $0 * 1024 * 1024))
+        model.startAttaching()
+        for size in [30, 30, 1] {
+            let data = Data(count: size * 1024 * 1024)
+            if !model.addAttachment(filename: "\(size).bin", mimeType: "application/octet-stream", data: data) {
+                model.attachmentReadFailed()
+            }
         }
-        #expect(added == [true, false, true])
         #expect(model.attachments.map(\.filename) == ["30.bin", "1.bin"])
+        #expect(model.error != nil, "the file that arrived after the refused one hid the refusal")
+        model.startAttaching()
+        #expect(model.error == nil && !model.errorNeedsAcknowledging)
     }
 
     @Test func draftsAreSavedWithTheDraftFlag() async {
@@ -733,7 +739,8 @@ struct MailComposeViewModelTests {
         let send = Task { await model.send() }
         await fake.waitForArrival("send")
         model.addAttachment(filename: "late.pdf", mimeType: "application/pdf", data: Data("%PDF".utf8))
-        #expect(model.attachments.isEmpty)
+        model.attachmentReadFailed()
+        #expect(model.attachments.isEmpty && model.error == nil)
         await fake.release("send")
         await send.value
         #expect(model.didFinish)
