@@ -32,7 +32,7 @@ struct MoodleReportsTests {
         var flags: URL { base.appending(path: "me/flags") }
         var reports: URL { base.appending(path: "moodle/reports") }
         var moodle: URL {
-            MoodleNotificationPreferencesServiceTests.endpoint(MoodleForumNotificationService.listFunction, token: token)
+            MoodleNotificationPreferencesServiceTests.endpoint(MoodleNotificationListService.listFunction, token: token)
         }
         var sent: [String] {
             SettingsAPIStub.requests(for: reports).compactMap { SettingsAPIStub.bodyData(from: $0).map { String(decoding: $0, as: UTF8.self) } }
@@ -76,7 +76,7 @@ struct MoodleReportsTests {
         #expect(round.sent.count == 1)
     }
 
-    @Test("Moodle is asked for the student's own 20 newest, and only while the flag is on", arguments: [
+    @Test("Moodle is asked for the student's own newest, and only while the flag is on", arguments: [
         (on, 1), (#"{"flags": {"moodle_reports": false}}"#, 0), (#"{"flags": {}}"#, 0), (nil, 0),
     ] as [(String?, Int)])
     func asksMoodleOnlyWithTheFlag(flags: String?, asked: Int) async {
@@ -85,7 +85,7 @@ struct MoodleReportsTests {
 
         let bodies = SettingsAPIStub.requests(for: round.moodle).compactMap { SettingsAPIStub.bodyData(from: $0) }
             .map { String(decoding: $0, as: UTF8.self) }
-        #expect(bodies == Array(repeating: "wstoken=\(round.token)&useridto=0&newestfirst=1&limit=20&offset=0", count: asked))
+        #expect(bodies == Array(repeating: "wstoken=\(round.token)&useridto=0&newestfirst=1&limit=50&offset=0", count: asked))
         #expect(round.sent.count == asked)
     }
 

@@ -10,7 +10,17 @@ enum MoodleReports {
     }
 
     private nonisolated struct Report: Encodable, Sendable {
-        let discussions: [MoodleForumNotificationService.Discussion]
+        struct Discussion: Encodable, Hashable, Sendable {
+            let forumId: Int
+            let discussionId: Int
+
+            private enum CodingKeys: String, CodingKey {
+                case forumId = "forum_id"
+                case discussionId = "discussion_id"
+            }
+        }
+
+        let discussions: [Discussion]
     }
 
     private static let policy = FreshnessPolicy(lifetime: 30 * 60)
@@ -29,9 +39,11 @@ enum MoodleReports {
         Defaults[.moodleReportCheckedAt] = now
         let flags = try await client.send(BackendRequest("GET", "me", "flags").sent(for: signIn), as: Flags.self).flags
         guard flags["moodle_reports"] == true, wanted() else { return false }
-        let tokens = (tokens ?? .keychain(for: signIn)).bound(to: signIn).withoutRenewal
-        let discussions = try await MoodleWebserviceClient.withRenewingToken(tokens) {
-            try await MoodleForumNotificationService.discussions(token: $0, session: session, siteURL: siteURL)
+        let discussions = try await MoodleNotificationListService.latest(
+            for: signIn, tokens: tokens, session: session, siteURL: siteURL
+        ).compactMap { notification -> Report.Discussion? in
+            guard case .discussion(let id, let forumId) = notification.subject else { return nil }
+            return Report.Discussion(forumId: forumId, discussionId: id)
         }
         guard !discussions.isEmpty, wanted() else { return false }
         _ = try await client.send(

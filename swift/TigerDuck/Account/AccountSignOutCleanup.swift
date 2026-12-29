@@ -6,6 +6,7 @@ import SafariServices
 enum AccountSignOutCleanup {
     static func endSchoolSession(departing studentId: String?) {
         MoodleEnrolledCoursesService.dropSharedAnswer()
+        MoodleNotificationListService.dropSharedAnswer()
         ClassroomUsageService.shared.forget()
         NTUSTSessionManager.shared.cancelTasksAndForgetSignIn()
         CourseSelectionService.invalidateEnrolledCoursesCache(for: studentId)
