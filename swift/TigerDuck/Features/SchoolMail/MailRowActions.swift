@@ -118,22 +118,23 @@ final class MailRowActions {
         _ mode: MailComposeMode, row: MailListRow, in list: MailListViewModel, for signIn: SignIn? = nil
     ) async -> MailComposeContext? {
         let model = message(row, in: list, for: signIn)
-        composing = mode
-        defer { composing = nil }
-        newestReply += 1
-        let reply = newestReply
         var context: MailComposeContext?
         await once(model, in: list) {
+            composing = mode
+            defer { composing = nil }
+            newestReply += 1
+            let reply = newestReply
             await model.loadStored()
             if model.detail == nil {
                 await model.load()
             } else {
                 Task { await model.session.sendWaitingReadMarks(for: model.signIn) }
             }
+            guard reply == newestReply else { return true }
             context = model.detail.map { _ in model.composeContext(mode) }
             return context != nil
         }
-        return model.signIn.isCurrent && reply == newestReply ? context : nil
+        return model.signIn.isCurrent ? context : nil
     }
 
     /// A reply still loading then opens nothing.
