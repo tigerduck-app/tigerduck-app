@@ -101,6 +101,10 @@ struct DemoAccount: AccountScoped {
             account: context.account, fetchedAt: now(), assignments: context.assignments, moodle: context.cache,
             rounds: stores.rounds, for: signIn
         )
+        let courseNames = Dictionary(
+            (fixture.courses ?? []).map { ($0.courseNo, $0.name.text(in: language)) }, uniquingKeysWith: { first, _ in first }
+        )
+        stores.showInbox(moodle.inboxItems(listed: assignments, courseNames: courseNames, now: now()), signIn)
         let school = (fixture.calendar ?? []).enumerated().compactMap { $1.event(index: $0) }
         let kept = context.assignments.loadCalendarEvents().filter { $0.source == .moodle }
         _ = context.assignments.saveCalendarEvents(kept + school, for: signIn)
@@ -177,6 +181,9 @@ struct DemoStores {
     var demoSignedIn: AccountKey<Bool> = .demoSignedIn
     var moodle: (_ account: String, _ signIn: SignIn) -> MoodleCacheContext = {
         MoodleCacheContext(account: $0, cache: .shared, signIn: $1)
+    }
+    var showInbox: (_ items: [InboxItem], _ signIn: SignIn) -> Void = { items, signIn in
+        InboxStore.shared.update(for: signIn) { $0.replace(with: items) }
     }
     var keepBulletins: (_ bulletins: [BulletinAPI.BulletinDetail], _ signIn: SignIn) -> Void = {
         BulletinFeed.keep($0, for: $1)

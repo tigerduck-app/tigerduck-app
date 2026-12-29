@@ -215,4 +215,33 @@ nonisolated struct DemoMoodleCourses: Sendable {
             }
         }
     }
+
+    /// What the notifications page lists: every announcement and grade, and each assignment as given
+    /// a week before it is due. Those of the last three days are unread.
+    @MainActor
+    func inboxItems(listed: [SDAssignment], courseNames: [String: String], now: Date) -> [InboxItem] {
+        let rows = Dictionary(listed.map { ($0.assignmentId, $0) }, uniquingKeysWith: { first, _ in first })
+        return courses.flatMap { course -> [InboxItem] in
+            let source = InboxItem.Course(
+                moodleId: course.moodleId, courseNo: course.courseNo, name: courseNames[course.courseNo] ?? ""
+            )
+            func item(_ content: InboxItem.Content, _ title: String, on date: Date) -> InboxItem {
+                InboxItem(
+                    content: content, title: title, course: source, date: date,
+                    isRead: now.timeIntervalSince(date) > 3 * 24 * 60 * 60
+                )
+            }
+            let announcements = course.announcements.map { item(.announcement(discussionId: $0.id), $0.title, on: $0.created) }
+            return announcements + course.assignments.flatMap { assignment -> [InboxItem] in
+                guard let row = rows[String(assignment.id)] else { return [] }
+                let given = row.dueDate.map {
+                    item(.assignment(id: assignment.id, cmId: assignment.cmid), row.title, on: $0 - 7 * 24 * 60 * 60)
+                }
+                let graded = assignment.submission?.grade?.gradedAt.map {
+                    item(.graded(assignmentId: assignment.id, cmId: assignment.cmid), row.title, on: $0)
+                }
+                return [given, graded].compactMap { $0 }
+            }
+        }.filter { $0.date <= now }
+    }
 }

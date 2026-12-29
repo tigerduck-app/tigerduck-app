@@ -35,12 +35,13 @@ struct HomeView: View {
         }
     }
 
-    static let widestGreeting: CGFloat = 250
+    /// Leaves room for three trailing items: the bar moves those that do not fit into a menu of its own.
+    static func greetingWidth(on pageWidth: CGFloat, besideBackButton: Bool) -> CGFloat {
+        min(250, pageWidth - (besideBackButton ? 268 : 220))
+    }
 
-    /// Without a back button and a third trailing item a 375 pt phone has more room than headings
-    /// take by default, which Display Zoom's 320 pt has not.
     private var greetingWidth: CGFloat {
-        embedded || viewModel.isEditingHome || pageWidth < 375 ? 180 : Self.widestGreeting
+        viewModel.isEditingHome ? 180 : Self.greetingWidth(on: max(pageWidth, 320), besideBackButton: embedded)
     }
 
     private var content: some View {

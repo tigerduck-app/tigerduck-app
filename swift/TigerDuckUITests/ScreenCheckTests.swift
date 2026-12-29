@@ -62,6 +62,13 @@ final class ScreenCheckTests: XCTestCase {
         shoot("assignment-course")
     }
 
+    @MainActor
+    func test104Inbox() {
+        driver.tap(app.buttons[driver.text("inbox_title")].firstMatch)
+        XCTAssertTrue(app.buttons[driver.text("inbox_show_unread_only_action")].firstMatch.waitForExistence(timeout: 15))
+        shoot("inbox")
+    }
+
     // MARK: - Class table
 
     @MainActor

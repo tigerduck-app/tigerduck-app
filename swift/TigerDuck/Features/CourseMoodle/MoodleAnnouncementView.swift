@@ -31,6 +31,9 @@ struct MoodleAnnouncementView: View {
             guard !didOpen else { return }
             didOpen = true
             store.open(discussion)
+            InboxStore.shared.setRead(true, for: app.authService.session.currentSignIn) {
+                $0.content == .announcement(discussionId: discussion.id)
+            }
         }
         .moodleFilePresentation(files)
     }

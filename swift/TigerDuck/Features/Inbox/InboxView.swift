@@ -1,0 +1,126 @@
+import SwiftUI
+
+struct InboxView: View {
+    @Environment(AppEnvironment.self) private var app
+    @Environment(\.openURL) private var openURL
+    @State private var pull = PullRefresh()
+    @State private var unreadOnly = false
+    @State private var isFirstLoad = false
+    @State private var announcement: InboxAnnouncement?
+    @State private var assignment: MoodleAssignmentPage?
+    @State private var feature: AppFeature?
+
+    private let store = InboxStore.shared
+
+    private var signIn: SignIn { app.authService.session.currentSignIn }
+    private var shown: [InboxItem] { unreadOnly ? store.items.filter { !$0.isRead } : store.items }
+
+    var body: some View {
+        let customNames = CourseStore.shared.loadCourseCustomNamesFlat()
+        List {
+            if shown.isEmpty {
+                emptyRow
+            } else {
+                ForEach(shown) { item in row(item, customNames: customNames) }
+            }
+        }
+        .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, 0)
+        .rowsSwipeRight()
+        .scrollContentBackground(.hidden)
+        .background(Color.backgroundPrimary)
+        .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+        .pageHeading(String(localized: "inbox_title"))
+        .toolbar { toolbar }
+        .pullToRefresh(pull) { await InboxRefresh.pull(auth: app.authService, for: await app.authService.session.startingSignIn) }
+        .task {
+            isFirstLoad = store.document.lastRead(of: .moodleNotifications) == nil
+            await InboxRefresh.run(auth: app.authService, for: await app.authService.session.startingSignIn)
+            isFirstLoad = false
+        }
+        .navigationDestination(item: $announcement) { InboxAnnouncementView(announcement: $0) }
+        .moodleAssignmentDestination($assignment, signIn: signIn, preferences: app.preferences)
+        .navigationDestination(item: $feature) { HomeFeatureDestination(feature: $0) }
+    }
+
+    @ViewBuilder
+    private var emptyRow: some View {
+        if isFirstLoad, store.items.isEmpty {
+            LoadingSkeleton(layout: .cards(), policy: app.preferences.visualStylePolicy).centeredListRow()
+        } else {
+            EmptyStateView(
+                icon: "bell",
+                title: unreadOnly ? String(localized: "inbox_no_unread_title") : String(localized: "inbox_empty_title")
+            )
+            .frame(height: 200)
+            .centeredListRow()
+        }
+    }
+
+    private func row(_ item: InboxItem, customNames: [String: String]) -> some View {
+        Button { open(item) } label: {
+            InboxRow(
+                item: item, courseName: item.course.map { customNames[$0.courseNo] ?? $0.name } ?? "",
+                policy: app.preferences.visualStylePolicy
+            )
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(
+            top: TigerDuckTheme.Spacing.xs, leading: TigerDuckTheme.Spacing.lg,
+            bottom: TigerDuckTheme.Spacing.xs, trailing: TigerDuckTheme.Spacing.lg
+        ))
+        .swipeActions(edge: .leading) {
+            Button { setRead(!item.isRead, item) } label: {
+                Label(
+                    item.isRead ? String(localized: "inbox_mark_as_unread_action") : String(localized: "inbox_mark_as_read_action"),
+                    systemImage: item.isRead ? "envelope.badge" : "envelope.open"
+                )
+                .labelStyle(.iconOnly)
+            }
+            .tint(app.preferences.accentColor)
+        }
+    }
+
+    private func setRead(_ isRead: Bool, _ item: InboxItem) {
+        store.setRead(isRead, for: signIn) { $0.id == item.id }
+    }
+
+    private func open(_ item: InboxItem) {
+        setRead(true, item)
+        switch item.content {
+        case .announcement(let discussionId):
+            guard let course = item.course, let store = CourseMoodleDestination.store(
+                courseId: course.moodleId, authService: app.authService, signIn: signIn
+            ) else { return }
+            announcement = InboxAnnouncement(discussionId: discussionId, store: store)
+        case .assignment(let id, let cmId): openAssignment(id, cmId: cmId)
+        case .graded(let id, let cmId): openAssignment(id, cmId: cmId, atGrade: true)
+        case .termGrade: feature = .gpa
+        }
+    }
+
+    private func openAssignment(_ id: Int, cmId: Int, atGrade: Bool = false) {
+        guard let listed = AssignmentStore.shared.loadAssignments().first(where: { $0.assignmentId == String(id) }) else {
+            Task { await openURL(MoodlePage.module("assign", cmid: cmId)) }
+            return
+        }
+        MoodleAssignmentPage.open(listed, atGrade: atGrade, authService: app.authService, openURL: openURL) { assignment = $0 }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        HeaderToolbarItem {
+            SyncStatusDot(servers: [.moodle], lastSynced: .at(store.document.lastRead(of: .moodleNotifications)), pull: pull)
+        }
+        HeaderToolbarItem {
+            HeaderUnreadFilter(
+                unreadOnly: $unreadOnly,
+                accessibilityLabel: String(localized: "inbox_show_unread_only_action"),
+                markAllReadTitle: String(localized: "inbox_mark_all_read_action"),
+                markAllRead: store.hasUnread ? { store.setRead(true, for: signIn) { _ in true } } : nil
+            )
+        }
+    }
+}
