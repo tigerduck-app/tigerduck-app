@@ -180,12 +180,13 @@ struct MailComposeViewModelTests {
 
     @Test func aGroupInADraftLosesNoRecipient() async {
         var draft = FakeMailClient.message(uid: 1, subject: "草稿", text: "內容")
-        draft.detail?.bcc = ["Team: a@x.tw, Bo <b@x.tw>", "c@x.tw"]
+        draft.detail?.bcc = ["Team: a@x.tw, \"Al \"X\" <b@x.tw>", "Cy <c@x.tw>"]
         let fake = FakeMailClient(folders: [Self.drafts: [draft]])
         let model = Self.model(MailComposeContext(mode: .draft, folder: Self.drafts, uid: 1), fake: fake)
         await model.prepare()
-        #expect(MailRecipientTokens.tokens(of: model.bcc) == ["Team: a@x.tw", "Bo <b@x.tw>", "c@x.tw"])
-        #expect(MailRecipients.parse(model.bcc).invalid == ["Team: a@x.tw"])
+        let (addresses, invalid) = MailRecipients.parse(model.bcc)
+        #expect(addresses.map(\.address) == ["b@x.tw", "c@x.tw"])
+        #expect(invalid == ["Team: a@x.tw"])
     }
 
     @Test func forwardingTakesFilesOnlyFromTheMailThatWasRead() async {
