@@ -29,8 +29,8 @@ struct StorageSettingsTests {
         .browserDownloads: 5_000, .websiteData: 1_000,
     ]
 
-    @Test(arguments: [(0, "0 KB"), (1, "1 KB"), (821, "1 KB"), (1_000, "1 KB"), (24_000, "24 KB"), (1_500_000, "1.5 MB")])
-    func aSizeIsANumberOfAtLeastAKilobyteUnlessItIsZero(bytes: Int, text: String) {
+    @Test(arguments: [(0, "0 KB"), (1, "1 B"), (821, "821 B"), (1_000, "1 KB"), (24_000, "24 KB"), (1_500_000, "1.5 MB")])
+    func aSizeIsANumberWithItsUnitsSymbol(bytes: Int, text: String) {
         #expect(bytes.fileSizeText.replacingOccurrences(of: "\u{a0}", with: " ") == text)
     }
 
