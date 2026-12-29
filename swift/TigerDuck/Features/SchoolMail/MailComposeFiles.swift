@@ -56,13 +56,16 @@ enum MailComposeFiles {
     }
 
     @concurrent
-    private nonisolated static func pdf(of pictures: [Data]) async -> Data? {
-        let (a4Width, images) = (595.0, pictures.compactMap(UIImage.init(data:)))
+    private nonisolated static func pdf(of pictures: [Data]) async -> Data {
+        let a4Width = 595.0
         return UIGraphicsPDFRenderer(bounds: .zero).pdfData { context in
-            for image in images {
-                let page = CGRect(x: 0, y: 0, width: a4Width, height: a4Width * image.size.height / image.size.width)
-                context.beginPage(withBounds: page, pageInfo: [:])
-                autoreleasepool { image.draw(in: page) }
+            for picture in pictures {
+                autoreleasepool {
+                    guard let image = UIImage(data: picture) else { return }
+                    let page = CGRect(x: 0, y: 0, width: a4Width, height: a4Width * image.size.height / image.size.width)
+                    context.beginPage(withBounds: page, pageInfo: [:])
+                    image.draw(in: page)
+                }
             }
         }
     }
