@@ -105,7 +105,6 @@ nonisolated struct SnowField {
         )
     }
 
-    /// Radians the flake is turned by: a slow spin, rocking in time with its sway.
     func rotation(of flake: Flake) -> CGFloat {
         flake.startAngle + flake.radiansPerSecond * seconds
             + Self.rockingRadians * sin(2 * .pi * flake.swayHertz * seconds + flake.swayPhase)
