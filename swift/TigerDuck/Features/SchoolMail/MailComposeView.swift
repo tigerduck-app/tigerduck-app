@@ -89,7 +89,7 @@ struct MailComposeView: View {
             } message: {
                 Text(viewModel.error ?? "")
             }
-            // The focus moves before the text view takes the keyboard, and the scan goes to whoever has it.
+            // SwiftUI sets a focus state before UIKit makes the text view first responder.
             .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { _ in
                 guard scansOnceInBody, focused == .body else { return }
                 scansOnceInBody = false

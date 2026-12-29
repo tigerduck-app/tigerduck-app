@@ -77,7 +77,7 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
                 if focus.wrappedValue == field { contactButton }
             }
         }
-        // Behind the recipients: a tap on one opens its menu and leaves the keyboard where it is.
+        // SwiftUI runs a simultaneous tap on a view along with the menu inside it that was tapped.
         .background { Color.clear.contentShape(Rectangle()).simultaneousTapGesture { focus.wrappedValue = field } }
         .onAppear { load(text) }
         .onChange(of: text) { _, value in
