@@ -38,7 +38,11 @@ nonisolated struct ListedRooms: Equatable {
     var isFresh = false
 
     func rooms(of courseNo: String, queried: [CourseSearchResult]) -> [String: String] {
-        let queryNamesRoom = queried.contains { !SDCourse.splitRoom($0.ClassRoomNo ?? "").isEmpty }
-        return isFresh || !queryNamesRoom ? byCourse[courseNo] ?? [:] : [:]
+        let listed = byCourse[courseNo] ?? [:]
+        guard !isFresh else { return listed }
+        let named = queried.filter { !SDCourse.splitRoom($0.ClassRoomNo ?? "").isEmpty }.flatMap { row in
+            CourseLookupService.parseNodeToSchedule(row.Node).flatMap { day, periods in periods.map { "\(day)-\($0)" } }
+        }
+        return listed.filter { !named.contains($0.key) }
     }
 }
