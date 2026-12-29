@@ -22,7 +22,7 @@ struct PenPalListView: View {
                 rename: { dialogs.startRenamingPerson(person) }, remove: { dialogs.startEndingPenPal(person) },
                 open: { opened = person.id }
             )
-            .swipeActions(allowsFullSwipe: false) {
+            .swipeActions {
                 Button { dialogs.startEndingPenPal(person) } label: {
                     Label { Text(String(localized: "pen_pal_end")) } icon: {
                         Image(systemName: "minus.circle").environment(\.symbolVariants, .none)
