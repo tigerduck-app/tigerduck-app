@@ -10,6 +10,7 @@ nonisolated struct MailComposeContext: Identifiable, Sendable {
     var mode: MailComposeMode
     var folder: String?
     var uid: UInt32?
+    var uidValidity: UInt32?
     var original: MailOriginal?
     var attachments: [MailBodyPart] = []
     var to: [MailAddress] = []
@@ -33,6 +34,18 @@ struct MailComposeDraft {
     var body = ""
     var showCcBcc = false
     var attachments: [MailComposeViewModel.Attachment] = []
+
+    var hasRecipient: Bool { [to, cc, bcc].contains { !MailRecipients.parse($0).addresses.isEmpty } }
+
+    func outgoing(
+        from sender: MailAddress, to recipients: MailRecipients.Parsed, threading: (inReplyTo: String?, references: [String])?
+    ) -> OutgoingMail {
+        OutgoingMail(
+            from: sender, to: recipients.to, cc: recipients.cc, bcc: recipients.bcc, subject: subject, body: body,
+            inReplyTo: threading?.inReplyTo, references: threading?.references ?? [],
+            attachments: attachments.map { OutgoingAttachment(filename: $0.filename, mimeType: $0.mimeType, data: $0.data) }
+        )
+    }
 
     var snapshot: String {
         Self.snapshot(to: to, cc: cc, bcc: bcc, subject: subject, body: body, attachmentIDs: attachments.map(\.id))
@@ -88,7 +101,7 @@ struct MailComposeStatus {
 }
 
 enum MailComposeField {
-    case to, cc, subject, body
+    case to, cc, bcc, subject, body
 }
 
 struct MailComposeTracking {
@@ -105,5 +118,14 @@ struct MailComposeServices {
     let sleep: (Duration) async -> Void
     let now: () -> Date
     let contacts: MailComposeContacts
+
+    func previewFile(of attachment: MailComposeViewModel.Attachment, for signIn: SignIn) async -> URL? {
+        guard signIn.isCurrent else { return nil }
+        let (cache, wipeCount) = (cache, cache.wipeCount)
+        let filename = MailAttachmentRisk.displayFilename(attachment.filename)
+        return await Task.detached {
+            try? cache.saveAttachment(attachment.data, filename: filename, unlessWipedSince: wipeCount)
+        }.value
+    }
 }
 #endif

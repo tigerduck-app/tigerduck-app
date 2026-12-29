@@ -48,9 +48,11 @@ struct MailComposeRulesTests {
         }
     }
 
-    @Test func keepsBccOutOfTheHeaders() {
+    @Test func onlyADraftNamesItsBcc() {
         let mail = Self.mail(bcc: [MailAddress(name: nil, address: "secret@mail.ntust.edu.tw")])
         #expect(!Self.text(mail).contains("secret@"))
+        let draft = MailMessageBuilder.build(mail, messageID: "<m@x>", date: Date(timeIntervalSince1970: 0), isDraft: true)
+        #expect(String(decoding: draft, as: UTF8.self).contains("\r\nBcc: secret@mail.ntust.edu.tw\r\n"))
         #expect(mail.envelopeRecipients == ["office@mail.ntust.edu.tw", "secret@mail.ntust.edu.tw"])
     }
 

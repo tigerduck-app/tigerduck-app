@@ -115,7 +115,7 @@ final class MailMessageViewModel: Identifiable {
     var original: MailOriginal? { detail.map { MailOriginal(detail: $0, bodyText: plainText) } }
 
     func composeContext(_ mode: MailComposeMode) -> MailComposeContext {
-        MailComposeContext(mode: mode, folder: route.folder, uid: route.uid, original: original,
+        MailComposeContext(mode: mode, folder: route.folder, uid: route.uid, uidValidity: pageUIDValidity, original: original,
                            attachments: mode == .forward ? detail?.attachments ?? [] : [])
     }
 

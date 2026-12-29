@@ -10,6 +10,7 @@ actor DemoMailClient: MailClient {
         var html: String?
         var attachments: [MailBodyPart: Data]
         var messageID: String?
+        var bcc: [String]?
     }
 
     private let fixture: MailDemoFixture
@@ -90,7 +91,7 @@ actor DemoMailClient: MailClient {
                                   filename: nil, contentID: nil, size: stored.text.utf8.count, isAttachment: false)]
         parts += stored.attachments.keys.sorted { $0.section < $1.section }
         return MailMessageDetail(summary: stored.summary, messageID: "<demo-\(uid)@\(MailConstants.addressDomain)>",
-                                 inReplyTo: nil, references: nil, replyTo: "", parts: parts, textBody: stored.text,
+                                 inReplyTo: nil, references: nil, replyTo: "", bcc: stored.bcc, parts: parts, textBody: stored.text,
                                  htmlBody: stored.html, inlineImages: nil)
     }
 
@@ -192,7 +193,8 @@ actor DemoMailClient: MailClient {
             hasAttachments: false, isExternal: false
         )
         messages.append(Stored(summary: summary, text: DemoMailMIME.textBody(of: message), html: nil, attachments: [:],
-                               messageID: MailRawHeaders.value(named: "Message-ID", in: message)))
+                               messageID: MailRawHeaders.value(named: "Message-ID", in: message),
+                               bcc: MailRawHeaders.value(named: "Bcc", in: message).map { MailAddress.parseList($0).map(\.address) }))
         folders[folder] = messages
     }
 

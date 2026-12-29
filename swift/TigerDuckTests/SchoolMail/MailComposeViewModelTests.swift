@@ -1,6 +1,8 @@
 #if os(iOS)
 import Foundation
+import PDFKit
 import Testing
+import UIKit
 @testable import TigerDuck
 
 @MainActor
@@ -115,6 +117,136 @@ struct MailComposeViewModelTests {
         await model.prepare()
         #expect(model.attachments.map(\.filename) == ["附件.pdf"])
         #expect(await fake.attachmentPins == [7])
+    }
+
+    @Test func deletingAStoredDraftMovesItToTheTrash() async {
+        let (drafts, trash) = (Self.drafts, MailFolderRole.trash.imapName)
+        let fake = FakeMailClient(folders: [drafts: [FakeMailClient.message(uid: 1, subject: "草稿")], trash: []])
+        let cache = SchoolMailTestDoubles.temporaryCache()
+        cache.savePage(MailFolderPage(folder: drafts, uidValidity: 1, messageCount: 1, summaries: [], oldestLoadedSequence: nil))
+        let model = Self.model(MailComposeContext(mode: .draft, folder: drafts, uid: 1), fake: fake, cache: cache,
+                               roles: [.drafts: drafts, .trash: trash])
+        await model.prepare()
+        model.body = "改過"
+        #expect(await model.deleteDraft())
+        #expect(model.status.discarded)
+        #expect(await fake.folders[drafts]?.isEmpty == true)
+        #expect(await fake.folders[trash]?.count == 1)
+    }
+
+    @Test func aDraftTheServerKeepsStaysOpen() async {
+        let (drafts, trash) = (Self.drafts, MailFolderRole.trash.imapName)
+        let fake = FakeMailClient(folders: [drafts: [FakeMailClient.message(uid: 1, subject: "草稿")], trash: []])
+        let cache = SchoolMailTestDoubles.temporaryCache()
+        cache.savePage(MailFolderPage(folder: drafts, uidValidity: 1, messageCount: 1, summaries: [], oldestLoadedSequence: nil))
+        let model = Self.model(MailComposeContext(mode: .draft, folder: drafts, uid: 1), fake: fake, cache: cache,
+                               roles: [.drafts: drafts, .trash: trash])
+        await model.prepare()
+        await fake.update { $0.uidValidity[drafts] = 2 }
+        #expect(await !model.deleteDraft())
+        #expect(!model.status.discarded && !model.isSending)
+        #expect(model.error != nil)
+        #expect(await fake.folders[drafts]?.count == 1)
+    }
+
+    @Test func aDraftIsNotDeletedForGoodWithoutATrash() async {
+        let fake = FakeMailClient(folders: [Self.drafts: [FakeMailClient.message(uid: 1, subject: "草稿", text: "內容")]])
+        await fake.update { $0.createFolderError = .serverBusy }
+        let model = Self.model(MailComposeContext(mode: .draft, folder: Self.drafts, uid: 1, uidValidity: 1), fake: fake)
+        await model.prepare()
+        #expect(await model.deleteDraft() == false)
+        #expect(model.error != nil)
+        #expect(await fake.folders[Self.drafts]?.map(\.summary.uid) == [1])
+    }
+
+    @Test func aDraftFoundBySearchIsReplacedByThePageItWasFoundOn() async {
+        let fake = FakeMailClient(folders: [Self.drafts: [FakeMailClient.message(uid: 1, subject: "草稿", text: "內容")]])
+        let model = Self.model(MailComposeContext(mode: .draft, folder: Self.drafts, uid: 1, uidValidity: 1), fake: fake)
+        await model.prepare()
+        model.body = "改好了"
+        #expect(await model.saveDraft())
+        #expect(await fake.folders[Self.drafts]?.map(\.summary.uid) == [2])
+    }
+
+    @Test func aStrayQuoteInANameKeepsEveryRecipientOfADraft() async {
+        var draft = FakeMailClient.message(uid: 1, subject: "草稿", text: "內容")
+        draft.detail?.bcc = ["\"Al \"X\" <a@x.tw>", "\"Bo\" <b@x.tw>"]
+        let fake = FakeMailClient(folders: [Self.drafts: [draft]])
+        let model = Self.model(MailComposeContext(mode: .draft, folder: Self.drafts, uid: 1), fake: fake)
+        await model.prepare()
+        #expect(MailRecipients.parse(model.bcc).addresses.map(\.address) == ["a@x.tw", "b@x.tw"])
+        #expect(!model.hasChanges)
+    }
+
+    @Test func forwardingTakesFilesOnlyFromTheMailThatWasRead() async {
+        let fake = Self.fake()
+        await fake.update { $0.uidValidity["INBOX"] = 9 }
+        let cache = SchoolMailTestDoubles.temporaryCache()
+        cache.savePage(MailFolderPage(folder: "INBOX", uidValidity: 9, messageCount: 1, summaries: [], oldestLoadedSequence: nil))
+        var context = Self.originalContext(.forward)
+        context.uidValidity = 8
+        let model = Self.model(context, fake: fake, cache: cache)
+        await model.prepare()
+        #expect(await fake.attachmentPins == [8])
+    }
+
+    @Test func filesPickedTogetherStopAtWhatAMailMayHold() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let urls = ["a.txt", "b.txt", "c.txt"].map { folder.appending(path: $0) }
+        for url in urls { try Data(count: 60).write(to: url) }
+        #expect(await MailComposeFiles.read(urls, limit: 100).map { $0?.filename } == ["a.txt", nil])
+        #expect(await MailComposeFiles.read(urls, limit: 180).map { $0?.filename } == ["a.txt", "b.txt", "c.txt"])
+    }
+
+    @Test func deletingAMailNeverSavedAsksTheServerNothing() async {
+        let fake = Self.fake()
+        let model = Self.model(MailComposeContext(mode: .new), fake: fake)
+        await model.prepare()
+        model.body = "寫到一半"
+        #expect(await model.deleteDraft())
+        #expect(model.status.discarded)
+        #expect(await fake.calls.isEmpty)
+    }
+
+    @Test func aRecipientInAnyFieldLetsTheMailBeSent() {
+        #expect(!MailComposeDraft().hasRecipient)
+        #expect(!MailComposeDraft(to: "wrong").hasRecipient)
+        #expect(MailComposeDraft(to: "wrong, a@x.com").hasRecipient)
+        #expect(MailComposeDraft(bcc: "a@x.com").hasRecipient)
+    }
+
+    @Test func aScanBecomesOnePDFWithAPagePerImage() async throws {
+        let page = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 800)).image { context in
+            for x in stride(from: 0, to: 600, by: 3) {
+                for y in stride(from: 0, to: 800, by: 3) {
+                    UIColor(white: .random(in: 0 ... 1), alpha: 1).setFill()
+                    context.fill(CGRect(x: x, y: y, width: 3, height: 3))
+                }
+            }
+        }
+        let picture = try #require(await MailComposeFiles.jpeg(of: page))
+        let data = try #require(await MailComposeFiles.pdf(pages: 3) { _ in page })
+        #expect(PDFDocument(data: data)?.pageCount == 3)
+        #expect(data.count < 3 * picture.count + 20_000)
+        #expect(await MailComposeFiles.pdf(pages: 0) { _ in page } == nil)
+        var taken = 0
+        #expect(await MailComposeFiles.pdf(pages: 9, limit: 2 * picture.count) { _ in taken += 1; return page } == nil)
+        #expect(taken == 3)
+    }
+
+    @Test func anAttachmentOpensUnderItsOwnName() async throws {
+        let model = Self.model(MailComposeContext(mode: .new), fake: Self.fake())
+        model.addAttachment(filename: "報告.txt", mimeType: "text/plain", data: Data("hi".utf8))
+        let attachment = try #require(model.attachments.first)
+        let url = try #require(await model.services.previewFile(of: attachment, for: model.signIn))
+        #expect(url.lastPathComponent == "報告.txt")
+        #expect(try Data(contentsOf: url) == Data("hi".utf8))
+        let account = AccountSession()
+        let ended = account.currentSignIn
+        account.endSignIn()
+        #expect(await model.services.previewFile(of: attachment, for: ended) == nil)
     }
 
     @Test func sendingUsesTheEnvelopeAndSavesOneSentCopy() async throws {
@@ -466,6 +598,7 @@ struct MailComposeViewModelTests {
         let first = model(MailComposeContext(mode: .new))
         await first.prepare()
         first.to = "office@mail.ntust.edu.tw"
+        first.bcc = "secret@mail.ntust.edu.tw"
         first.subject = "草稿主旨"
         first.body = "還沒寫完，晚點再改"
         #expect(await first.saveDraft())
@@ -479,6 +612,9 @@ struct MailComposeViewModelTests {
         #expect(second.subject == "草稿主旨")
         #expect(second.body == "還沒寫完，晚點再改")
         #expect(second.to == "office@mail.ntust.edu.tw")
+        #expect(second.bcc == "secret@mail.ntust.edu.tw")
+        #expect(second.showCcBcc)
+        #expect(!second.hasChanges)
         second.body = "改好了，可以寄出"
         #expect(await second.saveDraft())
         let draftsAfterSecondSave = try await demo.page(folder: draftsFolder, olderThanSequence: nil, pageSize: 50)

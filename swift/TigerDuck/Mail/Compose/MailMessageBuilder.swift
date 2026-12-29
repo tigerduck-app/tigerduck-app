@@ -30,16 +30,19 @@ nonisolated enum MailMessageBuilder {
         "<\(UUID().uuidString.lowercased())@\(MailServerConfig.effective.addressDomain)>"
     }
 
+    /// Only a stored draft names its Bcc: a sent copy would tell every reader.
     static func build(
         _ mail: OutgoingMail,
         messageID: String,
         date: Date,
+        isDraft: Bool = false,
         boundary: String = "TigerDuck-\(UUID().uuidString)"
     ) -> Data {
         var lines: [String] = []
         lines.append("From: \(header(for: mail.from))")
         if !mail.to.isEmpty { lines.append("To: \(mail.to.map(header(for:)).joined(separator: ", "))") }
         if !mail.cc.isEmpty { lines.append("Cc: \(mail.cc.map(header(for:)).joined(separator: ", "))") }
+        if isDraft, !mail.bcc.isEmpty { lines.append("Bcc: \(mail.bcc.map(header(for:)).joined(separator: ", "))") }
         lines.append("Subject: \(encodedWords(mail.subject))")
         lines.append("Date: \(rfc5322Date(date))")
         lines.append("Message-ID: \(sanitizedHeaderValue(messageID))")

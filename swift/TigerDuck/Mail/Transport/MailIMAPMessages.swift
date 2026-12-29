@@ -37,12 +37,15 @@ nonisolated enum MailIMAPMessages {
             references: info.references?.map(angleBracketed),
             returnPath: returnPath(from: info),
             replyTo: replyTo(from: info),
+            bcc: info.bcc.map(clean),
             parts: message.parts.map(bodyPart(from:)),
             textBody: textBody,
             htmlBody: htmlBody,
             inlineImages: inlineImages.isEmpty ? nil : inlineImages
         )
     }
+
+    static func clean(_ header: String) -> String { MailTextCleaner.clean(RFC2047.decode(header)) }
 
     static func decodedText(of part: MessagePart) -> String? {
         guard let data = part.decodedData() else { return nil }
@@ -54,7 +57,6 @@ nonisolated enum MailIMAPMessages {
         // ENVELOPE has no `Return-Path`; the opened message checks it (`MailSchoolDomain.isBounce`).
         let sender = info.from.flatMap { MailAddress.parseSender($0) }
         let fromAddress = sender?.address.flatMap { MailTextCleaner.clean($0).mailNonEmpty }
-        let clean: (String) -> String = { MailTextCleaner.clean(RFC2047.decode($0)) }
         return MailSummary(
             uid: uid,
             fromName: sender?.name.map(clean),

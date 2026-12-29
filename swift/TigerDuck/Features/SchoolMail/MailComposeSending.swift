@@ -52,6 +52,20 @@ enum MailComposeSending {
         }
     }
 
+    /// Moves the draft the mail was opened from to the Trash, and returns why it could not. The
+    /// list asks before it deletes one for good.
+    static func deleteStoredDraft(
+        of context: MailComposeContext, uidValidity: UInt32?, roles: [MailFolderRole: String], events: MailboxEvents,
+        session: MailPageSession, services: MailComposeServices, signIn: SignIn
+    ) async -> String? {
+        guard context.mode == .draft, let stored = context.message else { return nil }
+        let message = MailMessageViewModel(
+            route: MailMessageRoute(folder: stored.folder, uid: stored.uid, uidValidity: uidValidity), session: session,
+            folderRoles: roles, events: events, cache: services.cache, prefs: services.prefs, signIn: signIn)
+        if await message.prepareDelete() == .toTrash, await message.delete() { return nil }
+        return message.actionError ?? MailAccountManager.LoginError.generic.message
+    }
+
     static func notice(for outcome: SentCopy) -> String? {
         switch outcome {
         case .filed, .serverFiledItself:
