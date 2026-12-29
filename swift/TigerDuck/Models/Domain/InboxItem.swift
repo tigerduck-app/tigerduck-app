@@ -1,0 +1,127 @@
+import Foundation
+
+nonisolated struct InboxItem: Codable, Equatable, Identifiable, Sendable {
+    enum Content: Codable, Hashable, Sendable {
+        case announcement(discussionId: Int)
+        case assignment(id: Int, cmId: Int)
+        case graded(assignmentId: Int, cmId: Int)
+        case termGrade(term: String, courseNo: String)
+    }
+
+    struct Course: Codable, Equatable, Sendable {
+        let moodleId: Int
+        let courseNo: String
+        let name: String
+    }
+
+    let content: Content
+    let title: String
+    var course: Course?
+    var detail: String?
+    let date: Date
+    var isRead = false
+
+    var id: Content { content }
+
+    var assignmentId: Int? {
+        switch content {
+        case .assignment(let id, _), .graded(let id, _): id
+        case .announcement, .termGrade: nil
+        }
+    }
+
+    var isTermGrade: Bool {
+        if case .termGrade = content { true } else { false }
+    }
+}
+
+nonisolated enum InboxSource: String, Sendable {
+    case assignments, grades, moodleNotifications
+}
+
+nonisolated struct InboxDocument: Equatable, Sendable {
+    static let limit = 200
+
+    private struct Read: Codable, Equatable, Sendable {
+        let at: Date
+        let seen: Set<String>
+    }
+
+    private(set) var items: [InboxItem] = []
+    private var reads: [String: Read] = [:]
+    var isNewsForum: [Int: Bool] = [:]
+
+    func lastRead(of source: InboxSource) -> Date? { reads[source.rawValue]?.at }
+
+    func hasSeen(_ key: String, from source: InboxSource) -> Bool {
+        reads[source.rawValue]?.seen.contains(key) == true
+    }
+
+    /// Lists what `source` found and had not found before. What its first read finds is no news to the
+    /// student, so it comes read. `item` returns nil for what is not to be listed, which then counts
+    /// as seen all the same; `lastRead` is nil on the first read.
+    mutating func take<Found>(
+        _ found: [Found], from source: InboxSource, now: Date, key: (Found) -> String,
+        item: (_ found: Found, _ lastRead: Date?) -> InboxItem?
+    ) {
+        let last = reads[source.rawValue]
+        let new = found.filter { last?.seen.contains(key($0)) != true }
+        reads[source.rawValue] = Read(at: now, seen: (last?.seen ?? []).union(new.map(key)))
+        add(new.compactMap { found in
+            var item = item(found, last?.at)
+            if last == nil { item?.isRead = true }
+            return item
+        })
+    }
+
+    /// An item that comes again with a later date, such as an assignment graded once more, moves up
+    /// and is unread.
+    private mutating func add(_ new: [InboxItem]) {
+        for item in new {
+            if let index = items.firstIndex(where: { $0.id == item.id }) {
+                guard items[index].date < item.date else { continue }
+                items.remove(at: index)
+            }
+            items.append(item)
+        }
+        sortAndTrim()
+    }
+
+    /// Takes `shown` in place of every item, keeping what was read.
+    mutating func replace(with shown: [InboxItem]) {
+        let read = Set(items.filter(\.isRead).map(\.id))
+        items = shown
+        setRead(true) { read.contains($0.id) }
+        sortAndTrim()
+    }
+
+    mutating func setRead(_ isRead: Bool, where matches: (InboxItem) -> Bool) {
+        for index in items.indices where matches(items[index]) { items[index].isRead = isRead }
+    }
+
+    private mutating func sortAndTrim() {
+        items.sort { $0.date == $1.date ? $0.title < $1.title : $0.date > $1.date }
+        items = Array(items.prefix(Self.limit))
+    }
+}
+
+extension InboxDocument: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case items, reads, isNewsForum
+    }
+
+    private struct Stored: Decodable {
+        let item: InboxItem?
+
+        init(from decoder: any Decoder) throws { item = try? InboxItem(from: decoder) }
+    }
+
+    /// Reads a file of another version of the app: an item it cannot read is left out alone, and a
+    /// missing field starts empty.
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        items = try (values.decodeIfPresent([Stored].self, forKey: .items) ?? []).compactMap(\.item)
+        reads = try values.decodeIfPresent([String: Read].self, forKey: .reads) ?? [:]
+        isNewsForum = try values.decodeIfPresent([Int: Bool].self, forKey: .isNewsForum) ?? [:]
+    }
+}

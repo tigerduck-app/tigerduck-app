@@ -4,28 +4,39 @@ enum MoodleEnrolledCoursesService {
     static let answerFreshness = FreshnessPolicy(lifetime: 60)
     nonisolated static let usersCoursesFunction = "core_enrol_get_users_courses"
 
-    private static let answers = SharedAnswers<String?, [MoodleEnrolledCourse]>()
+    /// A caller that renews no token neither waits for a request that does, nor hands on its refusal.
+    private struct Asker: Hashable {
+        let token: String?
+        let renewsToken: Bool
+    }
 
-    static func fetchEnrolled(for signIn: SignIn) async throws -> [MoodleEnrolledCourse] {
-        try await shared(token: await MoodleTokenService.shared.currentToken(for: signIn), now: Date()) {
-            try await fetchUnshared(for: signIn)
+    private static let answers = SharedAnswers<Asker, [MoodleEnrolledCourse]>()
+
+    static func fetchEnrolled(for signIn: SignIn, renewsToken: Bool = true) async throws -> [MoodleEnrolledCourse] {
+        let token = await MoodleTokenService.shared.currentToken(for: signIn)
+        return try await shared(token: token, renewsToken: renewsToken, now: Date()) {
+            let tokens = MoodleWebserviceClient.TokenSource.keychain(for: signIn)
+            return try await fetchUnshared(for: signIn, tokens: renewsToken ? tokens : tokens.withoutRenewal)
         }
     }
 
     static func shared(
         token: String?,
+        renewsToken: Bool = true,
         now: Date,
         fetch: @escaping () async throws -> [MoodleEnrolledCourse]
     ) async throws -> [MoodleEnrolledCourse] {
-        try await answers.answer(for: token, under: answerFreshness, now: now, ask: fetch)
+        try await answers.answer(for: Asker(token: token, renewsToken: renewsToken), under: answerFreshness, now: now, ask: fetch)
     }
 
     static func dropSharedAnswer() {
         answers.removeAll()
     }
 
-    private static func fetchUnshared(for signIn: SignIn) async throws -> [MoodleEnrolledCourse] {
-        try await MoodleWebserviceClient.withRenewingToken(.keychain(for: signIn)) { token in
+    private static func fetchUnshared(
+        for signIn: SignIn, tokens: MoodleWebserviceClient.TokenSource
+    ) async throws -> [MoodleEnrolledCourse] {
+        try await MoodleWebserviceClient.withRenewingToken(tokens) { token in
             let userId = try await MoodleSiteInfoService.shared.userId(token: token, for: signIn)
             return try await courses(of: userId, token: token)
         }

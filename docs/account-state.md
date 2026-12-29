@@ -191,6 +191,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | cache | `courses_*` | school | `swift/TigerDuck/Persistence/CourseFiles.swift` `forgetAccount` |
 | cache | `deleted_courses.json` | school | `swift/TigerDuck/Persistence/CourseFiles.swift` `forgetAccount` |
 | cache | `ignored_courses.json` | school | `swift/TigerDuck/Persistence/AssignmentFiles.swift` `forgetAccount` |
+| cache | `inbox.json` | school | `swift/TigerDuck/Persistence/InboxFiles.swift` `forgetAccount` |
 | cache | `locally_completed_assignments.json` | school | `swift/TigerDuck/Persistence/AssignmentFiles.swift` `forgetAccount` |
 | cache | `moodleDir` | school | `swift/TigerDuck/Persistence/MoodleFiles.swift` `forgetAccount` |
 | cache | `moodleFilesDir` | school | `swift/TigerDuck/Persistence/MoodleFiles.swift` `forgetAccount` |

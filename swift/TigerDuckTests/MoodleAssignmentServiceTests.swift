@@ -66,6 +66,7 @@ struct MoodleAssignmentServiceTests {
             mimeType: "application/pdf", modified: Date(timeIntervalSince1970: 1_790_000_000), path: "/"
         )])
         #expect(!records[0].teamSubmission)
+        #expect(records.map(\.modified) == [Date(timeIntervalSince1970: 1_790_000_000), nil])
         #expect(records[1].introAttachments.isEmpty)
         #expect(records[1].teamSubmission)
     }

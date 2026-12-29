@@ -228,6 +228,7 @@ enum AssignmentFetch {
                 for: signIn
             )
             if persisted {
+                InboxStore.shared.note(assignmentsToPersist, records: records, for: signIn)
                 if statuses.count == recordsToAsk.count { SchoolAccountKeys.noteSchoolDataSynced(for: signIn) }
                 AssignmentAnswers.uploadForReminders(assignmentsToPersist, for: signIn)
             }

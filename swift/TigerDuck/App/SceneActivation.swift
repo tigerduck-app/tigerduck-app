@@ -148,6 +148,7 @@ final class SceneActivation {
             NTUSTSessionManager.shared.loadingState = .loaded
             #if os(iOS)
             CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
+            Task { await InboxRefresh.run(auth: app.authService, for: signIn) }
             #endif
             app.uploads.reportMoodleNotifications(for: signIn)
             await self.refreshDepartment(for: signIn)
@@ -186,6 +187,7 @@ final class SceneActivation {
             )
             #if os(iOS)
             CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
+            Task { await InboxRefresh.run(auth: app.authService, for: signIn) }
             #endif
             app.uploads.uploadDepartment(for: signIn)
             app.uploads.reportMoodleNotifications(for: signIn)
