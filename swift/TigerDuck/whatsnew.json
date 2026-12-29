@@ -1310,5 +1310,21 @@
         { "symbol": "bolt.fill", "title": "Speed", "body": "Signing in, opening the app and pulling to refresh take far less time" }
       ]
     }
+  },
+  "4.2.18": {
+    "zh-TW": {
+      "title": "4.2.18 更新內容",
+      "items": [
+        { "symbol": "square.and.pencil", "title": "寫信", "body": "與 Mail 相同的寫信頁面與邏輯" },
+        { "symbol": "paintbrush", "title": "介面", "body": "修正互動問題" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.2.18",
+      "items": [
+        { "symbol": "square.and.pencil", "title": "Compose", "body": "The compose page looks and works like Mail" },
+        { "symbol": "paintbrush", "title": "Interface", "body": "Fixes interaction issues" }
+      ]
+    }
   }
 }
