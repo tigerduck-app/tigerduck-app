@@ -1,4 +1,6 @@
 import Foundation
+import Observation
+import os
 import Testing
 @testable import TigerDuck
 
@@ -21,12 +23,14 @@ struct FinalGradeTests {
         #expect(reports.finalGrade(of: "CS2001301", in: "1151", studentId: "B00000000") == shown)
         #expect(reports.finalGrade(of: "CS2001301", in: "1142", studentId: "B00000000") == nil)
     }
+
     @Test("a report kept while a course's details are open makes them read the grade again")
     func keptReportIsFollowed() {
         let studentId = "TEST\(UUID().uuidString)"
         defer { ScoreReportFiles.shared.invalidateScoreReport(studentId: studentId) }
-        let before = ScoreReports.revision
+        let told = OSAllocatedUnfairLock(initialState: false)
+        withObservationTracking { _ = ScoreReports.revision } onChange: { told.withLock { $0 = true } }
         ScoreReportFiles.shared.saveScoreReport(.empty, studentId: studentId)
-        #expect(ScoreReports.revision == before + 1)
+        #expect(told.withLock { $0 })
     }
 }
