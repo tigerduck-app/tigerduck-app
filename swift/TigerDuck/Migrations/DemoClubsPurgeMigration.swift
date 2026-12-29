@@ -5,13 +5,22 @@ import Foundation
 /// relaunch ended, would go to the next account that signs in.
 enum DemoClubsPurgeMigration {
     private static let doneKey = "DemoClubsPurgeMigration.v1.done"
+    private static let demoIDs = [990001, 990002]
 
     static func runIfNeeded() {
         guard !AppUserDefaults.standard.bool(forKey: doneKey) else { return }
         defer { AppUserDefaults.standard.set(true, forKey: doneKey) }
-        guard let stored = Defaults[.clubSubscriptions].map(ClubSubscriptionsDocument.init(json:)),
-              [990001, 990002].contains(where: { stored.clubs[$0] != nil }) else { return }
-        Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending)
-        if !AccountSession.school.currentSignIn.isDemo { ClubSubscriptions.shared.showStored() }
+        guard var stored = Defaults[.clubSubscriptions].map(ClubSubscriptionsDocument.init(json:)),
+              demoIDs.contains(where: { stored.clubs[$0] != nil }) else { return }
+        let signIn = AccountSession.school.currentSignIn
+        if stored.clubs.keys.allSatisfy(demoIDs.contains) {
+            Defaults.reset(.clubSubscriptions, .clubSubscriptionsPushPending)
+        } else {
+            let stamp = stored.stamp(at: Date())
+            for id in demoIDs { stored.unsubscribe(id, at: stamp) }
+            Defaults[.clubSubscriptions, for: signIn] = stored.json()
+            Defaults[.clubSubscriptionsPushPending, for: signIn] = true
+        }
+        if !signIn.isDemo { ClubSubscriptions.shared.showStored() }
     }
 }
