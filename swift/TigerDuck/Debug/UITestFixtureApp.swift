@@ -1,18 +1,61 @@
 #if DEBUG && os(iOS)
 import SwiftUI
 
-/// What `swift/TigerDuckUITests/` open in place of the app, so the system's own touches reach the
-/// class table switcher and its list without an account. Its people live in a new temporary
-/// folder, so a run reads and writes nothing of the app's own.
+/// What `swift/TigerDuckUITests/` open in place of the app, so the system's own touches reach a
+/// piece of it without an account. A run reads and writes nothing of the app's own.
 struct UITestFixtureApp: App {
     static let classTableSwitcher = "-classTableSwitcherFixture"
+    static let stackedSheets = "-stackedSheetsFixture"
     static let userName = "B11300000"
 
+    static var isRequested: Bool { [classTableSwitcher, stackedSheets].contains(where: isRequested) }
+
+    private static func isRequested(_ fixture: String) -> Bool { ProcessInfo.processInfo.arguments.contains(fixture) }
+
     var body: some Scene {
-        WindowGroup { ClassTableSwitcherFixture() }
+        WindowGroup {
+            if Self.isRequested(Self.stackedSheets) { StackedSheetsFixture() } else { ClassTableSwitcherFixture() }
+        }
     }
 }
 
+/// A sheet opened over a pushed page of another, as a common course opens over a member's page.
+private struct StackedSheetsFixture: View {
+    struct Sheet: Identifiable { let id: String }
+
+    @State private var lower: Sheet? = Sheet(id: "Lower")
+    @State private var upper: Sheet?
+
+    var body: some View {
+        Color.clear.queuedSheet(item: $lower) { _ in
+            FlickedSheet(title: "Lower", path: [1]) {
+                Button { upper = Sheet(id: "Upper") } label: { Text(verbatim: "Open upper") }
+                    .queuedSheet(item: $upper) { _ in
+                        FlickedSheet(title: "Upper") { EmptyView() }
+                    }
+            }
+        }
+    }
+
+    private struct FlickedSheet<Pushed: View>: View {
+        let title: String
+        @State var path: [Int] = []
+        @ViewBuilder let pushed: Pushed
+        @State private var detent: PresentationDetent = .medium
+
+        var body: some View {
+            NavigationStack(path: $path) {
+                ScrollView { Text(verbatim: title).frame(maxWidth: .infinity, minHeight: 300) }
+                    .courseDetailRootBar()
+                    .flickClosesSheet(at: detent)
+                    .navigationDestination(for: Int.self) { _ in pushed }
+            }
+            .flickableDetents(selection: $detent)
+        }
+    }
+}
+
+/// Its people live in a new temporary folder.
 private struct ClassTableSwitcherFixture: View {
     @State private var store = Self.store()
     @State private var selection = 1
