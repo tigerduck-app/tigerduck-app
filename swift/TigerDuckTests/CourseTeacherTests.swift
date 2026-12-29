@@ -30,6 +30,13 @@ struct CourseTeacherTests {
         #expect(listed.rooms(of: "CS1001301", queried: queried).isEmpty)
     }
 
+    @Test("an old list still gives the room of a period the course query names none for")
+    func oldListedRoomsFillGaps() {
+        let listed = ListedRooms(byCourse: ["AI6002301": ["1-3": "IB-609", "4-6": "IB-101"]])
+        let queried = [Self.row(teacher: "Wang", node: "M3"), Self.row(teacher: "Wang", node: "R6", room: nil)]
+        #expect(listed.rooms(of: "AI6002301", queried: queried) == ["4-6": "IB-101"])
+    }
+
     @Test("the course selection list's room goes ahead of the course query's, which fills the periods the list has none for")
     func listedRoomsGoFirst() {
         let course = CourseDataBuilder.buildSDCourse(
