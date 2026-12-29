@@ -102,10 +102,12 @@ struct MailComposePrefill {
         return await Task.detached { cache.loadPage(folder: folder)?.uidValidity }.value
     }
 
-    /// Each is read alone: a stray quote in one name would take the next recipient into it.
+    /// Each is read alone: a stray quote in one name would take the next recipient into it. A text
+    /// that holds more than was understood, such as a group of addresses, stays as it came.
     private static func recipients(_ texts: [String]?) -> String {
         (texts ?? []).map { text in
-            MailRecipients.format(MailAddress.parseList(text)).mailNonEmpty ?? text
+            let (addresses, invalid) = MailRecipients.parse(text)
+            return invalid.isEmpty ? MailRecipients.format(addresses).mailNonEmpty ?? text : text
         }.joined(separator: ", ")
     }
 }

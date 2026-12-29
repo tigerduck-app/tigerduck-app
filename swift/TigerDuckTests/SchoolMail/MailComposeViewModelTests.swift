@@ -178,6 +178,16 @@ struct MailComposeViewModelTests {
         #expect(!model.hasChanges)
     }
 
+    @Test func aGroupInADraftLosesNoRecipient() async {
+        var draft = FakeMailClient.message(uid: 1, subject: "草稿", text: "內容")
+        draft.detail?.bcc = ["Team: a@x.tw, Bo <b@x.tw>", "c@x.tw"]
+        let fake = FakeMailClient(folders: [Self.drafts: [draft]])
+        let model = Self.model(MailComposeContext(mode: .draft, folder: Self.drafts, uid: 1), fake: fake)
+        await model.prepare()
+        #expect(MailRecipientTokens.tokens(of: model.bcc) == ["Team: a@x.tw", "Bo <b@x.tw>", "c@x.tw"])
+        #expect(MailRecipients.parse(model.bcc).invalid == ["Team: a@x.tw"])
+    }
+
     @Test func forwardingTakesFilesOnlyFromTheMailThatWasRead() async {
         let fake = Self.fake()
         await fake.update { $0.uidValidity["INBOX"] = 9 }
@@ -227,10 +237,10 @@ struct MailComposeViewModelTests {
             }
         }
         let picture = try #require(await MailComposeFiles.jpeg(of: page))
-        let data = try #require(await MailComposeFiles.pdf(pages: 3) { _ in page })
+        let data = try #require(await MailComposeFiles.pdf(pages: 3, limit: .max) { _ in page })
         #expect(PDFDocument(data: data)?.pageCount == 3)
         #expect(data.count < 3 * picture.count + 20_000)
-        #expect(await MailComposeFiles.pdf(pages: 0) { _ in page } == nil)
+        #expect(await MailComposeFiles.pdf(pages: 0, limit: .max) { _ in page } == nil)
         var taken = 0
         #expect(await MailComposeFiles.pdf(pages: 9, limit: 2 * picture.count) { _ in taken += 1; return page } == nil)
         #expect(taken == 3)

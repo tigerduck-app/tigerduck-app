@@ -21,6 +21,12 @@ nonisolated enum MailRecipientTokens {
     /// by its text getting shorter, and an empty one has nothing to lose.
     static let mark = "\u{200B}"
 
+    /// A contact picked for a name typed in part takes its place.
+    static func dropping(unfinished typed: String, from tokens: [String]) -> [String] {
+        guard let typed = trimmed(typed), tokens.last == typed, MailRecipients.sendableAddress(typed) == nil else { return tokens }
+        return tokens.dropLast()
+    }
+
     enum Edit: Equatable { case text(String), removesLast }
 
     /// A sender picks the name a reply goes to, so one that reads as an address never stands alone.
@@ -141,7 +147,14 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
     }
 
     private var contactButton: some View {
-        Button { contacts.present(over: hostWindow, onPick: pick) } label: {
+        Button {
+            let typed = draft
+            finishDraft()
+            contacts.present(over: hostWindow) { address in
+                tokens = MailRecipientTokens.dropping(unfinished: typed, from: tokens)
+                pick(address)
+            }
+        } label: {
             Image(systemName: "plus.circle.fill")
                 .symbolRenderingMode(.hierarchical)
                 .font(.title)
