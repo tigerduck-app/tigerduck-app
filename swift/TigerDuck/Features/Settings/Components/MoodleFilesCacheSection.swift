@@ -9,7 +9,7 @@ struct MoodleFilesCacheSection: View {
     var body: some View {
         Section {
             LabeledContent(String(localized: "school_mail_cache_size")) {
-                Text(bytes.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? "…")
+                Text(bytes.map(\.fileSizeText) ?? "…")
                     .monospacedDigit()
             }
             .task { bytes = await Self.measure(downloads, userData) }

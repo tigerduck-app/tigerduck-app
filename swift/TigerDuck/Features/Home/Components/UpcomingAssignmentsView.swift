@@ -107,7 +107,7 @@ struct UpcomingAssignmentsView: View {
             ContextMenuRow($0.label, systemImage: $0.systemImage, perform: $0.action)
         }
         if assignment.moodleOpenURL != nil {
-            rows.append(ContextMenuRow(String(localized: "action_open_in_moodle"), systemImage: "arrow.up.right.square") {
+            rows.append(.openInMoodle {
                 Task { await openURL(assignment) }
             })
         }

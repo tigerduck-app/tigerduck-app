@@ -27,10 +27,11 @@ private struct HomeMenuToggles: View {
     @Environment(AppEnvironment.self) private var app: AppEnvironment?
 
     var body: some View {
-        HomeDisplayToggles(preferences: preferences)
-        PageMenuToggle(row: .assignmentReminders, isOn: $reminders.isAssignmentReminderEnabled) {
+        @Bindable var preferences = preferences
+        PageMenuToggle(row: .invertSlider, systemImage: "arrow.left.arrow.right", isOn: $preferences.invertSliderDirection)
+        PageMenuToggle(row: .assignmentReminders, systemImage: "bell", isOn: $reminders.isAssignmentReminderEnabled) {
             Task { await app?.liveActivity.requestNotificationAuthorization() }
         }
-        PageMenuToggle(row: .liveActivity, isOn: $reminders.isLiveActivityEnabled)
+        PageMenuToggle(row: .liveActivity, systemImage: "platter.filled.top.iphone", isOn: $reminders.isLiveActivityEnabled)
     }
 }

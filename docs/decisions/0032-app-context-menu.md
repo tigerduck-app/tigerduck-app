@@ -13,7 +13,7 @@ class table's layout; `swift/TigerDuckTests/ClassTableClubMenuTests.swift` fails
 
 ## Decision
 
-- A context menu is added with `appContextMenu(isEnabled:preview:_:)`
+- A context menu is added with `appContextMenu(isEnabled:preview:peek:_:)`
   (`swift/TigerDuck/UI/ContextMenu/`). Its rows are values (`ContextMenuSection`, `ContextMenuRow`),
   not SwiftUI views.
 - On iOS the modifier puts an anchor view behind the view, holding the rows as the view last
@@ -22,6 +22,9 @@ class table's layout; `swift/TigerDuckTests/ClassTableClubMenuTests.swift` fails
   once. Nothing changes a menu while it is open.
 - The menu lifts a still image of the view, held by the anchor so it follows the view when the
   page scrolls; the view itself is hidden until the menu ends, so the image does not show it behind.
+- A view may give a `ContextMenuPeek`, a page shown above the menu in place of the lifted image, as
+  a mail row shows its message; a tap on it opens that page. A section with `isIconRow` lays its
+  rows side by side as icons. Both exist on iOS only.
 - On macOS the modifier renders the same rows through SwiftUI's `.contextMenu`, since AppKit builds
   the menu afresh on each right-click.
 - VoiceOver gets the same rows as named actions on the view.

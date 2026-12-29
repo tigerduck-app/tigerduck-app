@@ -87,7 +87,7 @@ struct OnboardingLoginPage: View {
                     systemImage: "checkmark.circle.fill"
                 )
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(.green)
+                .foregroundStyle(TigerDuckTheme.Tint.green)
             }
         }
     }

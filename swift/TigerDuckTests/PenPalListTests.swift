@@ -59,6 +59,7 @@ struct PenPalListTests {
             #expect(ming.accessibilityTraits.contains(.button))
             #expect(try #require(accessibilityElement(labeled: paused, in: window)).accessibilityValue ?? "" == "")
             #expect(accessibilityElement(labeled: long, in: window) != nil)
+            #expect(Set(exposedAccessibilityLabels(in: window)) == ["Ming", paused, long, String(localized: "pen_pal_list_title")])
             let actions = ming.accessibilityCustomActions?.map(\.name) ?? []
             for name in [String(localized: "class_table_rename_title"), String(localized: "pen_pal_end")] {
                 #expect(actions.filter { $0 == name }.count == 1, "\(actions)")

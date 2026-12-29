@@ -43,6 +43,7 @@ struct TLSPinPromptSheet: View {
         .background { escapeCloses }
         #if os(iOS)
         .presentationDetents([.medium, .large], selection: $detent)
+        .presentationBackground(Color.backgroundPrimary)
         .onAppear { if dynamicTypeSize.isAccessibilitySize { detent = .large } }
         .onChange(of: showsDetails || showsCertificates) { _, opened in
             if opened { detent = .large }
@@ -56,9 +57,9 @@ struct TLSPinPromptSheet: View {
         VStack(spacing: TigerDuckTheme.Spacing.md) {
             Image(systemName: "lock.trianglebadge.exclamationmark")
                 .font(.title)
-                .foregroundStyle(TigerDuckTheme.Tint.orange)
+                .foregroundStyle(.orange)
                 .frame(width: badgeSize, height: badgeSize)
-                .background(TigerDuckTheme.Tint.orange.opacity(0.14), in: .circle)
+                .background(Color.orange.opacity(0.14), in: .circle)
                 .accessibilityHidden(true)
             Text(String(localized: "tls_pin_mismatch_title"))
                 .font(TigerDuckTheme.Typography.title)

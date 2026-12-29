@@ -130,7 +130,7 @@ struct LibraryMenuItems: View {
         if SettingsRow.flipToLibrary.isShown(in: state) {
             Section {
                 PageMenuToggle(
-                    row: .flipToLibrary,
+                    row: .flipToLibrary, systemImage: "qrcode",
                     isOn: LibrarySettingsView.flipSwitch($preferences.flipToLibraryEnabled, signedIn: state.library.isSignedIn)
                 )
             }
@@ -140,9 +140,12 @@ struct LibraryMenuItems: View {
         }
         if state.library.isSignedIn {
             Section {
-                Button(String(localized: "settings_library_sign_out"), role: .destructive) {
+                Button(
+                    String(localized: "settings_library_sign_out"), systemImage: "rectangle.portrait.and.arrow.right", role: .destructive
+                ) {
                     signOut = app.map { .library($0.library) }
                 }
+                .destructiveTint()
             }
         }
     }

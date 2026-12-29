@@ -69,9 +69,8 @@ final class ClubDirectory {
         club.displayName(chinese: chinese())
     }
 
-    /// The clubs whose Chinese or English name holds every word of `query`, in list order.
     func search(_ query: String) -> [ClubCard] {
-        Self.matching(query, in: clubs)
+        Self.matching(query, in: clubs, keywords: ClubSearchKeywords.bundled)
     }
 
     /// Fetches the directory once the stored answer is older than its `max-age`; a call during a
@@ -124,12 +123,23 @@ final class ClubDirectory {
         }
     }
 
-    nonisolated static func matching(_ query: String, in clubs: [ClubCard]) -> [ClubCard] {
+    /// The clubs whose names or keywords hold every word of `query`, then those with a keyword a
+    /// word abbreviates, each in list order.
+    nonisolated static func matching(_ query: String, in clubs: [ClubCard], keywords: [Int: [String]] = [:]) -> [ClubCard] {
         let words = query.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return clubs }
-        return clubs.filter { club in
-            let names = [club.name, club.enName].compactMap { $0 }
-            return names.containSearchWords(words)
+        var exact: [ClubCard] = [], abbreviated: [ClubCard] = []
+        for club in clubs {
+            let keywords = keywords[club.id] ?? []
+            let names = [club.name, club.enName].compactMap { $0 } + keywords
+            if names.containSearchWords(words) {
+                exact.append(club)
+            } else if words.allSatisfy({ word in
+                names.containSearchWords([word]) || keywords.contains { $0.abbreviates(to: word) }
+            }) {
+                abbreviated.append(club)
+            }
         }
+        return exact + abbreviated
     }
 }

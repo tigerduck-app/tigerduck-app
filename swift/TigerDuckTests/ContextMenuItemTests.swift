@@ -35,6 +35,15 @@ struct ContextMenuItemTests {
         #expect(delete.attributes.contains(.destructive))
     }
 
+    @Test("an icon row's group asks for the small size, which lies side by side")
+    func iconRow() throws {
+        let menu = ContextMenuHost.menu([
+            ContextMenuSection(isIconRow: true, rows: [Self.row("Reply"), Self.row("Forward")]),
+            ContextMenuSection(rows: [Self.row("Rename")]),
+        ])
+        #expect(menu.children.map { ($0 as? UIMenu)?.preferredElementSize == .small } == [true, false])
+    }
+
     @Test("a color dot keeps its own color in the menu")
     func colorDot() throws {
         let menu = ContextMenuHost.menu([

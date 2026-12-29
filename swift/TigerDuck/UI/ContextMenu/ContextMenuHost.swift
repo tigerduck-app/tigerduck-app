@@ -6,6 +6,7 @@ import UIKit
 struct ContextMenuAnchor: UIViewRepresentable {
     let sections: [ContextMenuSection]
     let shape: AnyShape
+    let peek: ContextMenuPeek?
     let onLift: (Bool) -> Void
 
     func makeUIView(context: Context) -> ContextMenuAnchorView { ContextMenuAnchorView() }
@@ -13,6 +14,8 @@ struct ContextMenuAnchor: UIViewRepresentable {
     func updateUIView(_ view: ContextMenuAnchorView, context: Context) {
         view.sections = sections
         view.shape = shape
+        view.peek = peek
+        view.environment = context.environment
         view.onLift = onLift
         view.installHost()
     }
@@ -21,6 +24,8 @@ struct ContextMenuAnchor: UIViewRepresentable {
 final class ContextMenuAnchorView: UIView {
     var sections: [ContextMenuSection] = []
     var shape = AnyShape(Rectangle())
+    var peek: ContextMenuPeek?
+    var environment = EnvironmentValues()
     var onLift: (Bool) -> Void = { _ in }
 
     init() {
@@ -111,11 +116,13 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
 
     static func menu(_ sections: [ContextMenuSection]) -> UIMenu {
         UIMenu(children: sections.map { section in
-            UIMenu(title: section.title ?? "", options: .displayInline, children: section.rows.map { row in
+            let group = UIMenu(title: section.title ?? "", options: .displayInline, children: section.rows.map { row in
                 UIAction(
                     title: row.title, image: image(row.icon), attributes: row.isDestructive ? .destructive : []
                 ) { _ in row.perform() }
             })
+            if section.isIconRow { group.preferredElementSize = .small }
+            return group
         })
     }
 
@@ -144,7 +151,8 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
         else { return nil }
         pressed = anchor
         let menu = Self.menu(anchor.sections)
-        let configuration = UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu }
+        let page = anchor.peek.map { peek in { Self.controller(of: peek, over: anchor) } }
+        let configuration = UIContextMenuConfiguration(identifier: nil, previewProvider: page) { _ in menu }
         pressedMenu = configuration
         return configuration
     }
@@ -175,6 +183,15 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
 
     func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction,
+        willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration,
+        animator: any UIContextMenuInteractionCommitAnimating
+    ) {
+        guard configuration === pressedMenu, let peek = pressed?.peek else { return }
+        animator.addCompletion(peek.open)
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
         willEndFor configuration: UIContextMenuConfiguration,
         animator: (any UIContextMenuInteractionAnimating)?
     ) {
@@ -195,6 +212,15 @@ final class ContextMenuHost: NSObject, UIContextMenuInteractionDelegate {
         let landing = anchor ?? lifted
         landing?.onLift(false)
         if lifted === landing { lifted = nil }
+    }
+
+    /// UIKit scales the page down to leave room for the menu.
+    private static func controller(of peek: ContextMenuPeek, over anchor: ContextMenuAnchorView) -> UIViewController {
+        let controller = UIHostingController(rootView: peek.page().environment(\.self, anchor.environment))
+        if let window = anchor.window {
+            controller.preferredContentSize = CGSize(width: window.bounds.width, height: window.bounds.height * 0.6)
+        }
+        return controller
     }
 
     /// A still image of the pressed view in its own shape. A preview of the host view would hide

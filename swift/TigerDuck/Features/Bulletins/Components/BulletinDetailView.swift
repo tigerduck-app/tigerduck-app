@@ -27,7 +27,7 @@ struct BulletinDetailView: View {
             VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.lg) {
                 metaRow
                 titleBlock
-                Divider().background(Color.textSecondary)
+                Divider()
                 bodyContent
                 if !bulletin.contentTags.isEmpty {
                     footerTagStrip
@@ -88,7 +88,7 @@ struct BulletinDetailView: View {
 
     private var footerTagStrip: some View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
-            Divider().background(Color.textSecondary.opacity(0.4))
+            Divider()
             WrappingHStack(items: bulletin.contentTags, spacing: 6, lineSpacing: 6) { tag in
                 TintBadge(text: "#\(taxonomy.tagLabel(for: tag))", tint: .tint, size: .large)
             }

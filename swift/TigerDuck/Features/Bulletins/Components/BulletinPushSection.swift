@@ -37,6 +37,7 @@ struct BulletinPushSection: View {
                         Label(String(localized: "bulletin_push_disable_action"), systemImage: "bell.slash")
                     }
                 }
+                .destructiveTint()
                 .disabled(isDisablingPush)
             } header: {
                 Text(String(localized: "bulletin_push_settings_header"))

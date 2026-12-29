@@ -73,6 +73,7 @@ struct ClassTableHeaderMenu: View {
                         } label: {
                             Label(action.title, systemImage: action.systemImage)
                         }
+                        .destructiveTint(action.role == .destructive)
                         .disabled(action == .endPenPal && viewModel.people.penPal.isBusy)
                         if action == .rename { PageSettingsButton() }
                     }
@@ -170,6 +171,7 @@ struct ClassTableResetSection: View {
             Button(role: .destructive, action: reset) {
                 Label(String(localized: "class_table_reset_title"), systemImage: "arrow.triangle.2.circlepath")
             }
+            .destructiveTint()
         }
     }
 }

@@ -31,7 +31,7 @@ struct MailAttachmentList: View {
                             .foregroundStyle(Color.textPrimary)
                             .lineLimit(1)
                         if let size = part.size {
-                            Text(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
+                            Text(size.fileSizeText)
                                 .font(TigerDuckTheme.Typography.caption)
                                 .foregroundStyle(Color.textSecondary)
                         }

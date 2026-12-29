@@ -93,7 +93,7 @@ struct BulletinsView: View {
     private var content: some View {
         List {
             SearchField(
-                text: $viewModel.searchText, prompt: String(localized: "bulletin_search_prompt"),
+                text: $viewModel.searchText, prompt: String(localized: "action_search"),
                 isFocused: $isSearchFocused
             )
             .listRow(revealedBy: search)

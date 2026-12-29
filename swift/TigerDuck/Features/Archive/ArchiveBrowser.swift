@@ -78,7 +78,7 @@ struct ArchiveFolderView: View {
         case .listed(let tree, let truncatedAt):
             let nodes = tree.children(of: folder.path)
             if nodes.isEmpty, folder.path.isEmpty {
-                ContentUnavailableView(String(localized: "file_viewer_archive_empty"), systemImage: "doc.zipper")
+                EmptyStateView(icon: "doc.zipper", title: String(localized: "file_viewer_archive_empty"))
             } else {
                 list(nodes, tree: tree, truncatedAt: folder.path.isEmpty ? truncatedAt : nil)
             }

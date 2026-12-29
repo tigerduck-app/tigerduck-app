@@ -80,6 +80,33 @@ struct ClubOccurrencesTests {
         #expect(ClubDirectory.matching("  ", in: clubs).map(\.id) == [1, 2, 3])
     }
 
+    @Test("a search also takes a club's keywords, then the keywords its words abbreviate")
+    func searchByKeyword() throws {
+        let clubs = try ClubAPIList<ClubCard>.decode(Models.envelope([
+            Models.club(1, "開源技術開發研究社"), Models.club(2, "資工系學會"), Models.club(3, "吉他社", en: "Guitar Club"),
+        ].joined(separator: ",")))
+        let keywords = [1: ["Google Developer Groups on Campus"], 2: ["資訊工程", "CSIE"]]
+        func found(_ query: String) -> [Int] { ClubDirectory.matching(query, in: clubs, keywords: keywords).map(\.id) }
+
+        for query in ["google", "goe", "gdg", "GDGoC", "googleoc", "ｇｄｇ", "開源 gdg"] { #expect(found(query) == [1], "\(query)") }
+        #expect(found("資訊工程") == [2])
+        for query in ["csie", "ＣＳＩＥ"] { #expect(found(query) == [2], "\(query)") }
+        #expect(found("cs") == [2, 1])
+        #expect(found("gdx").isEmpty)
+        #expect(found("cog") == [])
+        #expect(found("gub").isEmpty)
+    }
+
+    @Test("the keyword table the app ships can be read, with each club once and no empty keyword")
+    func keywordTable() throws {
+        struct Row: Decodable { let id: Int, name: String, keywords: [String] }
+        let url = try #require(Bundle.main.url(forResource: "club-search-keywords", withExtension: "json"))
+        let rows = try JSONDecoder().decode([Row].self, from: Data(contentsOf: url))
+        #expect(Set(rows.map(\.id)).count == rows.count)
+        #expect(rows.allSatisfy { !$0.name.isEmpty && $0.keywords.allSatisfy { !$0.trimmingCharacters(in: .whitespaces).isEmpty } })
+        #expect(ClubSearchKeywords.bundled.count == rows.count)
+    }
+
     @Test("the class table's refresh asks clubs.ntust.edu.tw only while a club is subscribed")
     func refreshOnlyWithSubscriptions() async throws {
         try await withExclusiveRealDefaults {

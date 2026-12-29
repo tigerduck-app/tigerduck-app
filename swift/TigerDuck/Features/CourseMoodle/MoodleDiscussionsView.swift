@@ -53,12 +53,10 @@ struct MoodleDiscussionsView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(Self.rowInsets)
-                    .contextMenu {
-                        Button {
-                            Task { await openURL(MoodlePage.discussion(discussion.id)) }
-                        } label: {
-                            Label(String(localized: "action_open_in_moodle"), systemImage: "arrow.up.right.square")
-                        }
+                    .appContextMenu(preview: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg)) {
+                        [ContextMenuSection(rows: [
+                            .openInMoodle { Task { await openURL(MoodlePage.discussion(discussion.id)) } },
+                        ])]
                     }
                     .task(id: needle.isEmpty) {
                         if needle.isEmpty, discussion.id == discussions.last?.id {

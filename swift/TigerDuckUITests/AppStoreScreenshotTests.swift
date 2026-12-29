@@ -122,7 +122,7 @@ final class AppStoreScreenshotTests: XCTestCase {
         driver.openTab("feature_class_table_short")
         driver.tap(app.buttons[driver.text("class_table_more_actions")].firstMatch)
         driver.tapButton("class_table_subscribe_clubs")
-        XCTAssertTrue(app.searchFields[driver.text("class_table_club_search_prompt")].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.searchFields[driver.text("action_search")].waitForExistence(timeout: 15))
         capture("13-clubs")
     }
 

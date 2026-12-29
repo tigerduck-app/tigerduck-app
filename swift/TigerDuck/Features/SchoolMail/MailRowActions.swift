@@ -12,6 +12,11 @@ nonisolated enum MailRowAction: Hashable {
         canFlag ? [.trash, .toggleFlag, .more] : [.trash, .more]
     }
 
+    /// What the actions sheet and the long-press menu offer besides answering, in groups.
+    static func groups(canFlag: Bool) -> [[MailRowAction]] {
+        [canFlag ? [.toggleFlag, .toggleRead] : [.toggleRead], [.move]]
+    }
+
     func title(for summary: MailSummary?) -> String {
         switch self {
         case .compose(.replyAll): String(localized: "school_mail_reply_all")
@@ -54,6 +59,7 @@ final class MailRowActions {
     var deletingForever: MailMessageViewModel?
     @ObservationIgnored var afterSheet: (() -> Void)?
     @ObservationIgnored private var busy: Set<Work> = []
+    @ObservationIgnored private var newestReply = 0
     @ObservationIgnored private let prefs: (any MailPreferences)?
     @ObservationIgnored private let notifier: MailNotifier?
 
@@ -112,16 +118,27 @@ final class MailRowActions {
         _ mode: MailComposeMode, row: MailListRow, in list: MailListViewModel, for signIn: SignIn? = nil
     ) async -> MailComposeContext? {
         let model = message(row, in: list, for: signIn)
-        composing = mode
-        defer { composing = nil }
         var context: MailComposeContext?
         await once(model, in: list) {
-            await model.load()
+            composing = mode
+            defer { composing = nil }
+            newestReply += 1
+            let reply = newestReply
+            await model.loadStored()
+            if model.detail == nil {
+                await model.load()
+            } else {
+                Task { await model.session.sendWaitingReadMarks(for: model.signIn) }
+            }
+            guard reply == newestReply else { return true }
             context = model.detail.map { _ in model.composeContext(mode) }
             return context != nil
         }
         return model.signIn.isCurrent ? context : nil
     }
+
+    /// A reply still loading then opens nothing.
+    func dropPendingReply() { newestReply += 1 }
 
     private func once(_ model: MailMessageViewModel, in list: MailListViewModel, _ work: () async -> Bool) async {
         let key = Work(row: MailListRow.ID(folder: model.route.folder, uid: model.route.uid), flag: nil)

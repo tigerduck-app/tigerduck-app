@@ -47,7 +47,7 @@ struct CalendarTabView: View {
                     case .empty, .content:
                         MonthCalendarView(viewModel: viewModel)
 
-                        Divider().background(Color.textSecondary)
+                        Divider()
                             .padding(.horizontal)
 
                         DayEventListView(

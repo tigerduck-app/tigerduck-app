@@ -232,8 +232,8 @@ struct MoodleMembersView: View {
         ) {
             #if os(iOS)
             Section {
-                PageMenuToggle(row: .pinMyself, isOn: $pinsMyself)
-                PageMenuToggle(row: .guessDepartments, isOn: $guessesDepartments)
+                PageMenuToggle(row: .pinMyself, systemImage: "pin", isOn: $pinsMyself)
+                PageMenuToggle(row: .guessDepartments, systemImage: "graduationcap", isOn: $guessesDepartments)
             }
             #endif
         }

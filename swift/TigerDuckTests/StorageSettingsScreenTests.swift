@@ -30,7 +30,7 @@ struct StorageSettingsScreenTests {
     private static var bar: String {
         ListFormatter.localizedString(byJoining: StorageKind.allCases.compactMap { kind in
             guard let size = sizes[kind], size > 0 else { return nil }
-            return "\(kind.title) \(StorageSizes.text(size))"
+            return "\(kind.title) \(size.fileSizeText)"
         })
     }
 
@@ -46,7 +46,7 @@ struct StorageSettingsScreenTests {
 
             try await waitUntil { accessibilityElement(labeled: Self.bar, in: host.view) != nil }
             let texts = exposedAccessibilityTexts(in: host.view)
-            #expect(texts.contains { $0.contains(StorageSizes.text(Self.sizes.values.reduce(0, +))) })
+            #expect(texts.contains { $0.contains(Self.sizes.values.reduce(0, +).fileSizeText) })
             #expect(try button(.browserDownloads, in: host).accessibilityTraits.contains(.notEnabled))
 
             _ = try button(.moodleFiles, in: host).accessibilityActivate()

@@ -141,8 +141,7 @@ enum ClassTableOtherPersonAction: Hashable {
         case .exportCalendar: "calendar"
         case .importClassTable: "qrcode.viewfinder"
         case .rename: "pencil"
-        case .remove: "trash"
-        case .endPenPal: "person.badge.minus"
+        case .remove, .endPenPal: "minus.circle"
         }
     }
 
