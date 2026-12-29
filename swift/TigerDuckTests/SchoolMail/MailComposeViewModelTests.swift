@@ -231,6 +231,9 @@ struct MailComposeViewModelTests {
         #expect(PDFDocument(data: data)?.pageCount == 3)
         #expect(data.count < 3 * picture.count + 20_000)
         #expect(await MailComposeFiles.pdf(pages: 0) { _ in page } == nil)
+        var taken = 0
+        #expect(await MailComposeFiles.pdf(pages: 9, limit: 2 * picture.count) { _ in taken += 1; return page } == nil)
+        #expect(taken == 3)
     }
 
     @Test func anAttachmentOpensUnderItsOwnName() async throws {

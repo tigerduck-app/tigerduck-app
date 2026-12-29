@@ -46,10 +46,12 @@ enum MailComposeFiles {
     nonisolated static func jpeg(of photo: UIImage) async -> Data? { photo.jpegData(compressionQuality: 0.8) }
 
     /// A long scan does not fit in memory in full, so each page is taken alone and kept as JPEG.
-    static func pdf(pages: Int, image: (Int) -> UIImage) async -> Data? {
-        var pictures: [Data] = []
+    static func pdf(pages: Int, limit: Int = MailConstants.maxEncodedMessageBytes, image: (Int) -> UIImage) async -> Data? {
+        var (pictures, bytes): ([Data], Int) = ([], 0)
         for page in 0 ..< pages {
             guard let picture = await jpeg(of: image(page)) else { return nil }
+            bytes += picture.count
+            guard bytes <= limit else { return nil }
             pictures.append(picture)
         }
         return pictures.isEmpty ? nil : await pdf(of: pictures)
