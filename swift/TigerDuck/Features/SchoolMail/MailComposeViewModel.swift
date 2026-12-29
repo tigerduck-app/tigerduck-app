@@ -10,6 +10,7 @@ final class MailComposeViewModel: Identifiable {
         var filename: String
         var mimeType: String
         var data: Data
+        var isImage: Bool { mimeType.hasPrefix("image/") }
     }
 
     private(set) var draft = MailComposeDraft()
@@ -20,7 +21,7 @@ final class MailComposeViewModel: Identifiable {
     @ObservationIgnored private let session: MailPageSession
     @ObservationIgnored private let sender: MailAddress
     @ObservationIgnored private var folderRoles: [MailFolderRole: String]
-    @ObservationIgnored private let services: MailComposeServices
+    @ObservationIgnored let services: MailComposeServices
     @ObservationIgnored let signIn: SignIn
 
     init(
@@ -46,15 +47,21 @@ final class MailComposeViewModel: Identifiable {
     }
 
     func discard() { status.discarded = true }
-    var to: String {
-        get { draft.to }
-        set { draft.to = newValue; tracking.edited.insert(.to) }
+
+    func deleteDraft() async -> Bool {
+        guard !isSending, checkSignIn() else { return false }
+        status.isSending = true
+        defer { status.isSending = false }
+        status.error = await MailComposeSending.deleteStoredDraft(
+            of: context, uidValidity: tracking.replacedDraft?.pageUIDValidity ?? context.uidValidity, roles: folderRoles, events: events,
+            session: session, services: services, signIn: signIn)
+        status.discarded = status.error == nil
+        return status.discarded
     }
-    var cc: String {
-        get { draft.cc }
-        set { draft.cc = newValue; tracking.edited.insert(.cc) }
-    }
-    var bcc: String { get { draft.bcc } set { draft.bcc = newValue } }
+
+    var to: String { get { draft.to } set { draft.to = newValue; tracking.edited.insert(.to) } }
+    var cc: String { get { draft.cc } set { draft.cc = newValue; tracking.edited.insert(.cc) } }
+    var bcc: String { get { draft.bcc } set { draft.bcc = newValue; tracking.edited.insert(.bcc) } }
     var subject: String {
         get { draft.subject }
         set { draft.subject = newValue; tracking.edited.insert(.subject) }
@@ -121,22 +128,26 @@ final class MailComposeViewModel: Identifiable {
         let edited = tracking.edited
         if let to = prefill.to, !edited.contains(.to) { draft.to = to }
         if let cc = prefill.cc, !edited.contains(.cc) { draft.cc = cc }
+        if !edited.contains(.bcc) { draft.bcc = prefill.bcc }
         if !edited.contains(.subject) { draft.subject = prefill.subject }
         if !edited.contains(.body) { draft.body = prefill.body }
         draft.showCcBcc = draft.showCcBcc || prefill.showCcBcc
         let existingIDs = Set(attachments.map(\.id))
         draft.attachments += prefill.attachments.filter { !existingIDs.contains($0.id) }
         tracking.unchangedSnapshot = MailComposeDraft.snapshot(
-            to: prefill.to ?? "", cc: prefill.cc ?? "", bcc: "", subject: prefill.subject, body: prefill.body,
+            to: prefill.to ?? "", cc: prefill.cc ?? "", bcc: prefill.bcc, subject: prefill.subject, body: prefill.body,
             attachmentIDs: prefill.attachments.map(\.id))
         if let draft = prefill.draft { tracking.replacedDraft = draft }
         tracking.prefillApplied = true
     }
 
-    func addAttachment(filename: String, mimeType: String, data: Data) {
-        guard !isSending else { return }
+    var attachmentRoom: Int { MailConstants.maxEncodedMessageBytes - attachments.reduce(0) { $0 + $1.data.count } }
+
+    @discardableResult
+    func addAttachment(filename: String, mimeType: String, data: Data) -> Bool {
+        guard !isSending, data.count <= attachmentRoom else { return false }
         draft.attachments.append(Attachment(filename: filename, mimeType: mimeType, data: data))
-        status.error = nil
+        return true
     }
 
     func removeAttachment(_ id: Attachment.ID) {
@@ -144,7 +155,8 @@ final class MailComposeViewModel: Identifiable {
         draft.attachments.removeAll { $0.id == id }
     }
 
-    func attachmentReadFailed() { status.error = String(localized: "school_mail_too_large") }
+    func startAttaching() { status.error = nil }
+    func attachmentReadFailed() { if !isSending { status.error = String(localized: "school_mail_too_large") } }
     func acknowledgeError() { status.errorNeedsAcknowledging = false }
 
     /// A password the server rejected is never sent again: repeated failures lock the school
@@ -167,15 +179,13 @@ final class MailComposeViewModel: Identifiable {
         return recipients
     }
 
-    func readyToSend() -> Bool {
-        !isSending && checkSignIn() && validate() != nil
-    }
+    func readyToSend() -> Bool { !isSending && checkSignIn() && validate() != nil }
 
     func send(unless isExpired: @escaping @MainActor () -> Bool = { false }) async {
         guard !isSending, checkSignIn(), let recipients = validate() else { return }
         let isReply = context.mode == .reply || context.mode == .replyAll
         let threading = isReply ? context.original.map(MailReplyComposer.threadingHeaders(for:)) : nil
-        let mail = outgoing(recipients, threading: threading)
+        let mail = draft.outgoing(from: sender, to: recipients, threading: threading)
         let messageID = MailMessageBuilder.makeMessageID()
         var replaced: (folder: String, draft: MailComposeSending.ReplacedDraft)?
         if context.mode == .draft, let folder = context.folder, let draft = tracking.replacedDraft {
@@ -207,12 +217,12 @@ final class MailComposeViewModel: Identifiable {
     func saveDraft() async -> Bool {
         guard !isSending, checkSignIn(), checkAccount(MailAccountManager.LoginError.credentials.message),
               let recipients = status.recipientsReportingProblems(of: draft, requireOne: false) else { return false }
-        let mail = outgoing(recipients, threading: nil)
+        let mail = draft.outgoing(from: sender, to: recipients, threading: nil)
         let savedSnapshot = draft.snapshot
         guard status.fitsSizeLimit(draft) else { return false }
         let replacesDraft = context.mode == .draft && context.folder == folderRoles[.drafts]
         let replaced = replacesDraft ? tracking.replacedDraft : nil
-        guard let message = await beginSending(mail, messageID: MailMessageBuilder.makeMessageID()) else { return false }
+        guard let message = await beginSending(mail, messageID: MailMessageBuilder.makeMessageID(), isDraft: true) else { return false }
         defer { status.isSending = false }
         do {
             let refreshedRoles = try await MailComposeSending.saveDraft(message, roles: folderRoles, replacing: replaced,
@@ -232,10 +242,10 @@ final class MailComposeViewModel: Identifiable {
         }
     }
 
-    private func beginSending(_ mail: OutgoingMail, messageID: String) async -> Data? {
+    private func beginSending(_ mail: OutgoingMail, messageID: String, isDraft: Bool = false) async -> Data? {
         let date = services.now()
         status.isSending = true
-        let message = await Task.detached { MailMessageBuilder.build(mail, messageID: messageID, date: date) }.value
+        let message = await Task.detached { MailMessageBuilder.build(mail, messageID: messageID, date: date, isDraft: isDraft) }.value
         guard message.count <= MailConstants.maxEncodedMessageBytes else {
             status.error = String(localized: "school_mail_too_large")
             status.isSending = false
@@ -248,14 +258,6 @@ final class MailComposeViewModel: Identifiable {
         guard roles != folderRoles else { return }
         folderRoles = roles
         events.post(.folderRoles(roles))
-    }
-
-    private func outgoing(_ recipients: MailRecipients.Parsed, threading: (inReplyTo: String?, references: [String])?) -> OutgoingMail {
-        OutgoingMail(
-            from: sender, to: recipients.to, cc: recipients.cc, bcc: recipients.bcc, subject: subject, body: body,
-            inReplyTo: threading?.inReplyTo, references: threading?.references ?? [],
-            attachments: attachments.map { OutgoingAttachment(filename: $0.filename, mimeType: $0.mimeType, data: $0.data) }
-        )
     }
 }
 #endif

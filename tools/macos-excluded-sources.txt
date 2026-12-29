@@ -287,6 +287,9 @@ TigerDuckActivityAttributes.swift
 # caller is TigerDuckApp's init, and that whole struct sits inside #if os(iOS).
 MainThreadWatchdog.swift
 
+# Support — asks for the camera, which only the iOS scanners and the mail page open
+CameraAccess.swift
+
 # Devices/Watch — WatchConnectivity — a paired Apple Watch is an iOS-only relationship
 WatchLibraryCredentialBroadcaster.swift
 WatchPayloadEncoder.swift
@@ -416,11 +419,15 @@ NotificationSettingsDocument.swift
 # here is wrapped in `#if os(iOS)`; `SchoolMailAvailability.isEnabled`
 # returns false off iOS, and `.schoolMail` is listed in
 # `MacFeatureFiltering.macHiddenFeatures`, so macOS never reaches any of it.
+MailAttachMenu.swift
+MailComposeAttachments.swift
 MailComposeContacts.swift
+MailComposePickers.swift
 MailComposeView.swift
 MailComposeViewModel.swift
 MailDateFormatter.swift
 MailListViewModel.swift
+MailMessagePeek.swift
 MailMessageView.swift
 MailMessageViewModel.swift
 MailMuteRuleEditor.swift
@@ -440,6 +447,7 @@ MailLoginCard.swift
 MailLoginSheet.swift
 MailReadableHTML.swift
 MailRecipientRow.swift
+MailComposeFields.swift
 MailRecipientTokenField.swift
 MailRowView.swift
 MailSendHoldBar.swift

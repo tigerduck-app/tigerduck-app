@@ -29,6 +29,12 @@ struct MailRecipientTokensTests {
         #expect(MailRecipients.parse(name + ", b@c.d").addresses.map(\.address) == ["a@b.c", "b@c.d"])
     }
 
+    @Test func aPickedContactReplacesOnlyTheNameTypedInPart() {
+        #expect(MailRecipientTokens.dropping(unfinished: "jo ", from: ["a@x.com", "jo"]) == ["a@x.com"])
+        #expect(MailRecipientTokens.dropping(unfinished: "b@x.com", from: ["a@x.com", "b@x.com"]) == ["a@x.com", "b@x.com"])
+        #expect(MailRecipientTokens.dropping(unfinished: "", from: ["jo"]) == ["jo"])
+    }
+
     @Test func separatorsAloneFinishNothing() {
         #expect(MailRecipientTokens.consume(" ") == ([], ""))
         #expect(MailRecipientTokens.consume(",") == ([], ""))
@@ -51,6 +57,24 @@ struct MailRecipientTokensTests {
         #expect(MailRecipients.sendableAddress("a@x.com") != nil)
         #expect(MailRecipients.sendableAddress("not an address") == nil)
         #expect(MailRecipients.sendableAddress("王@例子.台灣") == nil)
+    }
+
+    @Test func deletingInAFieldWithNoTextRemovesTheLastRecipient() {
+        let mark = MailRecipientTokens.mark
+        #expect(MailRecipientTokens.edit("", from: "", after: ["a@x.com"]) == .removesLast)
+        #expect(MailRecipientTokens.edit(mark, from: "b", after: ["a@x.com"]) == .text(""))
+        #expect(MailRecipientTokens.edit(mark + "b", from: "", after: ["a@x.com"]) == .text("b"))
+        #expect(MailRecipientTokens.edit("", from: "b", after: ["a@x.com"]) == .text(""))
+        #expect(MailRecipientTokens.edit("", from: "", after: []) == .text(""))
+    }
+
+    @Test func aRecipientShowsItsNameOrItsWholeText() {
+        #expect(MailRecipientTokens.shownName(of: "王大明 <w@x.com>") == "王大明")
+        #expect(MailRecipientTokens.shownName(of: "w@x.com") == "w@x.com")
+        #expect(MailRecipientTokens.shownName(of: "王大明 <w@>") == "王大明 <w@>")
+        for disguised in ["\"prof@mail.ntust.edu.tw\" <x@example.com>", "\"prof＠mail.ntust.edu.tw\" <x@example.com>"] {
+            #expect(MailRecipientTokens.shownName(of: disguised) == disguised)
+        }
     }
 
     @Test func aReadRecipientShowsAsText() {

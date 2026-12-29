@@ -43,7 +43,7 @@ struct MoodleFileRowTests {
 
     @Test("the type follows whichever of the date and size the line has, joined the same way")
     func line() {
-        let size = ByteCountFormatter.string(fromByteCount: 646_000, countStyle: .file)
+        let size = 646_000.fileSizeText
         func line(_ name: String, _ bytes: Int64?, _ modified: Date?) -> String {
             MoodleFileRow.subline(name: name, size: bytes, modified: modified, now: Self.now)
         }
@@ -157,11 +157,10 @@ struct MoodleFileRowScreenTests {
             try await waitUntil { accessibilityElement(labeled: "Makefile", in: window) != nil }
             window.saveSnapshot(as: "file-rows-\(look.testDescription)-\(Self.language)")
 
-            let size = ByteCountFormatter.string(fromByteCount: 646_000, countStyle: .file)
+            let size = 646_000.fileSizeText
             #expect(accessibilityElement(labeled: Self.longName, in: window)?.accessibilityValue == "10/4 · \(size) · TGZ")
             #expect(accessibilityElement(labeled: "Week 3 slides.pdf", in: window)?.accessibilityValue?.hasSuffix(" · PDF") == true)
-            #expect(accessibilityElement(labeled: "Makefile", in: window)?.accessibilityValue
-                == ByteCountFormatter.string(fromByteCount: 812, countStyle: .file))
+            #expect(accessibilityElement(labeled: "Makefile", in: window)?.accessibilityValue == 812.fileSizeText)
             for file in Self.files {
                 let row = try #require(accessibilityElement(labeled: file.name, in: window), "\(file.name)")
                 #expect(row.accessibilityFrame.minX >= 0 && row.accessibilityFrame.maxX <= window.bounds.maxX + 0.5, "\(file.name)")

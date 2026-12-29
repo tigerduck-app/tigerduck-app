@@ -129,7 +129,7 @@ struct MailMessageView: View {
             if let summary = viewModel.summary { MailMessageHeader(summary: summary) }
             MailMessageBanners(viewModel: viewModel)
             if !viewModel.showsWhitePageOnBlack {
-                Divider().background(Color.textSecondary)
+                Divider()
             }
             MailMessageContentView(viewModel: viewModel, webHeight: $webHeight, webLoaded: $webLoaded,
                                    pendingLinkTarget: $pendingLinkTarget, onImageTap: previewImage)

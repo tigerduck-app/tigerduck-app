@@ -95,7 +95,7 @@ struct MacBulletinsView: View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            TextField(String(localized: "bulletin_search_prompt"), text: $searchText)
+            TextField(String(localized: "action_search"), text: $searchText)
                 .textFieldStyle(.plain)
         }
         .padding(8)

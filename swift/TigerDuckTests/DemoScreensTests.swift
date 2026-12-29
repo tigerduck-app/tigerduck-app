@@ -82,7 +82,7 @@ struct DemoScreensTests {
                 let window = try ClubScreensTests.show(table, look: look, height: 1100)
                 defer { window.isHidden = true }
                 let assessment = String(localized: "course_change_assessment")
-                let kali = try #require(model.grid.clubs.values.joined().first { $0.clubID == 990002 })
+                let kali = try #require(model.grid.clubs.values.joined().first { $0.clubID == 93 })
                 try await waitUntil {
                     exposedAccessibilityLabels(in: window).contains { $0.contains("Data Structures, \(assessment)") }
                         && accessibilityElement(labeled: TimetableClubBlock.spoken(kali), in: window) != nil
@@ -96,7 +96,7 @@ struct DemoScreensTests {
         }
     }
 
-    @Test("the demo's two clubs fill the subscribe sheet", arguments: looks)
+    @Test("the demo's clubs fill the subscribe sheet, its own two first", arguments: looks)
     func clubs(look: ClubScreensTests.Look) async throws {
         try await withExclusiveRealDefaults {
             try await withAccessibilityAutomation {
@@ -111,7 +111,7 @@ struct DemoScreensTests {
                 try await Task.sleep(for: .milliseconds(400))
                 window.saveSnapshot(as: Self.name("clubs", look))
 
-                #expect(clubs.subscriptions.subscribedIDs == [990001, 990002])
+                #expect(clubs.subscriptions.subscribedIDs == [93, 139])
             }
         }
     }

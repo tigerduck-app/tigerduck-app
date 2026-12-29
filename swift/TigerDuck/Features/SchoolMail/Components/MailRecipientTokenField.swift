@@ -17,6 +17,27 @@ nonisolated enum MailRecipientTokens {
         MailAddress.splitTopLevel(value).compactMap(trimmed)
     }
 
+    /// Stands before the text of a field that holds recipients: a field tells of a delete key only
+    /// by its text getting shorter, and an empty one has nothing to lose.
+    static let mark = "\u{200B}"
+
+    static func dropping(unfinished typed: String, from tokens: [String]) -> [String] {
+        guard let typed = trimmed(typed), tokens.last == typed, MailRecipients.sendableAddress(typed) == nil else { return tokens }
+        return tokens.dropLast()
+    }
+
+    enum Edit: Equatable { case text(String), removesLast }
+
+    /// A sender picks the name a reply goes to, so one that reads as an address never stands alone.
+    static func shownName(of token: String) -> String {
+        guard let name = MailRecipients.sendableAddress(token)?.name?.mailNonEmpty, !name.precomposedStringWithCompatibilityMapping.contains("@") else { return token }
+        return name
+    }
+
+    static func edit(_ typed: String, from draft: String, after tokens: [String]) -> Edit {
+        typed.isEmpty && draft.isEmpty && !tokens.isEmpty ? .removesLast : .text(typed.replacingOccurrences(of: mark, with: ""))
+    }
+
     private static func trimmed(_ token: String) -> String? {
         token.trimmingCharacters(in: .whitespaces).mailNonEmpty
     }
@@ -31,6 +52,9 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
 
     @State private var tokens: [String] = []
     @State private var draft = ""
+    @State private var contacts = MailContactPicker()
+    @ScaledMetric private var halfCapHeight: CGFloat = 6
+    @Environment(\.hostWindow) private var hostWindow
 
     var body: some View {
         row
@@ -39,27 +63,28 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
     }
 
     private var row: some View {
-        HStack(alignment: .firstTextBaseline, spacing: TigerDuckTheme.Spacing.xs) {
-            Text(title)
-                .foregroundStyle(.secondary)
-            FlowLayout(spacing: TigerDuckTheme.Spacing.xs, lineSpacing: 6) {
-                ForEach(Array(tokens.enumerated()), id: \.offset) { index, token in
-                    bubble(token, at: index)
+        MailComposeRow(title: title) {
+            HStack(alignment: .firstTextBaseline, spacing: TigerDuckTheme.Spacing.sm) {
+                FlowLayout(spacing: TigerDuckTheme.Spacing.xs, lineSpacing: 6) {
+                    ForEach(Array(tokens.enumerated()), id: \.offset) { index, token in
+                        recipient(token, at: index)
+                    }
+                    TextField("", text: typed)
+                        .keyboardType(.emailAddress)
+                        .textContentType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused(focus, equals: field)
+                        .onSubmit(finishDraft)
+                        .frame(minWidth: 24)
+                        .accessibilityLabel(title)
                 }
-                TextField("", text: $draft)
-                    .keyboardType(.emailAddress)
-                    .textContentType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .focused(focus, equals: field)
-                    .onSubmit(finishDraft)
-                    .frame(minWidth: 120)
-                    .accessibilityLabel(title)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if focus.wrappedValue == field { contactButton } else { contactButton.hidden() }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .contentShape(Rectangle())
-        .simultaneousTapGesture { focus.wrappedValue = field }
+        // SwiftUI runs a simultaneous tap on a view along with the menu inside it that was tapped.
+        .background { Color.clear.contentShape(Rectangle()).simultaneousTapGesture { focus.wrappedValue = field } }
         .onAppear { load(text) }
         .onChange(of: text) { _, value in
             if value != MailRecipientTokens.compose(tokens, draft: draft) { load(value) }
@@ -79,8 +104,7 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
 
     private func suggestions(_ matches: [MailAddress]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(matches.enumerated()), id: \.element.address) { index, address in
-                if index > 0 { Divider() }
+            ForEach(matches, id: \.address) { address in
                 Button { pick(address) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(highlighted(address.name ?? address.address))
@@ -96,6 +120,7 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                Divider()
             }
         }
         .accessibilityElement(children: .contain)
@@ -111,37 +136,58 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
         return shown
     }
 
-    private static var bubbleShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.md, style: .continuous)
+    private var typed: Binding<String> {
+        Binding(get: { tokens.isEmpty ? draft : MailRecipientTokens.mark + draft }, set: { text in
+            switch MailRecipientTokens.edit(text, from: draft, after: tokens) {
+            case .text(let text): draft = text
+            case .removesLast: remove(at: tokens.count - 1)
+            }
+        })
     }
 
-    private func bubble(_ token: String, at index: Int) -> some View {
-        let valid = MailRecipients.sendableAddress(token) != nil
-        return HStack(spacing: 0) {
-            Text(verbatim: token)
-                .fixedSize(horizontal: false, vertical: true)
-                .typesettingLanguage(MailRecipient.unhyphenatedLanguage)
-                .padding(.leading, TigerDuckTheme.Spacing.sm)
-                .padding(.trailing, TigerDuckTheme.Spacing.xs)
-                .padding(.vertical, TigerDuckTheme.Spacing.xs)
-                .scrollSafeTapAction { edit(at: index) }
-            Button {
-                tokens.remove(at: index)
-                publish()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.caption2.weight(.bold))
-                    .padding(.trailing, TigerDuckTheme.Spacing.sm)
-                    .padding(.vertical, TigerDuckTheme.Spacing.xs)
-                    .contentShape(TouchArea(width: 30, height: 30))
+    private var contactButton: some View {
+        Button {
+            let typed = draft
+            finishDraft()
+            contacts.present(over: hostWindow) { address in
+                tokens = MailRecipientTokens.dropping(unfinished: typed, from: tokens)
+                pick(address)
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel([String(localized: "action_remove"), token].joined(separator: ", "))
+        } label: {
+            Image(systemName: "plus.circle.fill")
+                .symbolRenderingMode(.hierarchical)
+                .font(.title)
+                .foregroundStyle(Color.textPrimary)
+                .contentShape(TouchArea())
         }
-        .font(TigerDuckTheme.Typography.caption)
-        .foregroundStyle(valid ? Color.textPrimary : TigerDuckTheme.Tint.red)
-        .background(valid ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(Color.red.opacity(0.15)), in: Self.bubbleShape)
-        .overlay { if !valid { Self.bubbleShape.strokeBorder(Color.red.opacity(0.6), lineWidth: 1) } }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "school_mail_add_contact"))
+        .frame(height: 0)
+        .alignmentGuide(.firstTextBaseline) { _ in halfCapHeight }
+    }
+
+    private func recipient(_ token: String, at index: Int) -> some View {
+        let isValid = MailRecipients.sendableAddress(token) != nil
+        let isLast = index == tokens.count - 1 && focus.wrappedValue != field
+        return Menu {
+            Section(token) {
+                Button { edit(at: index) } label: { Label(String(localized: "school_mail_edit_recipient"), systemImage: "pencil") }
+                    .tint(Color.textPrimary)
+                Button(role: .destructive) { remove(at: index) } label: {
+                    Label(String(localized: "action_remove"), systemImage: "minus.circle")
+                }
+                .tint(.red)
+            }
+        } label: {
+            HStack(spacing: 2) {
+                if !isValid { Image(systemName: "exclamationmark.circle.fill").font(.footnote) }
+                Text(verbatim: MailRecipientTokens.shownName(of: token) + (isLast ? "" : ","))
+                    .multilineTextAlignment(.leading)
+                    .typesettingLanguage(MailRecipient.unhyphenatedLanguage)
+            }
+            .foregroundStyle(isValid ? AnyShapeStyle(.tint) : AnyShapeStyle(TigerDuckTheme.Tint.red))
+        }
+        .accessibilityLabel(isValid ? token : String(format: String(localized: "school_mail_invalid_recipients"), token))
     }
 
     private func load(_ value: String) {
@@ -166,6 +212,12 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
         draft = ""
         publish()
         focus.wrappedValue = field
+    }
+
+    private func remove(at index: Int) {
+        guard tokens.indices.contains(index) else { return }
+        tokens.remove(at: index)
+        publish()
     }
 
     private func edit(at index: Int) {

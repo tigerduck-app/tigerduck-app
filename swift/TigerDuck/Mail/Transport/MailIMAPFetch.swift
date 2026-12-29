@@ -47,6 +47,7 @@ nonisolated enum MailIMAPFetch {
             references: info.references?.map(MailIMAPMessages.angleBracketed),
             returnPath: MailIMAPMessages.returnPath(from: info),
             replyTo: MailIMAPMessages.replyTo(from: info),
+            bcc: info.bcc.map(MailIMAPMessages.clean),
             parts: info.parts.map(MailIMAPMessages.bodyPart(from:)),
             textBody: textBody,
             htmlBody: htmlBody,

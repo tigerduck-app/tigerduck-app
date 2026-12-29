@@ -78,19 +78,17 @@ struct MoodleGradesView: View {
     @ViewBuilder
     private func row(_ item: MoodleGradeItem) -> some View {
         if let entry = assignment(of: item) {
-            withActivityMenu(item) {
-                Button {
-                    open(entry)
-                } label: {
-                    MoodleGradeRow(item: item, accent: app.preferences.accentColor, isExpanded: .constant(false), opensAssignment: true)
-                }
-                .buttonStyle(.plain)
-                .moodleRowHover()
+            Button {
+                open(entry)
+            } label: {
+                MoodleGradeRow(item: item, accent: app.preferences.accentColor, isExpanded: .constant(false), opensAssignment: true)
             }
+            .buttonStyle(.plain)
+            .moodleRowHover()
+            .appContextMenu { activityMenu(item) }
         } else {
-            withActivityMenu(item) {
-                MoodleGradeRow(item: item, accent: app.preferences.accentColor, isExpanded: isExpanded(item.id))
-            }
+            MoodleGradeRow(item: item, accent: app.preferences.accentColor, isExpanded: isExpanded(item.id))
+                .appContextMenu { activityMenu(item) }
         }
     }
 
@@ -99,22 +97,9 @@ struct MoodleGradesView: View {
         return store.assignments.list.first { $0.record.cmId == cmid }
     }
 
-    @ViewBuilder
-    private func withActivityMenu<Content: View>(
-        _ item: MoodleGradeItem, @ViewBuilder content: () -> Content
-    ) -> some View {
-        let content = content()
-        if let page = item.activityPage {
-            content.contextMenu {
-                Button {
-                    Task { await openURL(page) }
-                } label: {
-                    Label(String(localized: "action_open_in_moodle"), systemImage: "arrow.up.right.square")
-                }
-            }
-        } else {
-            content
-        }
+    private func activityMenu(_ item: MoodleGradeItem) -> [ContextMenuSection] {
+        guard let page = item.activityPage else { return [] }
+        return [ContextMenuSection(rows: [.openInMoodle { Task { await openURL(page) } }])]
     }
 
     private func isExpanded(_ id: Int) -> Binding<Bool> {

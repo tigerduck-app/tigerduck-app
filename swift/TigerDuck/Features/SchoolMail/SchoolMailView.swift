@@ -78,7 +78,7 @@ struct SchoolMailView: View {
     private var mailList: some View {
         List {
             SearchField(
-                text: $viewModel.searchText, prompt: String(localized: "school_mail_search_prompt"),
+                text: $viewModel.searchText, prompt: String(localized: "action_search"),
                 isFocused: $isSearchFocused
             ) { Task { await viewModel.submitSearch() } }
                 .listRow(revealedBy: search)
@@ -118,7 +118,7 @@ struct SchoolMailView: View {
                     .listRowSeparator(.hidden)
             }
             MailListRowsSection(viewModel: viewModel, actions: rowActions, accentColor: app.preferences.accentColor,
-                                policy: app.preferences.visualStylePolicy, onOpen: open)
+                                policy: app.preferences.visualStylePolicy, onOpen: open, onCompose: answer)
         }
         .modifier(MailRowActionsPresenter(list: viewModel, actions: rowActions, compose: $compose))
         .listStyle(.plain)
@@ -142,6 +142,9 @@ struct SchoolMailView: View {
             drainDeepLink()
         }
         .onChange(of: app.router.pendingDeepLink) { _, _ in drainDeepLink() }
+        .onChange(of: isCovered) { _, isCovered in
+            if isCovered { rowActions.dropPendingReply() }
+        }
         .sheet(item: $compose, onDismiss: { Task { await viewModel.refresh() } }) { context in
             MailComposeView(context: context, session: viewModel.session, folderRoles: viewModel.folderRoles,
                             events: viewModel.events)
@@ -163,10 +166,20 @@ struct SchoolMailView: View {
 
     private func open(_ row: MailListRow) {
         if row.folder == viewModel.folderRoles[.drafts] {
-            compose = MailComposeContext(mode: .draft, folder: row.folder, uid: row.uid)
+            compose = MailComposeContext(mode: .draft, folder: row.folder, uid: row.uid, uidValidity: row.uidValidity)
         } else {
-            openMessage.set(MailMessageRoute(folder: row.folder, uid: row.uid), for: account.session.currentSignIn)
+            openMessage.set(MailMessageRoute(folder: row.folder, uid: row.uid, uidValidity: row.uidValidity), for: account.session.currentSignIn)
         }
+    }
+
+    private var isCovered: Bool {
+        !isOnScreen || compose != nil || openMessage.value != nil
+            || rowActions.sheet.value != nil || rowActions.moving != nil || rowActions.deletingForever != nil
+    }
+
+    private func answer(_ context: MailComposeContext) {
+        guard !isCovered else { return }
+        compose = context
     }
 
     private func drainDeepLink() {

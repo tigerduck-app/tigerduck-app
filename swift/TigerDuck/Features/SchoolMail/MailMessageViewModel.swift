@@ -115,34 +115,34 @@ final class MailMessageViewModel: Identifiable {
     var original: MailOriginal? { detail.map { MailOriginal(detail: $0, bodyText: plainText) } }
 
     func composeContext(_ mode: MailComposeMode) -> MailComposeContext {
-        MailComposeContext(mode: mode, folder: route.folder, uid: route.uid, original: original,
+        MailComposeContext(mode: mode, folder: route.folder, uid: route.uid, uidValidity: pageUIDValidity, original: original,
                            attachments: mode == .forward ? detail?.attachments ?? [] : [])
     }
 
-    func load() async {
+    /// Shows the message as this device stored it, if it has.
+    func loadStored(marksRead: Bool = true) async {
+        let (cache, folder, uid) = (stores.cache, route.folder, route.uid)
+        let page = await Task.detached { cache.loadPage(folder: folder) }.value
+        pageUIDValidity = route.uidValidity ?? page?.uidValidity
+        guard detail == nil, let validity = pageUIDValidity else { return }
+        content.cachedSummary = page?.uidValidity == validity ? page?.summaries.first { $0.uid == uid } : nil
+        let stored = await Task.detached { cache.loadDetail(folder: folder, uidValidity: validity, uid: uid) }.value
+        guard var stored else { return }
+        stored.summary.isSeen = (content.cachedSummary ?? stored.summary).isSeen
+        await apply(session.seenQueue.applied(to: stored, folder: folder, uidValidity: validity))
+        if marksRead, detail?.summary.isSeen == false { mark(isSeen: true, uidValidity: validity) }
+    }
+
+    func load(marksRead: Bool = true) async {
         events.observeReadMarks(folder: route.folder, uid: route.uid) { [weak self] isSeen, isRefused in
             self?.content.mark(isSeen: isSeen)
             if isRefused { self?.activity.actionError = MailAccountManager.LoginError.generic.message }
         }
         let signIn = signIn
-        let cache = stores.cache
-        let folder = route.folder
-        let uid = route.uid
+        let (cache, folder, uid) = (stores.cache, route.folder, route.uid)
         let wipeCount = cache.wipeCount
-        let cachedPage = await Task.detached { cache.loadPage(folder: folder) }.value
-        let validity = route.uidValidity ?? cachedPage?.uidValidity
-        pageUIDValidity = validity
-        if detail == nil {
-            content.cachedSummary = cachedPage?.uidValidity == validity ? cachedPage?.summaries.first(where: { $0.uid == uid }) : nil
-        }
-        if detail == nil, let validity {
-            let cached = await Task.detached { cache.loadDetail(folder: folder, uidValidity: validity, uid: uid) }.value
-            if var cached {
-                cached.summary.isSeen = (content.cachedSummary ?? cached.summary).isSeen
-                await apply(session.seenQueue.applied(to: cached, folder: folder, uidValidity: validity))
-                if detail?.summary.isSeen == false { mark(isSeen: true, uidValidity: validity) }
-            }
-        }
+        await loadStored(marksRead: marksRead)
+        let validity = pageUIDValidity
         content.markSinceServerRead = nil
         do {
             let (answered, freshValidity) = try await session.use(for: signIn) { client in
@@ -155,7 +155,7 @@ final class MailMessageViewModel: Identifiable {
             if let validity, signIn.isCurrent {
                 await Task.detached { cache.saveDetail(fresh, folder: folder, uidValidity: validity, unlessWipedSince: wipeCount) }.value
             }
-            if !fresh.summary.isSeen, content.markSinceServerRead == nil, detail != nil {
+            if marksRead, !fresh.summary.isSeen, content.markSinceServerRead == nil, detail != nil {
                 mark(isSeen: true, uidValidity: freshValidity)
                 await session.sendWaitingReadMarks(for: signIn)
             }

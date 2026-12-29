@@ -35,7 +35,6 @@ struct DemoAccount: AccountScoped {
                 if !people.contains(where: { $0.id == person.id }) { people.append(person) }
             }
         }
-        for club in fixture.clubs ?? [] where club.subscribed == true { stores.subscribeClub(club.id, signIn) }
         if fixture.libraryQr?.fakeLoggedIn == true, !stores.libraryIsKept() {
             stores.signInLibrary(fixture.normalizedStudentId, fixture.libraryPassword)
         }
@@ -51,8 +50,7 @@ struct DemoAccount: AccountScoped {
         let current = session.signIns.currentSignIn
         guard let kept = storedAccountIsDemoIfReadable() else {
             if Defaults[stores.demoSignedIn], !current.isDemo {
-                startSignIn(in: session)
-                showUnstored(of: fixture)
+                showUnstored(of: fixture, for: startSignIn(in: session))
             }
             return
         }
@@ -85,9 +83,7 @@ struct DemoAccount: AccountScoped {
     func leave(for signIn: SignIn, afterCurrentDemo: Bool) {
         if afterCurrentDemo { stores.statuses.reset() }
         stores.keepCourseChanges(Data(), signIn)
-        let clubs = fixture?.clubs ?? []
-        let activities = clubs.flatMap { $0.activities(in: language(), from: now()) }.map(\.id)
-        stores.dropClubs(clubs.map(\.id), activities, afterCurrentDemo, signIn)
+        stores.showStoredClubs()
         if let fixture { stores.dropScores(fixture.normalizedStudentId) }
         stores.signOutServices()
         Defaults.reset(stores.demoSignedIn)
@@ -116,15 +112,16 @@ struct DemoAccount: AccountScoped {
             stores.keepScores(scores, fixture.normalizedStudentId, signIn)
         }
         if let department = fixture.department { stores.keepDepartment(department, now(), signIn) }
-        showUnstored(of: fixture)
+        showUnstored(of: fixture, for: signIn)
     }
 
     /// The clubs and the pen pal's assignments live in memory only, so a launch behind the lock
     /// screen, which writes nothing else, shows them again.
-    private func showUnstored(of fixture: DemoFixture) {
+    private func showUnstored(of fixture: DemoFixture, for signIn: SignIn) {
         let language = language()
         let clubs = fixture.clubs ?? []
         stores.showClubs(clubs.map { $0.card(in: language) }, clubs.flatMap { $0.activities(in: language, from: now()) })
+        stores.showSubscribedClubs(clubs.filter { $0.subscribed == true }.map(\.id), signIn)
         guard let penPal = fixture.penPal else { return }
         let listed = stores.classmates.people.first { $0.id == DemoFixture.PenPal.id }?.terms.first?.semester
         let semester = listed ?? CourseSelectionService.currentSemesterCode()
@@ -198,8 +195,8 @@ struct DemoStores {
     var showPenPalAssignments: (_ assignments: [PenPalAPI.Assignment], _ id: UUID) -> Void = {
         PenPalRefresh.shared.show($0, of: $1)
     }
-    var dropClubs: (_ ids: [Int], _ activities: [Int], _ withUnsentMark: Bool, _ signIn: SignIn) -> Void = {
-        ClubSubscriptions.shared.forget($0, activities: $1, withUnsentMark: $2, for: $3)
+    var showStoredClubs: () -> Void = {
+        ClubSubscriptions.shared.showStored()
         ClubDirectory.shared.showStored()
         ClubActivities.shared.showStored()
     }
@@ -210,7 +207,7 @@ struct DemoStores {
         if MailAccountManager.shared.isDemo { MailAccountManager.shared.logout() }
         #endif
     }
-    var subscribeClub: (_ id: Int, _ signIn: SignIn) -> Void = { ClubSubscriptions.shared.subscribe($0, for: $1) }
+    var showSubscribedClubs: (_ ids: [Int], _ signIn: SignIn) -> Void = { ClubSubscriptions.shared.showDemo($0, for: $1) }
     var turnOffSync: (SignIn) -> Void = { CloudSyncPreference.turnOffForDemo($0) }
     var libraryIsKept: () -> Bool = { LibraryService.storedUsername != nil }
     var signInLibrary: (_ username: String, _ password: String) -> Void = {

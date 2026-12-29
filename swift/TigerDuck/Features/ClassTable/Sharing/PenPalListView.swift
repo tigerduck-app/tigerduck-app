@@ -22,7 +22,7 @@ struct PenPalListView: View {
                 rename: { dialogs.startRenamingPerson(person) }, remove: { dialogs.startEndingPenPal(person) },
                 open: { opened = person.id }
             )
-            .swipeActions(allowsFullSwipe: false) {
+            .swipeActions {
                 Button { dialogs.startEndingPenPal(person) } label: {
                     Label { Text(String(localized: "pen_pal_end")) } icon: {
                         Image(systemName: "minus.circle").environment(\.symbolVariants, .none)
@@ -33,8 +33,11 @@ struct PenPalListView: View {
             }
         }
         .overlay {
-            if penPals.isEmpty { ContentUnavailableView(String(localized: "pen_pal_list_empty"), systemImage: "person.2") }
+            if penPals.isEmpty { EmptyStateView(icon: "person.2", title: String(localized: "pen_pal_list_empty")) }
         }
+        // A list without rows turns white.
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(String(localized: "pen_pal_list_title"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $opened) { PenPalSwitchesView(store: store, id: $0) }
@@ -50,7 +53,6 @@ private struct PenPalRow: View {
     let open: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 30
 
     private var allowed: [ImportedPerson.PenPal.Shared] {
         ImportedPerson.PenPal.Shared.allCases.filter { person.penPal?.iAllow[$0] == true }
@@ -67,23 +69,28 @@ private struct PenPalRow: View {
                     .contentShape(.rect)
             }
             .layoutPriority(1)
-            Button(action: open) {
-                HStack(spacing: TigerDuckTheme.Spacing.sm) {
-                    if let mark {
-                        Text("\(Image(systemName: mark.symbol)) \(mark.day ?? "")")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .padding(.leading, TigerDuckTheme.Spacing.xs)
+            HStack(spacing: 0) {
+                Button(action: open) {
+                    HStack(spacing: TigerDuckTheme.Spacing.sm) {
+                        if let mark {
+                            Text("\(Image(systemName: mark.symbol)) \(mark.day ?? "")")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .padding(.leading, TigerDuckTheme.Spacing.xs)
+                        }
+                        Spacer(minLength: TigerDuckTheme.Spacing.md)
                     }
-                    Spacer(minLength: TigerDuckTheme.Spacing.md)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(.rect)
+                }
+                HStack(spacing: TigerDuckTheme.Spacing.sm) {
                     ForEach(ImportedPerson.PenPal.Shared.allCases, id: \.self) { shared in
-                        Image(systemName: shared.symbol)
-                            .foregroundStyle(allowed.contains(shared) ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(uiColor: .systemGray3)))
-                            .frame(width: iconWidth)
+                        PenPalSharedIcon(
+                            shared: shared, isAllowed: allowed.contains(shared),
+                            open: dynamicTypeSize.isAccessibilitySize ? open : nil
+                        )
                     }
                 }
-                .frame(maxHeight: .infinity)
-                .contentShape(.rect)
             }
         }
         .buttonStyle(.plain)
@@ -98,6 +105,37 @@ private struct PenPalRow: View {
         .accessibilityAction(named: Text(String(localized: "class_table_rename_title")), rename)
         // iOS 26 puts the row's swipe action on no accessibility element.
         .accessibilityAction(named: Text(String(localized: "pen_pal_end")), remove)
+    }
+}
+
+private struct PenPalSharedIcon: View {
+    let shared: ImportedPerson.PenPal.Shared
+    let isAllowed: Bool
+    /// Taken in place of showing the name where the icons fill the row.
+    let open: (() -> Void)?
+
+    @State private var showsName = false
+    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 30
+
+    var body: some View {
+        Button { if let open { open() } else { showsName = true } } label: {
+            Image(systemName: shared.symbol)
+                .foregroundStyle(isAllowed ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(uiColor: .systemGray3)))
+                .frame(width: width)
+                .contentShape(TouchArea(width: width + TigerDuckTheme.Spacing.sm))
+        }
+        .accessibilityHidden(true)
+        .popover(isPresented: $showsName, arrowEdge: .bottom) {
+            Text(String(localized: shared.switchKey))
+                .font(.subheadline)
+                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+                .padding(.vertical, TigerDuckTheme.Spacing.md)
+                .presentationCompactAdaptation(.popover)
+                .task {
+                    try? await AppClock.sleep(until: ContinuousClock.now + .seconds(2))
+                    if !Task.isCancelled { showsName = false }
+                }
+        }
     }
 }
 

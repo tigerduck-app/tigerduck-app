@@ -102,9 +102,10 @@ BUNDLED = [
         "url": "https://github.com/tigerduck-app/name-abbr",
         "firstParty": True,
         "note": (
-            "Course and classroom abbreviation tables, shipped as "
-            "class-name-abbr.json and classroom-name-abbr.json. Published "
-            "separately from the app and under MIT rather than the app's AGPL."
+            "Course and classroom abbreviation tables and club search keywords, "
+            "shipped as class-name-abbr.json, classroom-name-abbr.json and "
+            "club-search-keywords.json. Published separately from the app and "
+            "under MIT rather than the app's AGPL."
         ),
     },
 ]

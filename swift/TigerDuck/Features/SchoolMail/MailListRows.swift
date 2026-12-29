@@ -7,6 +7,7 @@ struct MailListRowsSection: View {
     let accentColor: Color
     let policy: VisualStylePolicy
     let onOpen: (MailListRow) -> Void
+    let onCompose: (MailComposeContext) -> Void
 
     var body: some View {
         let items = viewModel.displayedRows
@@ -31,7 +32,7 @@ struct MailListRowsSection: View {
         } else {
             ForEach(items) { item in
                 MailListRowButton(row: item, viewModel: viewModel, actions: actions, accentColor: accentColor, policy: policy,
-                                  onOpen: onOpen)
+                                  onOpen: onOpen, onCompose: onCompose)
             }
         }
         if !items.isEmpty || (viewModel.loadState != .idle && viewModel.loadState != .loading) {
@@ -88,6 +89,7 @@ struct MailListRowButton: View {
     let accentColor: Color
     let policy: VisualStylePolicy
     let onOpen: (MailListRow) -> Void
+    let onCompose: (MailComposeContext) -> Void
 
     var body: some View {
         let canFlag = viewModel.canFlag(row.folder)
@@ -96,6 +98,10 @@ struct MailListRowButton: View {
                 .revealsAfterLoading()
         }
         .buttonStyle(.plain)
+        .appContextMenu(
+            preview: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg),
+            peek: ContextMenuPeek { MailMessagePeek(viewModel: actions.message(row, in: viewModel)) } open: { onOpen(row) }
+        ) { menu(canFlag: canFlag) }
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(
@@ -107,6 +113,29 @@ struct MailListRowButton: View {
             ForEach(MailRowAction.trailing(canFlag: canFlag), id: \.self, content: swipeButton)
         }
         .task { await viewModel.loadMoreIfNeeded(after: row) }
+    }
+
+    private func menu(canFlag: Bool) -> [ContextMenuSection] {
+        let signIn = viewModel.account.currentSignIn
+        let answers = MailRowAction.composeModes.map { mode in
+            menuRow(.compose(mode)) {
+                Task { if let context = await actions.compose(mode, row: row, in: viewModel, for: signIn) { onCompose(context) } }
+            }
+        }
+        let others = MailRowAction.groups(canFlag: canFlag).joined() + [.trash]
+        return [
+            ContextMenuSection(isIconRow: true, rows: answers),
+            ContextMenuSection(rows: others.map { action in
+                menuRow(action) { actions.perform(action, on: row, in: viewModel, for: signIn) }
+            }),
+        ]
+    }
+
+    private func menuRow(_ action: MailRowAction, perform: @escaping () -> Void) -> ContextMenuRow {
+        ContextMenuRow(
+            action.title(for: row.summary), systemImage: action.icon(for: row.summary),
+            isDestructive: action == .trash, perform: perform
+        )
     }
 
     private func swipeButton(_ action: MailRowAction) -> some View {

@@ -51,7 +51,7 @@ struct DemoAccountTests {
         var clubActivities: [ClubActivity] = []
         var penPalAssignments: [PenPalAPI.Assignment] = []
         var subscribedClubs: [Int] = []
-        var droppedClubs: [Int] = []
+        var storedClubsShown = 0
         var servicesSignedOut = 0
     }
 
@@ -94,10 +94,10 @@ struct DemoAccountTests {
                 calls.clubActivities = activities
             },
             showPenPalAssignments: { assignments, _ in calls.penPalAssignments = assignments },
-            dropClubs: { ids, _, _, _ in calls.droppedClubs += ids },
+            showStoredClubs: { calls.storedClubsShown += 1 },
             dropScores: { NTUSTScoreService.invalidateCache(studentId: $0, files: ScoreReportFiles(folders: cache.folders)) },
             signOutServices: { calls.servicesSignedOut += 1 },
-            subscribeClub: { id, _ in calls.subscribedClubs.append(id) },
+            showSubscribedClubs: { ids, _ in calls.subscribedClubs = ids },
             turnOffSync: { _ in calls.syncTurnedOff += 1 },
             libraryIsKept: { false },
             signInLibrary: { username, _ in calls.library.append(username) }
@@ -253,7 +253,7 @@ struct DemoAccountTests {
         #expect((penPal.id, penPal.penPal?.allowsMe, penPal.penPal?.iAllow) == (DemoFixture.PenPal.id, allowed, allowed))
         #expect(penPal.terms.first?.courses.map(\.courseName) == ["Data Structures", "Computer Networks", "Badminton"])
         #expect(penPal.penPal?.colors[semester]?["CS3011301"] == "#F06292")
-        #expect(penPal.penPal?.clubs == [PenPalAPI.Clubs.Club(id: 990002, color: "#4DD0E1")])
+        #expect(penPal.penPal?.clubs == [PenPalAPI.Clubs.Club(id: 93, color: "#4DD0E1")])
         #expect(ImportedPerson.PenPal.Shared.allCases.allSatisfy { penPal.penPal?.mayRead($0) == true })
         #expect(calls.penPalAssignments.map(\.title) == ["Homework 3: Balanced Binary Trees", "Lab 1: Packet Capture"])
         #expect(calls.penPalAssignments.allSatisfy { $0.semester == semester && $0.dueAt != nil && !$0.done && !$0.description.isEmpty })
@@ -264,8 +264,8 @@ struct DemoAccountTests {
         }
         account.write(try #require(account.fixture), for: signIn)
         #expect(calls.penPalAssignments.map(\.semester) == ["1141", "1141"], "the assignments follow the term the pen pal is listed in")
-        #expect(calls.subscribedClubs == [990001, 990002])
-        #expect(calls.clubs.count == 2)
+        #expect(calls.subscribedClubs == [93, 139])
+        #expect(calls.clubs.count == account.fixture?.clubs?.count)
         #expect(ServerKind.allCases.allSatisfy { statuses.status(for: $0) == .ok })
         #expect(calls.library == [Self.studentId])
         #expect(calls.department == "企業管理系")
@@ -366,10 +366,12 @@ struct DemoAccountTests {
         let classmate = try #require(folder.classmates.people.first)
         folder.classmates.delete(classmate.id, for: auth.session.signIns.currentSignIn)
         calls.clubs = []
+        calls.subscribedClubs = []
         calls.penPalAssignments = []
         keychain.isLocked = true
         SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: locked) }
-        #expect(calls.clubs.count == 2)
+        #expect(calls.clubs.count == demo.fixture?.clubs?.count)
+        #expect(calls.subscribedClubs == [93, 139])
         #expect(calls.penPalAssignments.count == 2)
         keychain.isLocked = false
         SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: unlocked) }
@@ -421,61 +423,54 @@ struct DemoAccountTests {
         #expect(!launch.signIns.currentSignIn.isDemo)
         #expect(!Defaults[folder.demoSignedIn])
         #expect(calls.courseChanges.last == Data())
-        #expect(calls.droppedClubs == [990001, 990002])
+        #expect(calls.storedClubsShown == 1)
         #expect(NTUSTScoreService.cachedScoreReport(studentId: Self.studentId, files: scores) == nil)
         #expect(calls.servicesSignedOut == 1)
     }
 
-    @Test("the demo ended at launch drops its own clubs and ignores and keeps an account's subscription, ignore and unsent mark")
-    func theEndedDemoKeepsAnAccountsClubs() async throws {
+    @Test("the demo's clubs and the changes made to them stay off what an account stored, which shows again once the demo ends")
+    func theDemoLeavesAnAccountsClubsAlone() async throws {
         try await withExclusiveRealDefaults {
             let subscriptions = ClubSubscriptions.shared
             subscriptions.forget()
             defer { subscriptions.forget() }
             let launch = AccountSession(signIns: SignInSeries())
-            for id in [93, 990001, 990002] { subscriptions.subscribe(id, for: launch.signIns.currentSignIn) }
+            for id in [41, 93] { subscriptions.subscribe(id, for: launch.signIns.currentSignIn) }
+            subscriptions.setIgnored(true, activity: 5120, day: "2099-01-05", for: launch.signIns.currentSignIn)
+            let stored = try #require(Defaults[.clubSubscriptions])
+            Defaults[.clubSubscriptionsPushPending, for: launch.signIns.currentSignIn] = false
             let folder = Folder()
             var demo = Self.account(folder)
-            demo.stores.dropClubs = DemoStores().dropClubs
-            demo.startSignIn(in: AccountSession(signIns: SignInSeries()))
-            let madeUp = try #require(demo.fixture?.clubs?.first?.activities?.first?.id)
-            for id in [5120, madeUp] { subscriptions.setIgnored(true, activity: id, day: "2099-01-05", for: launch.signIns.currentSignIn) }
-
-            SecureStore.$sharedForTesting.withValue(LockablePhoneKeychain()) { demo.resume(in: launch) }
-
-            #expect(!Defaults[folder.demoSignedIn])
-            #expect(subscriptions.subscribedIDs == [93])
-            #expect(subscriptions.document.ignored.keys.sorted() == [5120])
-            let saved = try #require(Defaults[.clubSubscriptions])
-            #expect(ClubSubscriptionsDocument(json: saved).subscribedIDs == [93])
-            #expect(subscriptions.hasUnsentChanges)
-        }
-    }
-
-    @Test("the demo still ended behind the lock screen drops its own clubs' unsent mark once the Keychain reads back")
-    func theCurrentDemosEndDropsItsUnsentMark() async throws {
-        try await withExclusiveRealDefaults {
-            let subscriptions = ClubSubscriptions.shared
-            subscriptions.forget()
-            defer { subscriptions.forget() }
-            let folder = Folder()
-            var demo = Self.account(folder)
-            demo.stores.dropClubs = DemoStores().dropClubs
+            demo.stores.showSubscribedClubs = DemoStores().showSubscribedClubs
+            demo.stores.showStoredClubs = DemoStores().showStoredClubs
             demo.startSignIn(in: AccountSession(signIns: SignInSeries()))
             let keychain = LockablePhoneKeychain(absentReadsFailWhileLocked: true)
-            let launch = AccountSession(signIns: SignInSeries())
+
             keychain.isLocked = true
             SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: launch) }
-            for id in [990001, 990002] { subscriptions.subscribe(id, for: launch.signIns.currentSignIn) }
-            #expect(subscriptions.hasUnsentChanges)
+            #expect(subscriptions.subscribedIDs == [93, 139])
+            #expect(subscriptions.ignoredActivities.isEmpty)
+            subscriptions.unsubscribe(139, for: launch.signIns.currentSignIn)
+            subscriptions.subscribe(70, for: launch.signIns.currentSignIn)
+            #expect(subscriptions.subscribedIDs == [93, 70])
+            #expect(Defaults[.clubSubscriptions] == stored)
+            #expect(!subscriptions.hasUnsentChanges)
 
             keychain.isLocked = false
             SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: launch) }
-
             #expect(!launch.signIns.currentSignIn.isDemo)
-            #expect(subscriptions.subscribedIDs.isEmpty)
-            #expect(!subscriptions.hasUnsentChanges)
+            #expect(subscriptions.subscribedIDs == [41, 93])
+            #expect(subscriptions.document.ignored.keys.sorted() == [5120])
+            #expect(Defaults[.clubSubscriptions] == stored)
         }
+    }
+
+    @Test("the demo's clubs carry the school's own ids, so a search finds them by keyword")
+    func theDemosClubsAreFoundByKeyword() {
+        let clubs = (DemoFixture.bundled?.clubs ?? []).map { $0.card(in: .zh) }
+        #expect(Set(clubs.map(\.id)).count == clubs.count)
+        #expect(ClubDirectory.matching("gdg", in: clubs, keywords: ClubSearchKeywords.bundled).map(\.name) == ["開源技術開發研究社"])
+        #expect(ClubDirectory.matching("資訊工程", in: clubs, keywords: ClubSearchKeywords.bundled).map(\.name) == ["資工系學會"])
     }
 
     @Test("each step of the demo's end runs while the demo is still marked, so a cut-short end is run again")
@@ -485,7 +480,7 @@ struct DemoAccountTests {
         var demo = Self.account(folder, calls: calls)
         var marked: [Bool] = []
         demo.stores.keepCourseChanges = { _, _ in marked.append(Defaults[folder.demoSignedIn]) }
-        demo.stores.dropClubs = { _, _, _, _ in marked.append(Defaults[folder.demoSignedIn]) }
+        demo.stores.showStoredClubs = { marked.append(Defaults[folder.demoSignedIn]) }
         demo.stores.dropScores = { _ in marked.append(Defaults[folder.demoSignedIn]) }
         demo.stores.signOutServices = { marked.append(Defaults[folder.demoSignedIn]) }
         demo.startSignIn(in: AccountSession(signIns: SignInSeries()))
@@ -503,7 +498,7 @@ struct DemoAccountTests {
         let demo = Self.account(folder, calls: calls)
         demo.write(try #require(demo.fixture), for: demo.startSignIn(in: AccountSession(signIns: SignInSeries())))
         demo.stores.keepCourseChanges(Data(), testSignIn)
-        demo.stores.dropClubs([990001, 990002], [], true, testSignIn)
+        demo.stores.showStoredClubs()
         let scores = ScoreReportFiles(folders: folder.cache.folders)
         let keychain = LockablePhoneKeychain()
         let launch = AccountSession(signIns: SignInSeries())
@@ -520,7 +515,7 @@ struct DemoAccountTests {
         demo.leave(for: launch.signIns.currentSignIn, afterCurrentDemo: false)
         #expect(!Defaults[folder.demoSignedIn])
         #expect(NTUSTScoreService.cachedScoreReport(studentId: Self.studentId, files: scores) == nil)
-        #expect(calls.droppedClubs == [990001, 990002, 990001, 990002, 990001, 990002])
+        #expect(calls.storedClubsShown == 3)
     }
 
     @Test("the demo timetable is there in either course language, each in its own")

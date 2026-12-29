@@ -42,7 +42,8 @@ struct MailToolbar: ToolbarContent {
     private var menu: some View {
         PageMenuButton(page: .mail) {
             Section {
-                PageMenuToggle(row: .mailNotifications, isOn: MailNotificationSettingsView.notificationsBinding(for: account))
+                PageMenuToggle(row: .mailNotifications, systemImage: "bell",
+                               isOn: MailNotificationSettingsView.notificationsBinding(for: account))
                     .disabled(!MailNotificationSettingsView.notificationsToggleIsEnabled(
                         isLoggedIn: account.isLoggedIn, authFailed: account.authFailed))
             }

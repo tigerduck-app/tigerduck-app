@@ -12,6 +12,7 @@ struct MailComposePrefill {
     var cc: String?
     var subject: String
     var body: String
+    var bcc = ""
     var showCcBcc: Bool
     var attachments: [MailComposeViewModel.Attachment]
     var draft: MailComposeSending.ReplacedDraft?
@@ -21,8 +22,8 @@ struct MailComposePrefill {
     ) async throws -> Outcome {
         if context.mode == .draft {
             guard let message = context.message else { return .missingDraft }
-            return .prefill(try await reopenedDraft(folder: message.folder, uid: message.uid, session: session,
-                                                    signIn: signIn, cache: cache))
+            let pin = await uidValidity(of: message.folder, context: context, cache: cache)
+            return .prefill(try await reopenedDraft(folder: message.folder, uid: message.uid, pin: pin, session: session, signIn: signIn))
         }
         guard let original = context.original else { return .nothing }
         let dateText = original.date.map(MailDateFormatter.detailString(for:)) ?? ""
@@ -30,7 +31,7 @@ struct MailComposePrefill {
         case .reply, .replyAll:
             var replyTo = original.replyTo
             if replyTo == nil, let message = context.message {
-                let pin = await cachedPageUIDValidity(of: message.folder, cache: cache)
+                let pin = await uidValidity(of: message.folder, context: context, cache: cache)
                 let raw = try? await session.use(for: signIn) { client in
                     try await client.rawSource(folder: message.folder, uid: message.uid, expectedUIDValidity: pin)
                 }
@@ -46,7 +47,7 @@ struct MailComposePrefill {
             ))
         case .forward:
             var pin: UInt32?
-            if let folder = context.folder { pin = await cachedPageUIDValidity(of: folder, cache: cache) }
+            if let folder = context.folder { pin = await uidValidity(of: folder, context: context, cache: cache) }
             let parts = context.attachments
             let downloaded: [MailComposeViewModel.Attachment] = try await session.use(for: signIn) { client in
                 guard let message = context.message else { return [] }
@@ -64,9 +65,8 @@ struct MailComposePrefill {
     }
 
     private static func reopenedDraft(
-        folder: String, uid: UInt32, session: MailPageSession, signIn: SignIn, cache: MailCache
+        folder: String, uid: UInt32, pin: UInt32?, session: MailPageSession, signIn: SignIn
     ) async throws -> MailComposePrefill {
-        let pin = await cachedPageUIDValidity(of: folder, cache: cache)
         let (draft, downloaded) = try await session.use(for: signIn) { client -> (MailMessageDetail, [MailComposeViewModel.Attachment]) in
             let draft = try await client.detail(folder: folder, uid: uid, expectedUIDValidity: pin)
             return (draft, try await download(draft.attachments, folder: folder, uid: uid, pin: pin, client: client))
@@ -75,11 +75,12 @@ struct MailComposePrefill {
             html: draft.htmlBody, textBody: draft.textBody?.mailNonEmpty, allowImages: false
         ).plainText
         return MailComposePrefill(
-            to: (draft.summary.to ?? []).joined(separator: ", "),
-            cc: (draft.summary.cc ?? []).joined(separator: ", "),
+            to: recipients(draft.summary.to),
+            cc: recipients(draft.summary.cc),
             subject: draft.summary.subject ?? "",
             body: body,
-            showCcBcc: !(draft.summary.cc ?? []).isEmpty,
+            bcc: recipients(draft.bcc),
+            showCcBcc: !(draft.summary.cc ?? []).isEmpty || !(draft.bcc ?? []).isEmpty,
             attachments: downloaded,
             draft: MailComposeSending.ReplacedDraft(uid: uid, pageUIDValidity: pin, wasAlreadyDeleted: draft.summary.isDeleted)
         )
@@ -96,8 +97,16 @@ struct MailComposePrefill {
         return files
     }
 
-    private static func cachedPageUIDValidity(of folder: String, cache: MailCache) async -> UInt32? {
-        await Task.detached { cache.loadPage(folder: folder)?.uidValidity }.value
+    private static func uidValidity(of folder: String, context: MailComposeContext, cache: MailCache) async -> UInt32? {
+        if let known = context.uidValidity { return known }
+        return await Task.detached { cache.loadPage(folder: folder)?.uidValidity }.value
+    }
+
+    /// Each is read alone: a stray quote in one name would take the next recipient into it.
+    private static func recipients(_ texts: [String]?) -> String {
+        let read = (texts ?? []).map(MailRecipients.parse)
+        let readableFirst = read.flatMap(\.addresses).map(MailRecipients.format) + read.flatMap(\.invalid)
+        return readableFirst.joined(separator: ", ")
     }
 }
 #endif

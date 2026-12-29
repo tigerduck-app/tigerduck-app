@@ -93,7 +93,7 @@ struct MacScoreTermCard: View {
                 if course.manualGrade != nil { Image(systemName: "hourglass").font(.caption2).foregroundStyle(.secondary) }
                 Text(course.manualGrade?.label ?? course.grade.orDash)
                     .font(.callout.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(course.isPassStatusPassed ? Color.primary : Color.red)
+                    .foregroundStyle(course.isPassStatusPassed ? Color.primary : TigerDuckTheme.Tint.red)
             }
             .frame(width: 80, alignment: .trailing)
         }

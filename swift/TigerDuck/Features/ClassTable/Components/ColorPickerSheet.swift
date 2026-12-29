@@ -69,6 +69,7 @@ struct ColorPickerSheet: View {
                 }
             }
         }
+        .presentationBackground(Color.backgroundPrimary)
         .onDisappear { customPicks.flush() }
     }
 

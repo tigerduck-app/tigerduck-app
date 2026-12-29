@@ -108,6 +108,7 @@ struct SubscriptionRuleEditorView: View {
                     } label: {
                         Label(String(localized: "bulletin_rule_delete_action"), systemImage: "trash")
                     }
+                    .destructiveTint()
                 }
             }
         }

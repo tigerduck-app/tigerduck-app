@@ -27,7 +27,7 @@ struct OnboardingCloudSyncPage: View {
                             systemImage: "info.circle"
                         )
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(TigerDuckTheme.Tint.orange)
                         .multilineTextAlignment(.leading)
                         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                     }

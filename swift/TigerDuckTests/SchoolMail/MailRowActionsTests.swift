@@ -340,6 +340,32 @@ struct MailRowActionsTests {
         #expect(h.list.status.actionError == nil)
     }
 
+    @Test func aReplyDroppedWhileItsMailLoadsOpensNothing() async throws {
+        let h = await Self.harness()
+        let row = try h.row(2)
+        await h.fake.holdNext("detail")
+        let replying = Task { await h.actions.compose(.reply, row: row, in: h.list) }
+        await h.fake.waitForArrival("detail")
+        h.actions.dropPendingReply()
+        await h.fake.release("detail")
+        #expect(await replying.value == nil)
+        #expect(h.list.status.actionError == nil)
+        #expect(await h.actions.compose(.reply, row: row, in: h.list) != nil)
+    }
+
+    @Test func aReplyChosenAgainWhileItsMailLoadsOpensOnce() async throws {
+        let h = await Self.harness()
+        let row = try h.row(2)
+        await h.fake.holdNext("detail")
+        let replying = Task { await h.actions.compose(.reply, row: row, in: h.list) }
+        await h.fake.waitForArrival("detail")
+        #expect(await h.actions.compose(.reply, row: row, in: h.list) == nil)
+        #expect(h.actions.composing == .reply)
+        await h.fake.release("detail")
+        #expect(await replying.value != nil)
+        #expect(h.actions.composing == nil)
+    }
+
     @Test func aReplyWhoseMailCannotLoadOpensNothingAndShowsWhy() async throws {
         let h = await Self.harness()
         await h.fake.update { $0.detailError = .unreachable }
@@ -351,6 +377,15 @@ struct MailRowActionsTests {
         let h = await Self.harness()
         h.actions.perform(.more, on: try h.row(1), in: h.list)
         #expect(h.actions.sheet.value?.row.uid == 1)
+    }
+
+    @Test func aReplyToAStoredMailDoesNotWaitForTheServer() async throws {
+        let h = await Self.harness()
+        let row = try h.row(3)
+        await h.actions.message(row, in: h.list).load()
+        await h.fake.update { $0.detailError = .unreachable }
+        #expect(await h.actions.compose(.reply, row: row, in: h.list)?.original?.bodyText.contains("body") == true)
+        #expect(h.list.status.actionError == nil)
     }
 
     @Test(arguments: [MailRowAction.trash, .move, .toggleFlag, .toggleRead, .compose(.reply)])

@@ -314,6 +314,38 @@ struct ContextMenuScreenTests {
         }
     }
 
+    private struct PeekPage: View {
+        var body: some View {
+            Text("Mail")
+                .frame(maxWidth: .infinity, minHeight: 90)
+                .appContextMenu(peek: ContextMenuPeek { PeekContent() } open: {}) {
+                    [ContextMenuSection(rows: [ContextMenuRow("Move", systemImage: "folder") {}])]
+                }
+                .environment(\.layoutDirection, .rightToLeft)
+        }
+    }
+
+    private struct PeekContent: View {
+        @Environment(\.layoutDirection) private var direction
+
+        var body: some View { Text(direction == .rightToLeft ? "Peek with the page's environment" : "Peek") }
+    }
+
+    @Test("a press on a view with a peek shows its page above the menu, in the view's environment")
+    func peek() async throws {
+        try await withAccessibilityAutomation {
+            let window = try Self.show(PeekPage())
+            defer { window.hideClosingMenus() }
+            try await waitUntil { accessibilityElement(labeled: "Mail", in: window) != nil }
+            try await Task.sleep(for: .milliseconds(400))
+
+            try await Self.longPress("Mail", in: window)
+            let page = "Peek with the page's environment"
+            try await waitUntil(timeout: .seconds(5)) { Set([page, "Move"]).isSubset(of: exposedAccessibilityLabels(in: window)) }
+            try await Self.dismissMenu(in: window, rows: ["Move"])
+        }
+    }
+
     private func waitForTextField(in window: UIWindow) async throws -> UITextField {
         try await waitUntil { window.descendants(ofType: UITextField.self).first != nil }
         return try #require(window.descendants(ofType: UITextField.self).first)

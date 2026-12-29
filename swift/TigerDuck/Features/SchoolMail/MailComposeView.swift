@@ -1,20 +1,19 @@
 #if os(iOS)
-import PhotosUI
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct MailComposeView: View {
-    private enum Field: Hashable { case to, cc, bcc, subject, body }
-
     @State private var viewModel: MailComposeViewModel
     private let hold: MailSendHold
 
     @Environment(\.dismiss) private var dismiss
-    @State private var showLeaveDialog = false
-    @State private var showFileImporter = false
-    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var asksAboutSubject = false
+    @State private var attaching: MailAttachSource?
     @State private var pendingPicks = 0
-    @FocusState private var focused: Field?
+    @State private var savesOnceAttached = false
+    @State private var bodySelection: TextSelection?
+    @State private var scroll = ScrollPosition()
+    @State private var scansOnceInBody = false
+    @FocusState private var focused: MailComposeField?
 
     init(viewModel: MailComposeViewModel, hold: MailSendHold? = nil) {
         _viewModel = State(initialValue: viewModel)
@@ -40,92 +39,47 @@ struct MailComposeView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if let loadError = viewModel.loadError {
-                    Section {
-                        VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
-                            Label(loadError, systemImage: "exclamationmark.triangle")
-                                .font(TigerDuckTheme.Typography.caption)
-                                .foregroundStyle(TigerDuckTheme.Tint.red)
-                            Button(String(localized: "action_retry")) { Task { await viewModel.retryPrepare() } }
-                                .font(TigerDuckTheme.Typography.caption.weight(.semibold))
-                                .disabled(viewModel.isSending)
-                        }
-                    }
-                }
-
-                Section {
-                    addressField(String(localized: "school_mail_to"), text: $viewModel.to, field: .to)
-                    if viewModel.showCcBcc {
-                        addressField(String(localized: "school_mail_cc"), text: $viewModel.cc, field: .cc)
-                        addressField(String(localized: "school_mail_bcc"), text: $viewModel.bcc, field: .bcc)
-                    } else {
-                        Button(String(localized: "school_mail_show_cc_bcc")) { viewModel.showCcBcc = true }
-                    }
-                    TextField(String(localized: "school_mail_subject"), text: $viewModel.subject)
-                        .focused($focused, equals: .subject)
-                        .submitLabel(.next)
-                        .onSubmit { focused = .body }
-                }
-
-                Section(String(localized: "school_mail_body")) {
-                    TextEditor(text: $viewModel.body)
-                        .focused($focused, equals: .body)
-                        .frame(minHeight: 240)
-                }
-
-                Section(String(localized: "school_mail_attachments")) {
-                    ForEach(viewModel.attachments) { attachment in
-                        HStack {
-                            Label(attachment.filename, systemImage: "doc")
-                                .lineLimit(1)
-                            Spacer()
-                            Text(ByteCountFormatter.string(fromByteCount: Int64(attachment.data.count), countStyle: .file))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .swipeActions {
-                            Button(role: .destructive) { viewModel.removeAttachment(attachment.id) } label: {
-                                Label(String(localized: "school_mail_delete"), systemImage: "trash")
-                            }
-                        }
-                    }
-                    Button { showFileImporter = true } label: {
-                        Label(String(localized: "school_mail_add_attachment"), systemImage: "paperclip")
-                    }
-                    PhotosPicker(selection: $photoItems, matching: .images) {
-                        Label(String(localized: "school_mail_add_photo"), systemImage: "photo")
-                    }
-                }
-
-                if let error = viewModel.error {
-                    Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let loadError = viewModel.loadError { MailComposeLoadFailure(message: loadError, viewModel: viewModel) }
+                    MailComposeFields(viewModel: viewModel, focused: $focused)
+                    editor
+                    MailComposeAttachments(viewModel: viewModel)
+                    if let error = viewModel.error {
                         Label(error, systemImage: "xmark.circle")
                             .font(.caption)
                             .foregroundStyle(TigerDuckTheme.Tint.red)
+                            .padding(.vertical, TigerDuckTheme.Spacing.md)
                     }
                 }
+                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             }
             .disabled(viewModel.isSending)
+            .scrollPosition($scroll)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom, alignment: .trailing) {
+                if ![.to, .cc, .bcc].contains(focused) {
+                    MailAttachMenu(source: $attaching, scanText: scanText)
+                        .disabled(viewModel.isSending || savesOnceAttached)
+                        .padding(TigerDuckTheme.Spacing.md)
+                }
+            }
+            .modifier(MailAttachPresenter(source: $attaching, viewModel: viewModel, pendingPicks: $pendingPicks))
+            .onChange(of: pendingPicks) { before, now in
+                if now < before { withAnimation { scroll.scrollTo(edge: .bottom) } }
+                if now == 0, savesOnceAttached {
+                    savesOnceAttached = false
+                    if viewModel.error == nil { save() }
+                }
+            }
+            .navigationTitle(viewModel.subject.mailNonEmpty ?? title)
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "action_cancel"), action: cancel)
-                        .disabled(viewModel.isSending)
+                    MailComposeCloseButton(viewModel: viewModel, hasChanges: hasChanges, savesOnceAttached: $savesOnceAttached,
+                                           save: save, close: { dismiss() })
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        guard viewModel.readyToSend(), hold.hold(viewModel) else { return }
-                        dismiss()
-                    } label: {
-                        LoadingButtonLabel(isLoading: viewModel.isSending) {
-                            Text(String(localized: "school_mail_send")).fontWeight(.semibold)
-                        }
-                    }
-                    .disabled(viewModel.isSending || viewModel.isLoading || pendingPicks > 0)
-                }
+                ToolbarItem(placement: .confirmationAction) { sendButton }
             }
             .alert(String(localized: "feature_school_mail"), isPresented: Binding(
                 get: { viewModel.errorNeedsAcknowledging },
@@ -135,39 +89,26 @@ struct MailComposeView: View {
             } message: {
                 Text(viewModel.error ?? "")
             }
-            .confirmationDialog(String(localized: "school_mail_leave_title"), isPresented: $showLeaveDialog, titleVisibility: .visible) {
-                Button(String(localized: "school_mail_save_draft")) { Task { if await viewModel.saveDraft() { dismiss() } } }
-                Button(String(localized: "school_mail_discard"), role: .destructive) {
-                    viewModel.discard()
-                    dismiss()
-                }
-                Button(String(localized: "school_mail_keep_editing"), role: .cancel) {}
-            }
-            .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-                guard case .success(let urls) = result else { return }
-                pendingPicks += 1
-                Task {
-                    for url in urls { await addFile(url) }
-                    pendingPicks -= 1
-                }
-            }
-            .onChange(of: photoItems) { _, items in
-                guard !items.isEmpty else { return }
-                pendingPicks += 1
-                Task {
-                    await addPhotos(items)
-                    pendingPicks -= 1
-                }
+            // SwiftUI sets a focus state before UIKit makes the text view first responder.
+            .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { _ in
+                guard scansOnceInBody, focused == .body else { return }
+                scansOnceInBody = false
+                Self.captureText()
             }
             .onChange(of: viewModel.shouldClose) { _, closes in
                 if closes { dismiss() }
             }
             .onAppear { hold.composerAppeared(viewModel) }.onDisappear { hold.composerDisappeared(viewModel) }
-            .task { await viewModel.prepare() }
+            .task {
+                await viewModel.prepare()
+                startWriting()
+            }
             .task { await viewModel.contacts.load() }
-            .interactiveDismissDisabled(viewModel.hasChanges || viewModel.isSending)
+            .interactiveDismissDisabled(hasChanges || viewModel.isSending)
         }
     }
+
+    // MARK: - Bar
 
     private var title: String {
         switch viewModel.mode {
@@ -178,29 +119,115 @@ struct MailComposeView: View {
         }
     }
 
-    private func cancel() {
-        guard !viewModel.isSending else { return }
-        if viewModel.hasChanges { showLeaveDialog = true } else { dismiss() }
-    }
+    private var hasChanges: Bool { viewModel.hasChanges || pendingPicks > 0 }
 
-    private func addressField(_ title: String, text: Binding<String>, field: Field) -> some View {
-        MailRecipientTokenField(title: title, text: text, focus: $focused, field: field, suggest: viewModel.recipientSuggestions(for:))
-    }
-
-    private func addFile(_ url: URL) async {
-        guard let picked = await MailComposeFiles.read(url) else {
-            viewModel.attachmentReadFailed()
-            return
+    private var sendButton: some View {
+        Button {
+            guard viewModel.readyToSend() else { return }
+            if viewModel.subject.mailNonEmpty == nil { asksAboutSubject = true } else { send() }
+        } label: {
+            LoadingButtonLabel(isLoading: viewModel.isSending || savesOnceAttached) {
+                if #available(iOS 26, *) {
+                    Image(systemName: "arrow.up").fontWeight(.semibold)
+                } else {
+                    Image(systemName: "arrow.up.circle.fill").font(.title2)
+                }
+            }
         }
-        viewModel.addAttachment(filename: picked.filename, mimeType: picked.mimeType, data: picked.data)
+        .modifier(ProminentGlass())
+        .accessibilityLabel(String(localized: "school_mail_send"))
+        .disabled(!viewModel.draft.hasRecipient || viewModel.isSending || viewModel.isLoading || pendingPicks > 0)
+        .confirmationDialog(
+            String(localized: "school_mail_empty_subject_title"), isPresented: $asksAboutSubject, titleVisibility: .visible
+        ) {
+            Button(String(localized: "school_mail_send"), action: send)
+            Button(String(localized: "school_mail_keep_editing"), role: .cancel) {}
+        }
     }
 
-    private func addPhotos(_ items: [PhotosPickerItem]) async {
-        let unreadable = await MailComposeFiles.loadPhotos(items) { filename, mimeType, data in
-            viewModel.addAttachment(filename: filename, mimeType: mimeType, data: data)
+    private func save() {
+        guard pendingPicks == 0 else { return savesOnceAttached = true }
+        Task { if await viewModel.saveDraft() { dismiss() } }
+    }
+
+    private func send() {
+        guard hold.hold(viewModel) else { return }
+        dismiss()
+    }
+
+    // MARK: - Body
+
+    private var editor: some View {
+        TextEditor(text: $viewModel.body, selection: $bodySelection)
+            .focused($focused, equals: .body)
+            .scrollDisabled(true)
+            .scrollContentBackground(.hidden)
+            .frame(minHeight: 200)
+            // A text view insets its text by 5 points on each side.
+            .padding(.horizontal, -5)
+            .padding(.top, TigerDuckTheme.Spacing.xs)
+            .accessibilityLabel(String(localized: "school_mail_body"))
+    }
+
+    private func startWriting() {
+        guard focused == nil, viewModel.loadError == nil else { return }
+        switch viewModel.mode {
+        case .reply, .replyAll:
+            bodySelection = TextSelection(insertionPoint: viewModel.body.startIndex)
+            focused = .body
+        case .new where viewModel.to.isEmpty, .forward: focused = .to
+        case .new, .draft: break
         }
-        if !unreadable.isEmpty { viewModel.attachmentReadFailed() }
-        photoItems = []
+    }
+
+    private func scanText() {
+        if focused == .body { return Self.captureText() }
+        scansOnceInBody = true
+        focused = .body
+    }
+
+    /// The text goes to the first responder.
+    private static func captureText() {
+        UIApplication.shared.sendAction(#selector(UIResponder.captureTextFromCamera(_:)), to: nil, from: nil, for: nil)
+    }
+}
+
+private struct MailComposeCloseButton: View {
+    let viewModel: MailComposeViewModel
+    let hasChanges: Bool
+    @Binding var savesOnceAttached: Bool
+    let save: () -> Void
+    let close: () -> Void
+
+    @State private var asksAboutDraft = false
+
+    var body: some View {
+        Button {
+            savesOnceAttached = false
+            if hasChanges { asksAboutDraft = true } else { close() }
+        } label: { Image(systemName: "xmark") }
+            .tint(Color.textPrimary)
+            .accessibilityLabel(String(localized: "action_close"))
+            .disabled(viewModel.isSending)
+            .confirmationDialog("", isPresented: $asksAboutDraft, titleVisibility: .hidden) {
+                Button(String(localized: "school_mail_delete_draft"), role: .destructive) {
+                    Task { if await viewModel.deleteDraft() { close() } }
+                }
+                if viewModel.mode == .draft {
+                    Button(String(localized: "school_mail_discard_changes")) {
+                        viewModel.discard()
+                        close()
+                    }
+                }
+                Button(String(localized: "school_mail_save_draft"), action: save)
+                Button(String(localized: "school_mail_keep_editing"), role: .cancel) {}
+            }
+    }
+}
+
+private struct ProminentGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) { content.buttonStyle(.glassProminent) } else { content }
     }
 }
 #endif

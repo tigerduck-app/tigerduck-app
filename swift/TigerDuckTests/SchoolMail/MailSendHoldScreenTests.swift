@@ -213,12 +213,12 @@ struct MailSendHoldScreenTests {
             try await waitUntil { window.rootViewController?.presentedViewController?.viewIfLoaded != nil }
             #expect(rig.hold.hides(id, for: model.signIn))
             let sheet = try #require(window.rootViewController?.presentedViewController?.view)
-            let cancel = String(localized: "action_cancel")
-            let cancelButton = {
-                exposedAccessibilityElements(in: sheet).first { $0.accessibilityLabel == cancel && $0.accessibilityTraits.contains(.button) }
+            let close = String(localized: "action_close")
+            let closeButton = {
+                exposedAccessibilityElements(in: sheet).first { $0.accessibilityLabel == close && $0.accessibilityTraits.contains(.button) }
             }
-            try await waitUntil { cancelButton() != nil }
-            #expect(try #require(cancelButton()).accessibilityActivate())
+            try await waitUntil { closeButton() != nil }
+            #expect(try #require(closeButton()).accessibilityActivate())
             try await waitUntil { !rig.hold.hides(id, for: model.signIn) }
         }
     }

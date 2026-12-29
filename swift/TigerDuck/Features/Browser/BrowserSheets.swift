@@ -194,7 +194,7 @@ private struct BrowserCertificateView: View {
     @ViewBuilder
     private func details(of certificate: BrowserCertificate) -> some View {
         Section {
-            Label(String(localized: "browser_certificate_valid"), systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+            Label(String(localized: "browser_certificate_valid"), systemImage: "checkmark.seal.fill").foregroundStyle(TigerDuckTheme.Tint.green)
         }
         Section {
             ForEach(chain) { link in

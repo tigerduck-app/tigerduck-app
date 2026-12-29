@@ -138,7 +138,7 @@ struct RoomDaySheet: View {
             case .booked:
                 Text(String(localized: "empty_classroom_booked"))
                     .font(.subheadline)
-                    .foregroundStyle(Color.orange)
+                    .foregroundStyle(TigerDuckTheme.Tint.orange)
             case .course(let name, let teacher):
                 HStack(alignment: .firstTextBaseline, spacing: TigerDuckTheme.Spacing.sm) {
                     Text(name)

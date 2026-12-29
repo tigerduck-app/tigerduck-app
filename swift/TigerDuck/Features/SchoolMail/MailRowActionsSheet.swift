@@ -3,35 +3,36 @@ import SwiftUI
 
 struct MailRowActionsSheet: View {
     let row: MailListRow
-    let canFlag: Bool
+    let groups: [[MailRowAction]]
     let composing: MailComposeMode?
     let onAction: (MailRowAction) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        List {
-            Section {
-                tiles
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-            } header: {
-                header
+        VStack(spacing: 0) {
+            header
+            List {
+                Section {
+                    tiles
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                }
+                ForEach(groups, id: \.self) { group in
+                    Section { ForEach(group, id: \.self, content: item) }
+                }
             }
-            Section {
-                item(.toggleRead)
-                if canFlag { item(.toggleFlag) }
-                item(.move)
-            }
-            Section { item(.trash) }
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(TigerDuckTheme.Spacing.lg)
+            .contentMargins(.top, TigerDuckTheme.Spacing.sm, for: .scrollContent)
+            .scrollContentBackground(.hidden)
         }
-        .listStyle(.insetGrouped)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationDragIndicator(.hidden)
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: TigerDuckTheme.Spacing.md) {
+        HStack(spacing: TigerDuckTheme.Spacing.md) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(MailRowView.sender(of: row.summary))
                     .font(TigerDuckTheme.Typography.headline)
@@ -44,8 +45,8 @@ struct MailRowActionsSheet: View {
             Spacer(minLength: 0)
             SheetCloseButton()
         }
-        .textCase(nil)
-        .padding(.bottom, TigerDuckTheme.Spacing.sm)
+        .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+        .padding(.vertical, TigerDuckTheme.Spacing.lg)
     }
 
     private var tiles: some View {
@@ -54,6 +55,7 @@ struct MailRowActionsSheet: View {
             : AnyLayout(HStackLayout(spacing: TigerDuckTheme.Spacing.sm))
         return layout {
             ForEach(MailRowAction.composeModes, id: \.self) { mode in tile(.compose(mode), loading: composing == mode) }
+            tile(.trash, loading: false)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -65,35 +67,43 @@ struct MailRowActionsSheet: View {
                     ProgressView()
                 } else {
                     Image(systemName: action.icon(for: row.summary))
-                        .font(.title3)
-                        .foregroundStyle(.tint)
+                        .symbolVariant(action == .trash ? .none : .fill)
+                        .font(.title2)
                         .accessibilityHidden(true)
                 }
                 Text(action.title(for: row.summary))
-                    .font(TigerDuckTheme.Typography.caption)
-                    .foregroundStyle(Color.textPrimary)
+                    .font(.subheadline)
                     .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.8)
             }
+            .foregroundStyle(action == .trash ? Color.red : Color.textPrimary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.vertical, TigerDuckTheme.Spacing.md)
             .padding(.horizontal, TigerDuckTheme.Spacing.xs)
-            .background(Color.secondarySystemGroupedBackgroundCompat,
-                        in: RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.md, style: .continuous))
+            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: Self.groupRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(composing != nil)
     }
 
+    /// The corner of the system's inset groups.
+    private static var groupRadius: CGFloat {
+        if #available(iOS 26, *) { 26 } else { 10 }
+    }
+
     private func item(_ action: MailRowAction) -> some View {
-        Button(role: action == .trash ? .destructive : nil) { onAction(action) } label: {
-            Label {
+        Button { onAction(action) } label: {
+            HStack(spacing: TigerDuckTheme.Spacing.md) {
                 Text(action.title(for: row.summary))
-                    .foregroundStyle(action == .trash ? Color.red : Color.textPrimary)
-            } icon: {
+                Spacer(minLength: 0)
                 Image(systemName: action.icon(for: row.summary))
-                    .foregroundStyle(action == .trash ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tint))
+                    .font(.title3)
+                    .frame(minWidth: 28)
+                    .accessibilityHidden(true)
             }
+            .foregroundStyle(Color.textPrimary)
         }
+        .listRowBackground(Rectangle().fill(.fill.tertiary))
         .disabled(composing != nil)
     }
 }
@@ -108,9 +118,9 @@ struct MailRowActionsPresenter: ViewModifier {
         content
             .sheet(item: Binding(get: { actions.sheet.value }, set: { actions.sheet.set($0, for: signIn) }),
                    onDismiss: runAfterSheet) { sheet in
-                MailRowActionsSheet(row: sheet.row, canFlag: list.canFlag(sheet.row.folder), composing: actions.composing) {
-                    choose($0, on: sheet)
-                }
+                MailRowActionsSheet(
+                    row: sheet.row, groups: MailRowAction.groups(canFlag: list.canFlag(sheet.row.folder)), composing: actions.composing
+                ) { choose($0, on: sheet) }
             }
             .sheet(item: $actions.moving) { model in
                 MailMoveSheet(viewModel: model, otherFolders: list.otherFolders, onMove: { folder in

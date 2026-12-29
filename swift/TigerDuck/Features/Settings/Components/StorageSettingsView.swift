@@ -111,7 +111,7 @@ private struct StorageRow: View {
             texts {
                 Text(kind.title)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(sizes == nil ? "…" : size.map { StorageSizes.text($0) } ?? "")
+                Text(sizes == nil ? "…" : size.map(\.fileSizeText) ?? "")
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
@@ -144,7 +144,7 @@ private struct StorageTotalCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(String(localized: "settings_storage_total"))
                 Spacer()
-                Text(sizes.map { StorageSizes.text($0.total) } ?? "…")
+                Text(sizes.map(\.total.fileSizeText) ?? "…")
                     .font(TigerDuckTheme.Typography.title)
                     .monospacedDigit()
             }
@@ -174,7 +174,7 @@ private struct StorageBar: View {
         .clipShape(Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(ListFormatter.localizedString(byJoining: segments.map { segment in
-            "\(segment.kind.title) \(StorageSizes.text(sizes.bytes[segment.kind] ?? 0))"
+            "\(segment.kind.title) \((sizes.bytes[segment.kind] ?? 0).fileSizeText)"
         }))
         .accessibilityHidden(segments.isEmpty)
     }

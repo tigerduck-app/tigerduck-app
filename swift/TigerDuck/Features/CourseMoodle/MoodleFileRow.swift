@@ -151,7 +151,7 @@ struct MoodleFileRow: View {
     static func subline(name: String, size: Int64?, modified: Date?, now: Date) -> String {
         [
             modified?.moodleDateString(now: now),
-            size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) },
+            size.map(\.fileSizeText),
             MoodleFileKind.typeLabel(of: name),
         ].compactMap(\.self).joined(separator: " · ")
     }
@@ -296,10 +296,14 @@ private extension ContextMenuSection {
             ContextMenuRow(
                 String(localized: "school_mail_attachment_share"), systemImage: "square.and.arrow.up", perform: share
             ),
-            ContextMenuRow(
-                String(localized: "action_open_in_moodle"), systemImage: "arrow.up.right.square", perform: openInMoodle
-            ),
+            .openInMoodle(openInMoodle),
         ])
+    }
+}
+
+extension ContextMenuRow {
+    static func openInMoodle(_ open: @escaping () -> Void) -> Self {
+        Self(String(localized: "action_open_in_moodle"), systemImage: "arrow.up.right.square", perform: open)
     }
 }
 
