@@ -59,6 +59,7 @@ final class MailRowActions {
     var deletingForever: MailMessageViewModel?
     @ObservationIgnored var afterSheet: (() -> Void)?
     @ObservationIgnored private var busy: Set<Work> = []
+    @ObservationIgnored private var newestReply = 0
     @ObservationIgnored private let prefs: (any MailPreferences)?
     @ObservationIgnored private let notifier: MailNotifier?
 
@@ -119,6 +120,8 @@ final class MailRowActions {
         let model = message(row, in: list, for: signIn)
         composing = mode
         defer { composing = nil }
+        newestReply += 1
+        let reply = newestReply
         var context: MailComposeContext?
         await once(model, in: list) {
             await model.loadStored()
@@ -130,8 +133,11 @@ final class MailRowActions {
             context = model.detail.map { _ in model.composeContext(mode) }
             return context != nil
         }
-        return model.signIn.isCurrent ? context : nil
+        return model.signIn.isCurrent && reply == newestReply ? context : nil
     }
+
+    /// A reply still loading then opens nothing.
+    func dropPendingReply() { newestReply += 1 }
 
     private func once(_ model: MailMessageViewModel, in list: MailListViewModel, _ work: () async -> Bool) async {
         let key = Work(row: MailListRow.ID(folder: model.route.folder, uid: model.route.uid), flag: nil)

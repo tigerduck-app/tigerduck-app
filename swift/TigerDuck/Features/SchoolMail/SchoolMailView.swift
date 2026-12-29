@@ -142,6 +142,9 @@ struct SchoolMailView: View {
             drainDeepLink()
         }
         .onChange(of: app.router.pendingDeepLink) { _, _ in drainDeepLink() }
+        .onChange(of: isCovered) { _, isCovered in
+            if isCovered { rowActions.dropPendingReply() }
+        }
         .sheet(item: $compose, onDismiss: { Task { await viewModel.refresh() } }) { context in
             MailComposeView(context: context, session: viewModel.session, folderRoles: viewModel.folderRoles,
                             events: viewModel.events)
@@ -169,9 +172,13 @@ struct SchoolMailView: View {
         }
     }
 
-    /// The message may arrive after something else was opened, which then stays.
+    private var isCovered: Bool {
+        !isOnScreen || compose != nil || openMessage.value != nil
+            || rowActions.sheet.value != nil || rowActions.moving != nil || rowActions.deletingForever != nil
+    }
+
     private func answer(_ context: MailComposeContext) {
-        guard compose == nil, openMessage.value == nil, rowActions.sheet.value == nil else { return }
+        guard !isCovered else { return }
         compose = context
     }
 

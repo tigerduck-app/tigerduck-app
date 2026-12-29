@@ -340,6 +340,19 @@ struct MailRowActionsTests {
         #expect(h.list.status.actionError == nil)
     }
 
+    @Test func aReplyDroppedWhileItsMailLoadsOpensNothing() async throws {
+        let h = await Self.harness()
+        let row = try h.row(2)
+        await h.fake.holdNext("detail")
+        let replying = Task { await h.actions.compose(.reply, row: row, in: h.list) }
+        await h.fake.waitForArrival("detail")
+        h.actions.dropPendingReply()
+        await h.fake.release("detail")
+        #expect(await replying.value == nil)
+        #expect(h.list.status.actionError == nil)
+        #expect(await h.actions.compose(.reply, row: row, in: h.list) != nil)
+    }
+
     @Test func aReplyWhoseMailCannotLoadOpensNothingAndShowsWhy() async throws {
         let h = await Self.harness()
         await h.fake.update { $0.detailError = .unreachable }
