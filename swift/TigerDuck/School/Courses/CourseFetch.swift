@@ -105,7 +105,7 @@ enum CourseFetch {
             ? await CourseSources.selectionCourseNos(authService: authService, studentId: studentId, password: password,
                                                      semester: semester, forceRefresh: forceRefresh, for: signIn)
             : nil
-        let rooms = servesSelectionSemester ? CourseSelectionService.lastRooms(studentId: studentId, semester: semester) : [:]
+        let listed = servesSelectionSemester ? CourseSelectionService.lastRooms(studentId: studentId, semester: semester) : ListedRooms()
         let courseSelectionNos = selection?.courseNos
         let selectionIsLive = selection?.live ?? false
 
@@ -169,16 +169,17 @@ enum CourseFetch {
 
         var answers: [(data: CourseData?, found: Bool)] = []
         for (courseNo, lookup) in await lookups {
+            let queried = (try? lookup.get()) ?? []
             let data = await CourseDetails.refreshedCourseData(
                 courseNo: courseNo,
                 semester: semester,
                 cached: cachedByNo[courseNo],
                 moodle: moodleByNo[courseNo],
                 grade: scoreByNo[courseNo],
-                rooms: rooms[courseNo] ?? [:],
+                rooms: listed.rooms(of: courseNo, queried: queried),
                 display: display
             ) { try lookup.get() }
-            answers.append((data, (try? lookup.get())?.isEmpty == false))
+            answers.append((data, !queried.isEmpty))
         }
         guard await afterBackendPull() == .completed else { return CourseStore.shared.loadCourses(semester: semester) }
         if !Task.isCancelled {

@@ -30,3 +30,19 @@ nonisolated enum CourseListTimetable {
         return rooms
     }
 }
+
+/// The rooms of the last list the site gave. Once that list is old, a room the course query names
+/// may be the newer one.
+nonisolated struct ListedRooms: Equatable {
+    var byCourse: CourseListTimetable.Rooms = [:]
+    var isFresh = false
+
+    func rooms(of courseNo: String, queried: [CourseSearchResult]) -> [String: String] {
+        let listed = byCourse[courseNo] ?? [:]
+        guard !isFresh else { return listed }
+        let named = queried.filter { !SDCourse.splitRoom($0.ClassRoomNo ?? "").isEmpty }.flatMap { row in
+            CourseLookupService.parseNodeToSchedule(row.Node).flatMap { day, periods in periods.map { "\(day)-\($0)" } }
+        }
+        return listed.filter { !named.contains($0.key) }
+    }
+}
