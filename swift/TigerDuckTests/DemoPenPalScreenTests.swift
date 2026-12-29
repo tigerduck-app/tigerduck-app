@@ -48,7 +48,7 @@ struct DemoPenPalScreenTests {
                 model.refreshClubs()
                 let penPal = try #require(model.shownPerson)
                 #expect(penPal.nickname == fixture.name.text(in: language))
-                #expect(Set(model.grid.clubs.values.joined().map(\.clubID)) == [990002])
+                #expect(Set(model.grid.clubs.values.joined().map(\.clubID)) == [93])
                 #expect(model.hasAssignment(for: "CS3005301") && model.hasAssignment(for: "CS3011301"))
 
                 let credits = String(format: String(localized: "class_table_total_credits_value"), model.grid.totalCredits.creditsText)

@@ -109,10 +109,10 @@ struct DemoFeatureDataTests {
             clubs: subscribed.map { (id: $0, color: UInt32(0)) }, names: names
         )
 
-        #expect(calls.clubs.map(\.name) == ["開源技術開發研究社", "資訊安全研究社"])
+        #expect(subscribed == [93, 139])
         #expect(shown.map(\.day) == ["2026-11-25", "2026-11-30"])
         #expect(shown.map(\.clubName) == ["Open Source Technology Development Research Club", "Cyber Security Research Club"])
-        #expect(calls.clubActivities.map(\.location) == ["TR-214", "TR-211"])
+        #expect(calls.clubActivities.map(\.location) == ["TR-211", "TR-214"])
     }
 
     @Test("the demo's clubs stay through a refresh, which sends nothing, and leaving the demo shows the stored ones")
@@ -136,7 +136,7 @@ struct DemoFeatureDataTests {
             directory.show(clubs)
             feed.show(activities)
         }
-        account.stores.dropClubs = { _, _, _, _ in
+        account.stores.showStoredClubs = {
             directory.showStored()
             feed.showStored()
         }
@@ -145,7 +145,7 @@ struct DemoFeatureDataTests {
         await directory.refresh()
         await feed.refresh()
 
-        #expect(directory.clubs.count == 2)
+        #expect(directory.clubs.count == account.fixture?.clubs?.count)
         #expect(directory.failure == nil)
         #expect(feed.activities.count == 2)
         #expect(SettingsAPIStub.requests(under: base).isEmpty)
@@ -203,9 +203,9 @@ struct DemoFeatureDataTests {
         answered.open()
         await fetches.value
 
-        #expect(Set(directory.clubs.map(\.id)) == [990001, 990002])
+        #expect(Set(directory.clubs.map(\.id)) == Set((account.fixture?.clubs ?? []).map(\.id)))
         #expect(directory.failure == nil)
-        #expect(feed.activities.map(\.id) == [991001, 991002])
+        #expect(feed.activities.map(\.id) == [991002, 991001])
         #expect(files.loadActivities() == nil)
     }
 

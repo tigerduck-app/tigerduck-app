@@ -23,7 +23,7 @@ final class ClubSubscriptions: AccountScoped, StampedDocumentStore {
     init(palette: [UInt32] = TigerDuckTheme.coursePaletteHexes, now: @escaping () -> Date = { Date() }) {
         self.palette = palette
         self.now = now
-        document = Defaults[.clubSubscriptions].map(ClubSubscriptionsDocument.init(json:)) ?? ClubSubscriptionsDocument()
+        document = Self.stored
     }
 
     static func forgetAccount(in storage: AccountStorage) {
@@ -36,17 +36,20 @@ final class ClubSubscriptions: AccountScoped, StampedDocumentStore {
         document = ClubSubscriptionsDocument()
     }
 
-    /// Drops these clubs and what is kept of these activities, saved and in memory, and the unsent
-    /// mark too `withUnsentMark`, leaving the others: the demo account's made-up clubs, which no
-    /// server holds.
-    func forget(_ ids: [Int], activities: [Int], withUnsentMark: Bool, for signIn: SignIn) {
-        guard signIn.isCurrent else { return }
-        var next = document
-        for id in ids { next.clubs[id] = nil }
-        for id in activities { next.ignored[id] = nil }
-        next.order?.value.removeAll { ids.contains($0) }
-        if next != document { save(next, for: signIn) }
-        if withUnsentMark { Defaults[.clubSubscriptionsPushPending, for: signIn] = false }
+    func showStored() {
+        document = Self.stored
+    }
+
+    /// The demo account's subscriptions. They and their changes stay in memory, so what an account
+    /// stored is still there when the demo ends.
+    func showDemo(_ ids: [Int], for signIn: SignIn) {
+        guard signIn.isCurrent, signIn.isDemo else { return }
+        document = ClubSubscriptionsDocument()
+        for id in ids { subscribe(id, for: signIn) }
+    }
+
+    private static var stored: ClubSubscriptionsDocument {
+        Defaults[.clubSubscriptions].map(ClubSubscriptionsDocument.init(json:)) ?? ClubSubscriptionsDocument()
     }
 
     /// The subscribed clubs, highest priority first.
@@ -130,13 +133,13 @@ final class ClubSubscriptions: AccountScoped, StampedDocumentStore {
         edit(&next, document.stamp(at: now()))
         guard next != document else { return }
         save(next, for: signIn)
-        Defaults[.clubSubscriptionsPushPending, for: signIn] = true
+        if !signIn.isDemo { Defaults[.clubSubscriptionsPushPending, for: signIn] = true }
         onChange?()
     }
 
     private func save(_ next: ClubSubscriptionsDocument, for signIn: SignIn) {
         let hadSubscriptions = hasSubscriptions
-        Defaults[.clubSubscriptions, for: signIn] = next.json()
+        if !signIn.isDemo { Defaults[.clubSubscriptions, for: signIn] = next.json() }
         document = next
         if !hadSubscriptions, hasSubscriptions { onFirstSubscription?() }
     }
