@@ -17,7 +17,7 @@ struct MailSearchFooterScreenTests {
         var body: some View {
             List {
                 MailListRowsSection(viewModel: model, actions: MailRowActions(), accentColor: .blue,
-                                    policy: VisualStylePolicy(preset: .default), onOpen: { _ in })
+                                    policy: VisualStylePolicy(preset: .default), onOpen: { _ in }, onCompose: { _ in })
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -158,7 +158,7 @@ struct MailListFooterTests {
         let footerChanged = OSAllocatedUnfairLock(initialState: false)
         withObservationTracking {
             _ = MailListRowsSection(viewModel: h.model, actions: MailRowActions(), accentColor: .blue,
-                                    policy: VisualStylePolicy(preset: .default), onOpen: { _ in }).body
+                                    policy: VisualStylePolicy(preset: .default), onOpen: { _ in }, onCompose: { _ in }).body
         } onChange: { rowsChanged.withLock { $0 = true } }
         withObservationTracking {
             _ = MailListFooter(viewModel: h.model, hasRows: true).body

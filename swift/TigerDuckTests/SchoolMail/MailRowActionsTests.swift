@@ -353,6 +353,15 @@ struct MailRowActionsTests {
         #expect(h.actions.sheet.value?.row.uid == 1)
     }
 
+    @Test func aReplyToAStoredMailDoesNotWaitForTheServer() async throws {
+        let h = await Self.harness()
+        let row = try h.row(3)
+        await h.actions.message(row, in: h.list).load()
+        await h.fake.update { $0.detailError = .unreachable }
+        #expect(await h.actions.compose(.reply, row: row, in: h.list)?.original?.bodyText.contains("body") == true)
+        #expect(h.list.status.actionError == nil)
+    }
+
     @Test(arguments: [MailRowAction.trash, .move, .toggleFlag, .toggleRead, .compose(.reply)])
     func aSheetChoiceAfterTheSignInThatOpenedItEndsTouchesNoMail(action: MailRowAction) async throws {
         let h = await Self.harness()

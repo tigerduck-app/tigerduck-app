@@ -4,11 +4,25 @@ import SwiftUI
 /// above its rows.
 struct ContextMenuSection {
     let title: String?
+    /// Up to four rows side by side as icons, on iOS.
+    let isIconRow: Bool
     let rows: [ContextMenuRow]
 
-    init(_ title: String? = nil, rows: [ContextMenuRow]) {
+    init(_ title: String? = nil, isIconRow: Bool = false, rows: [ContextMenuRow]) {
         self.title = title
+        self.isIconRow = isIconRow
         self.rows = rows
+    }
+}
+
+/// A page shown above the menu in place of the pressed view, on iOS. A tap on it runs `open`.
+struct ContextMenuPeek {
+    let page: () -> AnyView
+    let open: () -> Void
+
+    init(@ViewBuilder page: @escaping () -> some View, open: @escaping () -> Void) {
+        self.page = { AnyView(page()) }
+        self.open = open
     }
 }
 

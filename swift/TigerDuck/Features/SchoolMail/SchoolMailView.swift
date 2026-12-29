@@ -78,7 +78,7 @@ struct SchoolMailView: View {
     private var mailList: some View {
         List {
             SearchField(
-                text: $viewModel.searchText, prompt: String(localized: "school_mail_search_prompt"),
+                text: $viewModel.searchText, prompt: String(localized: "action_search"),
                 isFocused: $isSearchFocused
             ) { Task { await viewModel.submitSearch() } }
                 .listRow(revealedBy: search)
@@ -118,7 +118,7 @@ struct SchoolMailView: View {
                     .listRowSeparator(.hidden)
             }
             MailListRowsSection(viewModel: viewModel, actions: rowActions, accentColor: app.preferences.accentColor,
-                                policy: app.preferences.visualStylePolicy, onOpen: open)
+                                policy: app.preferences.visualStylePolicy, onOpen: open, onCompose: answer)
         }
         .modifier(MailRowActionsPresenter(list: viewModel, actions: rowActions, compose: $compose))
         .listStyle(.plain)
@@ -165,8 +165,14 @@ struct SchoolMailView: View {
         if row.folder == viewModel.folderRoles[.drafts] {
             compose = MailComposeContext(mode: .draft, folder: row.folder, uid: row.uid)
         } else {
-            openMessage.set(MailMessageRoute(folder: row.folder, uid: row.uid), for: account.session.currentSignIn)
+            openMessage.set(MailMessageRoute(folder: row.folder, uid: row.uid, uidValidity: row.uidValidity), for: account.session.currentSignIn)
         }
+    }
+
+    /// The message may arrive after something else was opened, which then stays.
+    private func answer(_ context: MailComposeContext) {
+        guard compose == nil, openMessage.value == nil, rowActions.sheet.value == nil else { return }
+        compose = context
     }
 
     private func drainDeepLink() {

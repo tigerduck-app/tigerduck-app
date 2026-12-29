@@ -12,6 +12,11 @@ nonisolated enum MailRowAction: Hashable {
         canFlag ? [.trash, .toggleFlag, .more] : [.trash, .more]
     }
 
+    /// What the actions sheet and the long-press menu offer besides answering, in groups.
+    static func groups(canFlag: Bool) -> [[MailRowAction]] {
+        [canFlag ? [.toggleFlag, .toggleRead] : [.toggleRead], [.move]]
+    }
+
     func title(for summary: MailSummary?) -> String {
         switch self {
         case .compose(.replyAll): String(localized: "school_mail_reply_all")
@@ -116,7 +121,12 @@ final class MailRowActions {
         defer { composing = nil }
         var context: MailComposeContext?
         await once(model, in: list) {
-            await model.load()
+            await model.loadStored()
+            if model.detail == nil {
+                await model.load()
+            } else {
+                Task { await model.session.sendWaitingReadMarks(for: model.signIn) }
+            }
             context = model.detail.map { _ in model.composeContext(mode) }
             return context != nil
         }

@@ -421,6 +421,7 @@ MailComposeView.swift
 MailComposeViewModel.swift
 MailDateFormatter.swift
 MailListViewModel.swift
+MailMessagePeek.swift
 MailMessageView.swift
 MailMessageViewModel.swift
 MailMuteRuleEditor.swift

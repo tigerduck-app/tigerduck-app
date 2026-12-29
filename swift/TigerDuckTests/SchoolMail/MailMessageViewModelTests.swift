@@ -67,6 +67,17 @@ struct MailMessageViewModelTests {
         #expect(h.cache.loadDetail(folder: "INBOX", uidValidity: 1, uid: 5) == nil)
     }
 
+    @Test func aPeekLeavesTheMailUnreadAndStoresItForTheOpenThatFollows() async {
+        let h = Self.harness(FakeMailClient.message(uid: 7, seen: false, text: "hello"))
+        await h.model.load(marksRead: false)
+        #expect(h.model.plainText.contains("hello"))
+        #expect(h.model.detail?.summary.isSeen == false)
+        await h.model.load(marksRead: false)
+        #expect(!(await h.fake.calls).contains { $0.hasPrefix("setFlag") })
+        #expect(h.prefs.seenMarks.isEmpty)
+        #expect(h.cache.loadDetail(folder: "INBOX", uidValidity: 1, uid: 7) != nil)
+    }
+
     @Test func loadsSanitizedHTMLAndWarnings() async {
         let h = Self.harness(FakeMailClient.message(uid: 5, from: "admin@evil.example", subject: "您的信箱容量已滿",
                                                     text: "請立即驗證", html: "<p>hi</p><script>x()</script>"))

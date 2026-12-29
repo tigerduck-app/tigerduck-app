@@ -13,15 +13,17 @@ extension View {
     func appContextMenu(
         isEnabled: Bool = true,
         preview shape: some Shape = RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.sm),
+        peek: ContextMenuPeek? = nil,
         _ sections: () -> [ContextMenuSection]
     ) -> some View {
-        modifier(AppContextMenu(sections: isEnabled ? sections() : [], shape: AnyShape(shape)))
+        modifier(AppContextMenu(sections: isEnabled ? sections() : [], shape: AnyShape(shape), peek: peek))
     }
 }
 
 private struct AppContextMenu: ViewModifier {
     let sections: [ContextMenuSection]
     let shape: AnyShape
+    let peek: ContextMenuPeek?
 
     #if os(iOS)
     @Environment(\.hasContextMenus) private var hasContextMenus
@@ -33,7 +35,7 @@ private struct AppContextMenu: ViewModifier {
             .opacity(isLifted ? 0 : 1)
             .background {
                 if hasContextMenus {
-                    ContextMenuAnchor(sections: sections, shape: shape) { isLifted = $0 }.accessibilityHidden(true)
+                    ContextMenuAnchor(sections: sections, shape: shape, peek: peek) { isLifted = $0 }.accessibilityHidden(true)
                 }
             }
             .accessibilityActions {
