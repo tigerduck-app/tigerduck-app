@@ -29,6 +29,12 @@ struct MailRecipientTokensTests {
         #expect(MailRecipients.parse(name + ", b@c.d").addresses.map(\.address) == ["a@b.c", "b@c.d"])
     }
 
+    @Test func aPickedContactReplacesOnlyTheNameTypedInPart() {
+        #expect(MailRecipientTokens.dropping(unfinished: "jo ", from: ["a@x.com", "jo"]) == ["a@x.com"])
+        #expect(MailRecipientTokens.dropping(unfinished: "b@x.com", from: ["a@x.com", "b@x.com"]) == ["a@x.com", "b@x.com"])
+        #expect(MailRecipientTokens.dropping(unfinished: "", from: ["jo"]) == ["jo"])
+    }
+
     @Test func separatorsAloneFinishNothing() {
         #expect(MailRecipientTokens.consume(" ") == ([], ""))
         #expect(MailRecipientTokens.consume(",") == ([], ""))

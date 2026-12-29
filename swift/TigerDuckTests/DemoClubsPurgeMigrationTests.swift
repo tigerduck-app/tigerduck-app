@@ -7,8 +7,8 @@ private let doneKey = "DemoClubsPurgeMigration.v1.done"
 
 @MainActor
 struct DemoClubsPurgeMigrationTests {
-    @Test("subscriptions the demo stored under ids of its own go, with their unsent mark, and an account's stay", arguments: [
-        ([990001, 990002, 41], []), ([41, 139], [41, 139]),
+    @Test("subscriptions the demo stored under ids of its own go, and an account's stay with their unsent mark", arguments: [
+        ([990001, 990002], []), ([990001, 41, 990002, 139], [41, 139]), ([41, 139], [41, 139]),
     ])
     func purge(stored: [Int], left: [Int]) async {
         await withExclusiveRealDefaults {

@@ -104,9 +104,9 @@ struct MailComposePrefill {
 
     /// Each is read alone: a stray quote in one name would take the next recipient into it.
     private static func recipients(_ texts: [String]?) -> String {
-        (texts ?? []).map { text in
-            MailRecipients.format(MailAddress.parseList(text)).mailNonEmpty ?? text
-        }.joined(separator: ", ")
+        let read = (texts ?? []).map(MailRecipients.parse)
+        let readableFirst = read.flatMap(\.addresses).map(MailRecipients.format) + read.flatMap(\.invalid)
+        return readableFirst.joined(separator: ", ")
     }
 }
 #endif

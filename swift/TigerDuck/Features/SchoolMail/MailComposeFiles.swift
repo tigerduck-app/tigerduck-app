@@ -7,7 +7,7 @@ enum MailComposeFiles {
     typealias File = (data: Data, mimeType: String, filename: String)
 
     /// Reads no further once the files together pass what a mail may hold: all of them stay in memory.
-    static func read(_ urls: [URL], limit: Int = MailConstants.maxEncodedMessageBytes) async -> [File?] {
+    static func read(_ urls: [URL], limit: Int) async -> [File?] {
         var (files, bytes): ([File?], Int) = ([], 0)
         for url in urls {
             let file = await read(url)
@@ -28,13 +28,17 @@ enum MailComposeFiles {
         }.value
     }
 
-    static func loadPhotos(_ items: [PhotosPickerItem], add: (String, String, Data) -> Void) async -> [PhotosPickerItem] {
-        var unreadable: [PhotosPickerItem] = []
+    static func loadPhotos(
+        _ items: [PhotosPickerItem], limit: Int, add: (String, String, Data) -> Void
+    ) async -> [PhotosPickerItem] {
+        var (unreadable, bytes): ([PhotosPickerItem], Int) = ([], 0)
         for (index, item) in items.enumerated() {
             guard let data = try? await item.loadTransferable(type: Data.self) else {
                 unreadable.append(item)
                 continue
             }
+            bytes += data.count
+            guard bytes <= limit else { return unreadable + items[index...] }
             let type = item.supportedContentTypes.first
             let ext = type?.preferredFilenameExtension ?? "jpg"
             add("IMG_\(index + 1).\(ext)", type?.preferredMIMEType ?? "image/jpeg", data)
@@ -46,7 +50,7 @@ enum MailComposeFiles {
     nonisolated static func jpeg(of photo: UIImage) async -> Data? { photo.jpegData(compressionQuality: 0.8) }
 
     /// A long scan does not fit in memory in full, so each page is taken alone and kept as JPEG.
-    static func pdf(pages: Int, limit: Int = MailConstants.maxEncodedMessageBytes, image: (Int) -> UIImage) async -> Data? {
+    static func pdf(pages: Int, limit: Int, image: (Int) -> UIImage) async -> Data? {
         var (pictures, bytes): ([Data], Int) = ([], 0)
         for page in 0 ..< pages {
             guard let picture = await jpeg(of: image(page)) else { return nil }
