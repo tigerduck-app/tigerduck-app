@@ -6,6 +6,9 @@ struct ScoreReports {
         NTUSTScoreService.cachedScoreReport(studentId: $0)
     }
 
+    /// Goes up with each report kept here, for a screen that shows a grade meanwhile.
+    static var revision: Int { NTUSTScoreService.cachedReportRevision }
+
     func cached(studentId: String) -> (report: ScoreReport, cachedAt: Date)? {
         stored(studentId)
     }
