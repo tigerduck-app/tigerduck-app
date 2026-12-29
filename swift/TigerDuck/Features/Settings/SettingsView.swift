@@ -126,7 +126,7 @@ struct SettingsList: View {
                 SettingsDestination.storage.view
             } label: {
                 LabeledContent(SettingsRow.storage.label) {
-                    Text(storageBytes.map { StorageSizes.text($0) } ?? "…")
+                    Text(storageBytes.map(\.fileSizeText) ?? "…")
                         .monospacedDigit()
                 }
             }

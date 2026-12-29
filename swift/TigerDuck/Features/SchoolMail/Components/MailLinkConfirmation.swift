@@ -11,7 +11,7 @@ struct MailLinkConfirmation: View {
             List {
                 Section {
                     Text(String(format: String(localized: "school_mail_link_host"), target.href))
-                        .foregroundStyle(target.issues.isEmpty ? Color.textPrimary : Color.red)
+                        .foregroundStyle(target.issues.isEmpty ? Color.textPrimary : TigerDuckTheme.Tint.red)
                         .textSelection(.enabled)
                     ForEach(Array(target.issues.enumerated()), id: \.offset) { _, issue in
                         Label(Self.text(for: issue), systemImage: "exclamationmark.triangle.fill")

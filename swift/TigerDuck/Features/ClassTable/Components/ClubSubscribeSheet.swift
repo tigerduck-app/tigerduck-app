@@ -46,7 +46,7 @@ struct ClubSubscribeSheet: View {
             }
             .searchSheetChrome(
                 title: String(localized: "class_table_subscribe_clubs"),
-                prompt: String(localized: "class_table_club_search_prompt"),
+                prompt: String(localized: "action_search"),
                 text: $searchText,
                 focused: $searchFocused
             )

@@ -31,7 +31,7 @@ struct BrowserDownloadsView: View {
         }
         .overlay {
             if downloads.items.isEmpty && downloads.saved.isEmpty {
-                ContentUnavailableView(String(localized: "browser_downloads_empty"), systemImage: "arrow.down.circle")
+                EmptyStateView(icon: "arrow.down.circle", title: String(localized: "browser_downloads_empty"))
             }
         }
         .navigationTitle(String(localized: "browser_downloads"))
@@ -58,7 +58,7 @@ struct BrowserDownloadsView: View {
     }
 
     private func running(_ item: BrowserDownloads.Item) -> some View {
-        let amount = [item.received, item.expected].compactMap { $0.map { StorageSizes.text($0) } }.joined(separator: " / ")
+        let amount = [item.received, item.expected].compactMap { $0?.fileSizeText }.joined(separator: " / ")
         return row {
             BrowserDownloadLabel(name: item.name) {
                 if let expected = item.expected, expected > 0 {
@@ -90,23 +90,27 @@ struct BrowserDownloadsView: View {
         return row {
             Button(action: open) {
                 BrowserDownloadLabel(name: entry.name) {
-                    Text(String(format: String(localized: "browser_download_done"), StorageSizes.text(entry.size)))
+                    Text(String(format: String(localized: "browser_download_done"), entry.size.fileSizeText))
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityAction(named: Text(String(localized: "browser_downloads_open_in_files")), openFolder)
-            // iOS 26 puts the swipe action below on no accessibility element.
-            .accessibilityAction(named: Text(String(localized: "action_remove")), remove)
-            // The row's action above stands in for it, so VoiceOver does not read it on every row.
+            // The row's menu has it too, so VoiceOver does not read it on every row.
             accessory("magnifyingglass", String(localized: "browser_downloads_open_in_files"), openFolder)
                 .accessibilityHidden(true)
         }
-        .contextMenu {
-            Button(String(localized: "browser_download_open"), systemImage: "doc", action: open)
-            Button(String(localized: "browser_share_short"), systemImage: "square.and.arrow.up") { if let file { files.share(link: file) } }
-            Button(String(localized: "browser_downloads_open_in_files"), systemImage: "folder", action: openFolder)
-            Divider()
-            Button(String(localized: "action_remove"), systemImage: "trash", role: .destructive, action: remove)
+        .appContextMenu {
+            [
+                ContextMenuSection(rows: [
+                    ContextMenuRow(String(localized: "browser_download_open"), systemImage: "doc", perform: open),
+                    ContextMenuRow(String(localized: "browser_share_short"), systemImage: "square.and.arrow.up") {
+                        if let file { files.share(link: file) }
+                    },
+                    ContextMenuRow(String(localized: "browser_downloads_open_in_files"), systemImage: "folder", perform: openFolder),
+                ]),
+                ContextMenuSection(rows: [
+                    ContextMenuRow(String(localized: "action_remove"), systemImage: "trash", isDestructive: true, perform: remove),
+                ]),
+            ]
         }
         .swipeActions {
             Button(String(localized: "action_remove"), systemImage: "trash", role: .destructive, action: remove)

@@ -23,6 +23,8 @@ struct ClassroomTimeBar: View {
 
     @ViewBuilder
     private var dayMenu: some View {
+        // A menu takes touches in its label's frame, whatever its content shape.
+        let touchMargin: CGFloat = 5
         let menu = Menu {
             Picker(selection: Binding(get: { selectedDay }, set: onSelect)) {
                 ForEach(days, id: \.self) { day in
@@ -43,9 +45,9 @@ struct ClassroomTimeBar: View {
             }
             .foregroundStyle(policy.primaryTextColor)
             .padding(.horizontal, TigerDuckTheme.Spacing.md)
-            .padding(.vertical, TigerDuckTheme.Spacing.sm)
-            .contentShape(Capsule())
+            .padding(.vertical, TigerDuckTheme.Spacing.sm + touchMargin)
         }
+        .padding(.vertical, -touchMargin)
         if #available(iOS 26, *) {
             menu.glassEffect(.regular.interactive(), in: .capsule)
         } else {

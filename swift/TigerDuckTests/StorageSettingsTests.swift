@@ -29,6 +29,11 @@ struct StorageSettingsTests {
         .browserDownloads: 5_000, .websiteData: 1_000,
     ]
 
+    @Test(arguments: [(0, "0 KB"), (1, "1 KB"), (821, "1 KB"), (1_000, "1 KB"), (24_000, "24 KB"), (1_500_000, "1.5 MB")])
+    func aSizeIsANumberOfAtLeastAKilobyteUnlessItIsZero(bytes: Int, text: String) {
+        #expect(bytes.fileSizeText.replacingOccurrences(of: "\u{a0}", with: " ") == text)
+    }
+
     @Test func theTotalAddsWhatWasMeasuredAndSkipsWhatWasNot() async {
         let sizes = await Stores([.moodleFiles: 3_000, .mail: 1_000, .websiteData: nil]).cleaner.measure()
         #expect(sizes.bytes == [.moodleFiles: 3_000, .mail: 1_000])

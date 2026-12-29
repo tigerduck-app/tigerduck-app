@@ -71,7 +71,7 @@ struct InformationSystemPage: View {
         List {
             #if os(iOS)
             SearchField(
-                text: $viewModel.query, prompt: String(localized: "information_system_search_prompt"),
+                text: $viewModel.query, prompt: String(localized: "action_search"),
                 isFocused: $isSearchFocused
             )
             .listRow(revealedBy: search)
@@ -88,7 +88,7 @@ struct InformationSystemPage: View {
         .pullToRevealSearch(search, isActive: isSearchFocused || !viewModel.query.isEmpty)
         #else
         .navigationTitle(String(localized: "feature_information_system"))
-        .searchable(text: $viewModel.query, prompt: String(localized: "information_system_search_prompt"))
+        .searchable(text: $viewModel.query, prompt: String(localized: "action_search"))
         .toolbar { toolbar }
         #endif
         .pullToRefresh(pull) { await viewModel.refresh() }

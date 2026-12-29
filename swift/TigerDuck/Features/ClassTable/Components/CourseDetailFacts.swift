@@ -188,7 +188,7 @@ struct EmphasisCard: View {
                 .font(TigerDuckTheme.Typography.caption)
                 .foregroundStyle(Color.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            ZStack(alignment: .leading) {
+            ZStack(alignment: edge == .leading ? .leading : .trailing) {
                 Self.fullSizeLine
                 if showsWhole {
                     valueText

@@ -51,11 +51,11 @@ struct OnboardingNotificationsPage: View {
         case .authorized, .provisional, .ephemeral:
             Label(String(localized: "bulletin_push_status_registration_done"), systemImage: "checkmark.circle.fill")
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(.green)
+                .foregroundStyle(TigerDuckTheme.Tint.green)
         case .denied:
             Label(String(localized: "bulletin_push_status_denied"), systemImage: "xmark.octagon.fill")
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(.red)
+                .foregroundStyle(TigerDuckTheme.Tint.red)
         case .notDetermined:
             Button(action: onRequest) {
                 LoadingButtonLabel(

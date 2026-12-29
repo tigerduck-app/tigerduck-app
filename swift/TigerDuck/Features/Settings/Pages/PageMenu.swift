@@ -78,6 +78,7 @@ struct PageSettingsButton: View {
 
 struct PageMenuToggle: View {
     let row: SettingsRow
+    let systemImage: String
     @Binding var isOn: Bool
     var onTurnOn: () -> Void = {}
     @Environment(\.settingsState) private var state
@@ -89,6 +90,7 @@ struct PageMenuToggle: View {
             Text(row.label)
             // A menu shows a toggle label's second Text as the item's subtitle.
             if let closedReason { Text(closedReason) }
+            Image(systemName: systemImage)
         }
         .disabled(closedReason != nil)
     }

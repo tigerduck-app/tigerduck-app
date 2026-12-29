@@ -30,7 +30,7 @@ struct MailMessageToolbar: ToolbarContent {
                 Section {
                     Picker(String(localized: "school_mail_view_mode"), selection: $viewModel.mode) {
                         ForEach(viewModel.availableModes) { mode in
-                            Text(mode.title).tag(mode)
+                            Label(mode.title, systemImage: mode.symbol).tag(mode)
                         }
                     }
                 }
@@ -52,6 +52,7 @@ struct MailMessageToolbar: ToolbarContent {
                     } label: {
                         label(.trash)
                     }
+                    .destructiveTint()
                     .disabled(viewModel.isMoving)
                 }
             } label: {
@@ -95,6 +96,16 @@ struct MailMoveSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+private extension MailMessageViewModel.ViewMode {
+    var symbol: String {
+        switch self {
+        case .formatted: "doc.richtext"
+        case .plain: "doc.plaintext"
+        case .source: "chevron.left.forwardslash.chevron.right"
+        }
     }
 }
 #endif

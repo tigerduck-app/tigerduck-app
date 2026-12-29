@@ -51,6 +51,7 @@ struct PenPalCodeSheet: View {
             }
         }
         .toastHost()
+        .presentationBackground(Color.backgroundPrimary)
         .task {
             while !Task.isCancelled {
                 await model.poll()

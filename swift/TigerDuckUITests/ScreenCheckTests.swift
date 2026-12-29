@@ -80,7 +80,7 @@ final class ScreenCheckTests: XCTestCase {
     func test203Clubs() {
         openClassTableMenu()
         driver.tapButton("class_table_subscribe_clubs")
-        XCTAssertTrue(app.searchFields[driver.text("class_table_club_search_prompt")].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.searchFields[driver.text("action_search")].waitForExistence(timeout: 15))
         shoot("clubs")
     }
 
@@ -214,7 +214,7 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     func test303MailSearch() {
         driver.signInToMailIfNeeded()
-        revealSearch(prompt: "school_mail_search_prompt")
+        revealSearch()
         shoot("mail-search")
     }
 
@@ -266,7 +266,7 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     func test504AnnouncementsSearch() {
         driver.openFeature("feature_announcements")
-        revealSearch(prompt: "bulletin_search_prompt")
+        revealSearch()
         shoot("announcements-search")
     }
 
@@ -356,9 +356,9 @@ final class ScreenCheckTests: XCTestCase {
     }
 
     @MainActor
-    private func revealSearch(prompt key: String) {
+    private func revealSearch() {
         app.collectionViews.firstMatch.swipeDown()
-        let field = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", driver.text(key))).firstMatch
+        let field = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", driver.text("action_search"))).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "no search field")
     }
 

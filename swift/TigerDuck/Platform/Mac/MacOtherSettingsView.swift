@@ -25,7 +25,7 @@ struct MacOtherSettingsView: View {
                     Text(String(localized: "settings_api_endpoint_stale_title"))
                 } footer: {
                     Text(String(localized: "settings_api_endpoint_stale_description"))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(TigerDuckTheme.Tint.orange)
                 }
             }
 

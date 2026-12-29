@@ -80,7 +80,7 @@ struct MailComposeView: View {
                             Label(attachment.filename, systemImage: "doc")
                                 .lineLimit(1)
                             Spacer()
-                            Text(ByteCountFormatter.string(fromByteCount: Int64(attachment.data.count), countStyle: .file))
+                            Text(attachment.data.count.fileSizeText)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
