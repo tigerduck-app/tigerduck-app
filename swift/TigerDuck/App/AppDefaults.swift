@@ -95,7 +95,6 @@ nonisolated extension Defaults.Keys {
     static let courseEvaluationRules = Key<CourseEvaluationRulesStore.Copy?>("courseEvaluationRules")
     /// SHA-256 of each evaluation page `CourseEvaluationReports` sent, the latest 200.
     static let courseEvaluationReportedPages = Key<[String]>("courseEvaluationReportedPages", default: [])
-    /// When `MoodleReports` last asked, for any account.
     static let moodleReportCheckedAt = Key<Date?>("moodleReportCheckedAt")
     static let assignmentReminderOffsetsData = Key<Data?>(
         AppConstants.UserDefaultsKeys.assignmentReminderOffsets
