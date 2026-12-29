@@ -29,8 +29,8 @@ struct ImportedPerson: Identifiable {
 
     var semesters: [String] { terms.map(\.semester).sorted { AcademicTerm.precedes($1, $0) } }
 
-    func semester(keeping current: String) -> String {
-        semesters.contains(current) ? current : semesters.first ?? current
+    func semester(nearest wanted: String) -> String {
+        AcademicTerm.nearest(to: wanted, in: semesters) ?? wanted
     }
 
     func courses(in semester: String) -> [SDCourse] {

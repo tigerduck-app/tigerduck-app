@@ -109,46 +109,58 @@ private final class SnowScene: SKScene {
         let alpha: CGFloat
     }
 
-    /// Over a light page the flakes are fainter and the nearest smaller, since they cross dark text.
     private static func looks(dark: Bool) -> [Look] {
         [
-            Look(scale: 0.08, alpha: dark ? 0.175 : 0.25),
-            Look(scale: 0.15, alpha: dark ? 0.3 : 0.35),
-            Look(scale: dark ? 0.28 : 0.22, alpha: dark ? 0.45 : 0.4),
+            Look(scale: 0.1, alpha: dark ? 0.3 : 0.35),
+            Look(scale: 0.15, alpha: dark ? 0.45 : 0.5),
+            Look(scale: 0.21, alpha: 0.6),
         ]
     }
 
     private static let flakeSide: CGFloat = 48
 
-    private static func flake(_ stops: [(color: CGColor, at: CGFloat)]) -> SKTexture {
-        let side = Int(flakeSide)
-        let space = CGColorSpaceCreateDeviceRGB()
-        guard let context = CGContext(
-            data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
-            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ), let gradient = CGGradient(
-            colorsSpace: space, colors: stops.map(\.color) as CFArray, locations: stops.map(\.at)
-        ) else { return SKTexture() }
-        let center = CGPoint(x: side / 2, y: side / 2)
-        context.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center,
-                                   endRadius: flakeSide / 2, options: [])
-        guard let image = context.makeImage() else { return SKTexture() }
-        return SKTexture(cgImage: image)
+    /// Lumps of grains, each an ellipse around `x` and `y` with radii `a` and `b`, in shares of a flake's side.
+    private static let shapes: [[(x: CGFloat, y: CGFloat, a: CGFloat, b: CGFloat)]] = [
+        [(0.42, 0.52, 0.27, 0.18), (0.62, 0.44, 0.2, 0.16)],
+        [(0.44, 0.4, 0.22, 0.19), (0.6, 0.36, 0.15, 0.13), (0.42, 0.6, 0.15, 0.17), (0.56, 0.52, 0.16, 0.14)],
+        [(0.36, 0.52, 0.17, 0.16), (0.53, 0.45, 0.2, 0.18), (0.69, 0.56, 0.15, 0.13)],
+        [(0.44, 0.38, 0.17, 0.2), (0.48, 0.56, 0.2, 0.17), (0.62, 0.62, 0.15, 0.12)],
+        [(0.5, 0.42, 0.21, 0.15), (0.36, 0.56, 0.16, 0.11), (0.64, 0.57, 0.17, 0.12), (0.5, 0.54, 0.16, 0.11)],
+        [(0.46, 0.5, 0.2, 0.25), (0.58, 0.38, 0.16, 0.15)],
+    ]
+
+    /// Every shape side by side in one image, which lets SpriteKit draw all flakes in one batch.
+    private static func flakes(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> [SKTexture] {
+        let size = CGSize(width: flakeSide * CGFloat(shapes.count), height: flakeSide)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let sheet = SKTexture(image: UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+            let context = renderer.cgContext
+            let color = CGColor(red: red / 255, green: green / 255, blue: blue / 255, alpha: 1)
+            // Only the shadows land on the image: a blurred copy of each lump, without its hard edge.
+            context.setShadow(offset: CGSize(width: size.width, height: 0), blur: 5, color: color)
+            context.setFillColor(color)
+            for (index, grains) in shapes.enumerated() {
+                let lump = CGMutablePath()
+                for grain in grains {
+                    lump.addEllipse(in: CGRect(
+                        x: (CGFloat(index) + grain.x - grain.a) * flakeSide - size.width, y: (grain.y - grain.b) * flakeSide,
+                        width: 2 * grain.a * flakeSide, height: 2 * grain.b * flakeSide
+                    ))
+                }
+                context.addPath(lump)
+                context.fillPath()
+            }
+        })
+        return shapes.indices.map { index in
+            let share = 1 / CGFloat(shapes.count)
+            return SKTexture(rect: CGRect(x: CGFloat(index) * share, y: 0, width: share, height: 1), in: sheet)
+        }
     }
 
-    private static func rgb(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat, _ alpha: CGFloat) -> CGColor {
-        CGColor(red: red / 255, green: green / 255, blue: blue / 255, alpha: alpha)
-    }
-
-    private static let darkFlake = flake([
-        (rgb(236, 242, 255, 1), 0), (rgb(236, 242, 255, 0.85), 0.35), (rgb(236, 242, 255, 0.4), 0.6),
-        (rgb(236, 242, 255, 0), 1),
-    ])
-    /// White would vanish on a light page, so the flake there is a cool gray-blue.
-    private static let lightFlake = flake([
-        (rgb(172, 186, 208, 0.9), 0), (rgb(182, 194, 214, 0.65), 0.5), (rgb(194, 205, 222, 0.25), 0.8),
-        (rgb(194, 205, 222, 0), 1),
-    ])
+    private static let darkFlakes = flakes(236, 242, 255)
+    /// White would vanish on a light page, so the flakes there are a cool gray-blue.
+    private static let lightFlakes = flakes(172, 186, 208)
 
     override func didChangeSize(_ oldSize: CGSize) {
         super.didChangeSize(oldSize)
@@ -163,13 +175,14 @@ private final class SnowScene: SKScene {
         sprites.remove(atOffsets: gone)
         let looks = Self.looks(dark: dark)
         while sprites.count < field.flakes.count {
-            let sprite = SKSpriteNode(texture: dark ? Self.darkFlake : Self.lightFlake)
+            let sprite = SKSpriteNode()
             style(sprite, as: field.flakes[sprites.count], looks: looks)
             addChild(sprite)
             sprites.append(sprite)
         }
         for (sprite, flake) in zip(sprites, field.flakes) {
             sprite.position = CGPoint(x: flake.position.x, y: size.height - flake.position.y)
+            sprite.zRotation = field.rotation(of: flake)
         }
         if !field.emitting, field.isEmpty {
             lastUpdate = nil
@@ -181,13 +194,14 @@ private final class SnowScene: SKScene {
     private func restyle() {
         let looks = Self.looks(dark: dark)
         for (sprite, flake) in zip(sprites, field.flakes) {
-            sprite.texture = dark ? Self.darkFlake : Self.lightFlake
             style(sprite, as: flake, looks: looks)
         }
     }
 
     private func style(_ sprite: SKSpriteNode, as flake: SnowField.Flake, looks: [Look]) {
         let look = looks[flake.depth]
+        let flakes = dark ? Self.darkFlakes : Self.lightFlakes
+        sprite.texture = flakes[Int(flake.shape * CGFloat(flakes.count))]
         let side = Self.flakeSide * look.scale * flake.sizeFactor
         sprite.size = CGSize(width: side, height: side)
         sprite.alpha = min(max(look.alpha + flake.alphaOffset, 0.05), 1)

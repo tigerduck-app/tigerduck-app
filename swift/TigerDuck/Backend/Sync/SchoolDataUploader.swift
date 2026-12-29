@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 import os
 
@@ -10,6 +11,9 @@ protocol SchoolDataBackend: AnyObject {
     func uploadAssignmentsIfChanged(
         _ request: PushAPI.AssignmentUploadRequest, for signIn: SignIn, while wanted: @escaping @MainActor () -> Bool
     ) async throws -> Bool
+    func uploadDepartmentIfChanged(
+        _ name: String, for signIn: SignIn, while wanted: @escaping @MainActor () -> Bool
+    ) async throws -> Bool
 }
 
 extension PushCoordinator: SchoolDataBackend {}
@@ -20,6 +24,10 @@ final class SchoolDataUploader {
     private let backend: any SchoolDataBackend
     private let policy: () -> SyncPolicy
     private let withdrawn: (_ semester: String) -> [SDCourse]
+    var owesCourseCheck: () -> Bool = { false }
+
+    private var uploadsCourses: Bool { policy().uploadsCourses && !owesCourseCheck() }
+    private var uploadsAssignments: Bool { policy().uploadsAssignments }
 
     init(
         target: FirstPullGate, backend: any SchoolDataBackend,
@@ -37,7 +45,7 @@ final class SchoolDataUploader {
     func uploadCourses(
         _ courses: [SDCourse], semester: String, asRoster: Bool = false, resend: Bool = false, for signIn: SignIn
     ) {
-        guard policy().uploadsCourses else { return }
+        guard uploadsCourses else { return }
         let request = Self.courseUploadRequest(
             courses, semester: semester, rosterTerms: asRoster ? [semester] : nil, withdrawn: withdrawn(semester)
         )
@@ -60,7 +68,7 @@ final class SchoolDataUploader {
     }
 
     func uploadAssignments(_ request: PushAPI.AssignmentUploadRequest, for signIn: SignIn) {
-        guard policy().uploadsAssignments else { return }
+        guard uploadsAssignments else { return }
         let backend = backend
         Task { [weak self] in
             await self?.sendUpload("uploadAssignments", allowedBy: \.uploadsAssignments, for: signIn) { wanted in
@@ -69,13 +77,24 @@ final class SchoolDataUploader {
         }
     }
 
+    /// Goes under the class table's switch, with which the backend deletes it.
+    func uploadDepartment(for signIn: SignIn) {
+        guard uploadsCourses, signIn.isCurrent, let name = Defaults[.schoolDepartment]?.name else { return }
+        let backend = backend
+        Task { [weak self] in
+            await self?.sendUpload("uploadDepartment", allowedBy: \.uploadsCourses, for: signIn) { wanted in
+                try await backend.uploadDepartmentIfChanged(name, for: signIn, while: wanted)
+            }
+        }
+    }
+
     private func sendUpload(
         _ label: String,
-        allowedBy switches: KeyPath<SyncPolicy, Bool>,
+        allowedBy switches: KeyPath<SchoolDataUploader, Bool>,
         for signIn: SignIn,
         _ send: (_ wanted: @escaping @MainActor () -> Bool) async throws -> Bool
     ) async {
-        let wanted: @MainActor () -> Bool = { [weak self] in self?.policy()[keyPath: switches] == true }
+        let wanted: @MainActor () -> Bool = { [weak self] in self?[keyPath: switches] == true }
         guard signIn.isCurrent, wanted(), await target.waitForPull(signIn) == .pulled, wanted() else { return }
         do {
             let sent = try await send(wanted)

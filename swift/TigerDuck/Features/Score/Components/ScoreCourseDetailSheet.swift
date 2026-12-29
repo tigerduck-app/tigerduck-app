@@ -51,7 +51,7 @@ struct ScoreCourseDetailSheet: View {
             }
             Spacer()
             ManualGradeMenu(course: course, pick: pickGrade) {
-                Text(gradeDisplay)
+                Text(course.shownGrade)
                     .font(.system(.largeTitle, design: .rounded).weight(.bold).monospacedDigit())
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -131,17 +131,6 @@ struct ScoreCourseDetailSheet: View {
                 ? String(localized: "score_semester_second")
                 : sem
         return "\(year) \(label)"
-    }
-
-    private var gradeDisplay: String {
-        switch course.status {
-        case .pending:  return course.manualGrade?.label ?? String(localized: "score_grade_pending")
-        case .withdrew: return String(localized: "score_grade_withdrew")
-        case .exempted: return String(localized: "score_grade_exempted")
-        case .passed:   return course.grade.isEmpty ? String(localized: "score_grade_passed") : course.grade
-        case .graded:   return course.grade
-        case .unknown:  return course.grade.orDash
-        }
     }
 
     private var gradeColor: Color {

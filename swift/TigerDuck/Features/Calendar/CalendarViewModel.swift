@@ -104,7 +104,7 @@ final class CalendarViewModel {
         guard await SchoolRefresh.begin(for: signIn) else { return }
         SchoolRefresh.dropMoodleCourses()
         async let moodleEvents = SchoolRefresh.moodleEvents(authService: authService, for: signIn)
-        async let schoolEvents = SchoolRefresh.schoolEvents()
+        async let schoolEvents = SchoolRefresh.schoolEvents(authService: authService, for: signIn)
         let (moodle, school) = await (moodleEvents, schoolEvents)
         defer { SchoolRefresh.end() }
         let updated = moodle + (school ?? events.filter { $0.source == .school })

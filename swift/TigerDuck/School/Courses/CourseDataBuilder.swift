@@ -46,7 +46,8 @@ enum CourseDataBuilder {
     nonisolated static func buildSDCourse(
         from results: [CourseSearchResult],
         semester: String,
-        fallbackMoodleIdNumber: String?
+        fallbackMoodleIdNumber: String?,
+        rooms: [String: String] = [:]
     ) -> SDCourse {
         let first = results[0]
 
@@ -54,24 +55,27 @@ enum CourseDataBuilder {
         var classroomMap: [String: String] = [:]
         var allClassrooms: [String] = []
         var seenClassrooms = Set<String>()
+        let withoutRepeats = { (room: String) in
+            var seen = Set<String>()
+            return SDCourse.splitRoom(room).filter { seen.insert($0).inserted }.joined(separator: ", ")
+        }
 
         for row in results {
             let partial = CourseLookupService.parseNodeToSchedule(row.Node)
-            var seenParts = Set<String>()
-            let uniqueParts = SDCourse.splitRoom(row.ClassRoomNo ?? "")
-                .filter { seenParts.insert($0).inserted }
-            let room = uniqueParts.joined(separator: ", ")
+            let room = withoutRepeats(row.ClassRoomNo ?? "")
+            var rowRooms = partial.isEmpty ? [room] : []
 
-            for (day, periods) in partial {
+            for (day, periods) in partial.sorted(by: { $0.key < $1.key }) {
                 mergedSchedule[day, default: []].append(contentsOf: periods)
-                if !room.isEmpty {
-                    for period in periods {
-                        classroomMap["\(day)-\(period)"] = room
-                    }
+                for period in periods {
+                    let slot = "\(day)-\(period)"
+                    let slotRoom = rooms[slot].map(withoutRepeats) ?? room
+                    if !slotRoom.isEmpty { classroomMap[slot] = slotRoom }
+                    rowRooms.append(slotRoom)
                 }
             }
 
-            for part in uniqueParts where !seenClassrooms.contains(part) {
+            for part in rowRooms.flatMap(SDCourse.splitRoom) where !seenClassrooms.contains(part) {
                 seenClassrooms.insert(part)
                 allClassrooms.append(part)
             }

@@ -74,7 +74,7 @@ actor AuthTokenManager {
     init(
         baseURLProvider: @escaping @Sendable () -> URL = { PushServerConfig.resolveServerURL() },
         deviceUUID: @escaping @Sendable () -> String,
-        session: URLSession = .shared,
+        session: URLSession = BackendClient.session,
         tokens: TokenStore = .keychain,
         storedFor signIn: SignIn = SignInSeries().currentSignIn,
         refreshTimeout: TimeInterval = AuthTokenManager.refreshTimeout,

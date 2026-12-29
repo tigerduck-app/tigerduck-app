@@ -5,9 +5,36 @@ nonisolated extension MoodleMember {
     var name: String { MoodlePersonName.displayName(fullName) }
     /// In upper case as NTUST writes it, whichever case Moodle holds.
     var studentId: String? { (idNumber ?? MoodlePersonName.studentId(fullName)).map(AuthService.normalizedStudentId) }
-    /// Never Moodle's own field, which NTUST's Moodle fills with the degree level, and only for the
-    /// signed-in student.
-    var department: NTUSTDepartment? { NTUSTDepartment(studentId: studentId) }
+    /// The one the student was admitted to, who may have moved since. Never Moodle's own field, which
+    /// NTUST's Moodle fills with the degree level, and only for the signed-in student.
+    var guessedDepartment: NTUSTDepartment? { NTUSTDepartment(studentId: studentId) }
+}
+
+/// The department the members pages show beside a person: the signed-in student's own as the school
+/// names it, and with `showsGuesses` everyone else's as their student ID names it.
+nonisolated struct MoodleMemberDepartments: Equatable {
+    struct Name: Equatable {
+        let full: String
+        let short: String
+
+        init(_ department: NTUSTDepartment) {
+            (full, short) = (department.name, department.shortName)
+        }
+
+        init(schoolName: String) {
+            let known = NTUSTDepartment(schoolName: schoolName)
+            (full, short) = (known?.name ?? schoolName, known?.shortName ?? schoolName)
+        }
+    }
+
+    var ownId: Int?
+    var ownSchoolName: String?
+    var showsGuesses = false
+
+    func name(of member: MoodleMember) -> Name? {
+        if let ownId, member.id == ownId, let ownSchoolName { return Name(schoolName: ownSchoolName) }
+        return showsGuesses ? member.guessedDepartment.map(Name.init) : nil
+    }
 }
 
 extension MoodlePage {
@@ -63,10 +90,11 @@ nonisolated struct MoodleMemberSection: Identifiable, Equatable {
     var id: Placement { placement }
 
     static func sections(
-        of members: [MoodleMember], matching query: String = "", pinning pinned: Int? = nil
+        of members: [MoodleMember], matching query: String = "", pinning pinned: Int? = nil,
+        departments: MoodleMemberDepartments = MoodleMemberDepartments()
     ) -> [MoodleMemberSection] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let shown = needle.isEmpty ? members : members.filter { $0.matches(needle) }
+        let shown = needle.isEmpty ? members : members.filter { $0.matches(needle, department: departments.name(of: $0)) }
         return Dictionary(grouping: shown, by: Placement.init)
             .sorted { $0.key < $1.key }
             .map { placement, people in
@@ -93,8 +121,8 @@ nonisolated struct MoodleMemberSection: Identifiable, Equatable {
 }
 
 private nonisolated extension MoodleMember {
-    func matches(_ needle: String) -> Bool {
-        [name, studentId, department?.shortName].contains { $0?.localizedStandardContains(needle) == true }
+    func matches(_ needle: String, department: MoodleMemberDepartments.Name?) -> Bool {
+        [name, studentId, department?.short].contains { $0?.localizedStandardContains(needle) == true }
     }
 }
 
@@ -105,6 +133,8 @@ struct MoodleMembersView: View {
 
     @State private var query = ""
     @Default(.pinMyselfInCourseMembers) private var pinsMyself
+    @Default(.guessDepartmentsInCourseMembers) private var guessesDepartments
+    @AccountDefault(.schoolDepartment) private var schoolDepartment
     @FocusState private var isSearchFocused: Bool
     #if os(iOS)
     @State private var search = SearchReveal()
@@ -115,13 +145,16 @@ struct MoodleMembersView: View {
         case sections([MoodleMemberSection])
         case noMatches(query: String)
 
-        init(list: MoodleMemberList?, isRefreshing: Bool, failure: (any Error)?, query: String, pinsMyself: Bool = false) {
+        init(
+            list: MoodleMemberList?, isRefreshing: Bool, failure: (any Error)?, query: String, pinsMyself: Bool = false,
+            departments: MoodleMemberDepartments = MoodleMemberDepartments()
+        ) {
             guard let list else {
                 self = .firstLoad(failure: isRefreshing ? nil : failure)
                 return
             }
             let sections = MoodleMemberSection.sections(
-                of: list.members, matching: query, pinning: pinsMyself ? list.ownId : nil
+                of: list.members, matching: query, pinning: pinsMyself ? list.ownId : nil, departments: departments
             )
             let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
             self = sections.isEmpty && !needle.isEmpty ? .noMatches(query: needle) : .sections(sections)
@@ -133,9 +166,12 @@ struct MoodleMembersView: View {
     }
 
     var body: some View {
+        let departments = MoodleMemberDepartments(
+            ownId: store.members.value?.ownId, ownSchoolName: schoolDepartment?.name, showsGuesses: guessesDepartments
+        )
         let content = Content(
             list: store.members.value, isRefreshing: store.members.isRefreshing,
-            failure: store.members.failure, query: query, pinsMyself: pinsMyself
+            failure: store.members.failure, query: query, pinsMyself: pinsMyself, departments: departments
         )
         List {
             if content.hasList { searchRow }
@@ -155,7 +191,8 @@ struct MoodleMembersView: View {
                     ForEach(Array(section.members.enumerated()), id: \.element.id) { index, member in
                         let isLast = index == section.members.count - 1
                         MoodleMemberListRow(
-                            store: store, member: member, policy: policy, isFirst: index == 0, isLast: isLast
+                            store: store, member: member, department: departments.name(of: member)?.short, policy: policy,
+                            isFirst: index == 0, isLast: isLast
                         ) {
                             open(.member(member))
                         }
@@ -194,7 +231,10 @@ struct MoodleMembersView: View {
             refresh: { await store.refreshMembers() }
         ) {
             #if os(iOS)
-            Section { PageMenuToggle(row: .pinMyself, isOn: $pinsMyself) }
+            Section {
+                PageMenuToggle(row: .pinMyself, isOn: $pinsMyself)
+                PageMenuToggle(row: .guessDepartments, isOn: $guessesDepartments)
+            }
             #endif
         }
         .moodleAutoRefresh(every: store.members.ttl, fetchedAt: { store.membersFetchedAt }) {
@@ -246,6 +286,7 @@ private struct MoodleMemberSectionHeader: View {
 private struct MoodleMemberListRow: View {
     let store: MoodleCourseStore
     let member: MoodleMember
+    let department: String?
     let policy: VisualStylePolicy
     let isFirst: Bool
     let isLast: Bool
@@ -256,7 +297,8 @@ private struct MoodleMemberListRow: View {
             MoodleMemberRow(
                 member: member,
                 picture: member.pictureURL.flatMap { store.pictures[$0] },
-                isMe: member.id == store.members.value?.ownId
+                isMe: member.id == store.members.value?.ownId,
+                department: department
             )
         }
         .buttonStyle(.plain)
@@ -274,6 +316,7 @@ struct MoodleMemberRow: View {
     let member: MoodleMember
     let picture: CGImage?
     var isMe = false
+    var department: String? = nil
 
     static let textInset: CGFloat = TigerDuckTheme.Spacing.lg + avatarSize + TigerDuckTheme.Spacing.md
     private static let avatarSize: CGFloat = 36
@@ -304,8 +347,6 @@ struct MoodleMemberRow: View {
         .accessibilityLabel(isMe ? "\(member.name), \(String(localized: "course_member_me"))" : member.name)
         .accessibilityValue([member.studentId, department].compactMap(\.self).joined(separator: ", "))
     }
-
-    private var department: String? { member.department?.shortName }
 
     private var meTag: some View {
         TintBadge(text: String(localized: "course_member_me"), tint: .tint)

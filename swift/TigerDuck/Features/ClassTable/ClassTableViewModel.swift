@@ -12,9 +12,9 @@ final class ClassTableViewModel {
         }
     }
 
-    /// The user's own table keeps the term picked on it; someone else's shown table does not.
+    /// A pick holds for every class table, whoever's it was made on.
     func pickSemester(_ semester: String, for signIn: SignIn) {
-        if shownPerson == nil { SchoolAccountKeys.pickSemester(semester, for: signIn) }
+        SchoolAccountKeys.pickSemester(semester, for: signIn)
         guard semester != currentSemester else { return }
         currentSemester = semester
     }
@@ -75,8 +75,8 @@ final class ClassTableViewModel {
     var shownTable: ImportedClassTableStore.ShownTable { people.store.shownTable }
     var availableSemesters: [String] { shownPerson?.semesters ?? terms.options }
 
-    /// Keeps the persisted selection selectable even after it ages out of the
-    /// catalogue window — a `Picker` whose tag matches no option renders blank.
+    /// Keeps the shown term selectable when the catalogue lacks it: a `Picker` whose tag matches no
+    /// option renders blank.
     static func semesterOptions(including selected: String) -> [String] {
         let options = SchoolTerms.available()
         return options.contains(selected) ? options : (options + [selected]).sorted { AcademicTerm.precedes($1, $0) }
@@ -89,13 +89,13 @@ final class ClassTableViewModel {
 
     /// A pick of the term now in session is dropped, so the table moves on when that term ends.
     @discardableResult
-    func followCurrentSemesterIfUnpicked() -> Bool {
+    func followSelectedSemester() -> Bool {
         if let confirmed = SchoolTerms.confirmedCurrent, Defaults[.classTableSelectedSemester] == confirmed {
             SchoolAccountKeys.pickSemester(confirmed, for: AccountSession.school.currentSignIn)
         }
-        let current = SchoolTerms.current
-        guard shownPerson == nil, Defaults[.classTableSelectedSemester] == nil, current != currentSemester else { return false }
-        follow(current)
+        let selected = SchoolTerms.selected(storedPick: Defaults[.classTableSelectedSemester])
+        guard shownPerson == nil, selected != currentSemester else { return false }
+        follow(selected)
         return true
     }
 
@@ -122,7 +122,7 @@ final class ClassTableViewModel {
 
     func reloadFromCache() {
         defer { refreshClubs() }
-        guard !followCurrentSemesterIfUnpicked() else { return }
+        guard !followSelectedSemester() else { return }
         if let shownPerson {
             today.reload()
             grid.show(shownPerson.courses(in: currentSemester))
@@ -144,8 +144,8 @@ final class ClassTableViewModel {
         people.showStoredPerson()
         if shownPerson?.id != shown { selection = ClassTableSelection() }
         if shownPerson != nil { editor.closeDialogs() }
-        let semester = shownPerson?.semester(keeping: currentSemester)
-            ?? SchoolTerms.selected(storedPick: Defaults[.classTableSelectedSemester])
+        let picked = Defaults[.classTableSelectedSemester]
+        let semester = shownPerson?.semester(nearest: picked ?? SchoolTerms.current) ?? SchoolTerms.selected(storedPick: picked)
         guard semester != currentSemester else {
             reloadFromCache()
             return

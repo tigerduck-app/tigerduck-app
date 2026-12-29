@@ -64,6 +64,7 @@ struct SchoolSignInStepsTests {
             let auth = Self.auth(recording: calls)
 
             #expect(await auth.login(studentId: Self.student, password: "school"))
+            await auth.ensureBackendSignedIn()
 
             #expect(LibraryService.storedUsername == libraryAccount)
             #expect((try? keychain.object(forKey: AppConstants.KeychainKeys.libraryPassword))
@@ -82,6 +83,7 @@ struct SchoolSignInStepsTests {
         try await Self.withKeychain(libraryAccount: nil) { _ in
             let auth = Self.auth(recording: calls)
             #expect(await auth.login(studentId: Self.student, password: "school"))
+            await auth.ensureBackendSignedIn()
 
             let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             defer { try? FileManager.default.removeItem(at: root) }
@@ -119,6 +121,7 @@ struct SchoolSignInStepsTests {
             let auth = Self.auth(recording: calls)
 
             let signedIn = await auth.login(studentId: Self.student, password: "school")
+            await auth.ensureBackendSignedIn()
 
             #expect(signedIn)
             #expect((try? keychain.object(forKey: AppConstants.KeychainKeys.studentId)) == Data(Self.student.utf8))

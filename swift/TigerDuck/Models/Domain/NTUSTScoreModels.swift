@@ -144,6 +144,24 @@ struct CourseGrade: Codable, Equatable, Sendable, Identifiable {
     var id: String { "\(term)-\(code)-\(index ?? -1)" }
     var manualGradeKey: String { "\(term)-\(code)" }
 
+    /// The grade the school gave, as the app shows it; nil while there is none.
+    var finalGrade: String? {
+        switch status {
+        case .pending, .unknown: nil
+        case .withdrew: String(localized: "score_grade_withdrew")
+        case .exempted: String(localized: "score_grade_exempted")
+        case .passed:
+            isPassStatusPassed ? String(localized: "score_grade_passed") : String(localized: "score_grade_failed")
+        case .graded: grade
+        }
+    }
+
+    /// The grade as the score pages show it: a pending one as the student set it by hand.
+    var shownGrade: String {
+        if let finalGrade { return finalGrade }
+        return status == .pending ? manualGrade?.label ?? String(localized: "score_grade_pending") : grade.orDash
+    }
+
     /// The pass mark is C-, except for a graduate student, whose failed course the school's table
     /// writes with its credits in brackets.
     var isFailed: Bool {

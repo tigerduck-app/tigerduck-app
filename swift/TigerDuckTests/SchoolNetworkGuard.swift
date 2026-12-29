@@ -85,9 +85,7 @@ nonisolated final class SchoolNetworkGuard: URLProtocol {
         case "api.lib.ntust.edu.tw":
             return path.hasSuffix("/passport/login") ? "library sign-in" : "library code request"
         case "ssoam2.ntust.edu.tw":
-            return path == "/" && request.httpMethod == "GET" ? "SSO probe" : "SSO sign-in"
-        case "courseselection.ntust.edu.tw" where path.isEmpty || path == "/":
-            return "SSO sign-in"
+            return path == "/" && request.httpMethod == "GET" ? "SSO probe or sign-in page" : "SSO sign-in"
         default:
             return "NTUST server \(host)"
         }

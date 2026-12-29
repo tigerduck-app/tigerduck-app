@@ -1808,7 +1808,7 @@ struct BackendSignInTests {
         let departed = auth.session.signIns.currentSignIn
         auth.session.endSignIn()
         await SecureStore.$sharedForTesting.withValue(MemoryKeychain.signedIn()) {
-            await auth.signInToServices(studentId: "B11000000", password: "password", signIn: departed)
+            await auth.signInToServices(studentId: "B11000000", password: "password", signIn: departed).value
         }
 
         #expect(harvests.value == 0)
@@ -1874,7 +1874,9 @@ struct BackendSignInTests {
             auth.authTokenManager = backend.manager
 
             await SecureStore.$sharedForTesting.withValue(MemoryKeychain.signedIn()) {
-                await auth.signInToServices(studentId: "B11000000", password: "password", signIn: auth.session.signIns.currentSignIn)
+                await auth.signInToServices(
+                    studentId: "B11000000", password: "password", signIn: auth.session.signIns.currentSignIn
+                ).value
             }
 
             #expect(harvests.value == 1)
@@ -1918,7 +1920,9 @@ struct BackendSignInTests {
 
             let signedIn = await SecureStore.$sharedForTesting.withValue(keychain) {
                 sheet.task = Task { await auth.login(studentId: "B11000000", password: "password") }
-                return await sheet.task?.value
+                let signedIn = await sheet.task?.value
+                await auth.ensureBackendSignedIn()
+                return signedIn
             }
 
             #expect(signedIn == true)
@@ -2027,6 +2031,96 @@ struct BackendSignInTests {
 
         #expect(SettingsAPIStub.requests(for: backend.loginURL).count == 1)
         #expect(backend.recorder.stored(AuthTokenManager.refreshTokenKey) == "R9")
+    }
+
+    @Test("a typed sign-in ends with the school's yes, and whatever needs a service meanwhile joins its one sign-in there")
+    func servicesFollowATypedSignIn() async throws {
+        try await withExclusiveRealDefaults {
+            let saved = Defaults[.ntustCredentialsPresent]
+            defer { Defaults[.ntustCredentialsPresent, for: testSignIn] = saved }
+            let backend = BackendFixture(signedIn: false)
+            SettingsAPIStub.enqueue(BackendFixture.loginReply(access: "A9", refresh: "R9"), for: backend.loginURL)
+            let harvests = CallCount()
+            let moodleAnswers = TestGate()
+            let tokens = MoodleTokenService(
+                storedCredentials: { ("B11000000", "password") },
+                tokens: .keychain,
+                harvest: { _, _ in
+                    harvests.increment()
+                    await moodleAnswers.wait()
+                    return .init(signature: "", wstoken: "harvested", privatetoken: nil)
+                },
+                signIns: SignInSeries()
+            )
+            let auth = AuthService(
+                keychainHasCredentials: { false }, notificationCenter: NotificationCenter(), moodleTokens: tokens,
+                schoolSignIn: { _, _, _ in true }, endSchoolSession: { _ in }
+            )
+            auth.authTokenManager = backend.manager
+
+            await SecureStore.$sharedForTesting.withValue(MemoryKeychain.locked()) {
+                #expect(await auth.login(studentId: "B11000000", password: "password"))
+                #expect(!auth.isLoggingIn)
+                #expect(auth.isSigningInToBackend)
+
+                async let token = try? tokens.refreshTokenIfNeeded()
+                async let service: Void = auth.ensureBackendSignedIn()
+                while harvests.value == 0 { await Task.yield() }
+                moodleAnswers.open()
+                #expect(await token == "harvested")
+                await service
+            }
+
+            #expect(harvests.value == 1)
+            #expect(SettingsAPIStub.requests(for: backend.loginURL).count == 1)
+            #expect(backend.recorder.stored(AuthTokenManager.refreshTokenKey) == "R9")
+        }
+    }
+
+    @Test("an older sign-in to the services that ends leaves the newer one shown as under way")
+    func theNewerSignInStaysUnderWay() async {
+        let auth = AuthService(keychainHasCredentials: { false }, notificationCenter: NotificationCenter())
+        let olderAnswers = TestGate(), newerAnswers = TestGate()
+        let older = auth.backend.run { await olderAnswers.wait() }
+        let newer = auth.backend.run { await newerAnswers.wait() }
+
+        olderAnswers.open()
+        await older.value
+        #expect(auth.isSigningInToBackend)
+
+        newerAnswers.open()
+        await newer.value
+        #expect(!auth.isSigningInToBackend)
+    }
+
+    @Test("a typed sign-in that waited for a renewal signs in to Moodle no more once the account signed out")
+    func aSignOutEndsTheMoodleSignInThatWaited() async throws {
+        try await withNoPasswordRefusals {
+            let harvests = CallCount()
+            let moodleAnswers = TestGate()
+            let series = SignInSeries()
+            let typed = series.currentSignIn
+            let tokens = MoodleTokenService(
+                storedCredentials: { ("B11000000", "password") },
+                tokens: .keychain,
+                harvest: { _, _ in
+                    harvests.increment()
+                    await moodleAnswers.wait()
+                    throw MoodleWebserviceError.network(URLError(.timedOut))
+                },
+                signIns: series
+            )
+            await SecureStore.$sharedForTesting.withValue(MemoryKeychain.locked()) {
+                async let renewal = try? tokens.refreshTokenIfNeeded()
+                while harvests.value == 0 { await Task.yield() }
+                async let token = try? tokens.obtainToken(studentId: "B11000000", password: "password", for: typed)
+                series.end()
+                moodleAnswers.open()
+                #expect(await renewal == nil)
+                #expect(await token == nil)
+            }
+            #expect(harvests.value == 1)
+        }
     }
 
     enum SignInPath: String, CaseIterable, CustomTestStringConvertible {

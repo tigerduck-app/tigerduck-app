@@ -40,7 +40,7 @@ struct CourseDetailSheet: View {
                         course: course, times: times, weekday: weekday, periods: periods, meeting: shownMeeting,
                         policy: app.preferences.visualStylePolicy
                     )
-                    CourseDetailInfoRows(course: course)
+                    CourseDetailInfo(course: course, isOwn: showsMoodle)
                     if date != nil {
                         CourseDetailChanges(course: course, meetingOnCards: shownMeeting, changes: changes)
                     }
@@ -55,7 +55,7 @@ struct CourseDetailSheet: View {
                 .moodleSectionRefresh(moodle)
             }
             .background(Color.backgroundPrimary)
-            .locationCardHost()
+            .expandableCardHost()
             .moodleLinkOpening()
             #if os(iOS)
             .courseDetailRootBar()

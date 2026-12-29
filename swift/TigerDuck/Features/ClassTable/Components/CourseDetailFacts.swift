@@ -12,18 +12,13 @@ struct CourseDetailRoomAndTime: View {
     var body: some View {
         let time = Self.time(of: course, times: times, weekday: weekday, meeting: meeting)
         EmphasisCards {
-            LocationCard(
-                label: String(localized: "course_detail_location_label"),
-                location: location,
-                isChanged: meeting?.hasChangedRoom == true,
-                policy: policy
+            ExpandableCard.location(
+                location, label: String(localized: "course_detail_location_label"),
+                isChanged: meeting?.hasChangedRoom == true, policy: policy
             )
-            EmphasisCard(
-                label: String(localized: "course_detail_time_label"),
-                value: time.text,
-                spokenValue: time.spoken,
-                isChanged: time.isChanged,
-                policy: policy
+            ExpandableCard.time(
+                time.text, spoken: time.spoken, label: String(localized: "course_detail_time_label"),
+                isChanged: time.isChanged, policy: policy
             )
         }
     }
@@ -59,8 +54,30 @@ struct CourseDetailRoomAndTime: View {
 
 }
 
+/// The info rows with the grade the signed-in student got, which another student's course never shows.
+struct CourseDetailInfo: View {
+    @Environment(AppEnvironment.self) private var app
+    let course: CourseStore.Course
+    let isOwn: Bool
+    @State private var finalGrade: String?
+
+    var body: some View {
+        CourseDetailInfoRows(
+            course: course, grade: finalGrade ?? (course.isWithdrawn ? String(localized: "score_grade_withdrew") : nil)
+        )
+        .task(id: [course.semester, course.courseNo, studentId, "\(ScoreReports.revision)"]) {
+            finalGrade = studentId.flatMap {
+                ScoreReports().finalGrade(of: course.courseNo, in: course.semester, studentId: $0)
+            }
+        }
+    }
+
+    private var studentId: String? { isOwn ? app.authService.storedStudentId : nil }
+}
+
 struct CourseDetailInfoRows: View {
     let course: CourseStore.Course
+    var grade: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.md) {
@@ -93,6 +110,9 @@ struct CourseDetailInfoRows: View {
                     label: String(localized: "course_detail_enrollment_label"),
                     value: "\(course.enrolledCount) / \(course.maxCount)"
                 )
+            }
+            if let grade {
+                DetailInfoRow(label: String(localized: "course_detail_grade_label"), value: grade)
             }
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
@@ -134,7 +154,7 @@ struct EmphasisCards<Content: View>: View {
 }
 
 extension EnvironmentValues {
-    /// The width the emphasis cards share, which an open location card spans.
+    /// The width the emphasis cards share, which an open card spans.
     @Entry var emphasisCardsWidth: CGFloat? = nil
 }
 
@@ -143,7 +163,7 @@ extension DynamicTypeSize {
 }
 
 extension View {
-    /// Lets an open location card inside cover the views after this one. `zIndex` orders only
+    /// Lets an open card inside cover the views after this one. `zIndex` orders only
     /// siblings, so each stack between the card and those views needs it.
     func drawnOverFollowingRows() -> some View { zIndex(1) }
 }
@@ -155,8 +175,9 @@ struct EmphasisCard: View {
     var isChanged = false
     /// The whole value wrapped at full size, where it otherwise takes one line that shrinks to fit.
     var showsWhole = false
-    /// Holds the one-line value this wide, so it stays in place while its card grows.
+    /// Holds the one-line value this wide at `edge`, so it stays in place while its card grows.
     var lineWidth: CGFloat? = nil
+    var edge: HorizontalEdge = .leading
     let policy: VisualStylePolicy
 
     static let valueFont = Font.system(.title2, design: .rounded).weight(.semibold).monospacedDigit()
@@ -182,6 +203,7 @@ struct EmphasisCard: View {
                         .allowsTightening(true)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: lineWidth ?? .infinity)
+                        .frame(maxWidth: .infinity, alignment: edge == .leading ? .leading : .trailing)
                         .transition(.opacity)
                 }
             }

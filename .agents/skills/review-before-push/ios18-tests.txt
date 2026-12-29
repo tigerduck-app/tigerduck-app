@@ -3,7 +3,7 @@ SettingsSearchScreenTests
 ContextMenuScreenTests
 ClassTableClubMenuTests
 ClassTableMenuScreenTests
-LocationCardScreenTests
+ExpandableCardScreenTests
 CalendarMonthSwipeScreenTests/arrows()
 CalendarMonthSwipeScreenTests/pushed()
 CalendarMonthSwipeScreenTests/resized()

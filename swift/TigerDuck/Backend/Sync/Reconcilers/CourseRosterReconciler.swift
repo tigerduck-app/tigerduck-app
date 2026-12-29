@@ -7,7 +7,11 @@ struct CourseRosterReconciler: CategoryReconciler {
     unowned let app: AppEnvironment
 
     func reconcile(_ pass: FullSyncPass) -> Bool {
-        defer { CourseUpload.answerRosterRequests(in: pass.json, authService: app.authService, for: pass.signIn) }
+        defer {
+            if !app.conflicts.owesCourseCheck {
+                CourseUpload.answerRosterRequests(in: pass.json, authService: app.authService, for: pass.signIn)
+            }
+        }
         guard pass.taken.contains(.courses) else {
             if pass.policy.pendingChecks.contains(.courses) {
                 AppLogger.sync.info("[syncOverrides] skipping course sync — conflict check pending")

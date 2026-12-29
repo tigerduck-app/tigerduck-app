@@ -4,7 +4,7 @@ enum MoodleEnrolledCoursesService {
     static let answerFreshness = FreshnessPolicy(lifetime: 60)
     nonisolated static let usersCoursesFunction = "core_enrol_get_users_courses"
 
-    private static var answer: (token: String?, startedAt: Date, task: Task<[MoodleEnrolledCourse], Error>)?
+    private static let answers = SharedAnswers<String?, [MoodleEnrolledCourse]>()
 
     static func fetchEnrolled(for signIn: SignIn) async throws -> [MoodleEnrolledCourse] {
         try await shared(token: await MoodleTokenService.shared.currentToken(for: signIn), now: Date()) {
@@ -17,21 +17,11 @@ enum MoodleEnrolledCoursesService {
         now: Date,
         fetch: @escaping () async throws -> [MoodleEnrolledCourse]
     ) async throws -> [MoodleEnrolledCourse] {
-        if let answer, answer.token == token, answerFreshness.isFresh(storedAt: answer.startedAt, now: now) {
-            return try await answer.task.value
-        }
-        let task = Task { try await fetch() }
-        answer = (token, now, task)
-        do {
-            return try await task.value
-        } catch {
-            if answer?.task == task { answer = nil }
-            throw error
-        }
+        try await answers.answer(for: token, under: answerFreshness, now: now, ask: fetch)
     }
 
     static func dropSharedAnswer() {
-        answer = nil
+        answers.removeAll()
     }
 
     private static func fetchUnshared(for signIn: SignIn) async throws -> [MoodleEnrolledCourse] {

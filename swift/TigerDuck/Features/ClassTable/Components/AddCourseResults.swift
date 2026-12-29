@@ -1,6 +1,6 @@
 import Foundation
 
-enum AddCourseResults {
+nonisolated enum AddCourseResults {
     struct Course {
         let courseNo: String
         let primaryName: String
@@ -17,7 +17,7 @@ enum AddCourseResults {
         let allYear: String
         let requireOption: String
 
-        var meta: String {
+        @MainActor var meta: String {
             String(format: String(localized: "add_course_result_meta"), courseNo, instructor.orDash, credits.creditsText)
         }
 
@@ -29,7 +29,7 @@ enum AddCourseResults {
             return "\(primaryName) (\(secondary))"
         }
 
-        func tableCourse(semester: String, name: String, instructor: String) -> CourseStore.Course {
+        @MainActor func tableCourse(semester: String, name: String, instructor: String) -> CourseStore.Course {
             CourseStore.Course(
                 courseNo: courseNo,
                 courseName: name,

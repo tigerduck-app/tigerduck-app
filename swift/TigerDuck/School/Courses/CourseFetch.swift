@@ -105,6 +105,7 @@ enum CourseFetch {
             ? await CourseSources.selectionCourseNos(authService: authService, studentId: studentId, password: password,
                                                      semester: semester, forceRefresh: forceRefresh, for: signIn)
             : nil
+        let listed = servesSelectionSemester ? CourseSelectionService.lastRooms(studentId: studentId, semester: semester) : ListedRooms()
         let courseSelectionNos = selection?.courseNos
         let selectionIsLive = selection?.live ?? false
 
@@ -134,6 +135,14 @@ enum CourseFetch {
             )
         guard term != nil || !withdrawn.isEmpty else { return cachedCourses }
 
+        let keptWithdrawn = WithdrawnCourseStore.shared.load(semester: semester)
+        let termNos = term?.courseNos ?? []
+        let left = withdrawn.union(keptWithdrawn.map(\.courseNo)).subtracting(termNos).sorted()
+        async let lookups = concurrentMap(termNos + left) { @MainActor courseNo in
+            (courseNo, await CourseLookupService.lookupResult(
+                semester: semester, courseNo: courseNo, language: courseApiLanguage, fresh: forceRefresh
+            ))
+        }
         let moodleAll = await moodle()
         // Numeric ids for `SDCourse.moodleDeepLink`: Moodle Mobile rejects `?idnumber=`.
         if let moodleAll, !Task.isCancelled {
@@ -153,32 +162,24 @@ enum CourseFetch {
             uniquingKeysWith: { first, _ in first }
         )
 
-        let keptWithdrawn = WithdrawnCourseStore.shared.load(semester: semester)
         let cachedByNo = Dictionary(
             (cachedCourses + keptWithdrawn).map { ($0.courseNo, CourseData($0)) },
             uniquingKeysWith: { first, _ in first }
         )
 
-        let termNos = term?.courseNos ?? []
-        let left = withdrawn.union(keptWithdrawn.map(\.courseNo)).subtracting(termNos).sorted()
-        let answers = await concurrentMap(termNos + left) { @MainActor courseNo -> (data: CourseData?, found: Bool) in
-            var found = false
+        var answers: [(data: CourseData?, found: Bool)] = []
+        for (courseNo, lookup) in await lookups {
+            let queried = (try? lookup.get()) ?? []
             let data = await CourseDetails.refreshedCourseData(
                 courseNo: courseNo,
                 semester: semester,
                 cached: cachedByNo[courseNo],
                 moodle: moodleByNo[courseNo],
                 grade: scoreByNo[courseNo],
+                rooms: listed.rooms(of: courseNo, queried: queried),
                 display: display
-            ) {
-                let results = try await CourseLookupService.lookupCourse(
-                    semester: semester, courseNo: courseNo, language: courseApiLanguage,
-                    fresh: forceRefresh
-                )
-                found = !results.isEmpty
-                return results
-            }
-            return (data, found)
+            ) { try lookup.get() }
+            answers.append((data, !queried.isEmpty))
         }
         guard await afterBackendPull() == .completed else { return CourseStore.shared.loadCourses(semester: semester) }
         if !Task.isCancelled {

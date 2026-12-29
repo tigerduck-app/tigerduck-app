@@ -51,7 +51,6 @@ struct SyncStatusDot: View {
         )
     }
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppEnvironment.self) private var app: AppEnvironment?
     /// Observed rather than read through `Defaults[...]`. `isMinimal` feeds
     /// `sources`, which the body reads, and a bare subscript is a read
@@ -61,14 +60,9 @@ struct SyncStatusDot: View {
     @AccountDefault(.cloudSyncEnabled) private var cloudSyncEnabled
     @AccountDefault(.schoolDataSyncedAt) private var schoolDataSyncedAt
     @State private var showDetails = false
-    @State private var dimmed = false
-    @State private var idleTask: Task<Void, Never>?
 
     private let tracker = ServerStatusTracker.shared
     private let session = NTUSTSessionManager.shared
-
-    static let idleDelay: Duration = .seconds(1)
-    static let idleOpacity = 0.5
 
     static func summary(loadingState: LoadingState, statuses: [ServerStatus]) -> ServerStatus {
         SyncStatusText.summary(loadingState: loadingState, statuses: statuses)
@@ -146,13 +140,10 @@ struct SyncStatusDot: View {
     }
 
     var body: some View {
-        let isShown = Self.isShown(summary: summary, isLoading: isLoading, showsDetails: showDetails, isPulled: pullProgress > 0)
-        Group {
-            if isShown {
-                dot.transition(.asymmetric(insertion: .identity, removal: .opacity))
-            }
-        }
-        .animation(.easeOut(duration: 0.35), value: isShown)
+        FadingStatusDot(
+            isShown: Self.isShown(summary: summary, isLoading: isLoading, showsDetails: showDetails, isPulled: pullProgress > 0),
+            isLoading: isLoading, hasFailed: summary == .failed, isInUse: showDetails || pullProgress > 0
+        ) { dot }
     }
 
     private var dot: some View {
@@ -164,31 +155,12 @@ struct SyncStatusDot: View {
         .buttonStyle(.plain)
         .allowsHitTesting(summary == .failed)
         .accessibilityRemoveTraits(summary == .failed ? [] : .isButton)
-        .opacity(dimmed ? Self.idleOpacity : 1)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: dimmed)
         .accessibilityLabel(Text(accessibilityStatusText))
         .popover(isPresented: $showDetails, arrowEdge: .top) {
             details.presentationCompactAdaptation(.popover)
         }
-        .onAppear(perform: restartIdleTimer)
         .onChange(of: summary) { _, summary in
             if summary != .failed { showDetails = false }
-            restartIdleTimer()
-        }
-        .onChange(of: isLoading) { _, _ in restartIdleTimer() }
-        .onChange(of: showDetails) { _, _ in restartIdleTimer() }
-        .onChange(of: pullProgress > 0) { _, _ in restartIdleTimer() }
-        .onDisappear { idleTask?.cancel() }
-    }
-
-    private func restartIdleTimer() {
-        idleTask?.cancel()
-        dimmed = false
-        guard !showDetails, !isLoading, pullProgress == 0 else { return }
-        idleTask = Task { @MainActor in
-            try? await AppClock.sleep(until: ContinuousClock.now + Self.idleDelay)
-            guard !Task.isCancelled else { return }
-            dimmed = true
         }
     }
 
@@ -208,4 +180,59 @@ struct SyncStatusDot: View {
     static func ageText(_ syncedAt: Date?, now: Date) -> String { SyncStatusText.ageText(syncedAt, now: now) }
     static func glyph(_ status: ServerStatus) -> String? { SyncStatusText.glyph(status) }
     static func statusText(_ status: ServerStatus) -> String { SyncStatusText.statusText(status) }
+}
+
+/// Keeps the dot of a finished load until it has faded, since a bar item that goes takes its
+/// transition with it, and dims the dot of a failure.
+private struct FadingStatusDot<Dot: View>: View {
+    let isShown: Bool
+    let isLoading: Bool
+    let hasFailed: Bool
+    let isInUse: Bool
+    @ViewBuilder let dot: Dot
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var tellsOfALoad = false
+    @State private var dimmed = false
+    @State private var idleTask: Task<Void, Never>?
+
+    private static var fadeSeconds: Double { 0.6 }
+
+    var body: some View {
+        Group {
+            if isShown || tellsOfALoad {
+                dot
+                    .opacity(dimmed ? (hasFailed ? 0.5 : 0) : 1)
+                    .animation(dimming, value: dimmed)
+                    .onAppear(perform: restartIdleTimer)
+                    .onChange(of: [isLoading, hasFailed, isInUse]) { restartIdleTimer() }
+                    .onDisappear {
+                        idleTask?.cancel()
+                        tellsOfALoad = false
+                    }
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.35), value: isShown || tellsOfALoad)
+    }
+
+    private var dimming: Animation? {
+        if dimmed, !hasFailed { return .easeInOut(duration: Self.fadeSeconds) }
+        return reduceMotion ? nil : .easeInOut(duration: 0.25)
+    }
+
+    private func restartIdleTimer() {
+        idleTask?.cancel()
+        dimmed = false
+        if isLoading { tellsOfALoad = true }
+        guard !isLoading, !isInUse else { return }
+        idleTask = Task {
+            try? await AppClock.sleep(until: .now + (hasFailed ? .seconds(1) : .milliseconds(500)))
+            guard !Task.isCancelled else { return }
+            dimmed = true
+            try? await AppClock.sleep(until: .now + .seconds(Self.fadeSeconds))
+            guard !Task.isCancelled else { return }
+            tellsOfALoad = false
+        }
+    }
 }

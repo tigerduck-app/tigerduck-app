@@ -87,6 +87,7 @@ nonisolated enum AppConstants {
         // Keep this storage key stable so existing Mac preferences remain readable.
         static let moodleOpenTarget = "macMoodleOpenTarget"
         static let pinMyselfInCourseMembers = "pinMyselfInCourseMembers"
+        static let guessDepartmentsInCourseMembers = "guessDepartmentsInCourseMembers"
         static let configuredTabs = "configuredTabs"
         static let macConfiguredTabs = "macConfiguredTabs"
         static let invertSliderDirection = "invertSliderDirection"

@@ -39,11 +39,7 @@ nonisolated enum MoodleTokenHarvest {
         }
     }
 
-    private static func harvest(studentId: String, password: String) async throws -> MoodleTokenService.TokenTriple {
-        let config = harvestConfiguration()
-        let session = SchoolSessions.pinned(config)
-        defer { session.invalidateAndCancel() }
-
+    fileprivate static func launchURL() throws -> URL {
         let passport = Int.random(in: 0..<1000)
         var launchComps = URLComponents(
             url: AppConstants.moodleBaseURL.appendingPathComponent("admin/tool/mobile/launch.php"),
@@ -57,9 +53,16 @@ nonisolated enum MoodleTokenHarvest {
         guard let launchURL = launchComps.url else {
             throw MoodleWebserviceError.malformedResponse(detail: "invalid launch URL")
         }
+        return launchURL
+    }
+
+    private static func harvest(studentId: String, password: String) async throws -> MoodleTokenService.TokenTriple {
+        let session = SchoolSessions.pinned(harvestConfiguration())
+        defer { session.invalidateAndCancel() }
+        let start = if let opened = await MoodleSignInOpening.shared.take() { opened } else { try launchURL() }
         let (initialData, initialResp) = try await dataTask(
             session: session,
-            request: URLRequest(url: launchURL),
+            request: URLRequest(url: start),
         )
         try assertOK(response: initialResp, data: initialData)
         guard let initialURL = (initialResp as? HTTPURLResponse)?.url else {
@@ -245,5 +248,47 @@ nonisolated enum MoodleTokenHarvest {
         throw MoodleWebserviceError.malformedResponse(
             detail: "unexpected OIDC page: \(responseURL.absoluteString)",
         )
+    }
+}
+
+/// Moodle's own steps of a sign-in, from its launch page to the redirect to ssoam2, which need
+/// nothing from the school's sign-in and so run while the school checks the password.
+actor MoodleSignInOpening {
+    static let shared = MoodleSignInOpening()
+
+    private var opened: (task: Task<URL?, Never>, at: ContinuousClock.Instant)?
+    /// Moodle forgets the sign-in it opened after five minutes.
+    private static let lifetime: Duration = .seconds(120)
+
+    func forget() {
+        opened?.task.cancel()
+        opened = nil
+    }
+
+    func start() {
+        forget()
+        opened = (Task {
+            let session = SchoolSessions.pinned(MoodleTokenHarvest.harvestConfiguration())
+            defer { session.finishTasksAndInvalidate() }
+            return await Self.open(in: session)
+        }, .now)
+    }
+
+    func take() async -> URL? {
+        guard let opened else { return nil }
+        self.opened = nil
+        guard ContinuousClock.now - opened.at < Self.lifetime else { return nil }
+        return await opened.task.value
+    }
+
+    /// The address at ssoam2 Moodle sends the sign-in to; nil when it asked for none.
+    static func open(in session: URLSession) async -> URL? {
+        let stop = NoRedirectSessionDelegate { $0?.host == SchoolDevice.host }
+        guard let launch = try? MoodleTokenHarvest.launchURL(),
+              let (_, response) = try? await session.data(from: launch, delegate: stop),
+              let http = response as? HTTPURLResponse, (300..<400).contains(http.statusCode),
+              let next = http.value(forHTTPHeaderField: "Location").flatMap({ URL(string: $0, relativeTo: http.url) }),
+              CredentialPost.isSignInTarget(next) else { return nil }
+        return next.absoluteURL
     }
 }

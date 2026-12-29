@@ -864,6 +864,23 @@ struct MoodleCourseMembersTests {
         #expect(sections[1].members.map(\.name) == ["Bo", "Zoe", "Ann", "Nobody"])
     }
 
+    @Test("the own row shows the school's department, and only guesses fill in for it or for anyone else")
+    func departmentsShown() {
+        let me = Self.member(Self.ownId, "B19915001 @ Tiger Duck", idNumber: "B19915001")
+        let classmate = Self.member(43, "B19901002 @ Duck Tiger", idNumber: "B19901002")
+        func shown(_ schoolName: String?, guesses: Bool) -> [String?] {
+            let departments = MoodleMemberDepartments(ownId: Self.ownId, ownSchoolName: schoolName, showsGuesses: guesses)
+            return [me, classmate].map { departments.name(of: $0)?.short }
+        }
+        let (cs, im) = (NTUSTDepartment.cs.shortName, NTUSTDepartment.im.shortName)
+
+        #expect(shown("電機工程系", guesses: false) == [NTUSTDepartment.ee.shortName, nil])
+        #expect(shown("電機工程系", guesses: true) == [NTUSTDepartment.ee.shortName, im])
+        #expect(shown("新設立的系", guesses: false) == ["新設立的系", nil])
+        #expect(shown(nil, guesses: false) == [nil, nil])
+        #expect(shown(nil, guesses: true) == [cs, im])
+    }
+
     @Test("search matches a name, a student ID or the department as the list shows it, and a search no one matches says so")
     func search() {
         let members = [
@@ -872,13 +889,16 @@ struct MoodleCourseMembersTests {
             Self.member(3, "Tiger Teacher", roles: ["editingteacher"]),
             Self.member(4, "M19901003 @ Grad Duck", idNumber: "M19901003"),
         ]
-        func ids(_ query: String) -> [Int] {
-            MoodleMemberSection.sections(of: members, matching: query).flatMap { $0.members.map(\.id) }
+        func ids(_ query: String, guesses: Bool = true) -> [Int] {
+            MoodleMemberSection.sections(
+                of: members, matching: query, departments: MoodleMemberDepartments(showsGuesses: guesses)
+            ).flatMap { $0.members.map(\.id) }
         }
 
         #expect(ids("小明") == [1])
         #expect(ids("b199") == [2, 1])
         #expect(ids(NTUSTDepartment.im.shortName) == [2, 4])
+        #expect(ids(NTUSTDepartment.im.shortName, guesses: false) == [])
         #expect(ids("tiger") == [3, 2])
         #expect(ids("  ") == [3, 2, 1, 4])
         let fullOnly = NTUSTDepartment.im.name.replacingOccurrences(of: NTUSTDepartment.im.shortName, with: "")
@@ -894,7 +914,7 @@ struct MoodleCourseMembersTests {
         #expect(query == "nobody")
     }
 
-    @Test("the detail lists the student ID, the department it names, email, groups and custom fields, each only when there is one")
+    @Test("the detail lists the student ID, the department shown for it, email, groups and custom fields, each only when there is one")
     func detailRows() {
         let full = Self.member(
             1, "B19915001 @ Tiger Duck", idNumber: "B19915001",
@@ -902,7 +922,7 @@ struct MoodleCourseMembersTests {
             fields: [MoodleMember.Field(name: "Office", value: "TR-412")]
         )
 
-        #expect(MoodleMemberProfile.rows(of: full) == [
+        #expect(MoodleMemberProfile.rows(of: full, department: NTUSTDepartment.cs.name) == [
             .init(label: String(localized: "sign_in_student_id"), value: .text("B19915001")),
             .init(label: String(localized: "course_member_department"), value: .text(NTUSTDepartment.cs.name)),
             .init(label: String(localized: "course_member_email"), value: .email("b19915001@example.edu.tw")),
@@ -910,11 +930,9 @@ struct MoodleCourseMembersTests {
             .init(label: "Office", value: .text("TR-412")),
         ])
         #expect(MoodleMemberProfile.rows(of: Self.member(2, "Tiger Teacher")).isEmpty)
-        for id in ["B11399003", "M11399003"] {
-            #expect(MoodleMemberProfile.rows(of: Self.member(3, "\(id) @ Duck")) == [
-                .init(label: String(localized: "sign_in_student_id"), value: .text(id)),
-            ], "\(id)")
-        }
+        #expect(MoodleMemberProfile.rows(of: Self.member(3, "B11315003 @ Duck")) == [
+            .init(label: String(localized: "sign_in_student_id"), value: .text("B11315003")),
+        ])
     }
 
     @Test("a bachelor's, master's or doctoral student ID names the department of its code, in either case", arguments: [
@@ -1027,15 +1045,13 @@ extension MoodleCourseMembersTests {
         try await waitUntil { site.pictureCalls.contains(last) }
     }
 
-    @Test("a row tells the student ID and the short name of the department it names, and only the ID when it names none")
+    @Test("a row tells the student ID and the department shown for it, and only the ID when none is")
     func aRowTellsTheDepartmentAfterTheStudentId() async throws {
         try await withAccessibilityAutomation {
-            for (id, value) in [
-                ("B19915002", "B19915002, \(NTUSTDepartment.cs.shortName)"),
-                ("M19915002", "M19915002, \(NTUSTDepartment.cs.shortName)"),
-                ("M19935002", "M19935002"),
-            ] {
-                let window = try show(MoodleMemberRow(member: Self.member(43, "\(id) @ Duck Tiger", idNumber: id), picture: nil))
+            let (id, name) = ("B19915002", NTUSTDepartment.cs.shortName)
+            for (department, value) in [(name, "\(id), \(name)"), (nil, id)] {
+                let member = Self.member(43, "\(id) @ Duck Tiger", idNumber: id)
+                let window = try show(MoodleMemberRow(member: member, picture: nil, department: department))
                 defer { window.isHidden = true }
                 let root = try #require(window.rootViewController?.view)
 

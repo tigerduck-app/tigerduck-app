@@ -6,6 +6,8 @@ final class SceneActivation {
     private unowned let app: AppEnvironment
     private var refreshTask: Task<Void, Never>?
     private var returnTask: Task<Void, Never>?
+    private var launchRefresh = LaunchRefresh()
+    private var loadsBehindOnboarding = false
     private var courseChangeList: StoreObservation?
     private lazy var offlineRetry = OfflineRetry { [weak self] in self?.refresh() }
 
@@ -16,6 +18,7 @@ final class SceneActivation {
     func sceneAppeared() {
         followCourseChangeList()
         refresh()
+        if refreshTask != nil { launchRefresh.started() }
         startCloudSyncIfEnabled()
         #if os(iOS)
         Task { await LibraryService.signInIfCredentialed() }
@@ -58,7 +61,8 @@ final class SceneActivation {
             return
         }
         let refreshesFully = app.hasCompletedOnboarding && offlineRetry.isDue
-        if !refreshesFully {
+        let isCovered = launchRefresh.coversActivation() && !refreshesFully
+        if !refreshesFully, !isCovered {
             SchoolRefresh.backendFeeds(for: app.authService.session.currentSignIn)
             refreshAppHome()
         }
@@ -70,7 +74,7 @@ final class SceneActivation {
             app.pushSchedule.requestSync()
             await app.authService.session.withSignIn { await app.pushSchedule.refreshMoodleCredentials(for: $0) }
         }
-        if refreshesFully { refresh() } else { refreshOnReturn() }
+        if refreshesFully { refresh() } else if !isCovered { refreshOnReturn() }
         #if os(iOS)
         Task { await LibraryService.signInIfCredentialed() }
         #endif
@@ -80,6 +84,7 @@ final class SceneActivation {
 
     func enteredBackground() {
         offlineRetry.isInFront = false
+        launchRefresh = LaunchRefresh()
         app.feed.stopPolling()
     }
 
@@ -99,8 +104,28 @@ final class SceneActivation {
         }
     }
 
+    func signedInDuringOnboarding() {
+        loadsBehindOnboarding = true
+        refresh()
+    }
+
+    func onboardingCompleted() {
+        guard loadsBehindOnboarding, let refreshTask else { return refresh() }
+        loadsBehindOnboarding = false
+        refreshAppHome()
+        let signIn = app.authService.session.currentSignIn
+        Task { await SchoolRefresh.courseChanges(for: signIn) }
+        Task { [app] in
+            await refreshTask.value
+            guard !offlineRetry.isDue else { return refresh() }
+            #if os(iOS)
+            CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
+            #endif
+        }
+    }
+
     func refresh(recheckSubmissions: Bool = false) {
-        guard app.hasCompletedOnboarding, !app.authService.session.currentSignIn.isDemo else { return }
+        guard app.hasCompletedOnboarding || loadsBehindOnboarding, !app.authService.session.currentSignIn.isDemo else { return }
         app.feed.startPolling(pollNow: false)
         SchoolRefresh.backendFeeds(for: app.authService.session.currentSignIn)
         refreshAppHome()
@@ -124,10 +149,22 @@ final class SceneActivation {
             #if os(iOS)
             CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
             #endif
+            await self.refreshDepartment(for: signIn)
         }
     }
 
+    private func refreshDepartment(for signIn: SignIn) async {
+        await SchoolRefresh.department(of: app.authService.storedStudentId, for: signIn) { [auth = app.authService] in
+            guard await auth.ensureAuthenticated(for: signIn) else { throw CourseServiceError.notAuthenticated }
+            return try await StudentDepartmentService.fetch(
+                studentId: $0, session: NTUSTSessionManager.shared.session, for: signIn
+            )
+        }
+        app.uploads.uploadDepartment(for: signIn)
+    }
+
     func cancelRefresh() {
+        loadsBehindOnboarding = false
         refreshTask?.cancel()
         refreshTask = nil
     }
@@ -149,19 +186,19 @@ final class SceneActivation {
             #if os(iOS)
             CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
             #endif
+            app.uploads.uploadDepartment(for: signIn)
         }
     }
 
     private static func fetchSchoolData(
         _ authService: AuthService, _ recheckSubmissions: Bool, afterBackendPull: @escaping PullGate, for signIn: SignIn
     ) async {
-        _ = await AssignmentFetch.fetchAssignments(
+        async let assignments = AssignmentFetch.fetchAssignments(
             authService: authService, recheckSubmissions: recheckSubmissions, afterBackendPull: afterBackendPull, for: signIn
         )
-        async let schoolEvents = CalendarService.fetchAndParseICS()
+        async let schoolEvents = SchoolRefresh.schoolEvents(authService: authService, for: signIn)
         async let courses: Void = fetchCurrentTerm(authService, afterBackendPull: afterBackendPull, for: signIn)
-        let fetchedSchoolEvents = await schoolEvents
-        await courses
+        let (_, fetchedSchoolEvents, _) = await (assignments, schoolEvents, courses)
         guard !Task.isCancelled, let fetchedSchoolEvents else { return }
         var calendarCache = AssignmentStore.shared.loadCalendarEvents()
         calendarCache.removeAll { $0.source == .school }
@@ -177,9 +214,22 @@ final class SceneActivation {
         if CourseSelectionService.needsSchoolSession(studentId: studentId, semester: semester) {
             guard await authService.ensureAuthenticated(for: signIn) else { return }
         } else {
-            await authService.ensureBackendSignedIn()
+            Task { await authService.ensureBackendSignedIn() }
         }
         _ = await CourseFetch.fetchCourses(authService: authService, semester: semester, afterBackendPull: afterBackendPull, for: signIn)
+    }
+}
+
+/// A launch both shows the scene and activates it, so the refresh the first starts covers the
+/// second. A scene shown in the background is activated later and refreshes then.
+struct LaunchRefresh {
+    private var startedAt: ContinuousClock.Instant?
+
+    mutating func started(at now: ContinuousClock.Instant = .now) { startedAt = now }
+
+    mutating func coversActivation(at now: ContinuousClock.Instant = .now) -> Bool {
+        defer { startedAt = nil }
+        return startedAt.map { now - $0 < .seconds(5) } ?? false
     }
 }
 

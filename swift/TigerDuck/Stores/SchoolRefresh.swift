@@ -1,4 +1,6 @@
+import Defaults
 import Foundation
+import os
 
 enum SchoolRefresh {
     /// Shows the loading state; false, with the offline error shown instead, without a network.
@@ -40,12 +42,29 @@ enum SchoolRefresh {
     }
 
     /// The school calendar's events; nil when the fetch fails.
-    static func schoolEvents() async -> [SDCalendarEvent]? {
-        await CalendarService.fetchAndParseICS()
+    static func schoolEvents(authService: AuthService, for signIn: SignIn) async -> [SDCalendarEvent]? {
+        await authService.ensureBackendSignedIn()
+        return await CalendarService.schoolEvents(for: signIn)
     }
 
     static func courses(_ semester: String, authService: AuthService, force: Bool = false, for signIn: SignIn) async {
         _ = await CourseFetch.fetchCourses(authService: authService, semester: semester, forceRefresh: force, for: signIn)
+    }
+
+    /// The student's own department, asked once a month. A school that answered with an error or with
+    /// no department is asked again after a week, and one that was not reached with the next refresh.
+    static func department(
+        of studentId: String?, for signIn: SignIn, now: Date = Date(),
+        fetch: (_ studentId: String) async throws -> String?
+    ) async {
+        guard let studentId, SchoolDepartment.isDue(after: Defaults[.schoolDepartment], now: now) else { return }
+        do {
+            SchoolAccountKeys.noteDepartment(try await fetch(studentId), checkedAt: now, for: signIn)
+        } catch is SchoolServerError {
+            SchoolAccountKeys.noteDepartment(nil, checkedAt: now, for: signIn)
+        } catch {
+            AppLogger.network.info("student department not read: \(error, privacy: .private)")
+        }
     }
 
     static func missingTerms(authService: AuthService, for signIn: SignIn) async {

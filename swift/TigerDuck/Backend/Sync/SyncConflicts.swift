@@ -131,6 +131,12 @@ final class SyncConflicts {
         }
     }
 
+    /// The check of a re-enabled course sync sends back each term the backend lists nothing of, so
+    /// no class table is uploaded until it has run.
+    var owesCourseCheck: Bool {
+        Defaults[.pendingConflictCategories].contains(.courses) && (isCheckingConflicts || conflictCheckRetry.isOwed)
+    }
+
     func retryOwedConflictCheck() {
         guard conflictCheckRetry.isDue(
             pending: Defaults[.pendingConflictCategories], checking: isCheckingConflicts,
@@ -156,6 +162,8 @@ final class SyncConflicts {
         }
 
         private var attempts = SignInBound(empty: Attempts())
+
+        var isOwed: Bool { attempts.value.owed }
 
         func isDue(pending: Set<SyncCategory>, checking: Bool, awaitingAnswer: Bool, now: Date) -> Bool {
             let state = attempts.value

@@ -101,7 +101,9 @@ struct MoodleWebserviceClientTests {
     @Test("the assignment fetch asks only for courses the user can submit to")
     func assignmentsNeedTheSubmitCapability() async throws {
         let token = UUID().uuidString
-        answer(200, #"{"courses":[],"warnings":[]}"#, function: "mod_assign_get_assignments", token: token)
+        for _ in 0..<2 {
+            answer(200, #"{"courses":[],"warnings":[]}"#, function: "mod_assign_get_assignments", token: token)
+        }
 
         let records = try await MoodleAssignmentService.fetchAssignments(
             courseIds: [7, 9],
@@ -111,9 +113,12 @@ struct MoodleWebserviceClientTests {
         )
         #expect(records.isEmpty)
 
-        let request = try #require(SettingsAPIStub.requests(for: Self.endpoint("mod_assign_get_assignments", token: token)).first)
-        let body = SettingsAPIStub.bodyData(from: request).flatMap { String(data: $0, encoding: .utf8) }
-        #expect(body == "wstoken=\(token)&courseids%5B0%5D=7&courseids%5B1%5D=9&capabilities%5B0%5D=mod%2Fassign%3Asubmit")
+        let bodies = SettingsAPIStub.requests(for: Self.endpoint("mod_assign_get_assignments", token: token)).map {
+            SettingsAPIStub.bodyData(from: $0).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        }
+        #expect(bodies.sorted() == [7, 9].map {
+            "wstoken=\(token)&courseids%5B0%5D=\($0)&capabilities%5B0%5D=mod%2Fassign%3Asubmit"
+        })
     }
 
     private actor TokenLog {
@@ -160,6 +165,17 @@ struct MoodleWebserviceClientTests {
             }
         }
         #expect(attempts == 2)
+    }
+
+    @Test("a source without renewal fails on a token that is missing or refused, and renews nothing", arguments: ["old", nil])
+    func withoutRenewal(stored: String?) async {
+        let log = TokenLog()
+        await #expect(throws: MoodleWebserviceError.invalidToken) {
+            try await MoodleWebserviceClient.withRenewingToken(
+                Self.tokens(stored: stored, renewed: "new", log: log).withoutRenewal
+            ) { _ -> String in throw MoodleWebserviceError.invalidToken }
+        }
+        #expect(await log.events.isEmpty)
     }
 
     @Test("an access error is tried once more with the same token and renews nothing")

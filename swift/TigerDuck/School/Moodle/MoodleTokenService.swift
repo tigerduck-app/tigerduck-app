@@ -93,12 +93,14 @@ actor MoodleTokenService {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .uppercased()
         let key = ObtainKey(studentId: normalizedId, passwordHash: password.hashValue)
+        if let renewal = inFlightRefreshTask, let token = try? await renewal.value, signIn.isCurrent { return token }
         if let existing = inFlightTokenTask {
             if existing.key == key {
                 return try await existing.task.value
             }
             _ = try? await existing.task.value
         }
+        guard signIn.isCurrent else { throw CancellationError() }
         let task = Task<String, Error> {
             let triple = try await harvest(normalizedId, password)
             guard signIn.isCurrent else { throw CancellationError() }
@@ -124,6 +126,7 @@ actor MoodleTokenService {
             guard current == rejected else { return current }
             tokens.drop()
         }
+        if let typed = inFlightTokenTask { return try await typed.task.value }
         guard !SchoolPasswordPosts.storedPasswordPostMustWait(now: now()) else {
             throw MoodleWebserviceError.storedPasswordWait
         }
@@ -192,6 +195,7 @@ actor MoodleTokenService {
     private func clearToken() async {
         tokens.drop()
         Self.dropSignInCookies(from: .shared)
+        await MoodleSignInOpening.shared.forget()
         await MoodleSiteInfoService.shared.invalidateCache()
     }
 

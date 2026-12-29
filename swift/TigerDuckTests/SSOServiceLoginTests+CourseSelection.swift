@@ -14,6 +14,7 @@ extension SSOServiceLoginTests {
         <a href="/ChooseList/D01/D01">選課清單</a>
         <a href="/ChooseList/D03/D03">選課清單\(nextTerm.isEmpty ? "" : "(\(nextTerm))")</a>
         <table><tr><td>\(courseNo)</td><td>課程</td><td>\(note)</td></tr></table>
+        <table><tr><td>1</td><td>08:10～09:00</td><td>課程<br>\(courseNo.suffix(3))<br></td>\(String(repeating: "<td></td>", count: 6))</tr></table>
         </body></html>
         """
     }
@@ -36,6 +37,8 @@ extension SSOServiceLoginTests {
 
             #expect(answer.courseNos == ["CS3010301"])
             #expect(answer.live)
+            #expect(CourseSelectionService.lastRooms(studentId: studentId, semester: semester)
+                == ListedRooms(byCourse: ["CS3010301": ["1-1": "301"]], isFresh: true))
             #expect(posts.isEmpty)
         }
     }

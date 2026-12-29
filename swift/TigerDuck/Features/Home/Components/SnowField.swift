@@ -21,6 +21,10 @@ nonisolated struct SnowField {
         let swayPhase: CGFloat
         let sizeFactor: CGFloat
         let alphaOffset: CGFloat
+        /// Picks one of the drawn shapes, from 0 up to 1.
+        let shape: CGFloat
+        let startAngle: CGFloat
+        let radiansPerSecond: CGFloat
     }
 
     static let depths = [
@@ -28,6 +32,7 @@ nonisolated struct SnowField {
         Depth(flakesPerPhoneWidthPerSecond: 4, pointsPerSecond: 44),
         Depth(flakesPerPhoneWidthPerSecond: 1.25, pointsPerSecond: 78),
     ]
+    static let rockingRadians: CGFloat = 0.35
     static let dragSeconds: CGFloat = 0.9
     static let gravityTurnSeconds: CGFloat = 0.25
     static let steepest: CGFloat = 0.7
@@ -100,6 +105,11 @@ nonisolated struct SnowField {
         )
     }
 
+    func rotation(of flake: Flake) -> CGFloat {
+        flake.startAngle + flake.radiansPerSecond * seconds
+            + Self.rockingRadians * sin(2 * .pi * flake.swayHertz * seconds + flake.swayPhase)
+    }
+
     /// Widened upwind so that a leaning fall still reaches the whole screen.
     var spawnSpan: ClosedRange<CGFloat> {
         let lean = size.height * tan(gravityAngle)
@@ -122,8 +132,11 @@ nonisolated struct SnowField {
                     swayPointsPerSecond: depth.pointsPerSecond * .random(in: 0.08...0.25, using: &random),
                     swayHertz: .random(in: 0.15...0.45, using: &random),
                     swayPhase: .random(in: 0...(2 * .pi), using: &random),
-                    sizeFactor: .random(in: 0.2...1.8, using: &random),
-                    alphaOffset: .random(in: -0.1...0.1, using: &random)
+                    sizeFactor: .random(in: 0.6...1.4, using: &random),
+                    alphaOffset: .random(in: -0.1...0.1, using: &random),
+                    shape: .random(in: 0..<1, using: &random),
+                    startAngle: .random(in: 0...(2 * .pi), using: &random),
+                    radiansPerSecond: .random(in: -0.8...0.8, using: &random)
                 )
                 flake.velocity = terminalVelocity(of: flake)
                 flakes.append(flake)

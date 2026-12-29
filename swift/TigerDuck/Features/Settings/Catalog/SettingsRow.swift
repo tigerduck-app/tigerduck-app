@@ -16,7 +16,7 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
     case language
     case appIcon, apiEndpoint, storage
     case addressBar, websiteData
-    case moodleOpenIn, pinMyself, moodleStorage
+    case moodleOpenIn, pinMyself, guessDepartments, moodleStorage
     case version, checkForUpdates, whatsNew, website, aboutOthers
     case serverStatus, feedback, privacyPolicy, deleteAccount, licenses, sourceCode
 
@@ -77,6 +77,7 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
         case .moodleNotifications: "moodle_notification_settings_title"
         case .moodleOpenIn: "settings_moodle_open_in"
         case .pinMyself: "course_members_pin_myself"
+        case .guessDepartments: "course_members_show_guessed_departments"
         }
     }
 }

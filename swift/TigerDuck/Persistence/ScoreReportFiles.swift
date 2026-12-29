@@ -1,8 +1,11 @@
 import Foundation
+import Observation
 
+@Observable
 final class ScoreReportFiles: AccountScoped {
     static let shared = ScoreReportFiles()
 
+    private(set) var revision = 0
     private let folders: CacheFolders
 
     init(folders: CacheFolders = .app) {
@@ -21,6 +24,7 @@ final class ScoreReportFiles: AccountScoped {
     func saveScoreReport(_ report: ScoreReport, studentId: String) {
         let envelope = CachedScoreReport(report: report, cachedAt: Date().timeIntervalSince1970)
         folders.cacheFiles.save(envelope, to: scoreReportFilename(studentId))
+        revision += 1
     }
 
     func loadScoreReport(studentId: String) -> (report: ScoreReport, cachedAt: Date)? {

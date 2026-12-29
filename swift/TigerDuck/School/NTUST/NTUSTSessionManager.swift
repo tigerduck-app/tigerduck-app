@@ -161,7 +161,8 @@ final class NTUSTSessionManager {
 
     func dropServiceCookies(for url: URL) {
         for cookie in ntustCookieJar.cookies ?? []
-        where cookie.domain.trimmingCharacters(in: CharacterSet(charactersIn: ".")) == url.host {
+        where cookie.domain.trimmingCharacters(in: CharacterSet(charactersIn: ".")) == url.host
+            && !SchoolDevice.isIdentity(cookie) {
             ntustCookieJar.deleteCookie(cookie)
         }
     }
@@ -192,7 +193,13 @@ final class NTUSTSessionManager {
 
 /// Answers the server-trust challenge itself, as `CredentialPostDelegate` does, so the probe keeps
 /// the pin check whichever way URLSession routes a task delegate's challenges.
-final class NoRedirectSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+nonisolated final class NoRedirectSessionDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    private let stops: @Sendable (URL?) -> Bool
+
+    init(at stops: @escaping @Sendable (URL?) -> Bool = { _ in true }) {
+        self.stops = stops
+    }
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -200,7 +207,7 @@ final class NoRedirectSessionDelegate: NSObject, URLSessionTaskDelegate, @unchec
         newRequest request: URLRequest,
         completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
-        completionHandler(nil)
+        completionHandler(stops(request.url) ? nil : request)
     }
 
     func urlSession(

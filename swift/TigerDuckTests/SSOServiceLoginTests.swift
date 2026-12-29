@@ -205,6 +205,35 @@ struct SSOServiceLoginTests {
         #expect(posts.first?.body.contains("Password=unused") == true)
     }
 
+    @Test("a sign-in the user starts at ssoam2 itself opens its page once and posts the password there")
+    func signInAtTheSSOItself() async {
+        let page = SchoolSignIn.ssoSignInPage
+        let outcome = await signIn(page, interactive: true) {
+            SSOServerStub.enqueue(.page(Pages.ssoam2Login), for: page)
+            SSOServerStub.enqueue(.page(Self.servicePage), for: Self.postURL)
+            SSOServerStub.enqueue(.redirect(to: "/Home/Index"), for: Self.probeURL)
+        }
+        guard case .success(true) = outcome.result else {
+            Issue.record("expected a sign-in, got \(outcome.result)")
+            return
+        }
+        #expect(SSOServerStub.requests.map(\.url) == [page, Self.postURL, Self.probeURL])
+    }
+
+    @Test("a silent renewal at ssoam2 itself posts nothing while the session lives")
+    func renewalAtTheSSOItselfFindsTheSession() async {
+        let page = SchoolSignIn.ssoSignInPage
+        let outcome = await signIn(page) {
+            SSOServerStub.enqueue(.redirect(to: "/Home/Index"), for: page)
+            SSOServerStub.enqueue(.redirect(to: "/Home/Index"), for: page)
+        }
+        guard case .success(true) = outcome.result else {
+            Issue.record("expected a live session, got \(outcome.result)")
+            return
+        }
+        #expect(posts.isEmpty)
+    }
+
     @Test("a mistyped password in a sign-in the user starts on a live session is refused")
     func interactiveSignInOnALiveSessionRefusesAMistypedPassword() async {
         let service = Self.serviceURL()
