@@ -1,8 +1,8 @@
 import Defaults
 import Foundation
 
-/// Until its clubs had the school's own ids, the demo account stored its subscriptions, and one
-/// ended by a relaunch would now hand them to the next account.
+/// The school has no clubs with these ids. A subscription to one, left by a demo account that a
+/// relaunch ended, would go to the next account that signs in.
 enum DemoClubsPurgeMigration {
     private static let doneKey = "DemoClubsPurgeMigration.v1.done"
 
