@@ -88,6 +88,16 @@ final class SchoolDataUploader {
         }
     }
 
+    /// Goes under the class table's switch, without which the backend holds no course to read.
+    func reportMoodleNotifications(for signIn: SignIn) {
+        guard uploadsCourses, signIn.isCurrent else { return }
+        Task { [weak self] in
+            await self?.sendUpload("reportMoodleNotifications", allowedBy: \.uploadsCourses, for: signIn) { wanted in
+                try await MoodleReports.sendIfDue(for: signIn, while: wanted)
+            }
+        }
+    }
+
     private func sendUpload(
         _ label: String,
         allowedBy switches: KeyPath<SchoolDataUploader, Bool>,
