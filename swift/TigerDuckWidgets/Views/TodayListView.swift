@@ -67,7 +67,6 @@ struct TodayColumn: View {
     var title: String? = nil
     let rows: [WidgetClassRow]
     let palette: WidgetPalette
-    /// Every row at its own height, instead of those that fit the height a widget offers.
     var showsAll = false
 
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 46
