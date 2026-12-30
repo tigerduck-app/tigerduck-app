@@ -27,17 +27,29 @@ struct DemoAccount: AccountScoped {
     func enter(for signIn: SignIn) {
         guard let fixture, signIn.isDemo else { return }
         NTUSTSessionManager.shared.markLoginSuccess(for: signIn)
-        write(fixture, for: signIn)
         importClassmates(of: fixture, for: signIn)
-        if let penPal = fixture.penPal {
-            let person = penPal.person(in: language(), semester: CourseSelectionService.currentSemesterCode(), now: now())
-            stores.classmates.update(for: signIn) { people in
-                if !people.contains(where: { $0.id == person.id }) { people.append(person) }
-            }
+        let penPals = penPals(of: fixture)
+        stores.classmates.update(for: signIn) { people in
+            people += penPals.filter { penPal in !people.contains { Self.isPenPal(penPal.studentId, $0) } }
         }
+        write(fixture, for: signIn)
+        makeChoices(of: fixture, for: signIn)
         if fixture.libraryQr?.fakeLoggedIn == true, !stores.libraryIsKept() {
             stores.signInLibrary(fixture.normalizedStudentId, fixture.libraryPassword)
         }
+    }
+
+    /// What the student chose, which `resume` leaves as it was changed since.
+    private func makeChoices(of fixture: DemoFixture, for signIn: SignIn) {
+        for course in fixture.courses ?? [] {
+            guard let name = course.customName else { continue }
+            for language in DemoLanguage.allCases {
+                let edit = CourseEdit.rename(courseNo: course.courseNo, name: name.text(in: language), locale: language.rawValue)
+                stores.courses.apply(edit, for: signIn)
+            }
+        }
+        let picked = report(of: fixture)?.courses.compactMap { course in course.manualGrade.map { (course.manualGradeKey, $0.rawValue) } }
+        Defaults[stores.manualGrades, for: signIn] = Dictionary(picked ?? [], uniquingKeysWith: { first, _ in first })
     }
 
     static func resumeAtLaunch(in session: AccountSession) {
@@ -94,6 +106,7 @@ struct DemoAccount: AccountScoped {
         let semester = CourseSelectionService.currentSemesterCode()
         let moodle = fixture.moodle?.courses(in: language) ?? DemoMoodleCourses(ownMemberId: 0, courses: [], files: [:])
         writeCourses(fixture.courses ?? [], on: moodle, semester: semester, for: signIn)
+        writeEarlierCourses(of: fixture, semester: semester, for: signIn)
         let assignments = (fixture.assignments ?? []).compactMap { $0.assignment(in: language) }
         let context = stores.moodle(fixture.normalizedStudentId, signIn)
         _ = AssignmentAnswers.persistRound(
@@ -104,36 +117,68 @@ struct DemoAccount: AccountScoped {
         let courseNames = Dictionary(
             (fixture.courses ?? []).map { ($0.courseNo, $0.name.text(in: language)) }, uniquingKeysWith: { first, _ in first }
         )
-        let requests = fixture.penPalRequests?.requests(in: language, now: now()).received ?? []
-        stores.showInbox(
-            requests.map(InboxItem.init) + moodle.inboxItems(listed: assignments, courseNames: courseNames, now: now()), signIn
-        )
+        let scores = report(of: fixture)
+        let requests = fixture.penPalRequests?.requests(in: language).waiting ?? []
+        let penPals = stores.classmates.people.compactMap(InboxItem.init(paired:))
+        let grades = scores.flatMap { fixture.scores?.inboxItems(of: $0) } ?? []
+        let onMoodle = moodle.inboxItems(listed: assignments, courseNames: courseNames, now: now())
+        stores.showInbox(requests.map(InboxItem.init) + penPals + grades + onMoodle, signIn)
         let school = (fixture.calendar ?? []).enumerated().compactMap { $1.event(index: $0) }
         let kept = context.assignments.loadCalendarEvents().filter { $0.source == .moodle }
         _ = context.assignments.saveCalendarEvents(kept + school, for: signIn)
         stores.keepBulletins((fixture.bulletins ?? []).enumerated().map { $1.detail(index: $0) }, signIn)
         let changes = CourseChangesDTO(term: semester, changes: (fixture.courseChanges ?? []).map { $0.row(from: now()) })
         stores.keepCourseChanges((try? JSONEncoder().encode(changes)) ?? Data(), signIn)
-        let enrolled = (fixture.courses ?? []).compactMap(\.credits).reduce(0, +)
-        if let scores = fixture.scores?.report(in: language, currentTerm: semester, enrolledCredits: enrolled) {
-            stores.keepScores(scores, fixture.normalizedStudentId, signIn)
-        }
+        if let scores { stores.keepScores(scores, fixture.normalizedStudentId, signIn) }
         if let department = fixture.department { stores.keepDepartment(department, now(), signIn) }
+        refreshPenPals(of: fixture, for: signIn)
         showUnstored(of: fixture, for: signIn)
     }
 
-    /// The clubs, the pen pal's assignments and the pen pal requests live in memory only, so a launch
+    private func penPals(of fixture: DemoFixture) -> [ImportedPerson] {
+        let semester = CourseSelectionService.currentSemesterCode()
+        return (fixture.penPals ?? []).map { $0.person(in: language(), semester: semester, now: now()) }
+    }
+
+    /// Replaces what a stored pen pal shares, so that it matches the assignments shown with it, and
+    /// leaves the nickname, the place in the switcher and the permissions as the student set them.
+    private func refreshPenPals(of fixture: DemoFixture, for signIn: SignIn) {
+        let penPals = penPals(of: fixture)
+        stores.classmates.update(for: signIn) { people in
+            for penPal in penPals {
+                guard let shared = penPal.penPal,
+                      let index = people.firstIndex(where: { Self.isPenPal(penPal.studentId, $0) }) else { continue }
+                people[index].terms = penPal.terms
+                people[index].penPal?.colors = shared.colors
+                people[index].penPal?.clubs = shared.clubs
+            }
+        }
+    }
+
+    private func report(of fixture: DemoFixture) -> ScoreReport? {
+        fixture.scores?.report(
+            in: language(), currentTerm: CourseSelectionService.currentSemesterCode(),
+            enrolledCredits: (fixture.courses ?? []).compactMap(\.credits).reduce(0, +)
+        )
+    }
+
+    private static func isPenPal(_ studentId: String?, _ person: ImportedPerson) -> Bool {
+        person.penPal != nil && person.studentId == studentId
+    }
+
+    /// The clubs, the pen pals' assignments and the pen pal requests live in memory only, so a launch
     /// behind the lock screen, which writes nothing else, shows them again.
     private func showUnstored(of fixture: DemoFixture, for signIn: SignIn) {
         let language = language()
         let clubs = fixture.clubs ?? []
         stores.showClubs(clubs.map { $0.card(in: language) }, clubs.flatMap { $0.activities(in: language, from: now()) })
         stores.showSubscribedClubs(clubs.filter { $0.subscribed == true }.map(\.id), signIn)
-        if let requests = fixture.penPalRequests { stores.showPenPalRequests(requests.requests(in: language, now: now()), signIn) }
-        guard let penPal = fixture.penPal else { return }
-        let listed = stores.classmates.people.first { $0.id == DemoFixture.PenPal.id }?.terms.first?.semester
-        let semester = listed ?? CourseSelectionService.currentSemesterCode()
-        stores.showPenPalAssignments(penPal.shared(in: language, semester: semester), DemoFixture.PenPal.id)
+        if let requests = fixture.penPalRequests { stores.showPenPalRequests(requests.requests(in: language), signIn) }
+        for penPal in fixture.penPals ?? [] {
+            let listed = stores.classmates.people.first { Self.isPenPal(penPal.studentId, $0) }
+            let semester = listed?.terms.first?.semester ?? CourseSelectionService.currentSemesterCode()
+            stores.showPenPalAssignments(penPal.shared(in: language, semester: semester), listed?.id ?? penPal.id)
+        }
     }
 
     private func writeCourses(
@@ -158,12 +203,23 @@ struct DemoAccount: AccountScoped {
         )
     }
 
+    private func writeEarlierCourses(of fixture: DemoFixture, semester: String, for signIn: SignIn) {
+        let withdrawn = (fixture.withdrawnCourses ?? []).map { $0.course(in: language(), semester: semester, onMoodle: false) }
+        stores.withdrawn.forget(semester: semester, for: signIn)
+        stores.withdrawn.keep(Set(withdrawn.map(\.courseNo)), semester: semester, known: withdrawn, for: signIn)
+        guard let current = AcademicTerm(code: semester) else { return }
+        for term in fixture.pastTerms ?? [] {
+            let code = current.regular(termsAgo: term.termsAgo).code
+            writeCourses(term.courses, on: DemoMoodleCourses(ownMemberId: 0, courses: [], files: [:]), semester: code, for: signIn)
+        }
+    }
+
     private func importClassmates(of fixture: DemoFixture, for signIn: SignIn) {
         let language = language()
         let semester = CourseSelectionService.currentSemesterCode()
         let sharedAt = TaipeiTime.calendar.dateInterval(of: .minute, for: now())?.start
         for classmate in fixture.classmates ?? [] {
-            let courses = (classmate.courses ?? []).filter { CourseSelectionService.isCourseNo(Substring($0.courseNo)) }
+            let courses = classmate.courses ?? []
             let code = ClassTableShareCode(
                 format: .tigerDuck, studentId: classmate.studentId, sharedAt: sharedAt,
                 terms: [ClassTableShareCode.Term(semester: semester, courseNos: courses.map(\.courseNo))]
@@ -178,11 +234,13 @@ struct DemoAccount: AccountScoped {
 
 struct DemoStores {
     var courses: CourseStore = .shared
+    var withdrawn: WithdrawnCourseStore = .shared
     var colors: CourseColorStore = .shared
     var rounds: AssignmentRounds = .shared
     var classmates: ImportedClassTableStore = .shared
     var statuses: ServerStatusTracker = .shared
     var demoSignedIn: AccountKey<Bool> = .demoSignedIn
+    var manualGrades: AccountKey<[String: String]> = .manualGrades
     var moodle: (_ account: String, _ signIn: SignIn) -> MoodleCacheContext = {
         MoodleCacheContext(account: $0, cache: .shared, signIn: $1)
     }

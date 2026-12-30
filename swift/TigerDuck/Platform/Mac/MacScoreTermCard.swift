@@ -91,7 +91,7 @@ struct MacScoreTermCard: View {
 
             ManualGradeMenu(course: course, pick: { viewModel.pickGrade($0, for: course, signIn: AccountSession.school.currentSignIn) }) {
                 if course.manualGrade != nil { Image(systemName: "hourglass").font(.caption2).foregroundStyle(.secondary) }
-                Text(course.manualGrade?.label ?? course.grade.orDash)
+                Text(course.shownGrade)
                     .font(.callout.monospacedDigit().weight(.semibold))
                     .foregroundStyle(course.isPassStatusPassed ? Color.primary : TigerDuckTheme.Tint.red)
             }

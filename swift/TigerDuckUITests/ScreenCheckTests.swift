@@ -98,7 +98,7 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     func test154PenPal() {
         driver.openFeature("feature_pen_pals")
-        driver.tap(app.buttons.matching(labelStartingWith: DemoFixture.shared.penPal.name.shown).firstMatch)
+        driver.tap(app.buttons.matching(labelStartingWith: DemoFixture.shared.penPals[0].shownName).firstMatch)
         XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout: 15))
         shoot("pen-pal")
     }
@@ -194,8 +194,9 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     func test218CourseLabel() {
         driver.openMoodleCourseRow("course_detail_files_label")
-        driver.tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "9/25 23:59")).firstMatch)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "9/25 23:59")).firstMatch
+        let label = NSPredicate(format: "label CONTAINS %@", DemoFixture.shared.moodleLabelText)
+        driver.tap(app.buttons.matching(label).firstMatch)
+        XCTAssertTrue(app.staticTexts.matching(label).firstMatch
             .waitForExistence(timeout: 15))
         shoot("course-label")
     }
@@ -379,12 +380,13 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     private func openCodeFile() {
         driver.openMoodleCourseRow("course_detail_files_label")
-        let row = app.buttons.matching(labelStartingWith: "linked_list.cpp").firstMatch
+        let name = DemoFixture.shared.moodleCodeFileName
+        let row = app.buttons.matching(labelStartingWith: name).firstMatch
         let list = app.scrollViews.firstMatch
         for _ in 0..<10 where !(row.exists && row.isHittable) { list.swipeDown(velocity: .slow) }
         for _ in 0..<20 where !(row.exists && row.isHittable) { list.swipeUp(velocity: .slow) }
         driver.tap(row)
-        XCTAssertTrue(app.navigationBars["linked_list.cpp"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 15))
     }
 
     @MainActor

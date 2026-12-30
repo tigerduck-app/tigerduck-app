@@ -194,6 +194,8 @@ nonisolated enum PenPalAPI {
 
         var received: [Received] = []
         var sent: [Sent] = []
+
+        var waiting: [Received] { received.filter { !$0.withdrawn } }
     }
 
     struct SentRequest: Decodable, Equatable, Sendable {

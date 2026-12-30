@@ -49,7 +49,7 @@ struct DemoAccountTests {
         var courseChanges: [Data] = []
         var clubs: [ClubCard] = []
         var clubActivities: [ClubActivity] = []
-        var penPalAssignments: [PenPalAPI.Assignment] = []
+        var penPalAssignments: [UUID: [PenPalAPI.Assignment]] = [:]
         var penPalRequests: PenPalAPI.Requests?
         var subscribedClubs: [Int] = []
         var storedClubsShown = 0
@@ -66,10 +66,95 @@ struct DemoAccountTests {
         )
         let suiteName = "DemoAccountTests-\(UUID().uuidString)"
         lazy var demoSignedIn = AccountKey<Bool>("demoSignedIn", default: false, suite: UserDefaults(suiteName: suiteName)!)
+        lazy var manualGrades = AccountKey<[String: String]>("manualGrades", default: [:], suite: UserDefaults(suiteName: suiteName)!)
 
         deinit {
             try? FileManager.default.removeItem(at: root)
             UserDefaults().removePersistentDomain(forName: suiteName)
+        }
+    }
+
+    static var subscribedClubs: [Int] { (DemoFixture.bundled?.clubs ?? []).filter { $0.subscribed == true }.map(\.id) }
+
+    @Test("the demo comes with grades and a course name the student picked, and a later launch keeps what they changed")
+    func theStudentsChoicesComeOnce() throws {
+        let folder = Folder()
+        let demo = Self.account(folder)
+        let courses = try #require(demo.fixture?.scores?.terms?.first { $0.termsAgo == 0 }?.courses)
+        let term = CourseSelectionService.currentSemesterCode()
+        let picks = Dictionary(uniqueKeysWithValues: courses.compactMap { course in
+            course.manualGrade.map { ("\(term)-\(course.code)", $0.rawValue) }
+        })
+        let signIn = demo.startSignIn(in: AccountSession(signIns: SignInSeries()))
+
+        demo.enter(for: signIn)
+        #expect((2...3).contains(picks.count) && Defaults[folder.manualGrades] == picks)
+        let pending = courses.filter { $0.status == GradeStatus.pending.rawValue }
+        #expect(pending.count > picks.count, "some are still to pick")
+        let renamed = try #require(folder.cache.courses.loadCourseCustomNames().keys.first)
+
+        let changed = try #require(picks.keys.sorted().first)
+        Defaults[folder.manualGrades, for: signIn][changed] = nil
+        folder.cache.courses.apply(.rename(courseNo: renamed, name: "Mine", locale: "en"), for: signIn)
+        demo.write(try #require(demo.fixture), for: signIn)
+
+        #expect(Defaults[folder.manualGrades] == picks.filter { $0.key != changed })
+        #expect(folder.cache.courses.loadCourseCustomNames()[renamed]?["en"] == "Mine")
+    }
+
+    @Test("everything the file points at is in the file")
+    func everyReferenceResolves() throws {
+        let fixture = try #require(DemoFixture.bundled)
+        let courses = Dictionary(uniqueKeysWithValues: try #require(fixture.courses).map { ($0.courseNo, $0) })
+        let moodle = try #require(fixture.moodle?.courses)
+        let assignments = try #require(fixture.assignments)
+        let clubs = Set((fixture.clubs ?? []).map(\.id))
+        let penPals = try #require(fixture.penPals)
+
+        #expect(moodle.map(\.courseNo) == fixture.courses?.map(\.courseNo))
+        let onMoodle = moodle.flatMap { course in (course.assignments ?? []).map { "\(course.courseNo) \($0.id)" } }
+        #expect(assignments.map { "\($0.courseNo) \($0.id)" }.sorted() == onMoodle.sorted())
+        for course in moodle {
+            let members = Dictionary(uniqueKeysWithValues: (course.members ?? []).map { ($0.id, $0) })
+            let posts = (course.forums ?? []).flatMap { $0.discussions ?? [] }.flatMap { $0.posts ?? [] }
+            let written = (course.announcements ?? []).map { ($0.authorId, $0.author) } + posts.map { ($0.authorId, $0.author) }
+            for case (let id?, let author?) in written {
+                let member = try #require(members[id], "\(course.courseNo) has no member \(id)")
+                #expect(member.name.text(in: .zh).hasSuffix(author.text(in: .zh)))
+            }
+            #expect(Set(posts.compactMap(\.parent)).isSubset(of: posts.map(\.id)))
+            #expect(Set((course.grades ?? []).compactMap(\.cmid)).isSubset(of: (course.assignments ?? []).compactMap(\.cmid)))
+            #expect(members[try #require(fixture.moodle?.ownMemberId)]?.idNumber == Self.studentId)
+            let students = (course.members ?? []).filter { $0.role == "student" }.count
+            #expect(courses[course.courseNo]?.students == students, "\(course.courseNo)'s sheet and its member list agree")
+
+            let friends = (fixture.classmates ?? []).map { ($0.studentId, $0.courses ?? []) } + penPals.map { ($0.studentId, $0.courses ?? []) }
+            for (studentId, taken) in friends where !taken.isEmpty {
+                let isMember = (course.members ?? []).contains { $0.idNumber == studentId && $0.role == "student" }
+                #expect(taken.contains { $0.courseNo == course.courseNo } == isMember, "\(studentId) in \(course.courseNo)")
+            }
+        }
+        for change in fixture.courseChanges ?? [] {
+            let periods = try #require(courses[change.courseNo]?.schedule?[String(change.weekday)])
+            #expect(Set(change.periods ?? []).isSubset(of: periods))
+        }
+        for penPal in penPals {
+            #expect(Set((penPal.clubs ?? []).map(\.id)).isSubset(of: clubs))
+            #expect(Set((penPal.assignments ?? []).map(\.courseNo)).isSubset(of: (penPal.courses ?? []).map(\.courseNo)))
+            for shared in penPal.assignments ?? [] {
+                guard let own = assignments.first(where: { $0.id == String(shared.id) }) else { continue }
+                #expect((own.courseNo, own.due) == (shared.courseNo, shared.due))
+                #expect(DemoLanguage.allCases.allSatisfy { own.title.text(in: $0) == shared.title.text(in: $0) })
+            }
+        }
+        let now = try #require(fixture.scores?.terms?.first { $0.termsAgo == 0 }?.courses)
+        let withdrawn = (fixture.withdrawnCourses ?? []).map(\.courseNo)
+        #expect(now.map(\.code) == (fixture.courses ?? []).map(\.courseNo) + withdrawn)
+        #expect(fixture.courseEvaluations?.courses.map(\.courseNo) == now.map(\.code))
+        #expect(Set(now.filter { $0.status == GradeStatus.withdrew.rawValue }.map(\.code)) == Set(withdrawn))
+        for term in fixture.pastTerms ?? [] {
+            let graded = try #require(fixture.scores?.terms?.first { $0.termsAgo == term.termsAgo }?.courses).map(\.code)
+            #expect(Set(term.courses.map(\.courseNo)).isSubset(of: graded))
         }
     }
 
@@ -83,8 +168,9 @@ struct DemoAccountTests {
                                 calls: Calls = Calls(), courseChanges: ((Data, SignIn) -> Void)? = nil) -> DemoAccount {
         let cache = folder.cache
         let stores = DemoStores(
-            courses: cache.courses, colors: CourseColorStore(files: cache.colors), rounds: AssignmentRounds(),
-            classmates: folder.classmates, statuses: statuses, demoSignedIn: folder.demoSignedIn,
+            courses: cache.courses, withdrawn: WithdrawnCourseStore(folders: cache.folders, courses: cache.courses),
+            colors: CourseColorStore(files: cache.colors), rounds: AssignmentRounds(), classmates: folder.classmates,
+            statuses: statuses, demoSignedIn: folder.demoSignedIn, manualGrades: folder.manualGrades,
             moodle: { MoodleCacheContext(account: $0, cache: cache.moodle, assignments: cache.assignments, signIn: $1) },
             showInbox: { items, signIn in InboxStore(folders: cache.folders).update(for: signIn) { $0.replace(with: items) } },
             keepBulletins: { BulletinFeed.keep($0, files: cache.bulletins, for: $1) },
@@ -95,7 +181,7 @@ struct DemoAccountTests {
                 calls.clubs = clubs
                 calls.clubActivities = activities
             },
-            showPenPalAssignments: { assignments, _ in calls.penPalAssignments = assignments },
+            showPenPalAssignments: { assignments, id in calls.penPalAssignments[id] = assignments },
             showPenPalRequests: { requests, _ in calls.penPalRequests = requests },
             showStoredClubs: { calls.storedClubsShown += 1 },
             dropScores: { NTUSTScoreService.invalidateCache(studentId: $0, files: ScoreReportFiles(folders: cache.folders)) },
@@ -113,31 +199,24 @@ struct DemoAccountTests {
         let url = try #require(Bundle.main.url(forResource: "demo", withExtension: "json"))
         let raw = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         #expect(Set(raw.keys) == [
-            "anchor", "studentId", "department", "school-password", "library-password", "mail", "libraryQr", "courses", "classmates",
-            "penPal", "penPalRequests", "assignments", "bulletins", "calendar", "courseChanges", "scores", "clubs", "moodle", "emptyClassroom",
-            "informationSystem", "courseEvaluations",
+            "anchor", "studentId", "department", "school-password", "library-password", "mail", "libraryQr", "courses", "withdrawnCourses",
+            "pastTerms", "classmates", "penPals", "penPalRequests", "assignments", "bulletins", "calendar", "courseChanges", "scores",
+            "clubs", "moodle", "emptyClassroom", "informationSystem", "courseEvaluations",
         ])
 
         let fixture = try #require(DemoFixture.load(from: .main))
-        #expect(fixture.courseEvaluations?.courses.count == 3)
-        #expect(fixture.courseEvaluations?.questions.count == 9)
+        for (name, value) in Mirror(reflecting: fixture).children {
+            #expect(!Mirror(reflecting: value).children.isEmpty || !(value is [Any]), "\(name ?? "") is empty")
+            #expect(Mirror(reflecting: value).displayStyle != .optional || Mirror(reflecting: value).children.count == 1, "\(name ?? "") is missing")
+        }
         #expect(fixture.studentId == Self.studentId)
         #expect(fixture.schoolPassword == Self.schoolPassword)
         #expect(fixture.libraryPassword == Self.libraryPassword)
-        #expect(fixture.courses?.count == 5)
-        #expect(fixture.classmates?.count == 1)
-        #expect(fixture.assignments?.count == 5)
-        #expect(fixture.bulletins?.count == 2)
-        #expect(fixture.calendar?.count == 3)
-        #expect(fixture.moodle?.courses?.count == 3)
-        #expect(fixture.emptyClassroom?.rooms?.isEmpty == false)
-        #expect(fixture.informationSystem?.count == 9)
-        #expect(fixture.libraryQr?.content.isEmpty == false)
         #if os(iOS)
         let mail = try #require(MailDemoFixture.load(from: .main, in: .en))
         #expect(mail.studentId == Self.studentId)
         #expect(mail.password == Self.schoolPassword)
-        #expect(mail.folders.values.map(\.count).reduce(0, +) == 6)
+        #expect(MailFolderRole.allCases.allSatisfy { mail.folders[$0.imapName]?.isEmpty == false })
         #endif
     }
 
@@ -219,6 +298,7 @@ struct DemoAccountTests {
         let statuses = ServerStatusTracker()
         let calls = Calls()
         let account = Self.account(folder, statuses: statuses, calls: calls)
+        let fixture = try #require(account.fixture)
         let signIn = account.startSignIn(in: AccountSession(signIns: SignInSeries()))
         let semester = CourseSelectionService.currentSemesterCode()
 
@@ -230,46 +310,89 @@ struct DemoAccountTests {
 
         let cache = folder.cache
         let courses = cache.courses.loadCourses(semester: semester)
-        #expect(courses.count == 5)
-        #expect(courses.first { $0.courseNo == "CS3005301" }?.moodleIdNumber == semester + "CS3005301")
-        #expect(CourseColorStore(files: cache.colors).hex(for: "CS3005301", palette: TigerDuckTheme.coursePaletteHexes) == 0xE57373)
-        #expect(cache.moodle.lookupMoodleCourseId(idnumber: semester + "CS3005301") == 90501)
-        #expect(cache.moodle.loadEnrolledMoodleCourseIds().contains(90501))
+        let listed = try #require(fixture.courses)
+        #expect(courses.map(\.courseNo) == listed.map(\.courseNo))
+        #expect(courses.map { "\($0.enrolledCount) / \($0.maxCount)" } == listed.map { "\($0.students ?? -1) / \($0.capacity ?? -1)" })
+        for course in try #require(fixture.moodle?.courses) {
+            #expect(courses.first { $0.courseNo == course.courseNo }?.moodleIdNumber == semester + course.courseNo)
+            #expect(cache.moodle.lookupMoodleCourseId(idnumber: semester + course.courseNo) == course.moodleId)
+            #expect(cache.moodle.loadEnrolledMoodleCourseIds().contains(course.moodleId))
+        }
+        let colors = CourseColorStore(files: cache.colors)
+        #expect(listed.allSatisfy { colors.hex(for: $0.courseNo, palette: TigerDuckTheme.coursePaletteHexes) == $0.pickedHex })
+        let withdrawn = WithdrawnCourseStore(folders: cache.folders, courses: cache.courses).load(semester: semester)
+        #expect(!withdrawn.isEmpty && withdrawn.map(\.courseNo) == fixture.withdrawnCourses?.map(\.courseNo))
+        for term in try #require(fixture.pastTerms) {
+            let code = try #require(AcademicTerm(code: semester)).regular(termsAgo: term.termsAgo).code
+            #expect(cache.courses.loadCourses(semester: code).map(\.courseNo) == term.courses.map(\.courseNo))
+        }
 
         let assignments = cache.assignments.loadAssignments(semester: semester)
-        #expect(Set(assignments.map(\.assignmentId)) == ["900001", "900002", "900003", "900004", "900005"])
-        #expect(assignments.first { $0.assignmentId == "900003" }?.isCompleted == true)
+        #expect(Set(assignments.map(\.assignmentId)) == Set((fixture.assignments ?? []).map(\.id)))
+        #expect(Set(assignments.filter(\.isCompleted).map(\.assignmentId)) == Set((fixture.assignments ?? []).filter { $0.completed == true }.map(\.id)))
         let context = MoodleCacheContext(account: Self.studentId, cache: cache.moodle, assignments: cache.assignments, signIn: signIn)
-        #expect(MoodleCourseAssignments.records(in: context).map(\.cmId).sorted() == [950001, 950002, 950003, 950004, 950005])
+        let onMoodle = (fixture.moodle?.courses ?? []).flatMap { $0.assignments ?? [] }
+        #expect(MoodleCourseAssignments.records(in: context).map(\.cmId).sorted() == onMoodle.compactMap(\.cmid).sorted())
 
         let events = cache.assignments.loadCalendarEvents()
-        #expect(Set(events.map(\.source)) == [.moodle, .semester, .holiday, .exam])
-        #expect(events.filter { $0.source != .moodle }.count == 3)
+        #expect(Set(events.map(\.source)) == [.moodle, .school, .exam])
+        #expect(events.filter { $0.source != .moodle }.count == fixture.calendar?.count)
 
         let bulletins = cache.bulletins.loadBulletinSummaries()
-        #expect(bulletins.count == 2)
+        #expect(bulletins.count == fixture.bulletins?.count)
         #expect(bulletins.allSatisfy { cache.bulletins.loadBulletinDetail(id: $0.id)?.bodyMd?.isEmpty == false })
 
-        #expect(folder.classmates.people.map(\.nickname) == ["Duckling", "Lin Hsiao-Hu"])
-        let penPal = try #require(folder.classmates.people.last)
-        let allowed = PenPalAPI.Allows(latestClassTable: true, pastClassTables: true, clubs: true, assignments: true)
-        #expect((penPal.id, penPal.penPal?.allowsMe, penPal.penPal?.iAllow) == (DemoFixture.PenPal.id, allowed, allowed))
-        #expect(penPal.terms.first?.courses.map(\.courseName) == ["Data Structures", "Computer Networks", "Badminton"])
-        #expect(penPal.penPal?.colors[semester]?["CS3011301"] == "#F06292")
-        #expect(penPal.penPal?.clubs == [PenPalAPI.Clubs.Club(id: 93, color: "#4DD0E1")])
-        #expect(ImportedPerson.PenPal.Shared.allCases.allSatisfy { penPal.penPal?.mayRead($0) == true })
-        #expect(calls.penPalAssignments.map(\.title) == ["Homework 3: Balanced Binary Trees", "Lab 1: Packet Capture"])
-        #expect(calls.penPalAssignments.allSatisfy { $0.semester == semester && $0.dueAt != nil && !$0.done && !$0.description.isEmpty })
+        let classmates = try #require(fixture.classmates), penPals = try #require(fixture.penPals)
+        #expect(folder.classmates.people.map(\.studentId) == classmates.map(\.studentId) + penPals.map(\.studentId))
+        #expect(folder.classmates.people.map(\.nickname) == classmates.map { $0.nickname.text(in: .en) } + penPals.map { ($0.nickname ?? $0.name).text(in: .en) })
+        #expect(Set(folder.classmates.people.map(\.id)).count == classmates.count + penPals.count)
+        for (penPal, shown) in zip(penPals, folder.classmates.people.dropFirst(classmates.count)) {
+            let record = try #require(shown.penPal)
+            #expect((shown.id, record.pairedAt) == (penPal.id, try #require(DemoTime.date(penPal.pairedAt))))
+            #expect(shown.terms.first?.courses.map(\.courseNo) == penPal.courses?.map(\.courseNo))
+            #expect((record.colors[semester] ?? [:]).count == (penPal.courses ?? []).count)
+            #expect(record.clubs.map(\.id) == (penPal.clubs ?? []).map(\.id))
+            #expect(record.mayRead(.classTable) == (penPal.courses != nil && !record.paused))
+            #expect(record.mayRead(.clubs) == (penPal.clubs != nil))
+            #expect(record.mayRead(.assignments) == (penPal.assignments != nil))
+            let assignments = calls.penPalAssignments[penPal.id] ?? []
+            #expect(assignments.map(\.title) == (penPal.assignments ?? []).map { $0.title.text(in: .en) })
+            #expect(assignments.allSatisfy { $0.semester == semester && $0.dueAt != nil && !$0.done && !$0.description.isEmpty })
+        }
+        let names = cache.courses.loadCourseCustomNames()
+        #expect(names.compactMapValues { $0["en"] } == Dictionary(uniqueKeysWithValues: listed.compactMap { course in
+            course.customName.map { (course.courseNo, $0.text(in: .en)) }
+        }))
+        let kinds = Set(InboxStore(folders: cache.folders).items.compactMap { item -> String? in
+            switch item.content {
+            case .announcement: "announcement"
+            case .assignment: "assignment"
+            case .graded: "graded"
+            case .termGrade: "termGrade"
+            case .penPalRequest: "penPalRequest"
+            case .penPalPaired: "penPalPaired"
+            }
+        })
+        #expect(kinds.count == 6, "the notifications page shows every kind: \(kinds)")
         folder.classmates.update(for: signIn) { people in
             for index in people.indices where people[index].penPal != nil {
                 people[index].terms = people[index].terms.map { ImportedPerson.Term(semester: "1141", courseNos: $0.courseNos, courses: $0.courses) }
+                people[index].penPal?.colors = [:]
+                people[index].penPal?.clubs = []
             }
         }
-        account.write(try #require(account.fixture), for: signIn)
-        #expect(calls.penPalRequests?.received.map(\.student.name) == ["Lee Cheng-En"])
-        #expect(calls.penPalRequests?.sent.map(\.student) == [.init(studentId: "B11308977", name: nil)])
-        #expect(calls.penPalAssignments.map(\.semester) == ["1141", "1141"], "the assignments follow the term the pen pal is listed in")
-        #expect(calls.subscribedClubs == [93, 139])
+        account.write(fixture, for: signIn)
+        #expect(calls.penPalRequests == fixture.penPalRequests?.requests(in: .en))
+        #expect(calls.penPalRequests?.waiting.isEmpty == false)
+        let terms = Set(calls.penPalAssignments.values.joined().map(\.semester))
+        #expect(terms == [semester])
+        for penPal in penPals {
+            let stored = try #require(folder.classmates.people.first { $0.id == penPal.id })
+            #expect(stored.terms.map(\.semester) == (penPal.courses == nil ? [] : [semester]))
+            #expect((stored.penPal?.colors[semester] ?? [:]).count == (penPal.courses ?? []).count)
+            #expect(stored.penPal?.clubs.map(\.id) == (penPal.clubs ?? []).map(\.id))
+        }
+        #expect(calls.subscribedClubs == Self.subscribedClubs)
         #expect(calls.clubs.count == account.fixture?.clubs?.count)
         #expect(ServerKind.allCases.allSatisfy { statuses.status(for: $0) == .ok })
         #expect(calls.library == [Self.studentId])
@@ -342,7 +465,7 @@ struct DemoAccountTests {
         #expect(ScoreReportFiles(folders: folder.cache.folders).loadScoreReport(studentId: Self.studentId) == nil)
     }
 
-    @Test("a launch behind the lock screen resumes the demo sign-in, its clubs and its pen pal's assignments, and a classmate removed stays removed")
+    @Test("a launch behind the lock screen resumes the demo sign-in, its clubs and its pen pals' assignments, and a classmate removed stays removed")
     func aLockedLaunchResumesTheDemo() async throws {
         let folder = Folder()
         let calls = Calls()
@@ -370,21 +493,38 @@ struct DemoAccountTests {
         }
         let classmate = try #require(folder.classmates.people.first)
         folder.classmates.delete(classmate.id, for: auth.session.signIns.currentSignIn)
+        let penPalId = UUID()
+        folder.classmates.update(for: auth.session.signIns.currentSignIn) { people in
+            guard let index = people.firstIndex(where: { $0.penPal != nil }) else { return }
+            let stored = people[index]
+            people[index] = ImportedPerson(
+                id: penPalId, studentId: stored.studentId, nickname: "Kept", importedAt: stored.importedAt,
+                sharedAt: stored.sharedAt, terms: [ImportedPerson.Term(semester: "1141", courseNos: [], courses: [])],
+                placement: stored.placement, penPal: stored.penPal
+            )
+        }
         calls.clubs = []
         calls.subscribedClubs = []
-        calls.penPalAssignments = []
+        calls.penPalAssignments = [:]
         keychain.isLocked = true
         SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: locked) }
         #expect(calls.clubs.count == demo.fixture?.clubs?.count)
-        #expect(calls.subscribedClubs == [93, 139])
-        #expect(calls.penPalAssignments.count == 2)
+        #expect(calls.subscribedClubs == Self.subscribedClubs)
+        #expect(calls.penPalAssignments.values.joined().count == demo.fixture?.penPals?.flatMap { $0.assignments ?? [] }.count)
+        let shown = try #require(calls.penPalAssignments[penPalId])
+        #expect(shown.count == demo.fixture?.penPals?.first?.assignments?.count)
+        #expect(Set(shown.map(\.semester)) == ["1141"], "the assignments follow the term the pen pal is listed in")
         keychain.isLocked = false
         SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: unlocked) }
 
         #expect(locked.signIns.currentSignIn.isDemo)
         #expect(unlocked.signIns.currentSignIn.isDemo)
-        #expect(folder.cache.courses.loadCourses(semester: CourseSelectionService.currentSemesterCode()).count == 5)
-        #expect(folder.classmates.people.map(\.id) == [DemoFixture.PenPal.id])
+        #expect(folder.cache.courses.loadCourses(semester: CourseSelectionService.currentSemesterCode()).count == demo.fixture?.courses?.count)
+        #expect(!folder.classmates.people.contains { $0.id == classmate.id })
+        #expect(folder.classmates.people.filter { $0.penPal != nil }.map(\.studentId) == demo.fixture?.penPals?.map(\.studentId))
+        let penPal = try #require(folder.classmates.people.first { $0.id == penPalId })
+        #expect(penPal.nickname == "Kept")
+        #expect(penPal.terms.first?.courseNos == demo.fixture?.penPals?.first?.courses?.map(\.courseNo))
         #expect(calls.syncTurnedOff == 3)
     }
 
@@ -405,7 +545,7 @@ struct DemoAccountTests {
         SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: launch) }
         #expect(launch.signIns.currentSignIn.isDemo)
         #expect(Defaults[folder.demoSignedIn])
-        #expect(folder.cache.courses.loadCourses(semester: CourseSelectionService.currentSemesterCode()).count == 5)
+        #expect(folder.cache.courses.loadCourses(semester: CourseSelectionService.currentSemesterCode()).count == demo.fixture?.courses?.count)
     }
 
     @Test("the key kept without demo credentials ends the demo and all it kept once the Keychain reads back")
@@ -453,11 +593,12 @@ struct DemoAccountTests {
 
             keychain.isLocked = true
             SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: launch) }
-            #expect(subscriptions.subscribedIDs == [93, 139])
+            #expect(subscriptions.subscribedIDs == Self.subscribedClubs)
             #expect(subscriptions.ignoredActivities.isEmpty)
-            subscriptions.unsubscribe(139, for: launch.signIns.currentSignIn)
+            let dropped = try #require(Self.subscribedClubs.last)
+            subscriptions.unsubscribe(dropped, for: launch.signIns.currentSignIn)
             subscriptions.subscribe(70, for: launch.signIns.currentSignIn)
-            #expect(subscriptions.subscribedIDs == [93, 70])
+            #expect(subscriptions.subscribedIDs == Self.subscribedClubs.dropLast() + [70])
             #expect(Defaults[.clubSubscriptions] == stored)
             #expect(!subscriptions.hasUnsentChanges)
 
@@ -535,9 +676,10 @@ struct DemoAccountTests {
             files.loadCourses(semester: semester, language: LanguageManager.resolvedCourseApiLanguage(appLanguage: $0))
         }
 
-        #expect(shown.map(\.count) == [5, 5])
-        #expect(shown[0].first { $0.courseNo == "CS3005301" }?.courseName == "資料結構")
-        #expect(shown[1].first { $0.courseNo == "CS3005301" }?.courseName == "Data Structures")
+        let listed = try #require(demo.fixture?.courses)
+        #expect(shown[0].map(\.courseName) == listed.map { $0.name.text(in: .zh) })
+        #expect(shown[1].map(\.courseName) == listed.map { $0.name.text(in: .en) })
+        #expect(shown[0].map(\.courseName) != shown[1].map(\.courseName))
     }
 
     @Test("signing out of the demo signs out the library it signed in, and the next launch is no demo")
@@ -642,31 +784,34 @@ struct DemoAccountTests {
 
     @Test("a course page reads the file's Moodle, which needs no network")
     func moodleAnswersFromTheFile() async throws {
-        let moodle = try #require(DemoFixture.bundled?.moodle?.courses(in: .en))
-        let api = moodle.api()
-        let course = try #require(moodle.course(90501))
-
-        let forums = try await api.forums([90501])
-        #expect(forums.map(\.type) == ["news", "general"])
-        #expect(try await api.discussions(course.newsForumId, 0).count == 4)
-        let thread = try #require(try await api.discussions(forums[1].id, 0).first)
-        #expect(try await !api.posts(thread.id).isEmpty)
-        #expect(try await api.materials(90501, nil).sections.count == 3)
-        #expect(try await api.members(90501).members.count == 20)
-        let grades = MoodleCourseGrades(items: try await api.gradeItems(90501))
-        #expect(grades.items.count == 6)
-        #expect(grades.assignmentGrade(cmId: 950004)?.shownGrade == "92")
-        #expect(grades.assignmentGrade(cmId: 950005)?.shownGrade == "85")
-        let pending = try #require(grades.listed.first { $0.cmid == 950001 && $0.itemNumber == 0 })
-        #expect(pending.shownGrade == nil)
-        #expect(moodle.course(90501)?.assignments.contains { $0.cmid == 950001 } == true)
-        #expect(try await api.submission(900004).grade?.grade == "92.00 / 100.00")
-        #expect(try await api.summary(90501).names.isEmpty == false)
-
-        let graded = try #require(try await api.submission(900003).id)
-        #expect(try await api.submission(900003).comments == nil)
-        #expect(try await api.comments(950003, graded).count == 2)
-        #expect(try await !api.groups(90502).isEmpty)
+        let fixture = try #require(DemoFixture.bundled?.moodle)
+        let api = fixture.courses(in: .en).api()
+        for course in try #require(fixture.courses) {
+            let id = course.moodleId
+            let forums = try await api.forums([id])
+            #expect(forums.map(\.type) == ["news"] + (course.forums ?? []).map { _ in "general" })
+            #expect(try await api.discussions(try #require(forums.first?.id), 0).count == course.announcements?.count)
+            for thread in (course.forums ?? []).flatMap({ $0.discussions ?? [] }) {
+                #expect(try await api.posts(thread.id).count == thread.posts?.count)
+            }
+            #expect(try await api.materials(id, nil).sections.count == (course.materials ?? []).count)
+            #expect(try await api.members(id).members.count == course.members?.count)
+            #expect(try await api.summary(id).names.isEmpty == false)
+            let grades = MoodleCourseGrades(items: try await api.gradeItems(id))
+            #expect(grades.items.count == (course.grades ?? []).count)
+            for assignment in course.assignments ?? [] {
+                let submission = try await api.submission(assignment.id)
+                #expect(submission.comments == nil, "a submission is answered without its comments")
+                #expect(submission.grade?.grade == assignment.submission?.grade?.grade)
+                if let cmid = assignment.cmid, let comments = assignment.submission?.comments {
+                    #expect(try await api.comments(cmid, try #require(submission.id)).count == comments.count)
+                }
+            }
+            #expect(try await api.groups(id).isEmpty == !(course.assignments ?? []).contains { $0.submission?.group != nil })
+        }
+        let first = MoodleCourseGrades(items: try await api.gradeItems(90501))
+        #expect(first.assignmentGrade(cmId: 950102)?.shownGrade == "91")
+        #expect(try #require(first.listed.first { $0.cmid == 950103 }).shownGrade == nil)
         let file = MoodleFile(name: "notes.pdf", size: 1, url: "https://moodle.invalid/notes.pdf", mimeType: nil, modified: nil)
         await #expect(throws: URLError.self) { _ = try await api.download(file, { _ in }) }
     }
@@ -677,15 +822,13 @@ struct DemoAccountTests {
         let api = moodle.api()
         let sections = try await api.materials(90501, nil).sections
 
-        #expect(sections[1].summary?.text.hasPrefix("Read chapter 1") == true)
-        guard case .text(let note) = sections[1].materials.first?.content,
-              case .text(let schedule) = sections[2].materials.first?.content else {
-            Issue.record("the demo labels decode as text")
-            return
+        #expect(sections.contains { $0.summary?.text.isEmpty == false })
+        let labels = sections.flatMap(\.materials).compactMap { material in
+            if case .text(let text) = material.content { text } else { nil }
         }
-        #expect(note.text.contains("9/25 23:59") && note.reportVersion == nil)
-        #expect(schedule.text.isEmpty && schedule.hasImage)
-        let markdown = MoodleHTMLText.markdown(fromHTML: schedule.html, style: .pageText)
+        #expect(labels.contains { !$0.text.isEmpty && !$0.hasImage && $0.reportVersion == nil })
+        let picture = try #require(labels.first { $0.text.isEmpty && $0.hasImage })
+        let markdown = MoodleHTMLText.markdown(fromHTML: picture.html, style: .pageText)
         let image = try #require(markdown.firstMatch(of: /!\[[^\]]*\]\(<([^>]+)>\)/).flatMap { URL(string: String($0.1)) })
         #expect(try await api.inlineImage(image, 200, Self.demoSignIn()).width == 200)
     }
