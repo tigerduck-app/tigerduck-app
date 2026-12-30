@@ -19,7 +19,7 @@ struct SharedAssignmentScreenTests {
             let window = try ClubScreensTests.show(view, look: look)
             defer { window.isHidden = true }
 
-            for text in ["作業三：二元搜尋樹", String(localized: "assignment_detail_due"), due.absoluteTimeString, "遲交每日扣 10 分。", "<b>a < b</b> &amp;"] {
+            for text in ["作業三：二元搜尋樹", String(localized: "assignment_detail_due"), due.spokenDateTime, "遲交每日扣 10 分。", "<b>a < b</b> &amp;"] {
                 try await waitUntil { ClubScreensTests.shows(text, in: window) }
             }
             let language = Bundle.main.preferredLocalizations.first ?? "en"

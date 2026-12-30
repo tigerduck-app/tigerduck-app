@@ -450,7 +450,6 @@ MailComposeContacts.swift
 MailComposePickers.swift
 MailComposeView.swift
 MailComposeViewModel.swift
-MailDateFormatter.swift
 MailListViewModel.swift
 MailMessagePeek.swift
 MailMessageView.swift

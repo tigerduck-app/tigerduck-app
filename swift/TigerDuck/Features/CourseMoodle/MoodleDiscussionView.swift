@@ -240,7 +240,7 @@ private struct MoodlePostCard: View {
             }
             Spacer(minLength: TigerDuckTheme.Spacing.sm)
             if let created = post.created {
-                Text(created.moodlePostDateString(now: now))
+                Text(created.dateTimeString(now: now))
                     .font(TigerDuckTheme.Typography.caption)
                     .monospacedDigit()
                     .foregroundStyle(Color.textSecondary)

@@ -55,7 +55,7 @@ struct MoodleAssignmentSummaryCard: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "assignment_detail_due"))
-        .accessibilityValue("\(MoodleAssignmentDetails.timeText(due)), \(deadline.text)")
+        .accessibilityValue("\(due.spokenDay) \(due.timeString), \(deadline.text)")
     }
 
     private func calendarTile(_ due: Date, isOverdue: Bool) -> some View {

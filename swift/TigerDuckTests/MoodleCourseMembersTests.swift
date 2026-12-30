@@ -961,12 +961,15 @@ struct MoodleCourseMembersTests {
         #expect(query == "nobody")
     }
 
-    @Test("the detail lists the student ID, the department shown for it, email, groups and custom fields, each only when there is one")
+    @Test("the detail lists the student ID, the department shown for it, email, groups and custom fields, each only when there is one, and the student ID once")
     func detailRows() {
         let full = Self.member(
             1, "B19915001 @ Tiger Duck", idNumber: "B19915001",
             email: "b19915001@example.edu.tw", groups: ["Group 3", "Group 4"],
-            fields: [MoodleMember.Field(name: "Office", value: "TR-412")]
+            fields: [
+                MoodleMember.Field(name: "Student number", value: "b19915001"),
+                MoodleMember.Field(name: "Office", value: "TR-412"),
+            ]
         )
 
         #expect(MoodleMemberProfile.rows(of: full, department: NTUSTDepartment.cs.name) == [

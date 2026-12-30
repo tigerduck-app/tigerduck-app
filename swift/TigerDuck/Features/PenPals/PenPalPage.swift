@@ -102,10 +102,9 @@ struct PenPalPage: View {
                 }
                 Section {
                     Button(String(localized: "pen_pal_report")) { reports = true }
-                    Button(
-                        String(format: String(localized: "pen_pal_end_since"), penPal.pairedAt.fullDateString),
-                        role: .destructive
-                    ) { model.asksToEnd = true }
+                    let end = String(localized: "pen_pal_end_since")
+                    Button(String(format: end, penPal.pairedAt.fullDateString), role: .destructive) { model.asksToEnd = true }
+                        .accessibilityLabel(String(format: end, penPal.pairedAt.spokenDate))
                         .disabled(model.isBusy)
                         .alert(
                             String(format: String(localized: "pen_pal_end_confirm"), person.nickname),

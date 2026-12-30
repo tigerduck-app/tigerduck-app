@@ -165,7 +165,7 @@ struct TLSPinPromptTests {
                 let notBefore = try #require(certificate.notBefore), notAfter = try #require(certificate.notAfter)
                 return [
                     certificate.name, certificate.sha256Fingerprint,
-                    "\(notBefore.fullDateString) – \(notAfter.fullDateString)",
+                    "\(notBefore.spokenDate) – \(notAfter.spokenDate)",
                 ]
             }
             let root = String(localized: "tls_certificate_root")

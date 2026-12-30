@@ -25,13 +25,6 @@ struct TodayCourseCarousel: View {
     var onSelect: ((CourseStore.Course) -> Void)? = nil
     var onSelectOngoing: ((OngoingCourseInfo) -> Void)? = nil
 
-    private static let periodTimeFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "HH:mm"
-        f.timeZone = TaipeiTime.timeZone
-        return f
-    }()
-
     #if os(iOS)
     @State private var scrollPosition = ScrollPosition()
     #endif
@@ -151,26 +144,11 @@ struct TodayCourseCarousel: View {
     }
 
     private func courseProgress(_ course: CourseStore.Course) -> Double? {
-        guard let periods = course.schedule[today]?.timedPeriodsInOrder() else { return nil }
+        guard let times = course.times(for: today), let start = ClassTimeline.minutes(of: times.start),
+              let end = ClassTimeline.minutes(of: times.end) else { return nil }
         let now = AppClock.now()
-        let cal = TaipeiTime.calendar
-        let formatter = Self.periodTimeFormatter
-
-        guard let firstPeriod = periods.first,
-              let lastPeriod = periods.last,
-              let firstTimes = AppConstants.PeriodTimes.mapping[firstPeriod],
-              let lastTimes = AppConstants.PeriodTimes.mapping[lastPeriod],
-              let startDate = formatter.date(from: firstTimes.start),
-              let endDate = formatter.date(from: lastTimes.end) else { return nil }
-
-        let startComponents = cal.dateComponents([.hour, .minute], from: startDate)
-        let endComponents = cal.dateComponents([.hour, .minute], from: endDate)
-        guard let start = cal.date(bySettingHour: startComponents.hour!, minute: startComponents.minute!, second: 0, of: now),
-              let end = cal.date(bySettingHour: endComponents.hour!, minute: endComponents.minute!, second: 0, of: now) else { return nil }
-
-        if now < start { return 0 }
-        if now > end { return 1 }
-        return now.timeIntervalSince(start) / end.timeIntervalSince(start)
+        let minute = now.timeIntervalSince(now.startOfDay) / 60
+        return min(max((minute - Double(start)) / Double(end - start), 0), 1)
     }
 }
 

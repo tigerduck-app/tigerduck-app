@@ -1,8 +1,9 @@
 import Foundation
 
 public enum TimeRange {
+    /// Thin spaces, the first a no-break one, so a line breaks only after the dash.
     public static func text(_ start: String, _ end: String) -> String {
-        "\(start)–\(end)"
+        "\(start)\u{202F}–\u{2009}\(end)"
     }
 
     /// Of two minutes after midnight.

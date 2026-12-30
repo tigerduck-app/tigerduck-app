@@ -287,7 +287,9 @@ struct MoodleMemberProfile: View {
         if !member.groups.isEmpty {
             rows.append(Row(label: String(localized: "course_member_groups"), value: .text(member.groups.joined(separator: "、"))))
         }
-        rows += member.fields.map { Row(label: $0.name, value: .text($0.value)) }
+        rows += member.fields
+            .filter { field in member.studentId.map { field.value.caseInsensitiveCompare($0) != .orderedSame } ?? true }
+            .map { Row(label: $0.name, value: .text($0.value)) }
         return rows
     }
 

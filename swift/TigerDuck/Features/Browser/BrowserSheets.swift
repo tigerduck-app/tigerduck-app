@@ -217,7 +217,7 @@ private struct BrowserCertificateView: View {
             Section(section.title) {
                 ForEach(section.rows, id: \.label) { row in
                     LabeledContent(row.label) {
-                        Text(row.value).textSelection(.enabled)
+                        Text(row.value).textSelection(.enabled).accessibilityLabel(row.spoken)
                     }
                 }
             }
@@ -226,25 +226,25 @@ private struct BrowserCertificateView: View {
 
     private struct Rows {
         let title: String
-        let rows: [(label: String, value: String)]
+        let rows: [(label: String, value: String, spoken: String)]
     }
 
     private static func sections(of certificate: BrowserCertificate) -> [Rows] {
-        func name(_ name: BrowserCertificate.Name) -> [(label: String, value: String)] {
+        func name(_ name: BrowserCertificate.Name) -> [(label: String, value: String, spoken: String)] {
             [
                 (String(localized: "browser_certificate_common_name"), name.commonName),
                 (String(localized: "browser_certificate_organization"), name.organization),
-            ].compactMap { label, value in value.map { (label, $0) } }
+            ].compactMap { label, value in value.map { (label, $0, $0) } }
         }
         let dates = [
             (String(localized: "browser_certificate_not_before"), certificate.notBefore),
             (String(localized: "browser_certificate_not_after"), certificate.notAfter),
-        ].compactMap { label, date in date.map { (label: label, value: $0.formatted(date: .long, time: .omitted)) } }
+        ].compactMap { label, date in date.map { (label: label, value: $0.fullDateString, spoken: $0.spokenDate) } }
         return [
             Rows(title: String(localized: "browser_certificate_issued_to"), rows: name(certificate.subject)),
             Rows(title: String(localized: "browser_certificate_issued_by"), rows: name(certificate.issuer)),
             Rows(title: String(localized: "browser_certificate_validity"), rows: dates),
-            Rows(title: String(localized: "browser_certificate_fingerprint"), rows: [("SHA-256", certificate.sha256)]),
+            Rows(title: String(localized: "browser_certificate_fingerprint"), rows: [("SHA-256", certificate.sha256, certificate.sha256)]),
         ].filter { !$0.rows.isEmpty }
     }
 

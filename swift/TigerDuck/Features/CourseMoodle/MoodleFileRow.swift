@@ -111,7 +111,7 @@ struct MoodleFileRow: View {
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(2)
                     .truncationMode(.tail)
-                Text(subline)
+                Text(subline(spoken: false))
                     .font(TigerDuckTheme.Typography.caption)
                     .monospacedDigit()
                     .foregroundStyle(Color.textSecondary)
@@ -144,20 +144,21 @@ struct MoodleFileRow: View {
         ])]
     }
 
-    private var subline: String {
-        Self.subline(name: file.name, size: Int64(file.size), modified: file.modified, now: now)
+    private func subline(spoken: Bool) -> String {
+        Self.subline(name: file.name, size: Int64(file.size), modified: file.modified, now: now, spoken: spoken)
     }
 
-    static func subline(name: String, size: Int64?, modified: Date?, now: Date) -> String {
+    static func subline(name: String, size: Int64?, modified: Date?, now: Date, spoken: Bool = false) -> String {
         [
-            modified?.moodleDateString(now: now),
+            modified?.shortDateString(now: now, spoken: spoken),
             size.map(\.fileSizeText),
             MoodleFileKind.typeLabel(of: name),
         ].compactMap(\.self).joined(separator: " · ")
     }
 
     private var accessibilityValue: String {
-        switch state {
+        let subline = subline(spoken: true)
+        return switch state {
         case .downloading(let progress): "\(subline), \(progress.formatted(.percent.precision(.fractionLength(0))))"
         case .failed(let message): "\(subline), \(message)"
         case .notDownloaded, .downloaded: subline

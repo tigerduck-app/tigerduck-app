@@ -208,7 +208,7 @@ struct DemoScreensTests {
             .environment(AppPreferences())
             let window = try ClubScreensTests.show(screen, look: look, height: 1000)
             defer { window.isHidden = true }
-            try await waitUntil { ClubScreensTests.shows(MonthCalendarView.title(of: model.displayedMonth), in: window) }
+            try await waitUntil { ClubScreensTests.shows(model.displayedMonth.spokenMonth, in: window) }
             try await Task.sleep(for: .milliseconds(400))
             window.saveSnapshot(as: Self.name("calendar", look))
         }

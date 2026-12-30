@@ -258,7 +258,7 @@ final class EmptyClassroomViewModel {
         }
     }
 
-    func dayLabel(_ day: Date) -> String {
-        EmptyClassroomDayText.label(day, today: today)
+    func dayLabel(_ day: Date, spoken: Bool = false) -> String {
+        day.dayLabel(today: today, spoken: spoken)
     }
 }

@@ -489,7 +489,7 @@ struct ClassTableImportModelTests {
             "B11300001",
             ListFormatter.localizedString(byJoining: ["115-1", "114-2"]),
             3.formatted(),
-            Self.sharedAt.formatted(date: .numeric, time: .shortened),
+            Self.sharedAt.fullDateTimeString,
         ])
 
         let tat = try ClassTableShareCode.decode(

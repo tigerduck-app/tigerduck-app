@@ -64,7 +64,7 @@ struct MoodleAssignmentSubmissionSection: View {
                 label: submission.isSubmitted
                     ? String(localized: "assignment_detail_submitted_at")
                     : String(localized: "assignment_detail_draft"),
-                time: submission.modified.map { MoodleAssignmentDetails.timeText($0) }
+                time: submission.modified
             )
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             .padding(.top, TigerDuckTheme.Spacing.md)
@@ -94,9 +94,9 @@ struct MoodleAssignmentSubmissionSection: View {
                         Divider().padding(.leading, TigerDuckTheme.Spacing.lg)
                     }
                     VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
-                        Text([MoodlePersonName.displayName(comment.authorName), MoodleAssignmentDetails.timeText(comment.created)]
-                            .filter { !$0.isEmpty }
-                            .joined(separator: " · "))
+                        let author = MoodlePersonName.displayName(comment.authorName)
+                        Text([author, comment.created.fullDateTimeString].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .accessibilityLabel([author, comment.created.spokenDateTime].filter { !$0.isEmpty }.joined(separator: ", "))
                             .font(TigerDuckTheme.Typography.caption)
                             .monospacedDigit()
                             .foregroundStyle(Color.textSecondary)

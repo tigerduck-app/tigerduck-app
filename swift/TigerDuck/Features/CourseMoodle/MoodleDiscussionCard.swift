@@ -120,7 +120,7 @@ struct MoodleDiscussionCard: View {
     }
 
     private var time: some View {
-        Text(date.moodleListDateString(now: now))
+        Text(date.listDateString(now: now))
             .font(TigerDuckTheme.Typography.caption)
             .monospacedDigit()
             .foregroundStyle(Color.textSecondary)

@@ -158,7 +158,8 @@ struct MoodleFileRowScreenTests {
             window.saveSnapshot(as: "file-rows-\(look.testDescription)-\(Self.language)")
 
             let size = 646_000.fileSizeText
-            #expect(accessibilityElement(labeled: Self.longName, in: window)?.accessibilityValue == "10/4 · \(size) · TGZ")
+            let day = MoodleFileRowTests.october4.shortDateString(now: MoodleFileRowTests.now, spoken: true)
+            #expect(accessibilityElement(labeled: Self.longName, in: window)?.accessibilityValue == "\(day) · \(size) · TGZ")
             #expect(accessibilityElement(labeled: "Week 3 slides.pdf", in: window)?.accessibilityValue?.hasSuffix(" · PDF") == true)
             #expect(accessibilityElement(labeled: "Makefile", in: window)?.accessibilityValue == 812.fileSizeText)
             for file in Self.files {

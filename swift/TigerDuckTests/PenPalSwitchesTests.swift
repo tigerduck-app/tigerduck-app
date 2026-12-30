@@ -249,7 +249,7 @@ struct PenPalSwitchesTests {
                 String(localized: "pen_pal_switch_past"),
                 String(localized: "pen_pal_switch_clubs"), String(localized: "pen_pal_switch_assignments"),
                 String(localized: "pen_pal_report"),
-                String(format: String(localized: "pen_pal_end_since"), world.person.penPal?.pairedAt.fullDateString ?? ""),
+                String(format: String(localized: "pen_pal_end_since"), world.person.penPal?.pairedAt.spokenDate ?? ""),
             ] {
                 let page = try #require(window.rootViewController?.view.descendants(ofType: UICollectionView.self).first)
                 while true {

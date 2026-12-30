@@ -230,22 +230,20 @@ struct MoodleAssignmentPageTests {
         #expect(MoodleAssignmentDetails.durationText(0, locale: zh) == "1分鐘")
     }
 
-    @Test("the small times read the month, day, weekday and time in Taipei, without the seconds")
+    @Test("the deadline tile reads the month, the weekday and the time in Taipei")
     func smallTimes() {
         let date = Date(timeIntervalSince1970: 1_792_065_839)
         let zh = Locale(identifier: "zh-Hant-TW")
 
-        #expect(MoodleAssignmentDetails.timeText(date, locale: zh) == "10月15日週四 20:03")
-        #expect(MoodleAssignmentDetails.timeText(date, locale: Locale(identifier: "en_US")) == "Thu, Oct 15 at 20:03")
         #expect(MoodleAssignmentDetails.monthText(date, locale: zh) == "10月")
-        #expect(MoodleAssignmentDetails.weekdayTimeText(date, locale: zh) == "\(String(localized: "weekday_thu_caption")) 20:03")
+        #expect(MoodleAssignmentDetails.weekdayTimeText(date) == "\(String(localized: "weekday_thu_caption")) 20:03")
     }
 
     @Test("times show the app's date and time to the minute, never the seconds")
     func minuteTimes() {
-        #expect(Date(timeIntervalSince1970: 1_792_337_000).absoluteTimeString == "10/18 23:23")
-        #expect(Date(timeIntervalSince1970: 1_792_337_039).absoluteTimeString == "10/18 23:23")
-        #expect(Date(timeIntervalSince1970: 1_792_337_040).absoluteTimeString == "10/18 23:24")
+        #expect(Date(timeIntervalSince1970: 1_792_337_000).dateTimeString(now: Date(timeIntervalSince1970: 1_792_337_000)) == "10/18 23:23")
+        #expect(Date(timeIntervalSince1970: 1_792_337_039).dateTimeString(now: Date(timeIntervalSince1970: 1_792_337_000)) == "10/18 23:23")
+        #expect(Date(timeIntervalSince1970: 1_792_337_040).dateTimeString(now: Date(timeIntervalSince1970: 1_792_337_000)) == "10/18 23:24")
     }
 
     @Test("the time left counts whole units, rounded down, so it never reads more time than there is")

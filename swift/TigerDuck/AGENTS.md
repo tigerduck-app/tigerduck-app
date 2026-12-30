@@ -44,6 +44,9 @@ Each rule below has one home; call it instead of writing the rule again.
   of `InboxItem.Content`, and its source, a case of `InboxSource`, hands all it found to
   `InboxDocument.take`, which tells what is new. Devices keep the list: never rename
   a stored case or its labels, and make a new field of `InboxItem` optional.
+- Dates and times a page shows: `Support/Extensions/Date+Formatting.swift`, from the styles in
+  TigerDuckCore's `DateText`, in every language alike. Pages about one item and lasting facts
+  show the year; lists leave out this year's. VoiceOver gets the `spoken…` form.
 - Settings: a `Defaults` key in `App/AppDefaults.swift`; a raw `UserDefaults` key goes through
   `Persistence/AppUserDefaults.swift`, which also names the App Group the extensions share.
 - Term codes: `AcademicTerm` in TigerDuckCore.

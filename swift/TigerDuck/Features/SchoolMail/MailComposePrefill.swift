@@ -26,7 +26,7 @@ struct MailComposePrefill {
             return .prefill(try await reopenedDraft(folder: message.folder, uid: message.uid, pin: pin, session: session, signIn: signIn))
         }
         guard let original = context.original else { return .nothing }
-        let dateText = original.date.map(MailDateFormatter.detailString(for:)) ?? ""
+        let dateText = original.date.map(\.fullDateTimeString) ?? ""
         switch context.mode {
         case .reply, .replyAll:
             var replyTo = original.replyTo

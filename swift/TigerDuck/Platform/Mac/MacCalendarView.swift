@@ -1,6 +1,5 @@
 #if os(macOS)
 import SwiftUI
-import TigerDuckCore
 
 struct MacCalendarView: View {
     @State private var viewModel = CalendarViewModel()
@@ -16,12 +15,6 @@ struct MacCalendarView: View {
     ]
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
     private let cellHeight: CGFloat = 64
-
-    private var monthTitle: String {
-        var style = Date.FormatStyle.dateTime.year().month(.wide)
-        style.timeZone = TaipeiTime.timeZone
-        return viewModel.displayedMonth.formatted(style)
-    }
 
     var body: some View {
         ScrollView {
@@ -78,7 +71,8 @@ struct MacCalendarView: View {
 
             Spacer()
 
-            Text(monthTitle)
+            Text(verbatim: viewModel.displayedMonth.monthString)
+                .accessibilityLabel(viewModel.displayedMonth.spokenMonth)
                 .font(.title3.weight(.semibold))
 
             Spacer()
