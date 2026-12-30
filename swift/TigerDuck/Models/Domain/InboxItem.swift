@@ -74,6 +74,12 @@ nonisolated struct InboxDocument: Equatable, Sendable {
         reads[source.rawValue]?.seen.contains(key) == true
     }
 
+    /// Forgets that `source` found a key, so what comes under it again is listed again.
+    mutating func forget(from source: InboxSource, where matches: (_ key: String) -> Bool) {
+        guard let last = reads[source.rawValue] else { return }
+        reads[source.rawValue] = Read(at: last.at, seen: last.seen.filter { !matches($0) })
+    }
+
     /// Lists what `source` found and had not found before. What its first read finds is no news to the
     /// student, so it comes read. `item` returns nil for what is not to be listed, which then counts
     /// as seen all the same; `lastRead` is nil on the first read. Returns the unread ones.

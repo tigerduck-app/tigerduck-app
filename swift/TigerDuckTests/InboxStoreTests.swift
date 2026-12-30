@@ -32,12 +32,12 @@ struct InboxStoreTests {
         )
     }
 
-    private static func report(_ grades: [(code: String, status: GradeStatus)]) -> ScoreReport {
+    private static func report(_ grades: [(code: String, status: GradeStatus)], grade: String = "A") -> ScoreReport {
         var report = ScoreReport.empty
         report.courses = grades.map {
             CourseGrade(
                 index: nil, term: "1151", code: $0.code, name: "Course \($0.code)", credits: 3, creditType: .normal,
-                grade: "A", status: $0.status, remark: "", geDimension: nil, distanceLearning: false
+                grade: grade, status: $0.status, remark: "", geDimension: nil, distanceLearning: false
             )
         }
         return report
@@ -100,6 +100,37 @@ struct InboxStoreTests {
         #expect(store.items.map(\.detail) == ["A"])
         #expect(store.items.map(\.date) == [Self.now + 60])
         #expect(store.hasUnread)
+    }
+
+    @Test("a grade the school corrected takes the place of the one listed, unread", arguments: [true, false])
+    func correctedGrade(isListed: Bool) {
+        let store = InboxStore(folders: Folder().folders)
+        store.note(Self.report([("A", isListed ? .pending : .graded)], grade: "B"), now: Self.now, for: testSignIn)
+        store.note(Self.report([("A", .graded)], grade: "B"), now: Self.now + 60, for: testSignIn)
+        store.setRead(true, for: testSignIn) { _ in true }
+        #expect(store.items.map(\.detail) == (isListed ? ["B"] : []))
+
+        store.note(Self.report([("A", .graded)], grade: "A"), now: Self.now + 120, for: testSignIn)
+        #expect(store.items.map(\.detail) == ["A"])
+        #expect(store.items.map(\.date) == [Self.now + 120])
+        #expect(store.hasUnread)
+
+        store.note(Self.report([("A", .graded)], grade: "B"), now: Self.now + 180, for: testSignIn)
+        store.note(Self.report([("A", .graded)], grade: "B"), now: Self.now + 240, for: testSignIn)
+        #expect(store.items.map(\.detail) == ["B"])
+        #expect(store.items.map(\.date) == [Self.now + 180])
+    }
+
+    @Test("a course the school lists twice in a term is no news twice")
+    func courseListedTwice() {
+        let store = InboxStore(folders: Folder().folders)
+        var report = Self.report([("A", .graded)], grade: "A")
+        report.courses += Self.report([("A", .graded)], grade: "B").courses
+        store.note(Self.report([("A", .pending)]), now: Self.now, for: testSignIn)
+        store.note(report, now: Self.now + 60, for: testSignIn)
+        store.setRead(true, for: testSignIn) { _ in true }
+        store.note(report, now: Self.now + 120, for: testSignIn)
+        #expect(!store.hasUnread)
     }
 
     @Test("a grade given since the report this device kept is news to a list that has read none")

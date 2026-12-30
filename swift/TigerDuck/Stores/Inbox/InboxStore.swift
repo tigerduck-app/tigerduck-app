@@ -98,8 +98,13 @@ final class InboxStore: AccountScoped {
         guard !report.courses.isEmpty else { return }
         if document.lastRead(of: .grades) == nil, let replaced { note(replaced, now: now, for: signIn) }
         let graded = report.courses.filter { $0.status == .graded || $0.status == .passed }
+        let key = { (course: CourseGrade) in "\(course.manualGradeKey)-\(course.grade)" }
+        let given = Set(graded.map(key))
         list(for: signIn) { document in
-            document.take(graded, from: .grades, now: now, key: \.manualGradeKey) { course, lastRead in
+            document.forget(from: .grades) { seen in
+                !given.contains(seen) && graded.contains { seen.hasPrefix("\($0.manualGradeKey)-") }
+            }
+            return document.take(graded, from: .grades, now: now, key: key) { course, lastRead in
                 lastRead == nil ? nil : InboxItem(
                     content: .termGrade(term: course.term, courseNo: course.code), title: course.name,
                     detail: course.finalGrade, date: now
