@@ -48,7 +48,7 @@ actor MoodleSiteInfoService {
     func siteInfo(
         token: String, for signIn: SignIn, sentAfter earliest: ContinuousClock.Instant? = nil
     ) async throws -> SiteInfo {
-        guard signIn.isCurrent else { throw CancellationError() }
+        guard signIn.isCurrent, !Task.isCancelled else { throw CancellationError() }
         if let cached = cached.value, cached.lookup.answers(token, sentAfter: earliest) { return cached.info }
         let lookup = if let running = inFlight.value, running.answers(token, sentAfter: earliest) {
             running
