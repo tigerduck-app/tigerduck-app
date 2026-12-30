@@ -9,13 +9,12 @@ struct PersonAvatar: View {
 
     /// Under this size two characters are too small to read.
     private static let twoCharacterSize: CGFloat = 30
-    private static let colors: [UInt] = [0x3498DB, 0xE67E22, 0x27AE60, 0x9B59B6, 0xFF6B6B, 0x16A085]
 
     private var initials: String? { name.flatMap { Self.initials(of: $0, short: size < Self.twoCharacterSize) } }
 
     private var color: Color {
         guard let name, initials != nil else { return .gray }
-        return Color(hex: Self.colors[Int(TigerDuckTheme.fnv1a(name)) % Self.colors.count])
+        return TigerDuckTheme.personColor(for: name)
     }
 
     var body: some View {
