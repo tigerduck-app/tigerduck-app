@@ -1,7 +1,5 @@
 import Foundation
 
-/// Loads the copies of its entries that are missing or old, one at a time, while the app is open and
-/// asks Moodle for no other data or file. A new kind of data is one more `CacheListEntry`.
 @MainActor
 final class CacheList {
     static let shared = CacheList()
@@ -41,17 +39,17 @@ final class CacheList {
 
     func run(_ entries: [CacheListEntry], in context: MoodleCacheContext) async {
         guard await mayRun(in: context) else { return }
-        var log = storedLog(following: entries, in: context)
+        var log = currentLog(following: entries, in: context)
         for entry in entries {
             for copy in entry.copies {
                 await Task.yield()
                 guard isDue(copy, of: entry, in: log, now: context.now()) else { continue }
                 guard await mayLoad(log, in: context) else { return }
-                log = storedLog(following: entries, in: context)
+                log = currentLog(following: entries, in: context)
                 guard isDue(copy, of: entry, in: log, now: context.now()) else { continue }
                 let outcome = await Self.outcome(of: copy)
                 guard outcome != .notAsked else { return }
-                log = storedLog(following: entries, in: context)
+                log = currentLog(following: entries, in: context)
                 log.tried(copy.id, of: entry.name, at: context.now())
                 save(log, in: context)
                 guard outcome != .failed, !Task.isCancelled, context.signIn.isCurrent else { return }
@@ -59,9 +57,7 @@ final class CacheList {
         }
     }
 
-    /// Read again after each wait: a load of an earlier round, which a return to the app ended, may
-    /// have been logged meanwhile.
-    private func storedLog(following entries: [CacheListEntry], in context: MoodleCacheContext) -> CacheListLog {
+    private func currentLog(following entries: [CacheListEntry], in context: MoodleCacheContext) -> CacheListLog {
         let stored = context.cache.loadMoodleData(CacheListLog.self, name: CacheListLog.cacheName, account: context.account)?.value
             ?? CacheListLog()
         var log = stored

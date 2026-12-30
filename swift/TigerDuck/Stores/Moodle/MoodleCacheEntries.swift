@@ -1,8 +1,8 @@
 import Foundation
 
 extension CacheListEntry {
-    /// The Moodle pages of the student's courses. A course with downloaded files keeps its materials
-    /// until its page asks again: a newer list no longer opens a file the teacher has replaced.
+    /// A course with downloaded files keeps its materials until its page asks again: a newer list no
+    /// longer opens a file the teacher has replaced.
     static func moodle(
         in context: MoodleCacheContext,
         api: MoodleCourseAPI? = nil,

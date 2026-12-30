@@ -5,9 +5,7 @@ final class MoodleFiles: AccountScoped {
 
     private let folders: CacheFolders
     var placedPictureRevisions = SignInBound<[URL: Int]>(empty: [:])
-    /// The student's edits of each stored copy, counted for every feed that reads and writes it.
     var moodleDataEdits: [String: EditToken] = [:]
-    /// When the answer in each copy stored since the launch was asked for.
     var moodleDataAskedAt: [String: ContinuousClock.Instant] = [:]
 
     init(folders: CacheFolders = .app) {

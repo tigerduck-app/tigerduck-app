@@ -1,6 +1,5 @@
 import Foundation
 
-/// Data a page keeps on the device, for `CacheList` to load before the page is first opened.
 struct CacheListEntry {
     /// Devices keep it in `CacheListLog`: never rename a released one.
     let name: String
@@ -20,8 +19,8 @@ struct CacheListEntry {
     }
 }
 
-/// What `CacheList` remembers of an account. A later version of the app may have written it, so an
-/// entry it does not know stays in it and a missing field takes its default.
+/// A later version of the app may have written it: an entry it does not know stays in it and a
+/// missing field takes its default.
 nonisolated struct CacheListLog: Codable, Equatable {
     static let cacheName = "cache-list"
     private static let retry = FreshnessPolicy(lifetime: 24 * 60 * 60)

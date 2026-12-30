@@ -1,7 +1,6 @@
 import Foundation
 import os
 
-/// Whether the app is asking Moodle for something, for work that waits its turn.
 nonisolated final class MoodleTraffic: Sendable {
     static let shared = MoodleTraffic()
 

@@ -1,6 +1,5 @@
 import Foundation
 
-/// A rollout an operator opens on the portal for a share of the students.
 enum FeatureFlag: String {
     case moodleReports = "moodle_reports"
     case backgroundCache = "background_cache"
