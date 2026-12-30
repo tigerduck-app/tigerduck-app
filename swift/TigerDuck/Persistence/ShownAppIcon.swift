@@ -17,10 +17,14 @@ nonisolated struct ShownAppIcon {
         defaults?.data(forKey: Self.key).flatMap { UIImage(data: $0) }.map { Image(uiImage: $0) }
     }
 
-    func write(_ icon: UIImage) {
+    /// Whether the icon differs from the one kept before.
+    func write(_ icon: UIImage) -> Bool {
         let bounds = CGRect(x: 0, y: 0, width: Self.side, height: Self.side)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 3
-        defaults?.set(UIGraphicsImageRenderer(bounds: bounds, format: format).pngData { _ in icon.draw(in: bounds) }, forKey: Self.key)
+        let png = UIGraphicsImageRenderer(bounds: bounds, format: format).pngData { _ in icon.draw(in: bounds) }
+        guard let defaults, defaults.data(forKey: Self.key) != png else { return false }
+        defaults.set(png, forKey: Self.key)
+        return true
     }
 }

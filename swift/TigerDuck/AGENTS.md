@@ -24,7 +24,9 @@ Rules for `swift/TigerDuck/`, the iOS app and its native macOS build.
   counts, booleans and status codes stay `.public`.
 - A rule with no screen and no I/O that the Watch app or an extension also needs goes in
   `swift/Packages/TigerDuckCore/`, which every target links. Other code the Watch app also needs
-  goes in `swift/Shared/`, which the widget and Live Activity extensions do not compile.
+  goes in `swift/Shared/`, which the widget and Live Activity extensions do not compile. What the
+  Watch app and one of those extensions both need goes in `swift/TigerDuck/Shared/`, in the
+  membership exceptions of each target that compiles it, as `CourseBlockRoom.swift` is.
 
 ## Shared homes
 

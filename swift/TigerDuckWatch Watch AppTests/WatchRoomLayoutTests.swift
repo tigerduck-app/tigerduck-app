@@ -35,6 +35,22 @@ struct WatchRoomLayoutTests {
         #expect(rgbaBytes(head) == rgbaBytes(tail), sourceLocation: location)
     }
 
+    /// The height is measured without a limit, as a line cut by the frame looks the same either way.
+    private func showsRoomWhole(
+        _ course: WatchCourse, width: CGFloat, height: CGFloat, at location: SourceLocation = #_sourceLocation,
+        @ViewBuilder in view: (WatchCourse) -> some View
+    ) throws {
+        try drawsWhole(view(course), width: width, height: height, at: location)
+        let another = self.course(
+            name: course.name, room: String(course.classroom.reversed()), start: course.startHHmm, end: course.endHHmm
+        )
+        let shown = try #require(renderOnWatch(view(course), width: width, height: height))
+        let other = try #require(renderOnWatch(view(another), width: width, height: height))
+        #expect(rgbaBytes(shown) != rgbaBytes(other), "the room is not drawn", sourceLocation: location)
+        let unlimited = try #require(renderOnWatch(view(course), width: width, height: nil))
+        #expect(CGFloat(unlimited.height) / 2 <= height, "\(unlimited.height / 2) pt high", sourceLocation: location)
+    }
+
     private static let rooms = ["RB-708C4", "TR-310-1, TR-310-2", "IB-1005 階梯教室", "華夏聚鈺樓國際會議廳"]
     /// The rectangular family on 40 and 46 mm:
     /// https://developer.apple.com/design/human-interface-guidelines/live-activities
@@ -43,8 +59,8 @@ struct WatchRoomLayoutTests {
     @Test(arguments: rooms, faces)
     func aRoomIsShownWholeOnTheRectangular(room: String, face: CGSize) throws {
         let course = course(name: "Networks", room: room, start: "09:10", end: "12:00")
-        try drawsWhole(RectangularView(entry: entry(next: course)), width: face.width, height: face.height)
-        try drawsWhole(RectangularView(entry: entry(current: course)), width: face.width, height: face.height)
+        try showsRoomWhole(course, width: face.width, height: face.height) { RectangularView(entry: entry(next: $0)) }
+        try showsRoomWhole(course, width: face.width, height: face.height) { RectangularView(entry: entry(current: $0)) }
     }
 
     /// A page card on 40 and 46 mm; a list row is 8 pt narrower.
@@ -52,9 +68,13 @@ struct WatchRoomLayoutTests {
     func aRoomIsShownWholeOnThePages(room: String, width: CGFloat) throws {
         let course = course(name: "Networks", room: room)
         let policy = WatchVisualStylePolicy(preset: .default)
-        try drawsWhole(ClassCard(course: course, span: nil, caption: "Next", policy: policy, language: en), width: width, height: 150)
-        try drawsWhole(ClassCard(course: course, span: notBegun, caption: nil, policy: policy, language: en), width: width, height: 150)
-        try drawsWhole(TodayRow(course: course, policy: policy, language: en), width: width - 8, height: 80)
+        try showsRoomWhole(course, width: width, height: 150) {
+            ClassCard(course: $0, span: nil, caption: "Next", policy: policy, language: en)
+        }
+        try showsRoomWhole(course, width: width, height: 150) {
+            ClassCard(course: $0, span: notBegun, caption: nil, policy: policy, language: en)
+        }
+        try showsRoomWhole(course, width: width - 8, height: 80) { TodayRow(course: $0, policy: policy, language: en) }
     }
 
     @Test func aLongNameWithoutARoomTakesTwoLines() throws {
@@ -80,7 +100,7 @@ struct WatchRoomLayoutTests {
     // curved room out and can clip a long one, which the view can only shrink to half size.
     @Test(arguments: rooms)
     func theCircularShowsARoomWhole(room: String) throws {
-        try drawsWhole(CircularView(entry: entry(current: course(name: longName, room: room))), width: 50, height: 50)
+        try showsRoomWhole(course(name: longName, room: room), width: 50, height: 50) { CircularView(entry: entry(current: $0)) }
     }
 
     /// 144 pt is the countdown's width in a page card on a 176 pt wide 41 mm screen; 171.5 and 193 pt

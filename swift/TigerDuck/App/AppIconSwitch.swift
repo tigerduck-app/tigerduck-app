@@ -14,6 +14,8 @@ extension UIApplication: AlternateIconHost {}
 /// the system shows it, so the picker never marks an icon the Home Screen does not have.
 @MainActor
 enum AppIconSwitch {
+    static var shownIconChanged: () -> Void = {}
+
     /// What `setAlternateIconName` takes for a choice: `nil` is the primary icon.
     static func alternateName(for choice: AppIcon?, primary: AppIcon?) -> String? {
         guard let choice, choice != primary else { return nil }
@@ -72,6 +74,6 @@ enum AppIconSwitch {
     private static func share(_ icon: AppIcon?) {
         let light = UITraitCollection(userInterfaceStyle: .light)
         guard let icon, let preview = UIImage(named: "\(icon.rawValue)Preview", in: .main, compatibleWith: light) else { return }
-        ShownAppIcon().write(preview)
+        if ShownAppIcon().write(preview) { shownIconChanged() }
     }
 }
