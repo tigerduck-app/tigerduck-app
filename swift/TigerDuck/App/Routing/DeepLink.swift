@@ -5,6 +5,8 @@ enum DeepLink: Equatable {
     case bulletin(Int)
     case schoolMail(folder: String, uid: UInt32?, uidValidity: UInt32? = nil)
     case assignment(String)
+    /// The notifications page, and the item to open on it.
+    case inbox(InboxItem.Content?)
 }
 
 struct ServerPopupPayload: Equatable, Identifiable {

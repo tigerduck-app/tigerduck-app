@@ -119,11 +119,25 @@ struct InboxStoreTests {
         #expect(!store.hasUnread)
     }
 
+    @Test("the student is told of what a refresh lists unread, and of nothing the first one finds")
+    func tells() {
+        var told: [[String]] = []
+        let store = InboxStore(folders: Folder().folders) { told.append($0.map(\.title)) }
+        Self.note([Self.record(1, modified: 0)], in: store)
+        Self.note([Self.record(1, modified: 0), Self.record(2, modified: 10), Self.record(3, modified: 10, due: 20)], in: store, at: Self.now + 60)
+        Self.note([Self.record(1, modified: 0), Self.record(2, modified: 10)], in: store, at: Self.now + 120)
+        store.setRead(false, for: testSignIn) { _ in true }
+        #expect(told == [["HW 2"]])
+    }
+
     private static func item(_ id: Int, at offset: TimeInterval, isRead: Bool = false) -> InboxItem {
         InboxItem(content: .announcement(discussionId: id), title: "\(id)", date: now + offset, isRead: isRead)
     }
 
-    private static func take(_ items: [InboxItem], into document: inout InboxDocument, from source: InboxSource = .moodleNotifications) {
+    @discardableResult
+    private static func take(
+        _ items: [InboxItem], into document: inout InboxDocument, from source: InboxSource = .moodleNotifications
+    ) -> [InboxItem] {
         document.take(items, from: source, now: now, key: { "\($0.title)@\($0.date)" }) { item, _ in item }
     }
 
@@ -156,6 +170,9 @@ struct InboxStoreTests {
         #expect(document.items.count == InboxDocument.limit)
         #expect(document.items.last?.title == "5")
         #expect(!document.items.contains { !$0.isRead })
+
+        let late = Self.item(-1, at: -1)
+        #expect(Self.take([late] + items, into: &document).isEmpty)
     }
 
     /// Devices keep this format, so a change that stops reading it empties every student's list.

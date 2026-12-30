@@ -49,6 +49,7 @@ UITestFixtureApp.swift
 UIApplication+Keyboard.swift
 HostWindow.swift
 UINavigationController+Swipeback.swift
+View+DidAppear.swift
 View+SheetFlick.swift
 
 # UI/ContextMenu — the iOS menu interaction; the Mac renders the same rows through SwiftUI
@@ -185,8 +186,10 @@ HomeToolbar.swift
 # Features/Inbox and Stores/Inbox — the notifications page Home's bell opens, and what refreshes it
 InboxAnnouncementView.swift
 InboxButton.swift
+InboxDestination.swift
 InboxRow.swift
 InboxView.swift
+InboxNotifier.swift
 InboxRefresh.swift
 
 # Features/Library — iOS library QR + brightness control (UIScreen)

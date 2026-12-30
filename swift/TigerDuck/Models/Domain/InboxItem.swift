@@ -33,6 +33,23 @@ nonisolated struct InboxItem: Codable, Equatable, Identifiable, Sendable {
     var isTermGrade: Bool {
         if case .termGrade = content { true } else { false }
     }
+
+    /// The kind and the course, under the name the class table shows.
+    func subtitle(customNames: [String: String]) -> String {
+        let courseName = course.map { customNames[$0.courseNo] ?? $0.name } ?? ""
+        return [String(localized: content.nameKey), courseName].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+nonisolated extension InboxItem.Content {
+    var nameKey: LocalizedStringResource {
+        switch self {
+        case .announcement: "inbox_kind_announcement"
+        case .assignment: "inbox_kind_assignment"
+        case .graded: "inbox_kind_graded"
+        case .termGrade: "inbox_kind_term_grade"
+        }
+    }
 }
 
 nonisolated enum InboxSource: String, Sendable {
@@ -59,32 +76,36 @@ nonisolated struct InboxDocument: Equatable, Sendable {
 
     /// Lists what `source` found and had not found before. What its first read finds is no news to the
     /// student, so it comes read. `item` returns nil for what is not to be listed, which then counts
-    /// as seen all the same; `lastRead` is nil on the first read.
+    /// as seen all the same; `lastRead` is nil on the first read. Returns the unread ones.
+    @discardableResult
     mutating func take<Found>(
         _ found: [Found], from source: InboxSource, now: Date, key: (Found) -> String,
         item: (_ found: Found, _ lastRead: Date?) -> InboxItem?
-    ) {
+    ) -> [InboxItem] {
         let last = reads[source.rawValue]
         let new = found.filter { last?.seen.contains(key($0)) != true }
         reads[source.rawValue] = Read(at: now, seen: (last?.seen ?? []).union(new.map(key)))
-        add(new.compactMap { found in
+        return add(new.compactMap { found in
             var item = item(found, last?.at)
             if last == nil { item?.isRead = true }
             return item
-        })
+        }).filter { !$0.isRead }
     }
 
     /// An item that comes again with a later date, such as an assignment graded once more, moves up
     /// and is unread.
-    private mutating func add(_ new: [InboxItem]) {
+    private mutating func add(_ new: [InboxItem]) -> [InboxItem] {
+        var added: [InboxItem] = []
         for item in new {
             if let index = items.firstIndex(where: { $0.id == item.id }) {
                 guard items[index].date < item.date else { continue }
                 items.remove(at: index)
             }
             items.append(item)
+            added.append(item)
         }
         sortAndTrim()
+        return added.filter(items.contains)
     }
 
     /// Takes `shown` in place of every item, keeping what was read.

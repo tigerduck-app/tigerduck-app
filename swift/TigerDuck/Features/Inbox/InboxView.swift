@@ -6,11 +6,16 @@ struct InboxView: View {
     @State private var pull = PullRefresh()
     @State private var unreadOnly = false
     @State private var isFirstLoad = false
+    @State private var opening: InboxItem.Content?
     @State private var announcement: InboxAnnouncement?
     @State private var assignment: MoodleAssignmentPage?
     @State private var feature: AppFeature?
 
     private let store = InboxStore.shared
+
+    init(opening: InboxItem.Content? = nil) {
+        _opening = State(initialValue: opening)
+    }
 
     private var signIn: SignIn { app.authService.session.currentSignIn }
     private var shown: [InboxItem] { unreadOnly ? store.items.filter { !$0.isRead } : store.items }
@@ -38,6 +43,9 @@ struct InboxView: View {
             await InboxRefresh.run(auth: app.authService, for: await app.authService.session.startingSignIn)
             isFirstLoad = false
         }
+        .onAppear { InboxNotifier.isPageShown = true }
+        .onDidAppear { openLinked() }
+        .onDisappear { InboxNotifier.isPageShown = false }
         .navigationDestination(item: $announcement) { InboxAnnouncementView(announcement: $0) }
         .moodleAssignmentDestination($assignment, signIn: signIn, preferences: app.preferences)
         .navigationDestination(item: $feature) { HomeFeatureDestination(feature: $0) }
@@ -59,10 +67,7 @@ struct InboxView: View {
 
     private func row(_ item: InboxItem, customNames: [String: String]) -> some View {
         Button { open(item) } label: {
-            InboxRow(
-                item: item, courseName: item.course.map { customNames[$0.courseNo] ?? $0.name } ?? "",
-                policy: app.preferences.visualStylePolicy
-            )
+            InboxRow(item: item, customNames: customNames, policy: app.preferences.visualStylePolicy)
         }
         .buttonStyle(.plain)
         .listRowBackground(Color.clear)
@@ -85,6 +90,11 @@ struct InboxView: View {
 
     private func setRead(_ isRead: Bool, _ item: InboxItem) {
         store.setRead(isRead, for: signIn) { $0.id == item.id }
+    }
+
+    private func openLinked() {
+        defer { opening = nil }
+        if let item = store.items.first(where: { $0.content == opening }) { open(item) }
     }
 
     private func open(_ item: InboxItem) {

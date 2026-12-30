@@ -4,13 +4,19 @@ import Observation
 /// What the notifications page lists. Read marks stay on this device; Moodle's are left alone.
 @Observable
 final class InboxStore: AccountScoped {
+    #if os(iOS)
+    static let shared = InboxStore(tell: InboxNotifier.notify)
+    #else
     static let shared = InboxStore()
+    #endif
 
     @ObservationIgnored private let files: InboxFiles
+    @ObservationIgnored private let tell: (_ news: [InboxItem]) -> Void
     private var stored: InboxDocument?
 
-    init(folders: CacheFolders = .app) {
+    init(folders: CacheFolders = .app, tell: @escaping (_ news: [InboxItem]) -> Void = { _ in }) {
         files = InboxFiles(folders: folders)
+        self.tell = tell
         stored = files.load()
     }
 
@@ -36,6 +42,12 @@ final class InboxStore: AccountScoped {
         files.save(changed)
     }
 
+    private func list(for signIn: SignIn, _ change: (inout InboxDocument) -> [InboxItem]) {
+        var news: [InboxItem] = []
+        update(for: signIn) { news = change(&$0) }
+        if !news.isEmpty { tell(news) }
+    }
+
     func setRead(_ isRead: Bool, for signIn: SignIn, where matches: (InboxItem) -> Bool) {
         update(for: signIn) { $0.setRead(isRead, where: matches) }
     }
@@ -44,7 +56,7 @@ final class InboxStore: AccountScoped {
     /// course, comes read.
     func note(_ assignments: [SDAssignment], records: [MoodleAssignmentRecord], now: Date = Date(), for signIn: SignIn) {
         let assignments = Dictionary(assignments.map { ($0.assignmentId, $0) }, uniquingKeysWith: { first, _ in first })
-        update(for: signIn) { document in
+        list(for: signIn) { document in
             document.take(records, from: .assignments, now: now, key: { String($0.assignId) }) { record, lastRead in
                 guard let assignment = assignments[String(record.assignId)] else { return nil }
                 return InboxItem(
@@ -69,7 +81,7 @@ final class InboxStore: AccountScoped {
         guard !report.courses.isEmpty else { return }
         if document.lastRead(of: .grades) == nil, let replaced { note(replaced, now: now, for: signIn) }
         let graded = report.courses.filter { $0.status == .graded || $0.status == .passed }
-        update(for: signIn) { document in
+        list(for: signIn) { document in
             document.take(graded, from: .grades, now: now, key: \.manualGradeKey) { course, lastRead in
                 lastRead == nil ? nil : InboxItem(
                     content: .termGrade(term: course.term, courseNo: course.code), title: course.name,
@@ -84,10 +96,10 @@ final class InboxStore: AccountScoped {
         _ notifications: [MoodleNotification], courses: [Int: InboxItem.Course], isNewsForum: [Int: Bool],
         now: Date = Date(), for signIn: SignIn
     ) {
-        update(for: signIn) { document in
+        list(for: signIn) { document in
             document.isNewsForum.merge(isNewsForum) { _, new in new }
             let forums = document.isNewsForum
-            document.take(notifications, from: .moodleNotifications, now: now, key: \.key) { notification, _ in
+            return document.take(notifications, from: .moodleNotifications, now: now, key: \.key) { notification, _ in
                 guard let courseId = notification.courseId, let content = notification.inboxContent(isNewsForum: forums)
                 else { return nil }
                 return InboxItem(

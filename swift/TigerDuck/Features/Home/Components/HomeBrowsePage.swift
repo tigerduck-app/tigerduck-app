@@ -11,7 +11,7 @@ struct HomeBrowsePage: View {
 
     @Environment(AppEnvironment.self) private var app
     @State private var pull = PullRefresh()
-    @State private var showsInbox = false
+    @State private var inbox: InboxLink?
 
     var body: some View {
         List {
@@ -49,11 +49,13 @@ struct HomeBrowsePage: View {
         .toolbar {
             HomeToolbar(
                 reminders: app.liveActivity.preferences, pull: pull,
-                openInbox: app.authService.hasStoredCredentials ? { showsInbox = true } : nil, onEdit: onEdit
+                openInbox: app.authService.hasStoredCredentials ? { inbox = InboxLink() } : nil, onEdit: onEdit
             )
         }
-        .navigationDestination(isPresented: $showsInbox) { InboxView() }
-        .onChange(of: app.authService.session.currentSignIn) { showsInbox = false }
+        .inboxDestination($inbox, router: app.router, isSignedIn: app.authService.hasStoredCredentials) {
+            InboxView(opening: $0.item)
+        }
+        .onChange(of: app.authService.session.currentSignIn) { inbox = nil }
         .pullToRefresh(pull) {
             let refresh = viewModel.triggerRefresh(authService: app.authService)
             let signIn = app.authService.session.currentSignIn

@@ -2,8 +2,7 @@ import SwiftUI
 
 struct InboxRow: View {
     let item: InboxItem
-    /// The course's name as the class table shows it.
-    let courseName: String
+    let customNames: [String: String]
     let policy: VisualStylePolicy
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -15,7 +14,7 @@ struct InboxRow: View {
     }
 
     private var subtitle: String {
-        [String(localized: item.content.nameKey), courseName, item.detail ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        [item.subtitle(customNames: customNames), item.detail].compactMap { $0 }.joined(separator: " · ")
     }
 
     var body: some View {
@@ -62,15 +61,6 @@ struct InboxRow: View {
 }
 
 private extension InboxItem.Content {
-    var nameKey: LocalizedStringResource {
-        switch self {
-        case .announcement: "inbox_kind_announcement"
-        case .assignment: "inbox_kind_assignment"
-        case .graded: "inbox_kind_graded"
-        case .termGrade: "inbox_kind_term_grade"
-        }
-    }
-
     var icon: String {
         switch self {
         case .announcement: "megaphone.fill"
