@@ -250,7 +250,7 @@ final class LibraryViewModel {
     }
 
     private nonisolated static func render(_ payload: String) async -> UIImage? {
-        await Task.detached(priority: .userInitiated) { LibraryQRRenderer.image(from: payload) }.value
+        await Task.detached(priority: .userInitiated) { RoundedQRCode(payload)?.card() }.value
     }
 
     func stopTimers() {
