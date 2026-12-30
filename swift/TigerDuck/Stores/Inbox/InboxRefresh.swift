@@ -3,9 +3,18 @@ import os
 
 enum InboxRefresh {
     private static let notificationsPolicy = FreshnessPolicy(lifetime: 5 * 60)
-    private static let gradesPolicy = FreshnessPolicy(lifetime: 30 * 60)
-    private static let gradesPullPolicy = FreshnessPolicy(lifetime: 5 * 60)
-    private static var gradesAskedAt = SignInBound<Date?>(empty: nil)
+
+    enum GradesCheck {
+        case inApp, pull, background
+
+        var policy: FreshnessPolicy {
+            switch self {
+            case .inApp: FreshnessPolicy(lifetime: 30 * 60)
+            case .pull: FreshnessPolicy(lifetime: 5 * 60)
+            case .background: FreshnessPolicy(lifetime: 6 * 3600)
+            }
+        }
+    }
 
     static func start(auth: AuthService, for signIn: SignIn, force: Bool = false) {
         InboxStore.shared.holdNews()
@@ -19,14 +28,25 @@ enum InboxRefresh {
         InboxStore.shared.holdNews()
         defer { InboxStore.shared.releaseNews() }
         InboxStore.shared.loadIfUnread()
-        guard !signIn.isDemo, let studentId = auth.storedStudentId, let password = auth.storedPassword else { return }
-        async let grades: Void = grades(studentId: studentId, password: password, for: signIn, force: force)
-        do {
-            try await notifications(for: signIn, force: force)
-        } catch {
-            AppLogger.network.info("notifications not read: \(error, privacy: .private)")
-        }
+        guard !signIn.isDemo, auth.hasStoredCredentials else { return }
+        async let grades: Void = grades(auth: auth, for: signIn, force ? .pull : .inApp)
+        await notifications(for: signIn, force: force)
         await grades
+    }
+
+    /// Asks for what a locked phone lets the app ask for, and returns once iOS has the banner.
+    static func runInBackground(auth: AuthService, for signIn: SignIn) async {
+        guard InboxNotifier.wantsBackgroundCheck, !signIn.isDemo, await NotificationPermission.isGranted() else { return }
+        InboxStore.shared.holdNews()
+        InboxStore.shared.keepChoices(for: signIn)
+        async let grades: Void = grades(auth: auth, for: signIn, .background)
+        async let notifications: Void = notifications(for: signIn, force: false)
+        await assignments(for: signIn)
+        await notifications
+        await grades
+        // iOS suspends the app right after a run expired, which could end it with a notification on its way.
+        InboxStore.shared.releaseNews(tells: !Task.isCancelled)
+        await InboxNotifier.delivery?.value
     }
 
     static func pull(auth: AuthService, for signIn: SignIn) async {
@@ -61,45 +81,79 @@ enum InboxRefresh {
             isNewsForum.merge(found) { _, new in new }
         }
 
-        var courses: [Int: InboxItem.Course] = [:]
-        if new.contains(where: { $0.inboxContent(isNewsForum: isNewsForum) != nil }) {
-            for course in try await enrolled() { courses[course.id] = InboxItem.Course(course) }
+        var courses = document.courses
+        let listing = new.filter { $0.inboxContent(isNewsForum: isNewsForum) != nil }
+        if listing.contains(where: { $0.courseId.map { courses[$0] == nil } ?? false }) {
+            for course in try await enrolled() where courses[course.id] == nil { courses[course.id] = InboxItem.Course(course) }
         }
         store.note(listed, courses: courses, isNewsForum: isNewsForum, now: now, for: signIn)
     }
 
-    private static func notifications(for signIn: SignIn, force: Bool) async throws {
-        let tokens = MoodleWebserviceClient.TokenSource.keychain(for: signIn).bound(to: signIn).withoutRenewal
-        try await notifications(for: signIn, force: force) {
-            try await MoodleNotificationListService.latest(for: signIn, under: $0)
-        } forums: { courseIds in
-            try await MoodleWebserviceClient.withRenewingToken(tokens) {
-                try await MoodleForumService.forums(courseIds: courseIds, token: $0)
+    private static func notifications(for signIn: SignIn, force: Bool) async {
+        let tokens = tokens(for: signIn)
+        do {
+            try await notifications(for: signIn, force: force) {
+                try await MoodleNotificationListService.latest(for: signIn, under: $0)
+            } forums: { courseIds in
+                try await MoodleWebserviceClient.withRenewingToken(tokens) {
+                    try await MoodleForumService.forums(courseIds: courseIds, token: $0)
+                }
+            } enrolled: {
+                try await MoodleEnrolledCoursesService.fetchEnrolled(for: signIn, renewsToken: false)
             }
-        } enrolled: {
-            try await MoodleEnrolledCoursesService.fetchEnrolled(for: signIn, renewsToken: false)
+        } catch {
+            AppLogger.network.info("notifications not read: \(error, privacy: .private)")
         }
     }
 
-    /// Whether to ask for the grades now. A yes counts as asked, however the request then ends.
+    /// Asks for the assignments alone, not for what was handed in, and only once a round of the open
+    /// app has listed what is no news.
+    static func assignments(
+        for signIn: SignIn, in store: InboxStore = .shared, now: Date = Date(),
+        records: (_ courseIds: [Int]) async throws -> [MoodleAssignmentRecord]
+    ) async throws {
+        let courseIds = store.document.courses.keys.sorted()
+        guard !courseIds.isEmpty, store.document.lastRead(of: .assignments) != nil else { return }
+        store.note(try await records(courseIds), now: now, for: signIn)
+    }
+
+    private static func assignments(for signIn: SignIn) async {
+        let tokens = tokens(for: signIn)
+        do {
+            try await assignments(for: signIn) {
+                try await MoodleAssignmentService.fetchAssignments(courseIds: $0, tokens: tokens)
+            }
+        } catch {
+            AppLogger.network.info("assignments not read: \(error, privacy: .private)")
+        }
+    }
+
+    private static func tokens(for signIn: SignIn) -> MoodleWebserviceClient.TokenSource {
+        .keychain(for: signIn).bound(to: signIn).withoutRenewal
+    }
+
+    /// Whether to ask for the grades now. A yes counts as asked, however the request then ends. Only a
+    /// pull asks while the kept report is less than a day old.
     static func takesGradesTurn(
-        force: Bool, now: Date = Date(), askedAt: inout SignInBound<Date?>, keptSince: Date?, for signIn: SignIn
+        _ check: GradesCheck, now: Date = Date(), in store: InboxStore = .shared, keptSince: Date?, for signIn: SignIn
     ) -> Bool {
-        guard (force ? gradesPullPolicy : gradesPolicy).isDue(after: askedAt.value, now: now),
-              (force ? gradesPullPolicy : NTUSTScoreService.scoreReportFreshness).isDue(after: keptSince, now: now)
+        let keptPolicy = check == .pull ? check.policy : NTUSTScoreService.scoreReportFreshness
+        guard check.policy.isDue(after: store.document.gradesAskedAt, now: now), keptPolicy.isDue(after: keptSince, now: now)
         else { return false }
-        askedAt.set(now, for: signIn)
+        store.update(for: signIn) { $0.gradesAskedAt = now }
         return true
     }
 
-    /// Without a password post, so only while the school still takes the kept session.
-    private static func grades(studentId: String, password: String, for signIn: SignIn, force: Bool) async {
+    /// Without a password post, so only while the school still takes the kept session. A locked phone
+    /// hands out no student id.
+    private static func grades(auth: AuthService, for signIn: SignIn, _ check: GradesCheck) async {
+        guard let studentId = auth.storedStudentId, let password = auth.storedPassword else { return }
         let reports = ScoreReports()
         let keptSince = reports.cached(studentId: studentId)?.cachedAt
-        guard takesGradesTurn(force: force, askedAt: &gradesAskedAt, keptSince: keptSince, for: signIn) else { return }
+        guard takesGradesTurn(check, keptSince: keptSince, for: signIn) else { return }
         do {
             _ = try await reports.fetch(
-                studentId: studentId, password: password, force: force, postsPassword: false, for: signIn
+                studentId: studentId, password: password, force: check == .pull, postsPassword: false, for: signIn
             )
         } catch {
             AppLogger.network.info("grades not read: \(error, privacy: .private)")

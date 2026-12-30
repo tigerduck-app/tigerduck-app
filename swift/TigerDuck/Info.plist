@@ -51,8 +51,8 @@
             </array>
         </dict>
     </array>
-    <!-- iOS only; macOS ignores these keys. `fetch`: Background App Refresh runs School
-         Mail's new-mail check in `MailBackgroundRefresh`, and the identifier must equal
+    <!-- iOS only; macOS ignores these keys. `fetch`: Background App Refresh runs
+         `BackgroundRefresh`, and the identifier must equal
          `MailConstants.backgroundTaskIdentifier`. `remote-notification`: the backend's
          silent `sync_trigger` push wakes the app for a sync (`PushAppDelegate`). -->
     <key>UIBackgroundModes</key>

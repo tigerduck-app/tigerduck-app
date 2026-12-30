@@ -5,7 +5,7 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
     case accentColor, accentGradientOnWidgets, accentGradientOnWatch, accentGradientOnLiveActivities
     case visualPreset, colorTheme, tabBar
     case notificationPermissions, liveActivity, assignmentReminders, bulletinPush
-    case mailNotifications, moodleNotifications
+    case mailNotifications, moodleNotifications, inboxNotifications
     case invertSlider
     case classTableList, penPalList, classTableExport, pinTodayCourses, showClassroom, outlineRequiredCourses, showAllPeriods, showWithdrawnCourses
     case courseNameSize
@@ -75,6 +75,7 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
         case .flipToLibrary: "settings_library_flip_to_show_qr"
         case .addressBar: "browser_address_bar"
         case .moodleNotifications: "moodle_notification_settings_title"
+        case .inboxNotifications: "inbox_notifications_title"
         case .moodleOpenIn: "settings_moodle_open_in"
         case .pinMyself: "course_members_pin_myself"
         case .guessDepartments: "course_members_show_guessed_departments"

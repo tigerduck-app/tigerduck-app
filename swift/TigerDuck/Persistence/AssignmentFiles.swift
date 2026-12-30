@@ -89,11 +89,14 @@ struct AssignmentMarks {
     let ignoredCourses: Set<String>
     let semester: String
 
+    func ignores(courseNo: String, semester term: String? = nil) -> Bool {
+        ignoredCourses.contains(CourseTombstone.key(semester: term ?? semester, courseNo: courseNo))
+    }
+
     /// A submitted assignment is not ignored, whatever mark it kept from before Moodle saw the
     /// submission; it still knows its course is ignored.
     func apply(to assignment: SDAssignment) -> SDAssignment {
-        let term = assignment.semester ?? semester
-        assignment.isIgnoredByCourse = ignoredCourses.contains(CourseTombstone.key(semester: term, courseNo: assignment.courseNo))
+        assignment.isIgnoredByCourse = ignores(courseNo: assignment.courseNo, semester: assignment.semester)
         guard !assignment.isCompleted else { return assignment }
         if assignment.isIgnoredByCourse || archivedIds.contains(assignment.assignmentId) { assignment.isArchived = true }
         return assignment

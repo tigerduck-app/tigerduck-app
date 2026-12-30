@@ -7,12 +7,12 @@ struct InboxFiles: AccountScoped {
         storage.folders.persistentFiles.remove("inbox.json")
     }
 
-    /// Nil while a locked phone keeps the file shut.
+    /// Nil until the first unlock after a restart, which opens the file.
     func load() -> InboxDocument? {
         folders.persistentFiles.loadIfReadable("inbox.json", empty: InboxDocument())
     }
 
     func save(_ document: InboxDocument) {
-        folders.persistentFiles.save(document, to: "inbox.json")
+        folders.persistentFiles.save(document, to: "inbox.json", readableWhileLocked: true)
     }
 }

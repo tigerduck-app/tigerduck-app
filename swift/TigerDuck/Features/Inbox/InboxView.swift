@@ -3,6 +3,7 @@ import SwiftUI
 struct InboxView: View {
     @Environment(AppEnvironment.self) private var app
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var pull = PullRefresh()
     @State private var unreadOnly = false
     @State private var isFirstLoad = false
@@ -42,6 +43,9 @@ struct InboxView: View {
             isFirstLoad = store.document.lastRead(of: .moodleNotifications) == nil
             await InboxRefresh.run(auth: app.authService, for: await app.authService.session.startingSignIn)
             isFirstLoad = false
+        }
+        .task(id: scenePhase) {
+            if scenePhase == .active { await InboxNotifier.removeDelivered() }
         }
         .onAppear { InboxNotifier.isPageShown = true }
         .onDidAppear { openLinked() }
@@ -105,17 +109,28 @@ struct InboxView: View {
                 courseId: course.moodleId, authService: app.authService, signIn: signIn
             ) else { return }
             announcement = InboxAnnouncement(discussionId: discussionId, store: store)
-        case .assignment(let id, let cmId): openAssignment(id, cmId: cmId)
-        case .graded(let id, let cmId): openAssignment(id, cmId: cmId, atGrade: true)
+        case .assignment(let id, let cmId): openAssignment(id, cmId: cmId, in: item.course)
+        case .graded(let id, let cmId): openAssignment(id, cmId: cmId, in: item.course, atGrade: true)
         case .termGrade: feature = .gpa
         }
     }
 
-    private func openAssignment(_ id: Int, cmId: Int, atGrade: Bool = false) {
-        guard let listed = AssignmentStore.shared.loadAssignments().first(where: { $0.assignmentId == String(id) }) else {
-            Task { await openURL(MoodlePage.module("assign", cmid: cmId)) }
-            return
+    /// The assignments may not hold one of this term yet that a check found while the app was closed.
+    private func openAssignment(_ id: Int, cmId: Int, in course: InboxItem.Course?, atGrade: Bool = false) {
+        let isWanted = { (assignment: AssignmentStore.Assignment) in assignment.assignmentId == String(id) }
+        if let listed = AssignmentStore.shared.loadAssignments().first(where: isWanted) { return open(listed, atGrade: atGrade) }
+        let isOfThisTerm = course.map { store.document.courses[$0.moodleId] != nil } ?? false
+        Task { [signIn] in
+            if isOfThisTerm {
+                let fetched = await SchoolRefresh.assignments(authService: app.authService, for: signIn).first(where: isWanted)
+                guard signIn.isCurrent, InboxNotifier.isPageShown else { return }
+                if let fetched { return open(fetched, atGrade: atGrade) }
+            }
+            await openURL(MoodlePage.module("assign", cmid: cmId))
         }
+    }
+
+    private func open(_ listed: AssignmentStore.Assignment, atGrade: Bool) {
         MoodleAssignmentPage.open(listed, atGrade: atGrade, authService: app.authService, openURL: openURL) { assignment = $0 }
     }
 

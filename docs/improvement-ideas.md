@@ -381,7 +381,7 @@ PR #237 刻意沒做三件事：revision 變動時的 delta sync、revision poll
 ### 6.6 fix(Mail): skip checks while notification permission is denied（#291）
 
 - **現況**：前景與背景檢查只看 App 內的通知開關（`swift/TigerDuck/Mail/Sync/MailChecker.swift:157`）。使用者在系統裡拒絕通知後，每次喚醒和回到 App 仍然會做一次 TLS 連線加 LOGIN。
-- **建議**：加一個 `MailNotificationPermission.isDenied()` 判斷，拒絕時不檢查，也不重新排背景工作。
+- **建議**：加一個 `NotificationPermission.isDenied()` 判斷，拒絕時不檢查，也不重新排背景工作。
 - **評估**：效益低中；成本 S；風險低；配合：不需要；信心高。
 
 ### 6.7 fix(Mail): refresh flags when paging older mail（#292、android#159）

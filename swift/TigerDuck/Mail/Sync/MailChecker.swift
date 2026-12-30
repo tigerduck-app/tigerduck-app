@@ -25,7 +25,7 @@ actor MailChecker {
         onAuthFailure: { await MailAccountManager.shared.handleAuthFailure(for: $0) },
         cache: .shared,
         seenQueue: .shared,
-        notificationsDenied: { await MailNotificationPermission.isDenied() }
+        notificationsDenied: { await NotificationPermission.isDenied() }
     )
 
     nonisolated let notifier: MailNotifier
@@ -59,6 +59,10 @@ actor MailChecker {
         self.cache = cache
         self.seenQueue = seenQueue ?? MailSeenQueue(prefs: prefs)
         self.notificationsDenied = notificationsDenied
+    }
+
+    nonisolated static func wantsBackgroundCheck(of prefs: any MailPreferences) -> Bool {
+        prefs.studentID != nil && prefs.notificationsEnabled && !prefs.authFailed
     }
 
     func check() async -> MailCheckOutcome {

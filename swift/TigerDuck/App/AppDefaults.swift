@@ -68,6 +68,7 @@ nonisolated extension Defaults.Keys {
         AppConstants.UserDefaultsKeys.guessDepartmentsInCourseMembers,
         default: false
     )
+    static let inboxNotifications = Key<Bool>(AppConstants.UserDefaultsKeys.inboxNotifications, default: true)
     static let configuredTabsData = Key<Data?>(
         AppConstants.UserDefaultsKeys.configuredTabs
     )

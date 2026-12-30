@@ -67,6 +67,14 @@ nonisolated struct InboxDocument: Equatable, Sendable {
     private(set) var items: [InboxItem] = []
     private var reads: [String: Read] = [:]
     var isNewsForum: [Int: Bool] = [:]
+    /// The term's courses by Moodle id, the numbers of those whose assignments are ignored, and the
+    /// names the student gave them. A check behind a locked screen can open no other store to learn them.
+    var courses: [Int: InboxItem.Course] = [:]
+    var ignoredCourses: Set<String> = []
+    var customNames: [String: String] = [:]
+    var gradesAskedAt: Date?
+    /// News no notification told yet. iOS may end the app before it does.
+    var untold: Set<InboxItem.ID> = []
 
     func lastRead(of source: InboxSource) -> Date? { reads[source.rawValue]?.at }
 
@@ -134,7 +142,7 @@ nonisolated struct InboxDocument: Equatable, Sendable {
 
 extension InboxDocument: Codable {
     private enum CodingKeys: String, CodingKey {
-        case items, reads, isNewsForum
+        case items, reads, isNewsForum, courses, ignoredCourses, customNames, gradesAskedAt, untold
     }
 
     private struct Stored: Decodable {
@@ -150,5 +158,10 @@ extension InboxDocument: Codable {
         items = try (values.decodeIfPresent([Stored].self, forKey: .items) ?? []).compactMap(\.item)
         reads = try values.decodeIfPresent([String: Read].self, forKey: .reads) ?? [:]
         isNewsForum = try values.decodeIfPresent([Int: Bool].self, forKey: .isNewsForum) ?? [:]
+        courses = try values.decodeIfPresent([Int: InboxItem.Course].self, forKey: .courses) ?? [:]
+        ignoredCourses = try values.decodeIfPresent(Set<String>.self, forKey: .ignoredCourses) ?? []
+        customNames = try values.decodeIfPresent([String: String].self, forKey: .customNames) ?? [:]
+        gradesAskedAt = try values.decodeIfPresent(Date.self, forKey: .gradesAskedAt)
+        untold = (try? values.decodeIfPresent(Set<InboxItem.ID>.self, forKey: .untold)) ?? []
     }
 }
