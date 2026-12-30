@@ -160,6 +160,7 @@ enum AssignmentFetch {
             }
             let relevantMoodleCourseIds = relevantCourses.map(\.id)
             guard !relevantMoodleCourseIds.isEmpty else {
+                if !moodleEnrolled.isEmpty { InboxStore.shared.note(courses: [], for: signIn) }
                 if !moodleEnrolled.isEmpty { SchoolAccountKeys.noteSchoolDataSynced(for: signIn) }
                 return AssignmentStore.shared.loadAssignments()
             }

@@ -43,9 +43,9 @@ enum InboxRefresh {
         async let notifications: Void = notifications(for: signIn, force: false)
         await assignments(for: signIn)
         await notifications
+        await grades
         // iOS suspends the app right after a run expired, which could end it with a notification on its way.
         InboxStore.shared.releaseNews(tells: !Task.isCancelled)
-        await grades
         await InboxNotifier.delivery?.value
     }
 

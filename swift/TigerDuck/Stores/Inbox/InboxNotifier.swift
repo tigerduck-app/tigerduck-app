@@ -2,7 +2,6 @@ import Defaults
 import UIKit
 import UserNotifications
 
-/// The notification that tells of what a refresh found.
 enum InboxNotifier {
     static let kind = "inbox"
     /// The page shows its news itself while it is on the screen.
@@ -37,6 +36,7 @@ enum InboxNotifier {
     }
 
     static func removeDelivered(from center: any DeliveredNotificationCenter = UNUserNotificationCenter.current()) async {
+        await delivery?.value
         let told = await center.deliveredNotificationDetails().filter { $0.userInfo["kind"] as? String == kind }
         center.removeDeliveredNotifications(withIdentifiers: told.map(\.identifier))
     }
