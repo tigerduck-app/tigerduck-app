@@ -1,9 +1,10 @@
 import SwiftUI
 
-extension ImportedPerson.PenPal.Shared {
+extension ImportedPerson.PenPal.Switch {
     var switchKey: LocalizedStringResource {
         switch self {
-        case .classTable: "pen_pal_switch_live"
+        case .latestClassTable: "pen_pal_switch_latest"
+        case .pastClassTables: "pen_pal_switch_past"
         case .clubs: "pen_pal_switch_clubs"
         case .assignments: "pen_pal_switch_assignments"
         }
@@ -43,7 +44,7 @@ struct PenPalSwitchesView: View {
                     .listRowBackground(Color.clear)
                 }
                 Section(String(localized: "pen_pal_allow_section")) {
-                    ForEach(ImportedPerson.PenPal.Shared.allCases, id: \.self) { shared in
+                    ForEach(ImportedPerson.PenPal.Switch.allCases, id: \.self) { shared in
                         Toggle(String(localized: shared.switchKey), isOn: Binding(
                             get: { model.shown(penPal.iAllow)[shared] },
                             set: { model.set(shared, to: $0, of: id, from: penPal.iAllow, for: AccountSession.school.currentSignIn) }

@@ -29,7 +29,7 @@ struct PenPalsOwnSyncOffTests {
         func term(_ courseNo: String) -> [ImportedPerson.Term] {
             [ImportedPerson.Term(semester: SchoolTerms.current, courseNos: [courseNo], courses: [])]
         }
-        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: true)
+        let allows = PenPalAPI.Allows(latestClassTable: true, clubs: true, assignments: true)
         let record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
         let penPal = ImportedPerson(id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: term("CS1010001"), penPal: record)
         let copy = ImportedPerson(id: UUID(), studentId: "B11300010", nickname: "Copy", importedAt: Date(), sharedAt: nil, terms: term("MA1010002"))
@@ -38,7 +38,7 @@ struct PenPalsOwnSyncOffTests {
         #expect(store.shownPersonID == penPal.id)
         #expect(!store.listsPenPalsAsPaused)
         #expect(store.takesShareCode(penPal))
-        #expect(penPal.listMark(ownSyncOff: false) == nil)
+        #expect(!penPal.isPausedPenPal(ownSyncOff: false))
         let revision = store.revision
         let redrawn = Flag()
         withObservationTracking { _ = store.shownTable } onChange: { redrawn.raised = true }
@@ -53,8 +53,8 @@ struct PenPalsOwnSyncOffTests {
         #expect(store.shownTable.personID == nil)
         #expect(store.listsPenPalsAsPaused)
         #expect(!store.takesShareCode(penPal))
-        #expect(penPal.listMark(ownSyncOff: true) == .paused)
-        #expect(copy.listMark(ownSyncOff: true) == nil)
+        #expect(penPal.isPausedPenPal(ownSyncOff: true))
+        #expect(!copy.isPausedPenPal(ownSyncOff: true))
         let listed = ClassTableSwitcherEntry.sections(in: store, userName: "B11300000").joined().map(\.id)
         #expect(!listed.contains(ClassTableSwitcherEntry.person(id: penPal.id, nickname: "Pal", isShown: false).id))
         #expect(listed.contains(ClassTableSwitcherEntry.person(id: copy.id, nickname: "Copy", isShown: false).id))
@@ -95,7 +95,7 @@ struct PenPalsOwnSyncOffTests {
             fileURL: root.appending(path: "imported.json"), signedInStudentId: { "B11308964" },
             ownSync: CloudSyncPreference(key: key, isDemo: { true })
         )
-        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: true)
+        let allows = PenPalAPI.Allows(latestClassTable: true, clubs: true, assignments: true)
         let record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
         let penPal = ImportedPerson(id: UUID(), studentId: "B11308966", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: [], penPal: record)
         store.update(for: testSignIn) { $0 = [penPal] }
@@ -104,22 +104,19 @@ struct PenPalsOwnSyncOffTests {
         #expect(store.drawn.map(\.id) == [penPal.id])
     }
 
-    @Test("above a frozen class table the day it was last read takes the credits' place, above a paused one the paused mark does, and any other shows the credits", arguments: ClubScreensTests.looks)
+    @Test("above a paused pen pal's class table the paused mark takes the credits' place, and any other shows the credits", arguments: ClubScreensTests.looks)
     func theOwnerLabel(look: ClubScreensTests.Look) async throws {
         try await withAccessibilityAutomation {
-            let read = Date(timeIntervalSince1970: 1_796_780_700)
             let labels = VStack(alignment: .trailing, spacing: 12) {
-                ClassTableOwnerLabel(owner: "阿哲", credits: "18 credits", mark: .frozen(read))
-                ClassTableOwnerLabel(owner: "怡君", credits: "18 credits", mark: .paused)
-                ClassTableOwnerLabel(owner: "Ming", credits: "18 credits", mark: nil)
-                ClassTableOwnerLabel(owner: "Live", credits: "20 credits", mark: nil)
-                ClassTableOwnerLabel(owner: nil, credits: "16 credits", mark: nil)
+                ClassTableOwnerLabel(owner: "怡君", credits: "18 credits", isPaused: true)
+                ClassTableOwnerLabel(owner: "Ming", credits: "18 credits")
+                ClassTableOwnerLabel(owner: "Live", credits: "20 credits")
+                ClassTableOwnerLabel(owner: nil, credits: "16 credits")
             }
             let window = try ClubScreensTests.show(labels, look: look)
             defer { window.isHidden = true }
 
-            let frozen = String(format: String(localized: "a11y_pen_pal_frozen"), read.shortDateString)
-            for spoken in ["阿哲 · \(frozen)", "怡君 · \(String(localized: "a11y_pen_pal_paused"))", "Ming · 18 credits", "Live · 20 credits", "16 credits"] {
+            for spoken in ["怡君 · \(String(localized: "a11y_pen_pal_paused"))", "Ming · 18 credits", "Live · 20 credits", "16 credits"] {
                 try await waitUntil { accessibilityElement(labeled: spoken, in: window) != nil }
             }
             window.saveSnapshot(as: "owner-label-\(look.testDescription)-\(UIDevice.current.systemVersion)")

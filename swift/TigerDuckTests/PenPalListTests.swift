@@ -19,8 +19,8 @@ struct PenPalListTests {
         )
     }
 
-    private static let some = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: true)
-    private static let none = PenPalAPI.Allows(liveClassTable: false, clubs: false, assignments: false)
+    private static let some = PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: true)
+    private static let none = PenPalAPI.Allows(latestClassTable: false, clubs: false, assignments: false)
 
     private static func store(_ people: [ImportedPerson]) -> (store: ImportedClassTableStore, folder: URL) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("PenPalListTests-\(UUID().uuidString)", isDirectory: true)
@@ -53,7 +53,7 @@ struct PenPalListTests {
             try await waitUntil { accessibilityElement(labeled: "Ming", in: window) != nil }
             let ming = try #require(accessibilityElement(labeled: "Ming", in: window))
             #expect(ming.accessibilityValue == [
-                String(localized: "pen_pal_allow_section"), String(localized: "pen_pal_switch_live"),
+                String(localized: "pen_pal_allow_section"), String(localized: "pen_pal_switch_latest"),
                 String(localized: "pen_pal_switch_assignments"),
             ].joined(separator: ", "))
             #expect(ming.accessibilityTraits.contains(.button))

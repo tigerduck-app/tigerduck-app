@@ -4,8 +4,14 @@ extension ImportedPerson {
     /// What makes a person in the class table list a pen pal: what the backend last said of the
     /// pairing, and what was last read of the other student with the version each read named.
     nonisolated struct PenPal: Codable, Equatable, Sendable {
+        /// What is read of a pen pal.
         nonisolated enum Shared: CaseIterable, Sendable {
             case classTable, clubs, assignments
+        }
+
+        /// What one student lets the other see.
+        nonisolated enum Switch: CaseIterable, Sendable {
+            case latestClassTable, pastClassTables, clubs, assignments
         }
 
         nonisolated struct Applied: Codable, Equatable, Sendable {
@@ -60,20 +66,28 @@ extension ImportedPerson.PenPal {
         if !mayRead(.clubs) { dropClubs() }
     }
 
+    /// A new build of the app forgets what was applied, and the colours still tell.
+    var holdsReadClassTable: Bool { applied.classTable != nil || !colors.isEmpty }
+
+    mutating func dropReadClassTable() {
+        colors = [:]
+        applied.classTable = nil
+    }
+
     mutating func dropClubs() {
         clubs = []
         applied.clubs = nil
     }
 
     /// Whether the backend would answer a read of `shared`, as the list last said. Assignments
-    /// go with a frozen class table as with their own switch.
+    /// go with the class tables as with their own switch.
     func mayRead(_ shared: Shared) -> Bool {
         guard !paused, let listed else { return false }
         switch shared {
-        case .classTable: return allowsMe.liveClassTable && listed.classTable != PenPalAPI.Versions.refused
+        case .classTable: return allowsMe.sharesClassTables && listed.classTable != PenPalAPI.Versions.refused
         case .clubs: return allowsMe.clubs && listed.clubs != PenPalAPI.Versions.refused
         case .assignments:
-            return allowsMe.liveClassTable && allowsMe.assignments && listed.assignments != PenPalAPI.Versions.refused
+            return allowsMe.sharesClassTables && allowsMe.assignments && listed.assignments != PenPalAPI.Versions.refused
         }
     }
 }
@@ -81,8 +95,14 @@ extension ImportedPerson.PenPal {
 extension ImportedPerson {
     var isClassTableOnThisDeviceAlone: Bool {
         guard let penPal else { return true }
-        let isFromShareCode = !terms.isEmpty && penPal.applied.classTable == nil
-        return isFromShareCode && !penPal.mayRead(.classTable)
+        return !terms.isEmpty && !penPal.holdsReadClassTable && !penPal.mayRead(.classTable)
+    }
+
+    /// Lets go of a class table the pen pal no longer shares. One imported from a share code stays.
+    mutating func dropUnsharedClassTable() {
+        guard let penPal, penPal.holdsReadClassTable, !penPal.allowsMe.sharesClassTables else { return }
+        terms = []
+        self.penPal?.dropReadClassTable()
     }
 
     func ownerColors(in semester: String) -> [String: UInt32] {

@@ -57,14 +57,9 @@ struct ClassTableListRows: UIViewRepresentable {
 
     /// The user's own row has no id.
     nonisolated struct Row: Hashable {
-        nonisolated enum Mark: Hashable {
-            case paused
-            case frozen(Date)
-        }
-
         let id: UUID?
         let name: String
-        var mark: Mark?
+        var isPaused = false
         var isPenPal = false
 
         var penPal: UUID? { isPenPal ? id : nil }
@@ -128,7 +123,7 @@ struct ClassTableListRows: UIViewRepresentable {
                 cell.accessories = [open, row.id == nil ? nil : reorder].compactMap(\.self)
                 cell.nameLength = (row.name as NSString).length
                 cell.activate = { self?.tapped(row, onName: false) }
-                cell.accessibilityLabel = [row.name, row.mark?.spoken].compactMap(\.self).joined(separator: ", ")
+                cell.accessibilityLabel = [row.name, row.isPaused ? PausedPenPalMark.spoken : nil].compactMap(\.self).joined(separator: ", ")
                 cell.accessibilityTraits = .button
                 cell.accessibilityCustomActions = self?.actions(for: row.id) ?? []
             }
@@ -155,7 +150,7 @@ struct ClassTableListRows: UIViewRepresentable {
             snapshot.appendSections(ImportedPerson.Placement.allCases)
             snapshot.appendItems([Row(id: nil, name: parent.userName)], toSection: .rotation)
             for person in parent.people {
-                let row = Row(id: person.id, name: person.nickname, mark: person.listMark(ownSyncOff: parent.pausesPenPals), isPenPal: person.penPal != nil)
+                let row = Row(id: person.id, name: person.nickname, isPaused: person.isPausedPenPal(ownSyncOff: parent.pausesPenPals), isPenPal: person.penPal != nil)
                 snapshot.appendItems([row], toSection: person.placement)
             }
             // A row's VoiceOver actions name the placements it is not in.

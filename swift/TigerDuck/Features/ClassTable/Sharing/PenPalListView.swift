@@ -18,7 +18,7 @@ struct PenPalListView: View {
         let penPals = Self.penPals(in: store.people)
         List(penPals) { person in
             PenPalRow(
-                person: person, mark: person.listMark(ownSyncOff: store.listsPenPalsAsPaused),
+                person: person, isPaused: person.isPausedPenPal(ownSyncOff: store.listsPenPalsAsPaused),
                 rename: { dialogs.startRenamingPerson(person) }, remove: { dialogs.startEndingPenPal(person) },
                 open: { opened = person.id }
             )
@@ -47,15 +47,15 @@ struct PenPalListView: View {
 
 private struct PenPalRow: View {
     let person: ImportedPerson
-    let mark: ClassTableListRows.Row.Mark?
+    let isPaused: Bool
     let rename: () -> Void
     let remove: () -> Void
     let open: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var allowed: [ImportedPerson.PenPal.Shared] {
-        ImportedPerson.PenPal.Shared.allCases.filter { person.penPal?.iAllow[$0] == true }
+    private var allowed: [ImportedPerson.PenPal.Switch] {
+        ImportedPerson.PenPal.Switch.allCases.filter { person.penPal?.iAllow[$0] == true }
     }
 
     var body: some View {
@@ -72,8 +72,8 @@ private struct PenPalRow: View {
             HStack(spacing: 0) {
                 Button(action: open) {
                     HStack(spacing: TigerDuckTheme.Spacing.sm) {
-                        if let mark {
-                            Text("\(Image(systemName: mark.symbol)) \(mark.day ?? "")")
+                        if isPaused {
+                            Image(systemName: PausedPenPalMark.symbol)
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                                 .padding(.leading, TigerDuckTheme.Spacing.xs)
@@ -84,7 +84,7 @@ private struct PenPalRow: View {
                     .contentShape(.rect)
                 }
                 HStack(spacing: TigerDuckTheme.Spacing.sm) {
-                    ForEach(ImportedPerson.PenPal.Shared.allCases, id: \.self) { shared in
+                    ForEach(ImportedPerson.PenPal.Switch.allCases, id: \.self) { shared in
                         PenPalSharedIcon(
                             shared: shared, isAllowed: allowed.contains(shared),
                             open: dynamicTypeSize.isAccessibilitySize ? open : nil
@@ -95,7 +95,7 @@ private struct PenPalRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text([person.nickname, mark?.spoken].compactMap(\.self).joined(separator: ", ")))
+        .accessibilityLabel(Text([person.nickname, isPaused ? PausedPenPalMark.spoken : nil].compactMap(\.self).joined(separator: ", ")))
         .accessibilityValue(Text(
             allowed.isEmpty ? "" : ([String(localized: "pen_pal_allow_section")] + allowed.map { String(localized: $0.switchKey) })
                 .joined(separator: ", ")
@@ -109,7 +109,7 @@ private struct PenPalRow: View {
 }
 
 private struct PenPalSharedIcon: View {
-    let shared: ImportedPerson.PenPal.Shared
+    let shared: ImportedPerson.PenPal.Switch
     let isAllowed: Bool
     /// Taken in place of showing the name where the icons fill the row.
     let open: (() -> Void)?
@@ -139,10 +139,11 @@ private struct PenPalSharedIcon: View {
     }
 }
 
-private extension ImportedPerson.PenPal.Shared {
+private extension ImportedPerson.PenPal.Switch {
     var symbol: String {
         switch self {
-        case .classTable: AppFeature.classTable.iconName
+        case .latestClassTable: "calendar.day.timeline.left"
+        case .pastClassTables: "clock.arrow.circlepath"
         case .clubs: AppFeature.clubs.iconName
         case .assignments: "doc.text"
         }

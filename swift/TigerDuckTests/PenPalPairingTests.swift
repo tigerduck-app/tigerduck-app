@@ -52,7 +52,7 @@ struct PenPalPairingTests {
 
         private func lists(for signIn: SignIn) {
             refreshes += 1
-            let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+            let allows = PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false)
             let record = ImportedPerson.PenPal(name: "王小明", pairedAt: Date(), allowsMe: allows, iAllow: allows)
             let person = ImportedPerson(
                 id: PenPalPairingTests.pairing, studentId: "B11300009", nickname: "王小明", importedAt: Date(), sharedAt: nil,

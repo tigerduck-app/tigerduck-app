@@ -3,7 +3,7 @@ import Foundation
 /// The backend's pen pal routes
 /// (https://github.com/tigerduck-app/tigerduck-backend/blob/main/docs/api-v4.md). A refusal it names
 /// is thrown as a `PenPalAPI.Refusal`, every other failure as the backend client throws it. A
-/// pairing code travels only in a body, since request paths are logged.
+/// pairing code and a student ID travel only in a body, since request paths are logged.
 nonisolated struct PenPalClient: Sendable {
     private let backend: BackendClient
 
@@ -48,8 +48,53 @@ nonisolated struct PenPalClient: Sendable {
         try await send(BackendRequest("PATCH", segments: Self.path(id)).json(["allow": change]), for: signIn)
     }
 
-    func end(_ id: UUID, for signIn: SignIn) async throws {
-        try await run(BackendRequest("DELETE", segments: Self.path(id)), for: signIn)
+    func end(_ id: UUID, blocking: Bool = false, for signIn: SignIn) async throws {
+        var request = BackendRequest("DELETE", segments: Self.path(id))
+        if blocking { request.query = [URLQueryItem(name: "block", value: "true")] }
+        try await run(request, for: signIn)
+    }
+
+    func link(for signIn: SignIn) async throws -> PenPalAPI.OwnLink {
+        try await send(BackendRequest("GET", "pen-pals", "link"), for: signIn)
+    }
+
+    func resetLink(for signIn: SignIn) async throws -> PenPalAPI.OwnLink {
+        try await send(BackendRequest("POST", "pen-pals", "link", "reset"), for: signIn)
+    }
+
+    func requests(for signIn: SignIn) async throws -> PenPalAPI.Requests {
+        try await send(BackendRequest("GET", "pen-pals", "requests"), for: signIn)
+    }
+
+    func request(studentId: String, for signIn: SignIn) async throws -> PenPalAPI.SentRequest {
+        try await send(BackendRequest("POST", "pen-pals", "requests").json(["student_id": studentId]), for: signIn)
+    }
+
+    func withdrawRequest(to studentId: String, for signIn: SignIn) async throws {
+        try await run(BackendRequest("POST", "pen-pals", "requests", "withdraw").json(["student_id": studentId]), for: signIn)
+    }
+
+    func acceptRequest(_ id: UUID, for signIn: SignIn) async throws -> PenPalAPI.PenPal {
+        try await send(BackendRequest("POST", segments: ["pen-pals", "requests", id.uuidString.lowercased(), "accept"]), for: signIn)
+    }
+
+    func refuseRequest(from studentId: String, blocking: Bool, for signIn: SignIn) async throws {
+        struct Body: Encodable { let student_id: String, block: Bool }
+        let body = Body(student_id: studentId, block: blocking)
+        try await run(BackendRequest("POST", "pen-pals", "requests", "refuse").json(body), for: signIn)
+    }
+
+    func blocks(for signIn: SignIn) async throws -> [PenPalAPI.Block] {
+        let answer: PenPalAPI.Blocks = try await send(BackendRequest("GET", "pen-pals", "blocks"), for: signIn)
+        return answer.blocks
+    }
+
+    func unblock(_ studentId: String, for signIn: SignIn) async throws {
+        try await run(BackendRequest("POST", "pen-pals", "blocks", "remove").json(["student_id": studentId]), for: signIn)
+    }
+
+    func report(_ report: PenPalAPI.Report, for signIn: SignIn) async throws {
+        try await run(BackendRequest("POST", "pen-pals", "reports").json(report), for: signIn)
     }
 
     func issueCode(for signIn: SignIn) async throws -> PenPalAPI.IssuedCode {

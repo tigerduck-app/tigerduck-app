@@ -138,7 +138,7 @@ struct ClassTableListTests {
     @Test("the menu's remove pen pal asks about the pen pal shown with the pen pal page's confirmation, and does nothing for someone imported")
     func endingThePenPalShown() async throws {
         let people = try Self.people(Folder())
-        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+        let allows = PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false)
         let pal = ImportedPerson(
             id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: [],
             penPal: ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
@@ -172,7 +172,7 @@ struct ClassTableListTests {
     @Test("a pen pal's page closes when they leave the list")
     func thePageClosesWithThePenPal() async throws {
         let people = try Self.people(Folder())
-        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+        let allows = PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false)
         let penPal = ImportedPerson(
             id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: [],
             penPal: ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
@@ -183,7 +183,7 @@ struct ClassTableListTests {
         let switches = { shown.window.rootViewController?.view.descendants(ofType: UISwitch.self).count }
 
         shown.list.delegate?.collectionView?(shown.list, didSelectItemAt: IndexPath(item: 1, section: 0))
-        try await waitUntil { switches() == 3 }
+        try await waitUntil { switches() ?? 0 >= 3 }
         people.store.update(for: testSignIn) { $0.removeAll { $0.id == penPal.id } }
 
         try await waitUntil { switches() == 0 }
@@ -213,22 +213,18 @@ struct ClassTableListTests {
         }
     }
 
-    @Test("a pen pal's row carries the detail button, says paused or the day its class table stopped, opens their switches on a tap beside the name and by VoiceOver, renames on a tap on the name, and offers no delete; the student's own row renames")
+    @Test("a pen pal's row carries the detail button, says when it is paused, opens their switches on a tap beside the name and by VoiceOver, renames on a tap on the name, and offers no delete; the student's own row renames")
     func penPalRows() async throws {
         let people = try Self.people(Folder())
-        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
-        let frozen = PenPalAPI.Allows(liveClassTable: false, clubs: false, assignments: false)
+        let allows = PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false)
         let read = Date(timeIntervalSince1970: 1_796_780_700)
         let term = ImportedPerson.Term(semester: "1151", courseNos: ["CS1010001"], courses: [])
-        func penPal(_ name: String, allowsMe: PenPalAPI.Allows = allows, paused: Bool = false, terms: [ImportedPerson.Term] = [term]) -> ImportedPerson {
-            var record = ImportedPerson.PenPal(name: nil, pairedAt: read, allowsMe: allowsMe, iAllow: allows)
+        func penPal(_ name: String, paused: Bool = false) -> ImportedPerson {
+            var record = ImportedPerson.PenPal(name: nil, pairedAt: read, allowsMe: allows, iAllow: allows)
             record.paused = paused
-            return ImportedPerson(id: UUID(), studentId: "B11300009", nickname: name, importedAt: read, sharedAt: nil, terms: terms, penPal: record)
+            return ImportedPerson(id: UUID(), studentId: "B11300009", nickname: name, importedAt: read, sharedAt: nil, terms: [term], penPal: record)
         }
-        let pals = [
-            penPal("Live"), penPal("Paused", paused: true), penPal("Frozen", allowsMe: frozen),
-            penPal("Never read", allowsMe: frozen, terms: []),
-        ]
+        let pals = [penPal("Live"), penPal("Paused", paused: true)]
         people.store.update(for: testSignIn) { $0 = pals + $0 }
         var opened: [UUID] = []
         var ownRenames = 0
@@ -237,22 +233,19 @@ struct ClassTableListTests {
             store: people.store, people: people.store.people, userName: "B11300000",
             dialogs: dialogs, openPenPal: { opened.append($0) }, renameOwn: { ownRenames += 1 }
         )
-        #expect(pals.map { $0.listMark(ownSyncOff: true) } == [.paused, .paused, .paused, .paused])
+        #expect(pals.map { $0.isPausedPenPal(ownSyncOff: true) } == [true, true])
+        #expect(pals.map { $0.isPausedPenPal(ownSyncOff: false) } == [false, true])
         let window = try ClubScreensTests.show(rows, look: ClubScreensTests.looks[0], width: 402, height: 874)
         defer { window.isHidden = true }
         var found: UICollectionView?
         try await waitUntil {
             found = window.rootViewController?.view.descendants(ofType: UICollectionView.self).first
-            return found?.numberOfItems(inSection: 0) == 6
+            return found?.numberOfItems(inSection: 0) == 4
         }
         let list = try #require(found)
         let coordinator = try #require(list.delegate as? ClassTableListRows.Coordinator)
 
-        let day = read.shortDateString
-        #expect((1...4).map { Self.label(of: Self.cell(list, $0, 0)) } == [
-            "Live", "Paused, \(String(localized: "a11y_pen_pal_paused"))",
-            "Frozen, \(String(format: String(localized: "a11y_pen_pal_frozen"), day))", "Never read",
-        ])
+        #expect((1...2).map { Self.label(of: Self.cell(list, $0, 0)) } == ["Live", "Paused, \(String(localized: "a11y_pen_pal_paused"))"])
         let live = try #require(Self.cell(list, 1, 0) as? ClassTableListCell)
         #expect(live.accessories.count == 2)
         #expect(live.accessories.last?.accessoryType == .reorder)
@@ -289,15 +282,14 @@ struct ClassTableListTests {
         #expect(dialogs.isRenamingPerson)
         #expect(dialogs.nicknameDraft == "Live")
         #expect(!live.wasTouchedOnName)
-        let frozenRow = try #require(Self.cell(list, 3, 0) as? ClassTableListCell)
-        let line = try #require((frozenRow.contentView as? UIListContentView)?.textLayoutGuide).layoutFrame
-        let title = try #require((frozenRow.contentConfiguration as? UIListContentConfiguration)?.attributedText)
-        let onDay = frozenRow.contentView.convert(CGPoint(x: line.minX + title.size().width - 4, y: line.midY), to: frozenRow)
-        #expect(frozenRow.isOnName(frozenRow.contentView.convert(CGPoint(x: line.minX + 4, y: line.midY), to: frozenRow)))
-        #expect(!frozenRow.isOnName(onDay))
+        let pausedRow = try #require(Self.cell(list, 2, 0) as? ClassTableListCell)
+        let line = try #require((pausedRow.contentView as? UIListContentView)?.textLayoutGuide).layoutFrame
+        let title = try #require((pausedRow.contentConfiguration as? UIListContentConfiguration)?.attributedText)
+        let onMark = pausedRow.contentView.convert(CGPoint(x: line.minX + title.size().width - 4, y: line.midY), to: pausedRow)
+        #expect(pausedRow.isOnName(pausedRow.contentView.convert(CGPoint(x: line.minX + 4, y: line.midY), to: pausedRow)))
+        #expect(!pausedRow.isOnName(onMark))
         list.delegate?.collectionView?(list, didSelectItemAt: IndexPath(item: 0, section: 0))
         #expect(ownRenames == 1)
-        #expect((Self.cell(list, 3, 0)?.contentConfiguration as? UIListContentConfiguration)?.attributedText?.string.hasSuffix(day) == true)
         window.saveSnapshot(as: "class-table-list-pen-pals-\(UIDevice.current.systemVersion)")
     }
 

@@ -250,7 +250,7 @@ struct DemoAccountTests {
 
         #expect(folder.classmates.people.map(\.nickname) == ["Duckling", "Lin Hsiao-Hu"])
         let penPal = try #require(folder.classmates.people.last)
-        let allowed = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: true)
+        let allowed = PenPalAPI.Allows(latestClassTable: true, pastClassTables: true, clubs: true, assignments: true)
         #expect((penPal.id, penPal.penPal?.allowsMe, penPal.penPal?.iAllow) == (DemoFixture.PenPal.id, allowed, allowed))
         #expect(penPal.terms.first?.courses.map(\.courseName) == ["Data Structures", "Computer Networks", "Badminton"])
         #expect(penPal.penPal?.colors[semester]?["CS3011301"] == "#F06292")

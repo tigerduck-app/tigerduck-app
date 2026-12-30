@@ -126,7 +126,7 @@ struct ClubOccurrencesTests {
             SettingsAPIStub.enqueue(.init(statusCode: 200, body: Models.envelope("")), for: base.appending(path: "clubs"))
 
             let people = ImportedClassTableStore(fileURL: root.appending(path: "imported.json"), signedInStudentId: { "B11300000" })
-            let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: false)
+            let allows = PenPalAPI.Allows(latestClassTable: true, clubs: true, assignments: false)
             var record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
             let penPal = { ImportedPerson(id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: [], penPal: record) }
             people.update(for: testSignIn) { $0 = [penPal()] }

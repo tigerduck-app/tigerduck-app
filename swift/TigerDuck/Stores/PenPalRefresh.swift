@@ -102,6 +102,7 @@ final class PenPalRefresh: AccountScoped {
         for penPal in answer.penPals {
             if let index = people.firstIndex(where: { $0.id == penPal.id }) {
                 people[index].penPal?.take(penPal)
+                people[index].dropUnsharedClassTable()
             } else if let index = people.firstIndex(where: { $0.penPal == nil && $0.studentId == penPal.studentId }) {
                 let copy = people[index]
                 replaced[copy.id] = penPal.id

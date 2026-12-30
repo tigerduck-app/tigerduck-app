@@ -75,7 +75,7 @@ struct ClassTableClubMenuTests {
             let own = model.grid.clubs
             let store = model.people.store
             let term = [ImportedPerson.Term(semester: SchoolTerms.current, courseNos: [], courses: [])]
-            let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: false)
+            let allows = PenPalAPI.Allows(latestClassTable: true, clubs: true, assignments: false)
             var record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
             record.clubs = [.init(id: club.clubID, color: "#123456")]
             let penPal = ImportedPerson(id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: term, penPal: record)

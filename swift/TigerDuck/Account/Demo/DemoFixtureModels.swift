@@ -33,7 +33,7 @@ extension DemoFixture.PenPal {
 
     func person(in language: DemoLanguage, semester: String, now: Date) -> ImportedPerson {
         let courses = (courses ?? []).filter { CourseSelectionService.isCourseNo(Substring($0.courseNo)) }
-        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: true)
+        let allows = PenPalAPI.Allows(latestClassTable: true, pastClassTables: true, clubs: true, assignments: true)
         var record = ImportedPerson.PenPal(name: name.text(in: language), pairedAt: now, allowsMe: allows, iAllow: allows)
         record.listed = PenPalAPI.Versions(classTable: "demo", clubs: "demo", assignments: "demo")
         record.clubs = (clubs ?? []).map { PenPalAPI.Clubs.Club(id: $0.id, color: $0.colorHex) }

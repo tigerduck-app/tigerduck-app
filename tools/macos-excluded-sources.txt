@@ -112,7 +112,7 @@ SearchSheetChrome.swift
 
 # Features/ClassTable — the Class Tables list, a pen pal's switches and pairing, which only the
 # iPhone opens
-ClassTableListMark.swift
+PausedPenPalMark.swift
 ClassTableListView.swift
 PenPalCodeSheet.swift
 PenPalListView.swift

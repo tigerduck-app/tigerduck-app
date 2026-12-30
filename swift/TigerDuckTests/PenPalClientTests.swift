@@ -42,7 +42,8 @@ struct PenPalClientTests {
         return #"""
         {"id": "0b6f2b0e-52c7-4b0c-9e0f-6a1f4c1d2e3f", "student_id": "B11234568", "name": "王小明",
          "paired_at": "2026-12-09T01:45:00.123456+00:00",
-         "allows_me": {"live_class_table": true, "clubs": false, "assignments": false},
+         "moodle_user_id": 42, "paired_by_me": false,
+         "allows_me": {"live_class_table": true, "latest_class_table": false, "past_class_tables": true, "clubs": false, "assignments": false},
          "i_allow": {"live_class_table": true, "clubs": true, "assignments": false}\#(extra)}
         """#
     }
@@ -61,7 +62,12 @@ struct PenPalClientTests {
         #expect(penPal.id == Self.pairing)
         #expect(penPal.name == "王小明")
         #expect(abs(penPal.pairedAt.timeIntervalSince1970 - 1_796_780_700.123) < 0.01)
-        #expect(penPal.iAllow == PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: false))
+        #expect((penPal.moodleUserId, penPal.pairedByMe) == (42, false))
+        #expect(penPal.allowsMe == PenPalAPI.Allows(latestClassTable: false, pastClassTables: true, clubs: false, assignments: false))
+        #expect(
+            penPal.iAllow == PenPalAPI.Allows(latestClassTable: true, pastClassTables: true, clubs: true, assignments: false),
+            "a backend with one switch shares every term"
+        )
         #expect(penPal.paused)
         #expect(penPal.pausedBy == .them)
         #expect(penPal.versions == PenPalAPI.Versions(classTable: "a1", clubs: PenPalAPI.Versions.refused, assignments: "0"))
