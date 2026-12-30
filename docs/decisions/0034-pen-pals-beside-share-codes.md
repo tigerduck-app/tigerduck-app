@@ -1,6 +1,7 @@
 # 0034. Pen pals live on the backend, beside share codes
 
-Status: accepted. [0023](0023-class-table-share-code.md) stays in force.
+Status: accepted, its pairing replaced by [0035](0035-pen-pal-links-and-requests.md).
+[0023](0023-class-table-share-code.md) stays in force.
 
 ## Context
 
