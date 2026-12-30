@@ -9,14 +9,20 @@ extension UIViewController {
         return top
     }
 
-    func closePresentations(then: @escaping (_ closedAll: Bool) -> Void) {
+    /// Whether a link must leave what is up: an alert, a draft or a sheet kept over reminders.
+    var holdsPresentation: Bool {
         var next = presentedViewController
         while let shown = next {
-            guard !(shown is UIAlertController), !shown.isModalInPresentation,
-                  shown.viewIfLoaded?.holdsReminderKeep != true
-            else { return then(false) }
+            if shown is UIAlertController || shown.isModalInPresentation || shown.viewIfLoaded?.holdsReminderKeep == true {
+                return true
+            }
             next = shown.presentedViewController
         }
+        return false
+    }
+
+    func closePresentations(then: @escaping (_ closedAll: Bool) -> Void) {
+        guard !holdsPresentation else { return then(false) }
         guard presentedViewController != nil else { return then(true) }
         dismiss(animated: true) { then(true) }
     }
@@ -30,6 +36,7 @@ final class HostWindow {
     private var rootOrForegroundRoot: UIViewController? { (window ?? Self.foreground)?.rootViewController }
 
     var isPresenting: Bool { rootOrForegroundRoot?.presentedViewController != nil }
+    var holdsPresentation: Bool { rootOrForegroundRoot?.holdsPresentation == true }
 
     var topmostPresented: UIViewController? { rootOrForegroundRoot?.topmostPresented }
 

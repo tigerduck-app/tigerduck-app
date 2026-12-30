@@ -112,6 +112,25 @@ struct ModalClosingTests {
         try await waitUntil { root.presentedViewController == nil }
     }
 
+    @Test("a second link hears that the sheets are gone, also when they are already closing")
+    func closingTwice() async throws {
+        let sheets = Sheets()
+        let window = try Self.show(sheets)
+        defer { window.isHidden = true }
+        let root = try #require(window.rootViewController)
+        sheets.course = true
+        try await waitUntil { root.presentedViewController.map { !$0.isBeingPresented } == true }
+
+        var told: [Bool] = []
+        root.closePresentations { told.append($0) }
+        root.closePresentations { told.append($0) }
+        try await Task.sleep(for: .milliseconds(100))
+        root.closePresentations { told.append($0) }
+        try await waitUntil { root.presentedViewController == nil }
+        try? await waitUntil(timeout: .seconds(3)) { told.count == 3 }
+        #expect(told == [true, true, true])
+    }
+
     @Test("with nothing up the page is pushed at once")
     func nothingUp() async throws {
         let sheets = Sheets()

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MoreView: View {
     @Environment(AppEnvironment.self) private var app
+    @Environment(\.hostWindow) private var hostWindow
     @State private var navigationPath = NavigationPath()
 
     var body: some View {
@@ -20,13 +21,21 @@ struct MoreView: View {
                     }
                 }
         }
-        .onChange(of: app.router.pendingMoreDeepLink, initial: true) { _, new in
-            guard let new else { return }
-            var path = NavigationPath()
-            path.append(new)
-            navigationPath = path
-            app.router.pendingMoreDeepLink = nil
+        .onChange(of: app.router.pendingMoreDeepLink, initial: true) { openLinked() }
+    }
+
+    /// A page taken off the path closes the draft open over it, so the link waits for that one.
+    private func openLinked() {
+        guard let page = app.router.pendingMoreDeepLink else { return }
+        guard !hostWindow.holdsPresentation else {
+            Task {
+                await hostWindow.presentationsClosed()
+                openLinked()
+            }
+            return
         }
+        app.router.pendingMoreDeepLink = nil
+        navigationPath = NavigationPath([page])
     }
 
     @ViewBuilder
