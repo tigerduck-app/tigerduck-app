@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import TigerDuck
 
@@ -80,5 +81,63 @@ struct TextFileTests {
         #expect(rows.map(\.lineNumber) == [1, 2, 3, nil, 4])
         #expect(TextFileRow.rows(of: AttributedString("a\nb\n")).map(\.lineNumber) == [1, 2])
         #expect(rows.map { String($0.text.characters) } == ["one", "", String(long.prefix(TextFile.rowCharacters)), "aaaaa", "last"])
+    }
+
+    @Test("the viewer starts at the size nearest to the system's, and past the list at the system's own")
+    func defaultFontSize() {
+        #expect(TextFile.fontSize(nearest: 12) == 12)
+        #expect(TextFile.fontSize(nearest: 17.4) == 18)
+        #expect(TextFile.fontSize(nearest: 40.4) == 40)
+    }
+
+    @MainActor
+    @Test("a blank line is as tall as a line with text", arguments: [false, true], [nil, 1])
+    func blankLine(showsWhitespace: Bool, lineNumber: Int?) throws {
+        let blank = try Self.image("", showsWhitespace: showsWhitespace, lineNumber: lineNumber)
+        #expect(try blank.height == Self.image("a", showsWhitespace: showsWhitespace, lineNumber: lineNumber).height)
+    }
+
+    @MainActor
+    @Test("a mark stays inside its own space or tab", arguments: [
+        ("a", " ", "b"), ("", "\t", "a"), (String(repeating: "a", count: 15), "\t", "b"), ("a", "\u{3000}", "b"),
+        ("a", "\u{2003}", "b"), ("課", " ", "程"), ("👩‍👩‍👧", " ", "a"), ("\u{0C}a", " ", "b"),
+    ])
+    func whitespaceMark(before: String, space: String, after: String) throws {
+        var line = AttributedString(before)
+        line.foregroundColor = .red
+        line += AttributedString(space + after)
+        let marked = try #require(try Self.changedColumns(line))
+
+        let start = before.isEmpty ? 0 : try Self.image(AttributedString(before)).width
+        let end = try Self.image(line).width - Self.image(AttributedString(after)).width
+        #expect(marked.lowerBound >= start - 2)
+        #expect(marked.upperBound <= end + 2)
+    }
+
+    @MainActor
+    @Test("text without whitespace gets no mark", arguments: ["ab", "課程"])
+    func noMark(line: String) throws {
+        #expect(try Self.changedColumns(AttributedString(line)) == nil)
+    }
+
+    @MainActor
+    private static func changedColumns(_ line: AttributedString) throws -> ClosedRange<Int>? {
+        let (plain, marked) = (try image(line), try image(line, showsWhitespace: true))
+        let (old, new) = (try #require(plain.dataProvider?.data as Data?), try #require(marked.dataProvider?.data as Data?))
+        let columns = zip(old, new).enumerated().filter { $0.element.0 != $0.element.1 }
+            .map { $0.offset % plain.bytesPerRow / (plain.bitsPerPixel / 8) }
+        guard let first = columns.min(), let last = columns.max() else { return nil }
+        return first...last
+    }
+
+    @MainActor
+    private static func image(
+        _ line: AttributedString, showsWhitespace: Bool = false, lineNumber: Int? = nil
+    ) throws -> CGImage {
+        let row = TextFileRowView(
+            row: TextFileRow(id: 0, lineNumber: lineNumber, text: line), widestLineNumber: lineNumber, wrapsLines: false,
+            showsWhitespace: showsWhitespace
+        )
+        return try #require(ImageRenderer(content: row.font(.system(size: 12, design: .monospaced)).textSelection(.enabled)).cgImage)
     }
 }
