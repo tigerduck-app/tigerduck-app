@@ -57,6 +57,7 @@ struct TigerDuckApp: App {
         AppLink.open = { url in
             launch.whenBuilt { $0.app.router.open(url, signIn: $0.app.authService.session.currentSignIn) }
         }
+        BackgroundRefresh.checkInbox = { await launch.value.app.activation.checkInboxInBackground() }
         PushAppDelegate.launchWork = { delegate in
             launch.whenBuilt { built in
                 if built.app.hasCompletedOnboarding {
@@ -150,7 +151,6 @@ struct TigerDuckApp: App {
                     if newPhase == .active {
                         sceneDidBecomeActive()
                     } else if newPhase == .background {
-                        SchoolMailBootstrap.sceneDidEnterBackground()
                         app.activation.enteredBackground()
                     }
                 }

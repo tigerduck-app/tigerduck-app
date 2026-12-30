@@ -101,8 +101,8 @@ Each rule below has one home; call it instead of writing the rule again.
   after it calls `refreshTokenIfNeeded` or `ensureBackendSignedIn`, which join the sign-in under way.
 - `TigerDuckApp.init` reads `UserDefaults`, the Keychain and the app's files only in the closure
   `TigerDuckApp.makeLaunch` hands `AfterFirstUnlock`, since before the first unlock after a
-  restart they read as empty. A background entry point that can run earlier, as School Mail's
-  background refresh does, asks `FirstUnlock.storedDataReadsBack()` first
+  restart they read as empty. A background entry point that can run earlier, as
+  `BackgroundRefresh` does, asks `FirstUnlock.storedDataReadsBack()` first
   (docs/decisions/0024-launch-before-first-unlock.md).
 - Do not trigger a Live Activity refresh for presentation-only changes such as `visualPreset`.
 - Do not put a plain `.onTapGesture` on content in a ScrollView or lazy grid, or a plain tap or

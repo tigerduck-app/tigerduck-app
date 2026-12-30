@@ -16,9 +16,11 @@
 # App — iOS launch before the first unlock after a restart, a state a Mac app never runs in
 AfterFirstUnlock.swift
 
-# App — iOS app and scene delegates, push registration and CoreMotion flip handling
+# App — iOS app and scene delegates, push registration, BGTaskScheduler and CoreMotion flip handling
+BackgroundRefresh.swift
 FlipToLibraryCoordinator.swift
 NTUSTLoginSheetHost.swift
+NotificationPermission.swift
 PushAppDelegate.swift
 QuickActionSceneDelegate.swift
 
@@ -516,7 +518,7 @@ MailSearchIndex.swift
 
 # Mail/Sync — School Mail's background refresh, new-mail
 # notification and search index download; iOS-only, see Features/SchoolMail above
-MailBackgroundRefresh.swift
+MailForegroundCheck.swift
 MailChecker.swift
 MailIndexer.swift
 MailNotifier.swift

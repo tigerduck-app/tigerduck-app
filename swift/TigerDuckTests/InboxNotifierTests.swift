@@ -40,6 +40,25 @@ struct InboxNotifierTests {
         #expect(Self.tapped(banner) == .inbox(nil))
     }
 
+    @Test("news is told unless the switch is off or the page on the screen shows it", arguments: [
+        (true, false, true, true), (true, false, false, true), (true, true, false, true), (true, true, true, false),
+        (false, false, true, false), (false, false, false, false),
+    ])
+    func tells(isOn: Bool, isPageShown: Bool, isAppInUse: Bool, told: Bool) {
+        #expect(InboxNotifier.tells(isOn: isOn, isPageShown: isPageShown, isAppInUse: isAppInUse) == told)
+    }
+
+    @Test("the page clears its own notifications and no other")
+    func removesItsOwn() async {
+        let center = DeliveredNotificationsStub([
+            ("a", InboxNotifier.kind, InboxNotifier.content(for: [Self.item(.assignment(id: 1, cmId: 1), "HW")], customNames: [:]).userInfo),
+            ("b", MailConstants.notificationThread, ["kind": MailConstants.notificationKind]),
+            ("c", "", [:]),
+        ])
+        await InboxNotifier.removeDelivered(from: center)
+        #expect(center.delivered.map(\.identifier) == ["b", "c"])
+    }
+
     @Test("Notification Center keeps every banner but those the page lists")
     func presentation() {
         #expect(!InboxNotifier.presentation(of: ["kind": InboxNotifier.kind]).contains(.list))

@@ -34,7 +34,6 @@ nonisolated enum MailConstants {
     static let searchTextPartBytes = 256 * 1024
 
     static let backgroundTaskIdentifier = "org.ntust.app.TigerDuck.mailRefresh"
-    static let backgroundEarliestBegin: TimeInterval = 15 * 60
     static let valetIdentifier = "org.ntust.app.TigerDuck.mail"
     static let notificationThread = "schoolMail"
     static let notificationKind = "school_mail"

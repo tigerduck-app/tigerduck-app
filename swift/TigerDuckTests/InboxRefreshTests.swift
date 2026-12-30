@@ -5,6 +5,7 @@ import Testing
 @MainActor
 struct InboxRefreshTests {
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private static let algebra = InboxItem.Course(moodleId: 7, courseNo: "ZZ0000001", name: "Algebra")
     private static let news = 501, general = 502, unlisted = 503
 
     private static func post(_ id: Int, in forumId: Int, at offset: TimeInterval = 0, isRead: Bool = false) -> MoodleNotification {
@@ -112,24 +113,23 @@ struct InboxRefreshTests {
         #expect(moodle.store.items.isEmpty)
     }
 
-    @Test("grades a day old are asked for every 30 minutes, and by a pull five minutes after the last time and the kept report", arguments: [
-        (false, nil, 86_399, false), (false, nil, 86_400, true), (false, 1799, 86_400, false), (false, 1800, 86_400, true),
-        (true, nil, 299, false), (true, nil, 300, true), (true, 299, 86_400, false), (true, 300, 86_400, true),
-    ] as [(Bool, TimeInterval?, TimeInterval, Bool)])
-    func gradesWait(force: Bool, asked: TimeInterval?, kept: TimeInterval, isAsked: Bool) {
-        var askedAt = SignInBound<Date?>(empty: nil)
-        if let asked { askedAt.set(Self.now - asked, for: testSignIn) }
-        #expect(InboxRefresh.takesGradesTurn(
-            force: force, now: Self.now, askedAt: &askedAt, keptSince: Self.now - kept, for: testSignIn
-        ) == isAsked)
+    @Test("grades a day old are asked for every 30 minutes, every 6 hours in the background, and by a pull five minutes after the last time and the kept report", arguments: [
+        (.inApp, nil, 86_399, false), (.inApp, nil, 86_400, true), (.inApp, 1799, 86_400, false), (.inApp, 1800, 86_400, true),
+        (.background, nil, 86_399, false), (.background, 21_599, 86_400, false), (.background, 21_600, 86_400, true),
+        (.pull, nil, 299, false), (.pull, nil, 300, true), (.pull, 299, 86_400, false), (.pull, 300, 86_400, true),
+    ] as [(InboxRefresh.GradesCheck, TimeInterval?, TimeInterval, Bool)])
+    func gradesWait(check: InboxRefresh.GradesCheck, asked: TimeInterval?, kept: TimeInterval, isAsked: Bool) {
+        let store = Moodle().store
+        if let asked { store.update(for: testSignIn) { $0.gradesAskedAt = Self.now - asked } }
+        #expect(InboxRefresh.takesGradesTurn(check, now: Self.now, in: store, keptSince: Self.now - kept, for: testSignIn) == isAsked)
     }
 
-    @Test("a pull just after the page asked for the grades, or after another pull, does not ask again", arguments: [false, true])
-    func gradesAskedOnce(force: Bool) {
-        var askedAt = SignInBound<Date?>(empty: nil)
-        let turns = [(force, 0), (true, 299), (true, 300), (true, 599)].map { force, seconds in
+    @Test("a pull just after the page asked for the grades, or after another pull, does not ask again", arguments: [InboxRefresh.GradesCheck.inApp, .pull])
+    func gradesAskedOnce(first: InboxRefresh.GradesCheck) {
+        let store = Moodle().store
+        let turns = [(first, 0), (.pull, 299), (.pull, 300), (.pull, 599)].map { check, seconds in
             InboxRefresh.takesGradesTurn(
-                force: force, now: Self.now + TimeInterval(seconds), askedAt: &askedAt, keptSince: nil, for: testSignIn
+                check, now: Self.now + TimeInterval(seconds), in: store, keptSince: nil, for: testSignIn
             )
         }
         #expect(turns == [true, false, true, false])
@@ -137,13 +137,46 @@ struct InboxRefreshTests {
 
     @Test("a page that shows the kept grades without asking leaves the next pull its turn")
     func keptGradesTakeNoTurn() {
-        var askedAt = SignInBound<Date?>(empty: nil)
-        let turns = [false, true].map {
-            InboxRefresh.takesGradesTurn(
-                force: $0, now: Self.now, askedAt: &askedAt, keptSince: Self.now - 3600, for: testSignIn
-            )
+        let store = Moodle().store
+        let turns = [InboxRefresh.GradesCheck.inApp, .pull].map {
+            InboxRefresh.takesGradesTurn($0, now: Self.now, in: store, keptSince: Self.now - 3600, for: testSignIn)
         }
         #expect(turns == [false, true])
+    }
+
+    @Test("the closed app asks for the kept courses' assignments, once a round of the open app read the first ones")
+    func assignmentsInBackground() async throws {
+        let store = Moodle().store
+        var asked: [[Int]] = []
+        let check = {
+            try await InboxRefresh.assignments(for: testSignIn, in: store, now: Self.now) { courseIds in
+                asked.append(courseIds)
+                return [MoodleAssignmentRecord(
+                    assignId: 1, cmId: 9001, courseId: 7, name: "HW 1", dueDate: nil, cutoffDate: nil,
+                    allowSubmissionsFromDate: nil, intro: "", noSubmissions: false, modified: Self.now
+                )]
+            }
+        }
+        store.update(for: testSignIn) {
+            $0.courses = [8: InboxItem.Course(moodleId: 8, courseNo: "ZZ0000002", name: "Physics"), 7: Self.algebra]
+        }
+        try await check()
+        #expect(asked.isEmpty)
+        store.note([], records: [], now: Self.now - 3600, for: testSignIn)
+        try await check()
+        #expect(asked == [[7, 8]])
+        #expect(store.items.map(\.title) == ["HW 1"])
+        #expect(store.hasUnread)
+    }
+
+    @Test("a notification of a course the list already knows asks for no courses")
+    func knownCourse() async throws {
+        let moodle = Moodle()
+        moodle.store.update(for: testSignIn) { $0.courses = [7: Self.algebra] }
+        moodle.list = [Self.graded(3)]
+        try await moodle.refresh()
+        #expect(moodle.asked == ["list"])
+        #expect(moodle.store.items.first?.course == Self.algebra)
     }
 
     @Test("a list that arrives after the account signed out is dropped")

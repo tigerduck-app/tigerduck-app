@@ -88,6 +88,7 @@ nonisolated enum AppConstants {
         static let moodleOpenTarget = "macMoodleOpenTarget"
         static let pinMyselfInCourseMembers = "pinMyselfInCourseMembers"
         static let guessDepartmentsInCourseMembers = "guessDepartmentsInCourseMembers"
+        static let inboxNotifications = "inboxNotifications"
         static let configuredTabs = "configuredTabs"
         static let macConfiguredTabs = "macConfiguredTabs"
         static let invertSliderDirection = "invertSliderDirection"

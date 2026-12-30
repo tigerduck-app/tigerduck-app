@@ -31,7 +31,7 @@ that lived on into the user's next open showed onboarding
   closes once and opens as usual at the next tap. A real fresh install never gets here, as its
   first launch comes after an unlock, unless the probe's write fails for another reason, such as a
   full disk; then each open ends until that write goes through.
-- School Mail's background refresh asks the same before it reads its preferences, and when the
+- `BackgroundRefresh` asks the same before it reads any preferences, and when the
   answer is no it schedules the next run and checks nothing.
 
 ## Alternatives

@@ -86,7 +86,17 @@ final class SceneActivation {
         offlineRetry.isInFront = false
         launchRefresh = LaunchRefresh()
         app.feed.stopPolling()
+        #if os(iOS)
+        InboxStore.shared.keepChoices(for: app.authService.session.currentSignIn)
+        BackgroundRefresh.update()
+        #endif
     }
+
+    #if os(iOS)
+    func checkInboxInBackground() async {
+        await InboxRefresh.runInBackground(auth: app.authService, for: app.authService.session.currentSignIn)
+    }
+    #endif
 
     func startCloudSyncIfEnabled() {
         if app.cloudSyncCoordinator.state == .active {
