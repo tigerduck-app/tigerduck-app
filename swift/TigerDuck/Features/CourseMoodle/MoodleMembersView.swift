@@ -5,6 +5,8 @@ nonisolated extension MoodleMember {
     var name: String { MoodlePersonName.displayName(fullName) }
     /// In upper case as NTUST writes it, whichever case Moodle holds.
     var studentId: String? { (idNumber ?? MoodlePersonName.studentId(fullName)).map(AuthService.normalizedStudentId) }
+    /// The avatar's, since a post, which has no `idnumber`, tells its author by the full name alone.
+    var studentIdInName: String? { MoodlePersonName.studentId(fullName) }
     /// The one the student was admitted to, who may have moved since. Never Moodle's own field, which
     /// NTUST's Moodle fills with the degree level, and only for the signed-in student.
     var guessedDepartment: NTUSTDepartment? { NTUSTDepartment(studentId: studentId) }
@@ -323,7 +325,7 @@ struct MoodleMemberRow: View {
 
     var body: some View {
         HStack(spacing: TigerDuckTheme.Spacing.md) {
-            PersonAvatar(name: member.name, size: Self.avatarSize, picture: picture)
+            PersonAvatar(name: member.name, studentId: member.studentIdInName, size: Self.avatarSize, picture: picture)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: TigerDuckTheme.Spacing.xs) {
                     Text(member.name)

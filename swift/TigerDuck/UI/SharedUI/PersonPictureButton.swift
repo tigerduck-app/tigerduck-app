@@ -4,6 +4,7 @@ import SwiftUI
 /// A person's avatar, which opens the picture they uploaded full screen.
 struct PersonPictureButton: View {
     let name: String?
+    let studentId: String?
     let size: CGFloat
     let picture: CGImage?
     let largePicture: () async -> URL?
@@ -12,7 +13,7 @@ struct PersonPictureButton: View {
     @State private var isOpening = false
 
     var body: some View {
-        let avatar = PersonAvatar(name: name, size: size, picture: picture)
+        let avatar = PersonAvatar(name: name, studentId: studentId, size: size, picture: picture)
         Group {
             if picture != nil {
                 Button(action: open) {

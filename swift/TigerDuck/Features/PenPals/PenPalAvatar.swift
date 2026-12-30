@@ -14,11 +14,11 @@ struct PenPalAvatar: View {
         let picture = pictures?.picture(of: userId)
         Group {
             if opensPicture {
-                PersonPictureButton(name: name, size: size, picture: picture) {
+                PersonPictureButton(name: name, studentId: studentId, size: size, picture: picture) {
                     await pictures?.preview(of: userId, studentId: studentId, name: name ?? studentId)
                 }
             } else {
-                PersonAvatar(name: name, size: size, picture: picture)
+                PersonAvatar(name: name, studentId: studentId, size: size, picture: picture)
             }
         }
         .task(id: userId) { await pictures?.load(userId, studentId: studentId) }

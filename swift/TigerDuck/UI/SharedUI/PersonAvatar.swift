@@ -4,6 +4,7 @@ import SwiftUI
 /// student known by their ID alone, the circle is gray.
 struct PersonAvatar: View {
     let name: String?
+    let studentId: String?
     let size: CGFloat
     var picture: CGImage?
 
@@ -12,9 +13,11 @@ struct PersonAvatar: View {
 
     private var initials: String? { name.flatMap { Self.initials(of: $0, short: size < Self.twoCharacterSize) } }
 
-    private var color: Color {
-        guard let name, initials != nil else { return .gray }
-        return TigerDuckTheme.personColor(for: name)
+    private var color: Color { initials == nil ? .gray : Self.color(name: name ?? "", studentId: studentId) }
+
+    /// The same on every page, however each spells the name.
+    static func color(name: String, studentId: String?) -> Color {
+        TigerDuckTheme.personColor(for: (studentId ?? name).uppercased())
     }
 
     var body: some View {

@@ -85,9 +85,9 @@ enum TigerDuckTheme {
 
     private static let personColors: [UInt] = [0x3498DB, 0xE67E22, 0x27AE60, 0x9B59B6, 0xFF6B6B, 0x16A085]
 
-    /// The color of a person's avatar without a picture, the same wherever their name shows.
-    static func personColor(for name: String) -> Color {
-        Color(hex: personColors[Int(fnv1a(name)) % personColors.count])
+    /// The color of a person's avatar without a picture.
+    static func personColor(for person: String) -> Color {
+        Color(hex: personColors[Int(fnv1a(person)) % personColors.count])
     }
 
     /// Moodle's default `coursecolor1` to `coursecolor10`, made readable on the cards.

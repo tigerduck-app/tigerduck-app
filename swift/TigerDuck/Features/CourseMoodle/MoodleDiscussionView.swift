@@ -229,7 +229,7 @@ private struct MoodlePostCard: View {
     private var header: some View {
         HStack(spacing: TigerDuckTheme.Spacing.sm) {
             if let authorName {
-                PersonAvatar(name: authorName, size: 32)
+                PersonAvatar(name: authorName, studentId: post.authorName.flatMap(MoodlePersonName.studentId), size: 32)
                 Text(authorName)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.textPrimary)

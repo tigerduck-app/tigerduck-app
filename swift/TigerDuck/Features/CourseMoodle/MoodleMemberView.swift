@@ -235,7 +235,10 @@ struct MoodleMemberProfile: View {
     }
 
     private var avatar: some View {
-        PersonPictureButton(name: member.name, size: Self.avatarSize, picture: picture, largePicture: largePicture)
+        PersonPictureButton(
+            name: member.name, studentId: member.studentIdInName, size: Self.avatarSize, picture: picture,
+            largePicture: largePicture
+        )
             .overlay { if isUploadingPicture { ProgressView() } }
             .overlay(alignment: .bottomTrailing) {
                 if let changePicture {
