@@ -89,7 +89,8 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     func test153PenPalCode() {
         driver.openFeature("feature_pen_pals")
-        driver.tap(app.buttons[driver.text("a11y_pen_pal_my_code")].firstMatch)
+        driver.tap(app.buttons[driver.text("pen_pal_add_title")].firstMatch)
+        driver.tapButton("pen_pal_my_code")
         XCTAssertTrue(app.images[driver.text("a11y_pen_pal_code_qr")].firstMatch.waitForExistence(timeout: 15))
         shoot("pen-pal-code")
     }

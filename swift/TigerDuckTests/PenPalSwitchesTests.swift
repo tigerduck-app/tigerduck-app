@@ -30,6 +30,7 @@ struct PenPalSwitchesTests {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("PenPalSwitchesTests-\(UUID().uuidString)", isDirectory: true)
         let list: ImportedClassTableStore
+        let person: ImportedPerson
         let changes: PenPalChanges
         let model: PenPalSwitchesModel
         let reads: Reads
@@ -48,6 +49,7 @@ struct PenPalSwitchesTests {
                 id: PenPalSwitchesTests.ming, studentId: "B11300009", nickname: "阿明", importedAt: Date(), sharedAt: nil, terms: [],
                 penPal: ImportedPerson.PenPal(name: "王小明", pairedAt: Date(), allowsMe: PenPalSwitchesTests.off, iAllow: PenPalSwitchesTests.off)
             )
+            person = penPal
             let copy = ImportedPerson(id: UUID(), studentId: "B11300010", nickname: "Copy", importedAt: Date(), sharedAt: nil, terms: [])
             list.update(for: testSignIn, penPalsETag: .some("\"v1\"")) { $0 = [penPal, copy] }
             let client = PenPalClient(baseURL: { base }, session: URLSession(configuration: config), auth: .signedIn { session })
@@ -114,7 +116,7 @@ struct PenPalSwitchesTests {
         world.model.showsFailed = false
         #expect(world.model.failure == .change)
         world.answer(status: 400, #"{"error": "bad_request"}"#)
-        await world.model.end(Self.ming, for: testSignIn)?.value
+        await world.model.end(world.person, for: testSignIn)?.value
         #expect(world.model.showsFailed && world.model.failure == .end)
         #expect(world.list.people.map(\.nickname) == ["阿明", "Copy"])
     }
@@ -126,7 +128,7 @@ struct PenPalSwitchesTests {
         #expect(offline.model.showsFailed && offline.model.failure == .offline)
 
         let online = World(session: nil)
-        await online.model.end(Self.ming, for: testSignIn)?.value
+        await online.model.end(online.person, for: testSignIn)?.value
         #expect(online.model.showsFailed && online.model.failure == .end)
     }
 
@@ -149,7 +151,7 @@ struct PenPalSwitchesTests {
 
         await world.model.set(.clubs, to: true, of: Self.ming, from: Self.off, for: demo)?.value
         #expect(world.iAllow == PenPalAPI.Allows(latestClassTable: Self.off.latestClassTable, clubs: true, assignments: Self.off.assignments))
-        await world.model.end(Self.ming, for: demo)?.value
+        await world.model.end(world.person, for: demo)?.value
 
         #expect(!world.model.showsFailed)
         #expect(world.list.people.map(\.nickname) == ["Copy"])
@@ -178,49 +180,83 @@ struct PenPalSwitchesTests {
     func ending() async throws {
         let failed = World()
         SettingsAPIStub.enqueue(.noReply, for: failed.url)
-        await failed.model.end(Self.ming, for: testSignIn)?.value
+        await failed.model.end(failed.person, for: testSignIn)?.value
         #expect(failed.model.showsFailed && failed.model.failure == .offline)
         #expect(failed.list.people.map(\.nickname) == ["阿明", "Copy"])
 
         let ended = World()
         ended.answer(status: 204)
-        await ended.model.end(Self.ming, for: testSignIn)?.value
+        await ended.model.end(ended.person, for: testSignIn)?.value
         #expect(!ended.model.showsFailed)
         #expect(ended.list.people.map(\.nickname) == ["Copy"])
         #expect(SettingsAPIStub.requests(for: ended.url).map(\.httpMethod) == ["DELETE"])
 
         let gone = World()
         gone.answer(status: 404, #"{"error": "pen_pal_not_found"}"#)
-        await gone.model.end(Self.ming, for: testSignIn)?.value
+        await gone.model.end(gone.person, for: testSignIn)?.value
         #expect(!gone.model.showsFailed)
         #expect(gone.list.people.map(\.nickname) == ["Copy"])
         #expect((ended.list.penPalsETag, ended.reads.count, failed.reads.count) == (nil, 1, 0))
+    }
+
+    @Test("a block also stands when the other student had ended the pairing, and one that did not get through keeps the pen pal", arguments: [204, 503])
+    func endingAndBlocking(status: Int) async throws {
+        let world = World()
+        let refuse = try #require(URL(string: world.base.absoluteString + "/pen-pals/requests/refuse"))
+        SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: try #require(URL(string: world.url.absoluteString + "?block=true")))
+        SettingsAPIStub.enqueue(.init(statusCode: status, body: Data()), for: refuse)
+
+        await world.model.end(world.person, blocking: true, for: testSignIn)?.value
+
+        let body = try #require(SettingsAPIStub.requests(for: refuse).first.flatMap(SettingsAPIStub.bodyData))
+        let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(sent["student_id"] as? String == "B11300009")
+        #expect(sent["block"] as? Bool == true)
+        #expect(world.model.showsFailed == (status != 204))
+        #expect(world.list.people.map(\.nickname) == (status == 204 ? ["Copy"] : ["阿明", "Copy"]))
+    }
+
+    @Test("a block asked about before the list dropped the pen pal still reaches the backend")
+    func blockingSomeoneTheListDropped() async throws {
+        let world = World()
+        let refuse = try #require(URL(string: world.base.absoluteString + "/pen-pals/requests/refuse"))
+        SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: try #require(URL(string: world.url.absoluteString + "?block=true")))
+        SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: refuse)
+        world.list.update(for: testSignIn) { $0 = [] }
+
+        await world.model.end(world.person, blocking: true, for: testSignIn)?.value
+
+        #expect(SettingsAPIStub.requests(for: refuse).count == 1)
+        #expect(!world.model.showsFailed)
     }
 
     @Test("the page names the pen pal as the school does and shows the four switches as stored", arguments: ClubScreensTests.looks)
     func thePage(look: ClubScreensTests.Look) async throws {
         try await withAccessibilityAutomation {
             let world = World()
-            let view = NavigationStack { PenPalSwitchesView(store: world.list, id: Self.ming, model: world.model) }
+            let view = NavigationStack { PenPalPage(store: world.list, id: Self.ming, model: world.model) }
             let window = try ClubScreensTests.show(view, look: look)
             defer { window.isHidden = true }
 
-            try await waitUntil { window.rootViewController?.view.descendants(ofType: UISwitch.self).count ?? 0 >= 3 }
+            // The largest text leaves room for few of them under the picture.
+            try await waitUntil { window.rootViewController?.view.descendants(ofType: UISwitch.self).isEmpty == false }
             let switches = try #require(window.rootViewController?.view.descendants(ofType: UISwitch.self))
-            #expect(Set(switches.map(\.isOn)) == [true, false])
-            #expect(switches.filter(\.isOn).count == 1)
+                .sorted { $0.convert($0.bounds, to: window).minY < $1.convert($1.bounds, to: window).minY }
+            #expect(switches.first?.isOn == true)
+            #expect(switches.dropFirst().allSatisfy { !$0.isOn })
             for text in [
                 "王小明", "B11300009", String(localized: "pen_pal_allow_section"), String(localized: "pen_pal_switch_latest"),
                 String(localized: "pen_pal_switch_past"),
-                String(localized: "pen_pal_switch_clubs"), String(localized: "pen_pal_switch_assignments"), String(localized: "pen_pal_end"),
+                String(localized: "pen_pal_switch_clubs"), String(localized: "pen_pal_switch_assignments"),
+                String(localized: "pen_pal_report"), String(localized: "pen_pal_end"),
             ] {
-                for _ in 0..<200 where !ClubScreensTests.shows(text, in: window) { try await Task.sleep(for: .milliseconds(10)) }
                 let page = try #require(window.rootViewController?.view.descendants(ofType: UICollectionView.self).first)
-                let bottom = page.contentSize.height - page.bounds.height + page.adjustedContentInset.bottom
-                if !ClubScreensTests.shows(text, in: window), bottom > page.contentOffset.y {
-                    // The largest text puts the last row under the fold.
-                    page.setContentOffset(CGPoint(x: 0, y: bottom), animated: false)
-                    for _ in 0..<200 where !ClubScreensTests.shows(text, in: window) { try await Task.sleep(for: .milliseconds(10)) }
+                while true {
+                    for _ in 0..<100 where !ClubScreensTests.shows(text, in: window) { try await Task.sleep(for: .milliseconds(10)) }
+                    let bottom = page.contentSize.height - page.bounds.height + page.adjustedContentInset.bottom
+                    guard !ClubScreensTests.shows(text, in: window), bottom > page.contentOffset.y else { break }
+                    // The largest text puts the last rows under the fold.
+                    page.setContentOffset(CGPoint(x: 0, y: min(bottom, page.contentOffset.y + page.bounds.height / 2)), animated: false)
                 }
                 #expect(ClubScreensTests.shows(text, in: window), "\(text)")
             }
@@ -228,7 +264,7 @@ struct PenPalSwitchesTests {
             window.saveSnapshot(as: "pen-pal-switches-\(look.testDescription)-\(language)-\(UIDevice.current.systemVersion)")
 
             world.answer(status: 204)
-            await world.model.end(Self.ming, for: testSignIn)?.value
+            await world.model.end(world.person, for: testSignIn)?.value
             try await waitUntil { !shownListLabels(in: window).contains { $0.contains("B11300009") } }
         }
     }
@@ -236,7 +272,7 @@ struct PenPalSwitchesTests {
     @Test("removing a pen pal asks in an alert, as on the class table")
     func removalAsksInAnAlert() async throws {
         let world = World()
-        let view = NavigationStack { PenPalSwitchesView(store: world.list, id: Self.ming, model: world.model) }
+        let view = NavigationStack { PenPalPage(store: world.list, id: Self.ming, model: world.model) }
         let window = try ClubScreensTests.show(view, look: ClubScreensTests.looks[0])
         defer { window.isHidden = true }
         try await waitUntil { window.rootViewController?.view.descendants(ofType: UISwitch.self).count ?? 0 >= 3 }

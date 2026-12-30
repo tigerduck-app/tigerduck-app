@@ -6,11 +6,11 @@ import UIKit
 
 @MainActor
 @Suite(.serialized)
-struct PenPalCodeSheetTests {
+struct PenPalCodePageTests {
     private static let code = "7K2M9XQ4T8RWN6C3HVPJ5YDA0B"
     private static let link = "HTTPS://SHARE.TIGERDUCK.APP/PENPAL/\(code)"
 
-    private static func model(refusedFirst: Bool = false) -> (PenPalCodeModel, URL) {
+    private static func model(refusedFirst: Bool = false) -> PenPalLinkModel {
         let base = SettingsAPIStub.uniqueBaseURL()
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SettingsAPIStub.self]
@@ -18,38 +18,32 @@ struct PenPalCodeSheetTests {
         world.client = PenPalClient(baseURL: { base }, session: URLSession(configuration: config), auth: .signedIn { "Bearer session" })
         world.refresh = { _ in }
         world.blocked = { _ in nil }
-        let id = UUID()
-        let codes = URL(string: base.absoluteString + "/pen-pals/codes")!
-        let expires = ISO8601DateFormatter().string(from: Date().addingTimeInterval(598))
+        let url = URL(string: base.absoluteString + "/pen-pals/link")!
         if refusedFirst {
-            SettingsAPIStub.enqueue(.init(statusCode: 429, body: Data(#"{"error": "too_many_pen_pal_codes", "message": ""}"#.utf8)), for: codes)
+            SettingsAPIStub.enqueue(.init(statusCode: 429, body: Data(#"{"error": "too_many_pen_pal_codes", "message": ""}"#.utf8)), for: url)
         }
-        SettingsAPIStub.enqueue(.init(statusCode: 201, body: Data(#"""
-        {"id": "\#(id.uuidString.lowercased())", "code": "\#(code)", "link": "\#(link)", "expires_at": "\#(expires)"}
-        """#.utf8)), for: codes)
-        SettingsAPIStub.enqueue(
-            .init(statusCode: 200, body: Data(#"{"student": {"student_id": "B11300000", "name": "王小明"}}"#.utf8)),
-            for: codes.appending(path: "inviter")
-        )
-        return (PenPalCodeModel(signIn: testSignIn, studentId: "B11300000", world: world), codes.appending(path: id.uuidString.lowercased()))
+        SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(#"""
+        {"code": "\#(code)", "link": "\#(link)", "student": {"student_id": "B11300000", "name": "王小明", "moodle_user_id": null}}
+        """#.utf8)), for: url)
+        return PenPalLinkModel(signIn: testSignIn, studentId: "B11300000", world: world)
     }
 
     private struct Presented: View {
-        let model: PenPalCodeModel
+        let model: PenPalLinkModel
         let session: AccountSession
-        @State private var shown: PenPalCodeModel?
+        @State private var shown: PenPalLinkModel?
 
         var body: some View {
             Color.clear
-                .penPalCodeSheet(model: $shown, signIn: session.currentSignIn)
+                .penPalCode(model: $shown, signIn: session.currentSignIn)
                 .onAppear { shown = model }
         }
     }
 
-    @Test("on a small phone the opening sheet shows the whole code, which reads back as the link with the icon over it, who it is from and the time left, and closing takes the code back", arguments: ClubScreensTests.looks)
-    func theSheetOnASmallPhone(look: ClubScreensTests.Look) async throws {
+    @Test("on a small phone the page shows the whole code, which reads back as the link with the icon over it, and who it is from", arguments: ClubScreensTests.looks)
+    func thePageOnASmallPhone(look: ClubScreensTests.Look) async throws {
         try await withAccessibilityAutomation {
-            let (model, own) = Self.model()
+            let model = Self.model()
             let session = AccountSession()
             let window = try ClubScreensTests.show(Presented(model: model, session: session), look: look, width: 375, height: 667)
             defer { window.isHidden = true }
@@ -75,21 +69,16 @@ struct PenPalCodeSheetTests {
                 width: feature.bounds.width / 2, height: feature.bounds.height / 2
             )
             #expect(visible.contains(symbol))
-            #expect(abs(presented.view.bounds.height - 460) < 1)
-            try await waitUntil { accessibilityElement(labeled: "王小明 B11300000", in: presented.view) != nil }
+            try await waitUntil { accessibilityElement(labeled: "王小明, B11300000", in: presented.view) != nil }
             #expect(accessibilityElement(labeled: String(localized: "a11y_pen_pal_code_qr"), in: presented.view) != nil)
             window.saveSnapshot(as: "pen-pal-code-\(look.testDescription)-\(UIDevice.current.systemVersion)")
-
-            SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: own)
-            host.dismiss(animated: false)
-            try await waitUntil { SettingsAPIStub.requests(for: own).contains { $0.httpMethod == "DELETE" } }
         }
     }
 
-    @Test("a code refused for too many tries says so in the sheet, which gets one by itself later")
+    @Test("a code refused for too many tries says so on the page, which gets one by itself later")
     func aRefusedCodeComesLater() async throws {
         try await withAccessibilityAutomation {
-            let (model, own) = Self.model(refusedFirst: true)
+            let model = Self.model(refusedFirst: true)
             let session = AccountSession()
             let window = try ClubScreensTests.show(Presented(model: model, session: session), look: ClubScreensTests.looks[0])
             defer { window.isHidden = true }
@@ -102,46 +91,17 @@ struct PenPalCodeSheetTests {
             #expect(!(host.presentedViewController?.presentedViewController is UIAlertController))
             window.saveSnapshot(as: "pen-pal-code-too-many-\(UIDevice.current.systemVersion)")
             try await waitUntil { shows(String(localized: "a11y_pen_pal_code_qr")) }
-
-            SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: own)
-            host.dismiss(animated: false)
-            try await waitUntil { SettingsAPIStub.requests(for: own).contains { $0.httpMethod == "DELETE" } }
         }
     }
 
-    @Test("an accept without a network says so over the code, and then asks again")
-    func anAcceptWithoutANetwork() async throws {
-        let (model, own) = Self.model()
-        let session = AccountSession()
-        let window = try ClubScreensTests.show(Presented(model: model, session: session), look: ClubScreensTests.looks[0])
-        defer { window.isHidden = true }
-        let host = try #require(window.rootViewController)
-        func title() -> String? { (host.presentedViewController?.presentedViewController as? UIAlertController)?.title }
-        SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(#"""
-        {"status": "asked", "expires_at": "2026-12-09T01:55:00+00:00", "student": {"student_id": "B11300009", "name": "王小明"}, "pen_pal": null}
-        """#.utf8)), for: own)
-        try await waitUntil { title() == String(localized: "pen_pal_request_title") }
-        SettingsAPIStub.enqueue(.noReply, for: own.appending(path: "accept"))
-
-        await model.accept()
-
-        try await waitUntil { title() == String(localized: "error_network_unavailable") }
-        #expect(model.code != nil)
-        model.failure = nil
-        try await waitUntil { title() == String(localized: "pen_pal_request_title") }
-        SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: own)
-        host.dismiss(animated: false)
-    }
-
-    @Test("a sign-out closes the sheet")
-    func aSignOutClosesTheSheet() async throws {
-        let (model, own) = Self.model()
+    @Test("a sign-out closes the page")
+    func aSignOutClosesThePage() async throws {
+        let model = Self.model()
         let session = AccountSession()
         let window = try ClubScreensTests.show(Presented(model: model, session: session), look: ClubScreensTests.looks[0])
         defer { window.isHidden = true }
         let host = try #require(window.rootViewController)
         try await waitUntil { host.presentedViewController.map { !$0.isBeingPresented } ?? false }
-        SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: own)
 
         session.endSignIn()
 
@@ -168,8 +128,6 @@ struct PenPalCodeSheetTests {
     @Test("each step of pairing is one alert with its own words and buttons", arguments: [
         (PenPalPrompt.confirm(ming), "pen_pal_add_title", "王小明 B11300009", ["action_cancel", "pen_pal_accept"]),
         (.waiting(ming), "pen_pal_waiting_title", "王小明 B11300009", ["action_cancel"]),
-        (.asked(ming), "pen_pal_request_title", "王小明 B11300009", ["pen_pal_refuse", "pen_pal_accept"]),
-        (.paired(PairedPenPal(id: UUID(), student: ming)), "pen_pal_added_title", String(localized: "pen_pal_added_message"), ["action_done"]),
         (.failed(.refused), "pen_pal_refused", nil, ["action_got_it"]),
         (.failed(.codeGone), "pen_pal_code_gone", nil, ["action_got_it"]),
         (.failed(.needsSync), "pen_pal_needs_sync", nil, ["action_cancel", "action_go_to_settings"]),
@@ -179,6 +137,9 @@ struct PenPalCodeSheetTests {
         (.failed(.demo), "pen_pal_unavailable_demo", nil, ["action_got_it"]),
         (.failed(.tooManyTries), "pen_pal_code_too_many", nil, ["action_got_it"]),
         (.failed(.unreachable), "error_network_unavailable", nil, ["action_got_it"]),
+        (.failed(.suspended), "pen_pal_suspended", nil, ["action_got_it"]),
+        (.failed(.blockedByMe), "pen_pal_blocked_by_me", nil, ["action_got_it"]),
+        (.failed(.requestUnavailable), "pen_pal_request_unavailable", nil, ["action_got_it"]),
     ] as [(PenPalPrompt, String, String?, [String])])
     func thePrompts(prompt: PenPalPrompt, title: String, message: String?, buttons: [String]) async throws {
         let prompted = Prompted()
@@ -193,11 +154,6 @@ struct PenPalCodeSheetTests {
         #expect(alert.title == words(title))
         #expect(alert.message == message)
         #expect(Set(alert.actions.compactMap(\.title)) == Set(buttons.map(words)))
-        if case .paired = prompt {
-            #expect(alert.textFields?.first?.placeholder == "王小明")
-        } else {
-            #expect(alert.textFields?.isEmpty ?? true)
-        }
         window.rootViewController?.dismiss(animated: false)
     }
 
@@ -212,9 +168,9 @@ struct PenPalCodeSheetTests {
 
         prompted.prompt = .waiting(Self.ming)
         try await waitUntil { title() == String(localized: "pen_pal_waiting_title") }
-        prompted.prompt = .paired(PairedPenPal(id: UUID(), student: Self.ming))
-        try await waitUntil { title() == String(localized: "pen_pal_added_title") }
-        #expect(buttons() == [String(localized: "action_done")])
+        prompted.prompt = .failed(.refused)
+        try await waitUntil { title() == String(localized: "pen_pal_refused") }
+        #expect(buttons() == [String(localized: "action_got_it")])
         prompted.prompt = .failed(.codeGone)
         try await waitUntil { title() == String(localized: "pen_pal_code_gone") }
         #expect(buttons() == [String(localized: "action_got_it")])
@@ -234,7 +190,7 @@ struct PenPalCodeSheetTests {
         let look = URL(string: base.absoluteString + "/pen-pals/codes/look")!
         let state = #"{"status": "waiting", "expires_at": "2026-12-09T01:55:00+00:00", "student": {"student_id": "B11300009", "name": "王小明"}, "pen_pal": null}"#
         SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(state.utf8)), for: look)
-        let folder = FileManager.default.temporaryDirectory.appending(path: "PenPalCodeSheetTests-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "PenPalCodePageTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let model = ClassTableImportModel(
             store: ImportedClassTableStore(fileURL: folder.appending(path: "imported.json"), signedInStudentId: { "B11300000" }),

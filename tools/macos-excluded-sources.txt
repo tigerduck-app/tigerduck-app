@@ -110,14 +110,27 @@ TimetableSoloCell.swift
 # sheet in AddCourseMacLayout.swift
 SearchSheetChrome.swift
 
-# Features/ClassTable — the Class Tables list, a pen pal's switches and pairing, which only the
-# iPhone opens
+# Features/ClassTable, Features/PenPals — the Class Tables list, the pen pals page and pairing,
+# which only the iPhone opens
 PausedPenPalMark.swift
 ClassTableListView.swift
-PenPalCodeSheet.swift
-PenPalListView.swift
+PenPalLinkModifiers.swift
 PenPalPrompts.swift
-PenPalSwitchesView.swift
+PenPalBlockedView.swift
+PenPalCodeView.swift
+PenPalPage.swift
+PenPalAvatar.swift
+PenPalPictures.swift
+PenPalBlocks.swift
+PenPalClass.swift
+PenPalReportView.swift
+PenPalRequestsView.swift
+PenPalRow.swift
+PenPalsPage.swift
+PenPalsView.swift
+PenPalLinkModel.swift
+PenPalRequestStore.swift
+PenPalsPageOrder.swift
 
 # Features/ClassTable — club subscriptions and their activities, which only the iPhone class table
 # shows for now
@@ -189,6 +202,7 @@ HomeToolbar.swift
 InboxAnnouncementView.swift
 InboxButton.swift
 InboxDestination.swift
+LinkedDestination.swift
 InboxRow.swift
 InboxView.swift
 InboxNotifier.swift
@@ -196,12 +210,11 @@ InboxRefresh.swift
 
 # Features/Library — iOS library QR + brightness control (UIScreen)
 HDRQRCodeImage.swift
-LibraryBrightnessCoordinator.swift
+BrightnessCoordinator.swift
 LibraryLoginForm.swift
 LibraryPageLifecycle.swift
 LibraryQRCodeView.swift
 LibraryQRImageCache.swift
-LibraryQRRenderer.swift
 LibraryView.swift
 LibraryViewModel.swift
 

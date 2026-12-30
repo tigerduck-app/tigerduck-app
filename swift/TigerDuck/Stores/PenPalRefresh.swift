@@ -220,7 +220,5 @@ private extension ImportedPerson {
 }
 
 extension PenPalRefresh.Assignments {
-    func unfinished(courseNo: String, semester: String) -> [PenPalAPI.Assignment] {
-        items.filter { !$0.done && $0.courseNo == courseNo && $0.semester == semester }
-    }
+    var unfinished: [PenPalAPI.Assignment] { items.filter { !$0.done } }
 }

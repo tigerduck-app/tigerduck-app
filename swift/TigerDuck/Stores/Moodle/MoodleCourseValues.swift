@@ -33,6 +33,8 @@ nonisolated struct MoodleMemberList: Codable, Sendable, Equatable {
     let ownId: Int?
     var members: [MoodleMember]
 
+    static func cacheName(courseId: Int) -> String { "courses/\(courseId)/members" }
+
     /// Whether anyone but the account is there to show, which a course split into groups the
     /// account sees alone of may not have.
     var showsOthers: Bool {

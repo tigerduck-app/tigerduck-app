@@ -1597,6 +1597,7 @@
 					DepartingSessionKeeper.swift,
 					DepartingSessionList.swift,
 					DepartingSessionListMigration.swift,
+					DevicePushSwitch.swift,
 					DeviceRegistration.swift,
 					DeviceSurfaceSyncer.swift,
 					DisplayChoicesOwner.swift,
@@ -1849,11 +1850,14 @@
 					PenPalChanges.swift,
 					PenPalClient.swift,
 					PenPalCourseLookups.swift,
+					PenPalOrder.swift,
 					PenPalPairing.swift,
 					PenPalPreferences.swift,
 					PenPalRecord.swift,
 					PenPalRefresh.swift,
 					PenPalsDocument.swift,
+					PenPalsPageDocument.swift,
+					PersonAvatar.swift,
 					PortalLink.swift,
 					PortalLinkFiles.swift,
 					PortalLinks.swift,
@@ -1882,6 +1886,7 @@
 					RevisionPoller.swift,
 					RoomUsage.swift,
 					RosterRequestLog.swift,
+					RoundedQRCode.swift,
 					SceneActivation.swift,
 					ScheduleDisplay.swift,
 					ScheduleDisplayDocument.swift,
@@ -2032,7 +2037,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_NSCameraUsageDescription = "掃描課表 QR Code，以及在郵件中加入照片與掃描的文件。";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "將匯出的課表圖片儲存到「照片」。";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "將課表圖片與筆友 QR Code 儲存到「照片」。";
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -2317,6 +2322,7 @@
 					DepartingSessionKeeper.swift,
 					DepartingSessionList.swift,
 					DepartingSessionListMigration.swift,
+					DevicePushSwitch.swift,
 					DeviceRegistration.swift,
 					DeviceSurfaceSyncer.swift,
 					DisplayChoicesOwner.swift,
@@ -2569,11 +2575,14 @@
 					PenPalChanges.swift,
 					PenPalClient.swift,
 					PenPalCourseLookups.swift,
+					PenPalOrder.swift,
 					PenPalPairing.swift,
 					PenPalPreferences.swift,
 					PenPalRecord.swift,
 					PenPalRefresh.swift,
 					PenPalsDocument.swift,
+					PenPalsPageDocument.swift,
+					PersonAvatar.swift,
 					PortalLink.swift,
 					PortalLinkFiles.swift,
 					PortalLinks.swift,
@@ -2602,6 +2611,7 @@
 					RevisionPoller.swift,
 					RoomUsage.swift,
 					RosterRequestLog.swift,
+					RoundedQRCode.swift,
 					SceneActivation.swift,
 					ScheduleDisplay.swift,
 					ScheduleDisplayDocument.swift,
@@ -2752,7 +2762,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_NSCameraUsageDescription = "掃描課表 QR Code，以及在郵件中加入照片與掃描的文件。";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "將匯出的課表圖片儲存到「照片」。";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "將課表圖片與筆友 QR Code 儲存到「照片」。";
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;

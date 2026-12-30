@@ -34,7 +34,7 @@ struct ClassTableListView: View {
         .ignoresSafeArea()
         .navigationTitle(String(localized: "class_table_list_title"))
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $openPenPal) { PenPalSwitchesView(store: store, id: $0) }
+        .navigationDestination(item: $openPenPal) { PenPalPage(store: store, id: $0) }
         .modifier(ClassTablePersonDialogs(people: dialogs))
         .alert(String(localized: "class_table_rename_title"), isPresented: $isRenamingOwn) {
             TextField(userName, text: $ownDraft)

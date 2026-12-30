@@ -33,13 +33,18 @@ struct PenPalChanges {
         }
     }
 
-    func end(_ id: UUID, blocking: Bool = false, for signIn: SignIn) async throws {
+    /// `person` as the student saw them: the list may have dropped them since.
+    func end(_ person: ImportedPerson, blocking: Bool = false, for signIn: SignIn) async throws {
         do {
-            if !signIn.isDemo { try await client.end(id, blocking: blocking, for: signIn) }
+            if !signIn.isDemo { try await client.end(person.id, blocking: blocking, for: signIn) }
         } catch PenPalAPI.Refusal.penPalNotFound {
             // The other student or another device ended it first.
         }
-        remove(id, for: signIn)
+        // The backend says nothing of a block it passed over, as the other student had ended the pairing.
+        if blocking, !signIn.isDemo, let studentId = person.studentId {
+            try await client.refuseRequest(from: studentId, blocking: true, for: signIn)
+        }
+        remove(person.id, for: signIn)
     }
 
     private func remove(_ id: UUID, for signIn: SignIn) {
@@ -114,12 +119,12 @@ final class PenPalSwitchesModel {
     }
 
     @discardableResult
-    func end(_ id: UUID, blocking: Bool = false, for signIn: SignIn) -> Task<Void, Never>? {
+    func end(_ person: ImportedPerson, blocking: Bool = false, for signIn: SignIn) -> Task<Void, Never>? {
         guard !isBusy else { return nil }
         isEnding = true
         return Task {
             do {
-                try await changes.end(id, blocking: blocking, for: signIn)
+                try await changes.end(person, blocking: blocking, for: signIn)
             } catch {
                 failure = failure(for: error, otherwise: .end)
                 showsFailed = true

@@ -12,6 +12,9 @@ struct HomeFeatureDestination: View {
         case .gpa: ScoreView(embedded: true)
         case .courseEvaluation: CourseEvaluationView(embedded: true)
         case .emptyClassroom: EmptyClassroomView(embedded: true)
+        #if os(iOS)
+        case .penPals: PenPalsView(embedded: true)
+        #endif
         default: PlaceholderFeatureView(feature: feature)
         }
     }

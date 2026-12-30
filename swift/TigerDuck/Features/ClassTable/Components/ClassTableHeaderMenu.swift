@@ -4,7 +4,7 @@ struct ClassTableHeaderMenu: View {
     let viewModel: ClassTableViewModel
     let canExportPicture: Bool
     @Binding var export: ClassTableExportState
-    @Binding var codeModel: PenPalCodeModel?
+    @Binding var codeModel: PenPalLinkModel?
     var schoolTerm: @MainActor (_ code: String, _ ownTable: Bool) -> SchoolCalendar.Term? = {
         SchoolCalendar.term($0, ownTable: $1)
     }
@@ -46,7 +46,7 @@ struct ClassTableHeaderMenu: View {
         Section {
             Button {
                 guard let app, let studentId = app.authService.storedStudentId else { return }
-                codeModel = PenPalCodeModel(signIn: app.authService.session.currentSignIn, studentId: studentId)
+                codeModel = PenPalLinkModel(signIn: app.authService.session.currentSignIn, studentId: studentId)
             } label: {
                 Label(String(localized: "class_table_share"), systemImage: "qrcode")
             }

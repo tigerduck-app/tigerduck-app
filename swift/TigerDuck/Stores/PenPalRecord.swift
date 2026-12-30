@@ -73,8 +73,13 @@ extension ImportedPerson.PenPal {
         if !mayRead(.clubs) { dropClubs() }
     }
 
-    /// A new build of the app forgets what was applied, and the colours still tell.
+    /// Apps before 4.3.0 forgot the applied class table with each new build, and the colours still tell of it.
     var holdsReadClassTable: Bool { applied.classTable != nil || !colors.isEmpty }
+
+    /// Has everything read again, with the class table still known as one that was read.
+    mutating func forgetApplied() {
+        applied = Applied(classTable: applied.classTable.map { _ in "" })
+    }
 
     mutating func dropReadClassTable() {
         colors = [:]

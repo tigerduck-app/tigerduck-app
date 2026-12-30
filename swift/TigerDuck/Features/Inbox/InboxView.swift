@@ -49,10 +49,8 @@ struct InboxView: View {
         .task(id: scenePhase) {
             if scenePhase == .active { await InboxNotifier.removeDelivered() }
         }
-        .onAppear {
-            InboxNotifier.isPageShown = true
-            pictures.connect(app.authService)
-        }
+        .task(id: signIn) { await pictures.connect(app.authService, for: signIn) }
+        .onAppear { InboxNotifier.isPageShown = true }
         .onDidAppear { openLinked() }
         .onDisappear { InboxNotifier.isPageShown = false }
         .navigationDestination(item: $announcement) { InboxAnnouncementView(announcement: $0) }

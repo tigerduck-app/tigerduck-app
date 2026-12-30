@@ -339,6 +339,26 @@ struct MoodleCourseMembersTests {
         #expect(site.pictureCalls.count == 2)
     }
 
+    @Test("a pen pal's picture is that of the user the backend knows, else of the course member with their student ID")
+    func penPalPicture() async throws {
+        let folder = Folder(), site = Site(), signIn = TestSignIn().signIn
+        await Self.store(folder, site: site).refreshMembers()
+        folder.cache.moodle.replaceMoodleCourseIdMap([:], enrolled: [Self.courseId], for: signIn)
+        let pictures = PenPalPictures()
+        #expect(pictures.userId(42, studentId: "B11399002") == nil)
+
+        await pictures.connect(api: site.api(), context: MoodleCacheContext(account: "B11399001", cache: folder.cache.moodle, signIn: signIn))
+        #expect(pictures.userId(42, studentId: "B11399002") == 42)
+        #expect(pictures.userId(nil, studentId: "B11399009") == nil)
+        let found = try #require(pictures.userId(nil, studentId: "B11399002"))
+        #expect(found == Self.classmate.id)
+
+        await pictures.load(found, studentId: "B11399002")
+        #expect(pictures.picture(of: found) != nil)
+        #expect(site.pictureCalls == [MoodleCourseMembersService.publicPicture(of: found)])
+        #expect(self.pictures(folder) == ["B11399002"])
+    }
+
     @Test("a kept picture goes when Moodle has none of the student's own any more")
     func pictureRemoved() async throws {
         let folder = Folder(), site = Site()

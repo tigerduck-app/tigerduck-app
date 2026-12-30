@@ -35,7 +35,7 @@ struct ClassTableCalendarMenuTests {
     @Observable
     final class Box {
         var export = ClassTableExportState()
-        var codeModel: PenPalCodeModel?
+        var codeModel: PenPalLinkModel?
     }
 
     private struct Header: View {

@@ -166,7 +166,8 @@ struct ClassTableListTests {
         let alert = try #require(asked)
         #expect(alert.title == String(format: String(localized: "pen_pal_end_confirm"), "Pal"))
         #expect(alert.message == String(localized: "pen_pal_end_message"))
-        #expect(alert.actions.filter { $0.style == .destructive }.map(\.title) == [String(localized: "action_remove")])
+        #expect(alert.actions.filter { $0.style == .destructive }.map(\.title)
+            == [String(localized: "action_remove"), String(localized: "pen_pal_end_and_block")])
     }
 
     @Test("a pen pal's page closes when they leave the list")

@@ -81,6 +81,38 @@ struct PenPalsOwnSyncOffTests {
         #expect(store.shownPersonID == copy.id)
     }
 
+    @Test("a pen pal's own page shows nothing of theirs while the device's TigerSync is off")
+    func thePersonPage() async throws {
+        let suiteName = "PenPalsOwnSyncOffTests.\(UUID().uuidString)"
+        let suite = try #require(UserDefaults(suiteName: suiteName))
+        let root = FileManager.default.temporaryDirectory.appending(path: suiteName)
+        let key = AccountKey<Bool>("cloudSyncEnabled", default: true, suite: suite)
+        let store = ImportedClassTableStore(
+            fileURL: root.appending(path: "imported.json"), signedInStudentId: { "B11300000" }, ownSync: CloudSyncPreference(key: key)
+        )
+        let allows = PenPalAPI.Allows(latestClassTable: true, clubs: true, assignments: true)
+        var record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
+        record.listed = PenPalAPI.Versions(classTable: "1", clubs: "1", assignments: "1")
+        let penPal = ImportedPerson(id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: [], penPal: record)
+        store.update(for: testSignIn) { $0 = [penPal] }
+        PenPalRefresh.shared.show([], of: penPal.id)
+        defer {
+            suite.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: root)
+        }
+        try await withAccessibilityAutomation {
+            let window = try ClubScreensTests.show(NavigationStack { PenPalPage(store: store, id: penPal.id) }, look: ClubScreensTests.looks[0])
+            defer { window.isHidden = true }
+            let theirs = [String(localized: "pen_pal_show_class_table"), String(localized: "pen_pal_assignments_empty")]
+            @MainActor func shows(_ text: String) -> Bool { shownListLabels(in: window).contains { $0.contains(text) } }
+            try await waitUntil { theirs.allSatisfy(shows) }
+
+            Defaults[key, for: testSignIn] = false
+            try await waitUntil { !theirs.contains(where: shows) }
+            #expect(shows("B11300009"))
+        }
+    }
+
     @Test("the demo account's pen pal is drawn although its TigerSync is off")
     func theDemoAccount() throws {
         let suiteName = "PenPalsOwnSyncOffTests.\(UUID().uuidString)"

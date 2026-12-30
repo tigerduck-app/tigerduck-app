@@ -1,16 +1,13 @@
 import SwiftUI
 
-/// The alerts of pairing, one at a time, for the student who shows a code and the one who read it.
+/// The alerts of pairing, one at a time.
 enum PenPalPrompt: Equatable {
     case confirm(PenPalStudent)
     case waiting(PenPalStudent)
-    case asked(PenPalStudent)
-    case paired(PairedPenPal)
     case failed(PenPalPairingFailure)
 
     enum Answer: Equatable {
-        case invite, cancel, accept, refuse
-        case name(String)
+        case invite, cancel
         case dismissed(PenPalPairingFailure)
         case syncSettingsClosed
     }
@@ -19,58 +16,49 @@ enum PenPalPrompt: Equatable {
         switch self {
         case .confirm: String(localized: "pen_pal_add_title")
         case .waiting: String(localized: "pen_pal_waiting_title")
-        case .asked: String(localized: "pen_pal_request_title")
-        case .paired: String(localized: "pen_pal_added_title")
-        case .failed(let failure): failure.title
+        case .failed(let failure): String(localized: failure.titleKey)
         }
     }
 
     var message: String? {
         switch self {
-        case .confirm(let student), .waiting(let student), .asked(let student): student.label
-        case .paired: String(localized: "pen_pal_added_message")
+        case .confirm(let student), .waiting(let student): student.label
         case .failed(let failure): failure == .ownCode ? ClassTableImportModel.Prompt.ownCode.message : nil
         }
     }
 }
 
 extension PenPalPairingFailure {
-    var title: String {
+    var mayPassByItself: Bool { self == .tooManyTries || self == .unreachable }
+
+    var titleKey: LocalizedStringResource {
         switch self {
-        case .refused: String(localized: "pen_pal_refused")
-        case .codeGone: String(localized: "pen_pal_code_gone")
-        case .needsSync: String(localized: "pen_pal_needs_sync")
-        case .otherSyncOff: String(localized: "pen_pal_other_sync_off")
-        case .already: String(localized: "pen_pal_already")
-        case .limit: String(localized: "pen_pal_limit")
-        case .demo: String(localized: "pen_pal_unavailable_demo")
-        case .ownCode: ClassTableImportModel.Prompt.ownCode.title
-        case .tooManyTries: String(localized: "pen_pal_code_too_many")
-        case .unreachable: String(localized: "error_network_unavailable")
+        case .refused: "pen_pal_refused"
+        case .codeGone: "pen_pal_code_gone"
+        case .needsSync: "pen_pal_needs_sync"
+        case .otherSyncOff: "pen_pal_other_sync_off"
+        case .already: "pen_pal_already"
+        case .limit: "pen_pal_limit"
+        case .demo: "pen_pal_unavailable_demo"
+        case .ownCode: "class_table_import_failed"
+        case .tooManyTries: "pen_pal_code_too_many"
+        case .unreachable: "error_network_unavailable"
+        case .suspended: "pen_pal_suspended"
+        case .blockedByMe: "pen_pal_blocked_by_me"
+        case .requestLimit: "pen_pal_student_id_request_limit"
+        case .requestUnavailable: "pen_pal_request_unavailable"
         }
     }
 }
 
 extension PenPalRequest.Step {
-    var prompt: PenPalPrompt {
+    var prompt: PenPalPrompt? {
         switch self {
         case .confirm(let owner): .confirm(owner)
         case .waiting(let owner): .waiting(owner)
-        case .paired(let paired): .paired(paired)
         case .failed(let failure): .failed(failure)
+        case .sent, .paired: nil
         }
-    }
-}
-
-extension PenPalCodeModel {
-    var failureInPlaceOfCode: PenPalPairingFailure? {
-        code == nil && failure?.mayPassByItself == true ? failure : nil
-    }
-
-    var prompt: PenPalPrompt? {
-        if let paired { return .paired(paired) }
-        if let failure, failureInPlaceOfCode == nil { return .failed(failure) }
-        return asker.map { .asked($0) }
     }
 }
 
@@ -79,7 +67,6 @@ private struct PenPalPrompts: ViewModifier {
     let answer: (PenPalPrompt.Answer) -> Void
     @State private var shown: PenPalPrompt?
     @State private var movingUntil: ContinuousClock.Instant?
-    @State private var nickname = ""
     @State private var showsSync = false
 
     func body(content: Content) -> some View {
@@ -98,7 +85,6 @@ private struct PenPalPrompts: ViewModifier {
                     show(nil)
                     guard prompt != nil, await moved() else { return }
                 }
-                nickname = ""
                 show(prompt)
             }
             .sheet(isPresented: $showsSync, onDismiss: { answer(.syncSettingsClosed) }) {
@@ -132,12 +118,6 @@ private struct PenPalPrompts: ViewModifier {
             Button(String(localized: "pen_pal_accept")) { answer(.invite) }
         case .waiting:
             Button(String(localized: "action_cancel"), role: .cancel) { answer(.cancel) }
-        case .asked:
-            Button(String(localized: "pen_pal_refuse"), role: .cancel) { answer(.refuse) }
-            Button(String(localized: "pen_pal_accept")) { answer(.accept) }
-        case .paired(let paired):
-            TextField(PenPalStudent.defaultNickname(name: paired.student.name, studentId: paired.student.studentId), text: $nickname)
-            Button(String(localized: "action_done")) { answer(.name(nickname)) }
         case .failed(.needsSync):
             Button(String(localized: "action_cancel"), role: .cancel) { answer(.dismissed(.needsSync)) }
             Button(String(localized: "action_go_to_settings")) { showsSync = true }
@@ -152,7 +132,8 @@ extension View {
         modifier(PenPalPrompts(prompt: prompt, answer: answer))
     }
 
-    func penPalRequestPrompts(_ model: ClassTableImportModel?) -> some View {
+    /// `ended` is told the page that shows what the request became.
+    func penPalRequestPrompts(_ model: ClassTableImportModel?, ended: @escaping (PenPalsPage?) -> Void) -> some View {
         let request = model?.pairing
         return penPalPrompts(request?.step?.prompt) { answer in
             switch answer {
@@ -160,11 +141,13 @@ extension View {
             case .cancel, .dismissed: request?.cancel()
             // A newer code can have taken the place of the one the settings were opened for.
             case .syncSettingsClosed: if request?.step == .failed(.needsSync) { request?.cancel() }
-            case .name(let nickname):
-                Task { await request?.name(nickname) }
-                model?.pairingEnded()
-            case .accept, .refuse: break
             }
+        }
+        .onChange(of: request?.step) { _, step in
+            guard step == .sent || step == .paired else { return }
+            request?.cancel()
+            model?.pairingEnded()
+            ended(step == .sent ? .requests : nil)
         }
         .task(id: request?.step) {
             while case .waiting = request?.step, !Task.isCancelled {
