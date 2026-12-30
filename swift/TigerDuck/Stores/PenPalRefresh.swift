@@ -26,22 +26,24 @@ final class PenPalRefresh: AccountScoped {
     @ObservationIgnored private let list: ImportedClassTableStore
     @ObservationIgnored private let preferences: PenPalPreferences
     @ObservationIgnored private let client: PenPalClient
+    @ObservationIgnored private let listRead: @MainActor ([ImportedPerson], [UUID]?, SignIn) async -> Void
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored let courses: PenPalCourseLookups
     @ObservationIgnored private let gate = FullSyncGate()
     @ObservationIgnored private var asked: SignIn?
-    // shortcut: held in memory, so quitting before a read lists the pen pal loses the nickname; store it if that is reported.
-    @ObservationIgnored private var nicknames: [UUID: String] = [:]
 
     init(
         list: ImportedClassTableStore = .shared, preferences: PenPalPreferences = .shared,
-        client: PenPalClient = PenPalClient(), now: @escaping () -> Date = { Date() },
+        client: PenPalClient = PenPalClient(),
+        listRead: @escaping @MainActor ([ImportedPerson], [UUID]?, SignIn) async -> Void = PenPalRefresh.tell,
+        now: @escaping () -> Date = { Date() },
         currentTerm: @escaping () -> String = { SchoolTerms.current },
         lookUpTerm: @escaping PenPalCourseLookups.TermLookup = PenPalCourseLookups.atSchool
     ) {
         self.list = list
         self.preferences = preferences
         self.client = client
+        self.listRead = listRead
         self.now = now
         courses = PenPalCourseLookups(list: list, currentTerm: currentTerm, lookUpTerm: lookUpTerm)
     }
@@ -50,18 +52,8 @@ final class PenPalRefresh: AccountScoped {
         assignments[id] = Assignments(version: "", items: items)
     }
 
-    /// A nickname for a pen pal just paired, whom the list may not hold yet; the read that
-    /// lists them gives it.
-    func name(_ id: UUID, _ nickname: String, for signIn: SignIn) async {
-        let name = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard signIn.isCurrent, !name.isEmpty, list.rename(id, to: name, for: signIn) == .skipped else { return }
-        nicknames[id] = name
-        await refresh(for: signIn)
-    }
-
     static func forgetAccount(in storage: AccountStorage) {
         shared.assignments = [:]
-        shared.nicknames = [:]
         shared.courses.forget()
     }
 
@@ -74,6 +66,14 @@ final class PenPalRefresh: AccountScoped {
         }
     }
 
+    /// The Mac shows pen pals' class tables, and has neither their page nor the notifications page.
+    private static func tell(_ people: [ImportedPerson], _ requests: [UUID]?, for signIn: SignIn) async {
+        #if os(iOS)
+        InboxStore.shared.note(penPals: people, for: signIn)
+        await PenPalRequestStore.shared.listed(requests, for: signIn)
+        #endif
+    }
+
     private func mayRead(for signIn: SignIn) -> Bool {
         signIn.isCurrent && Defaults[.cloudSyncEnabled]
     }
@@ -81,9 +81,11 @@ final class PenPalRefresh: AccountScoped {
     private func run() async {
         guard let signIn = asked, mayRead(for: signIn) else { return }
         do {
-            if let read = try await client.list(etag: list.penPalsETag, for: signIn) {
+            let read = try await client.list(etag: list.penPalsETag, for: signIn)
+            if let read {
                 guard take(read.list, etag: read.etag, for: signIn) else { return }
             }
+            await listRead(list.people, read.map { $0.list.receivedRequests ?? [] }, signIn)
         } catch {
             AppLogger.sync.error("pen pal list failed: \(error.localizedDescription, privacy: .private)")
             return
@@ -125,10 +127,6 @@ final class PenPalRefresh: AccountScoped {
         let shown = list.shownPersonID
         guard list.update(for: signIn, penPalsETag: .some(etag), { $0 = people }) == .saved else { return false }
         if let shown, let pairing = replaced[shown] { list.show(pairing) }
-        for (id, name) in nicknames where listed.contains(id) {
-            list.rename(id, to: name, for: signIn)
-            nicknames[id] = nil
-        }
         let kept = assignments.filter { record($0.key)?.mayRead(.assignments) == true }
         if kept.count != assignments.count { assignments = kept }
         return true

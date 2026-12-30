@@ -33,9 +33,9 @@ struct PenPalChanges {
         }
     }
 
-    func end(_ id: UUID, for signIn: SignIn) async throws {
+    func end(_ id: UUID, blocking: Bool = false, for signIn: SignIn) async throws {
         do {
-            if !signIn.isDemo { try await client.end(id, for: signIn) }
+            if !signIn.isDemo { try await client.end(id, blocking: blocking, for: signIn) }
         } catch PenPalAPI.Refusal.penPalNotFound {
             // The other student or another device ended it first.
         }
@@ -114,12 +114,12 @@ final class PenPalSwitchesModel {
     }
 
     @discardableResult
-    func end(_ id: UUID, for signIn: SignIn) -> Task<Void, Never>? {
+    func end(_ id: UUID, blocking: Bool = false, for signIn: SignIn) -> Task<Void, Never>? {
         guard !isBusy else { return nil }
         isEnding = true
         return Task {
             do {
-                try await changes.end(id, for: signIn)
+                try await changes.end(id, blocking: blocking, for: signIn)
             } catch {
                 failure = failure(for: error, otherwise: .end)
                 showsFailed = true

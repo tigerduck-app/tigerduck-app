@@ -97,33 +97,6 @@ nonisolated struct PenPalClient: Sendable {
         try await run(BackendRequest("POST", "pen-pals", "reports").json(report), for: signIn)
     }
 
-    func issueCode(for signIn: SignIn) async throws -> PenPalAPI.IssuedCode {
-        try await send(BackendRequest("POST", "pen-pals", "codes"), for: signIn)
-    }
-
-    /// The owner of a live code as the share page reads it. No other route tells a student the
-    /// name the school holds for them.
-    func owner(of code: String, for signIn: SignIn) async throws -> PenPalAPI.Student {
-        let answer: PenPalAPI.Inviter = try await send(
-            BackendRequest("POST", "pen-pals", "codes", "inviter").json(["code": code]), for: signIn
-        )
-        return answer.student
-    }
-
-    /// The caller's own code, by the ID it was issued with.
-    func code(_ id: UUID, for signIn: SignIn) async throws -> PenPalAPI.CodeState {
-        try await send(BackendRequest("GET", segments: Self.codePath(id)), for: signIn)
-    }
-
-    func accept(_ id: UUID, for signIn: SignIn) async throws -> PenPalAPI.PenPal {
-        try await send(BackendRequest("POST", segments: Self.codePath(id) + ["accept"]), for: signIn)
-    }
-
-    /// Takes the caller's own code back, or refuses the request it holds.
-    func takeBack(_ id: UUID, for signIn: SignIn) async throws {
-        try await run(BackendRequest("DELETE", segments: Self.codePath(id)), for: signIn)
-    }
-
     func look(_ code: String, for signIn: SignIn) async throws -> PenPalAPI.CodeState {
         try await send(BackendRequest("POST", "pen-pals", "codes", "look").json(["code": code]), for: signIn)
     }
@@ -138,10 +111,6 @@ nonisolated struct PenPalClient: Sendable {
 
     private static func path(_ id: UUID, _ rest: String...) -> [String] {
         ["pen-pals", id.uuidString.lowercased()] + rest
-    }
-
-    private static func codePath(_ id: UUID) -> [String] {
-        ["pen-pals", "codes", id.uuidString.lowercased()]
     }
 
     private func send<Response: Decodable>(_ request: BackendRequest, for signIn: SignIn) async throws -> Response {

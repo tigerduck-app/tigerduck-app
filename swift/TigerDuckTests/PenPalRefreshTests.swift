@@ -40,6 +40,11 @@ struct PenPalRefreshTests {
         var found: [SDCourse]?
     }
 
+    @MainActor
+    private final class Told {
+        var reads: [(people: [UUID], requests: [UUID]?)] = []
+    }
+
     private final class Clock: @unchecked Sendable {
         var now = PenPalRefreshTests.now
     }
@@ -53,14 +58,16 @@ struct PenPalRefreshTests {
         let refresh: PenPalRefresh
         let lookups: Lookups
         let clock = Clock()
+        let told: Told
 
         @MainActor
         init() {
             let config = URLSessionConfiguration.ephemeral
             config.protocolClasses = [SettingsAPIStub.self]
             let base = base
-            let lookups = Lookups()
+            let lookups = Lookups(), told = Told()
             self.lookups = lookups
+            self.told = told
             list = ImportedClassTableStore(
                 fileURL: folder.appendingPathComponent("imported_class_tables.json"), signedInStudentId: { "B11300000" }
             )
@@ -68,6 +75,7 @@ struct PenPalRefreshTests {
             refresh = PenPalRefresh(
                 list: list, preferences: preferences,
                 client: PenPalClient(baseURL: { base }, session: URLSession(configuration: config), auth: .signedIn { "Bearer session" }),
+                listRead: { [told] people, requests, _ in told.reads.append((people.map(\.id), requests)) },
                 now: { [clock] in clock.now }, currentTerm: { "1151" },
                 lookUpTerm: { [lookups] _, courseNos in
                     lookups.asked.append(courseNos)
@@ -137,29 +145,10 @@ struct PenPalRefreshTests {
             #expect(world.list.penPalsETag == "\"v1\"")
             #expect(world.requests("/pen-pals").map { $0.value(forHTTPHeaderField: "If-None-Match") } == [nil, "\"v1\""])
             #expect(world.requests(world.path(Self.ming, "/class-table")).count == 1)
+            #expect(world.told.reads.map(\.people) == [[Self.ming], [Self.ming]])
+            #expect(world.told.reads.map(\.requests) == [[], nil])
             #expect(world.requests(world.path(Self.ming, "/clubs")).isEmpty)
             #expect(world.requests(world.path(Self.ming, "/assignments")).isEmpty)
-        }
-    }
-
-    @Test("a nickname for a pen pal the list holds is given at once, and one typed while the list cannot be read is given by the read that lists them")
-    func aNicknameWaitsForTheList() async throws {
-        try await Self.withSyncOn { world in
-            world.answer("/pen-pals", status: 500)
-            await world.refresh.name(Self.ming, "  阿明 ", for: testSignIn)
-            #expect(world.list.people.isEmpty)
-
-            world.list([Self.listed(), Self.listed(Self.hua, studentId: "B11300010")], etag: "\"v1\"")
-            world.answer(world.path(Self.ming, "/class-table"), Self.classTable())
-            world.answer(world.path(Self.hua, "/class-table"), Self.classTable())
-            await world.refresh.refresh(for: testSignIn)
-            #expect(world.list.people.map(\.nickname) == ["阿明", "王小明"])
-
-            let reads = world.requests("/pen-pals").count
-            await world.refresh.name(Self.hua, "小華", for: testSignIn)
-            await world.refresh.name(Self.hua, "  ", for: testSignIn)
-            #expect(world.list.people.map(\.nickname) == ["阿明", "小華"])
-            #expect(world.requests("/pen-pals").count == reads)
         }
     }
 

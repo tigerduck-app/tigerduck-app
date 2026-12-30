@@ -20,7 +20,10 @@ extension ImportedPerson {
         }
 
         var name: String?
+        var moodleUserId: Int?
         var pairedAt: Date
+        /// Whether the pairing is no news to the student; nil until a list read by this version said.
+        var pairedByMe: Bool?
         var allowsMe: PenPalAPI.Allows
         var iAllow: PenPalAPI.Allows
         var paused = false
@@ -39,7 +42,9 @@ extension ImportedPerson.PenPal {
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         name = try? container.decodeIfPresent(String.self, forKey: .name)
+        moodleUserId = try? container.decodeIfPresent(Int.self, forKey: .moodleUserId)
         pairedAt = try container.decode(Date.self, forKey: .pairedAt)
+        pairedByMe = try? container.decodeIfPresent(Bool.self, forKey: .pairedByMe)
         allowsMe = try container.decode(PenPalAPI.Allows.self, forKey: .allowsMe)
         iAllow = try container.decode(PenPalAPI.Allows.self, forKey: .iAllow)
         paused = (try? container.decodeIfPresent(Bool.self, forKey: .paused)) ?? false
@@ -57,7 +62,9 @@ extension ImportedPerson.PenPal {
 
     mutating func take(_ listed: PenPalAPI.PenPal) {
         name = listed.name
+        moodleUserId = listed.moodleUserId
         pairedAt = listed.pairedAt
+        pairedByMe = listed.pairedByMe
         allowsMe = listed.allowsMe
         iAllow = listed.iAllow
         paused = listed.paused

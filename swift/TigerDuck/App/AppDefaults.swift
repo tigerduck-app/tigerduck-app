@@ -153,6 +153,7 @@ nonisolated extension Defaults.Keys {
         AppConstants.UserDefaultsKeys.bulletinPushEnabled,
         default: true
     )
+    static let penPalPushEnabled = Key<Bool>("penPalPushEnabled", default: true)
     static let pushServerURLOverride = Key<String?>(
         AppConstants.UserDefaultsKeys.pushServerURLOverride
     )
@@ -277,6 +278,12 @@ nonisolated extension AccountKeys {
     /// The account's `pen_pals` document as this device holds it (`PenPalsDocument`).
     static let penPalsDocument = AccountKey<Data?>("penPalsDocument")
     static let penPalsDocumentPushPending = AccountKey<Bool>("penPalsDocumentPushPending", default: false)
+    /// The student's own pairing link as last read (`PenPalAPI.OwnLink`), shown while offline.
+    static let penPalLink = AccountKey<Data?>("penPalLink")
+    /// The ids of the pen pal requests the backend last said wait for an answer.
+    static let penPalRequestsWaiting = AccountKey<[String]>("penPalRequestsWaiting", default: [])
+    static let penPalsPageDocument = AccountKey<Data?>("penPalsPageDocument")
+    static let penPalsPagePushPending = AccountKey<Bool>("penPalsPagePushPending", default: false)
     /// The account's `schedule_display` document as this device holds it (`ScheduleDisplayDocument`).
     static let scheduleDisplayDocument = AccountKey<Data?>("scheduleDisplayDocument")
     static let scheduleDisplayPushPending = AccountKey<Bool>("scheduleDisplayPushPending", default: false)

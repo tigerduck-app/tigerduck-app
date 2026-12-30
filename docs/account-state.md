@@ -146,8 +146,13 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `ntustStoredPasswordRefusals` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
 | defaults | `ntustStoredPasswordRefusedAt` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
 | defaults | `ntustStoredPasswordWrong` | school | `swift/TigerDuck/School/NTUST/SchoolPasswordPosts.swift` `setStoredPasswordRefusals` |
+| defaults | `penPalLink` | school | `swift/TigerDuck/Stores/PenPalLinkModel.swift` `forgetAccount` |
+| defaults | `penPalPushEnabled` | device |  |
+| defaults | `penPalRequestsWaiting` | school | `swift/TigerDuck/Stores/PenPalRequestStore.swift` `forget` |
 | defaults | `penPalsDocument` | school | `swift/TigerDuck/Stores/PenPalPreferences.swift` `forget` |
 | defaults | `penPalsDocumentPushPending` | school | `swift/TigerDuck/Stores/PenPalPreferences.swift` `forget` |
+| defaults | `penPalsPageDocument` | school | `swift/TigerDuck/Stores/PenPalsPageOrder.swift` `forget` |
+| defaults | `penPalsPagePushPending` | school | `swift/TigerDuck/Stores/PenPalsPageOrder.swift` `forget` |
 | defaults | `pendingConflictCategories` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
 | defaults | `pendingCrashReports` | device |  |
 | defaults | `pinMyselfInCourseMembers` | device |  |

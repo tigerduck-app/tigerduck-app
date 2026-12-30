@@ -27,10 +27,12 @@ nonisolated enum PenPalAPI {
         }
     }
 
-    struct Student: Decodable, Equatable, Sendable {
+    struct Student: Codable, Equatable, Sendable, Identifiable {
         let studentId: String
         let name: String?
         var moodleUserId: Int?
+
+        var id: String { studentId }
 
         enum CodingKeys: String, CodingKey {
             case studentId = "student_id", name, moodleUserId = "moodle_user_id"
@@ -62,7 +64,7 @@ nonisolated enum PenPalAPI {
         let name: String?
         let moodleUserId: Int?
         let pairedAt: Date
-        /// Whether the caller's own step made the pairing; nil for one made with a one-time code.
+        /// Whether the pairing is no news to the caller: their own step made it, or a one-time code did.
         let pairedByMe: Bool?
         let allowsMe: Allows
         let iAllow: Allows
@@ -159,24 +161,8 @@ nonisolated enum PenPalAPI {
         let version: String
     }
 
-    struct Inviter: Decodable, Equatable, Sendable {
-        let student: Student
-    }
-
-    struct IssuedCode: Decodable, Equatable, Sendable {
-        let id: UUID
-        let code: String
-        let link: String
-        let expiresAt: Date
-
-        enum CodingKeys: String, CodingKey {
-            case id, code, link
-            case expiresAt = "expires_at"
-        }
-    }
-
     /// The caller's link that never runs out.
-    struct OwnLink: Decodable, Equatable, Sendable {
+    struct OwnLink: Codable, Equatable, Sendable {
         let link: String
         let student: Student
     }
@@ -329,4 +315,11 @@ nonisolated extension PenPalAPI.Requests.Sent {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(student: try PenPalAPI.Student(from: decoder), sentAt: try container.decode(Date.self, forKey: .sentAt))
     }
+}
+
+/// The `kind` a pen pal push carries.
+nonisolated enum PenPalPush {
+    static let request = "pen_pal_request"
+    static let paired = "pen_pal_paired"
+    static let kinds: Set<String> = [request, paired]
 }

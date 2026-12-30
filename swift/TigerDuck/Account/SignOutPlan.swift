@@ -46,7 +46,7 @@ extension SignOutPlan {
             PenPalRefresh.self, InboxFiles.self, InboxStore.self,
         ]
         #if os(iOS)
-        stores.append(BrowserData.self)
+        stores += [BrowserData.self, PenPalsPageOrder.self, PenPalRequestStore.self, PenPalLinkModel.self]
         #endif
         return stores
     }()

@@ -162,32 +162,42 @@ struct PenPalClientTests {
         #expect(!paths.contains { $0.contains(Self.code) })
     }
 
-    @Test("a pairing is ended, and a code is issued, read, accepted and taken back, by its ID")
-    func theOwnersCode() async throws {
+    @Test("a pairing is ended by its ID, and the ending can block the other student")
+    func endingAPairing() async throws {
         let backend = Backend()
-        let id = UUID()
-        let path = "/pen-pals/codes/\(id.uuidString.lowercased())"
-        backend.answer("/pen-pals/codes", status: 201, #"""
-        {"id": "\#(id.uuidString.lowercased())", "code": "\#(Self.code)", "link": "HTTPS://SHARE.TIGERDUCK.APP/PENPAL/\#(Self.code)", "expires_at": "2026-12-09T01:55:00.000001+00:00"}
-        """#)
-        backend.answer(path, #"{"status": "asked", "expires_at": "2026-12-09T01:55:00+00:00", "student": {"student_id": "B11234568", "name": "王小明"}, "pen_pal": null}"#)
-        backend.answer(path + "/accept", Self.penPal(listed: false))
-        backend.answer(path, status: 204, "")
         let pairing = "/pen-pals/\(Self.pairing.uuidString.lowercased())"
         backend.answer(pairing, status: 204, "")
+        backend.answer(pairing + "?block=true", status: 204, "")
 
         try await backend.client.end(Self.pairing, for: testSignIn)
-        #expect(SettingsAPIStub.requests(for: backend.url(pairing)).map(\.httpMethod) == ["DELETE"])
-        let issued = try await backend.client.issueCode(for: testSignIn)
-        let state = try await backend.client.code(issued.id, for: testSignIn)
-        let penPal = try await backend.client.accept(issued.id, for: testSignIn)
-        try await backend.client.takeBack(issued.id, for: testSignIn)
+        try await backend.client.end(Self.pairing, blocking: true, for: testSignIn)
 
-        #expect(issued.id == id)
-        #expect(issued.link.hasSuffix("/PENPAL/" + Self.code))
-        #expect(state.student?.name == "王小明")
-        #expect(penPal.id == Self.pairing)
-        #expect(SettingsAPIStub.requests(for: backend.url(path)).map(\.httpMethod) == ["GET", "DELETE"])
+        let sent = SettingsAPIStub.requests(under: backend.base)
+        #expect(sent.map(\.httpMethod) == ["DELETE", "DELETE"])
+        #expect(sent.map { $0.url?.query() } == [nil, "block=true"])
+    }
+
+    @Test("a student ID is sent in the body, never in the path")
+    func aStudentIdTravelsInTheBody() async throws {
+        let backend = Backend()
+        for path in ["requests/withdraw", "requests/refuse", "blocks/remove", "reports"] { backend.answer("/pen-pals/" + path, status: 204, "") }
+        backend.answer("/pen-pals/requests", #"{"status": "sent", "pen_pal": null}"#)
+
+        #expect(try await backend.client.request(studentId: "B11234568", for: testSignIn).penPal == nil)
+        try await backend.client.withdrawRequest(to: "B11234568", for: testSignIn)
+        try await backend.client.refuseRequest(from: "B11234568", blocking: true, for: testSignIn)
+        try await backend.client.unblock("B11234568", for: testSignIn)
+        try await backend.client.report(
+            .init(studentId: "B11234568", reason: .impersonation, details: "x", block: false), for: testSignIn
+        )
+
+        #expect(backend.body(of: "/pen-pals/requests/refuse")["block"] as? Bool == true)
+        #expect(backend.body(of: "/pen-pals/reports")["reason"] as? String == "impersonation")
+        #expect(backend.body(of: "/pen-pals/reports")["block"] as? Bool == false)
+        let sent = SettingsAPIStub.requests(under: backend.base)
+        #expect(sent.count == 5)
+        #expect(sent.allSatisfy { $0.url?.absoluteString.contains("B11234568") == false })
+        #expect(sent.compactMap(SettingsAPIStub.bodyData(from:)).allSatisfy { String(decoding: $0, as: UTF8.self).contains("B11234568") })
     }
 
     @Test("a request for a sign-in that ended is not sent")
