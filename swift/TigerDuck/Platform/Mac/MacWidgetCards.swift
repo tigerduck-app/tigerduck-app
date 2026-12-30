@@ -26,7 +26,14 @@ struct MacHomeWidgetsRow: View {
     }
 
     private func todaySlots(for now: Date) -> [CourseTimeSlot] {
-        CourseTimeSlot.meetingSlots(from: courses, on: now, isClassDay: AcademicCalendarStore.shared.isClassDay)
+        CourseTimeSlot.meetingSlots(from: courses, on: now, isClassDay: isClassDay)
+    }
+
+    private func isClassDay(_ day: Date) -> Bool {
+        let store = AcademicCalendarStore.shared
+        return store.calendar.quietDays(
+            optedIn: store.optedInHolidayIDs, semester: CourseSelectionService.currentSemesterCode()
+        ).isClassDay(day)
     }
 
     private func upcomingSlots(for now: Date) -> [CourseTimeSlot] {
@@ -37,7 +44,7 @@ struct MacHomeWidgetsRow: View {
         for offset in 0...7 {
             guard let date = calendar.date(byAdding: .day, value: offset, to: start) else { continue }
             slots.append(contentsOf: CourseTimeSlot.meetingSlots(
-                from: courses, on: date, isClassDay: AcademicCalendarStore.shared.isClassDay, changes: changes
+                from: courses, on: date, isClassDay: isClassDay, changes: changes
             ))
         }
         return slots.sorted { $0.start < $1.start }

@@ -71,11 +71,14 @@ final class WidgetSnapshotWriter {
 
     static func quietDayKeys() -> Set<String> {
         let store = AcademicCalendarStore.shared
-        return quietDayKeys(calendar: store.calendar, optedIn: store.optedInHolidayIDs, now: AppClock.now())
+        return quietDayKeys(
+            calendar: store.calendar, semester: CourseSelectionService.currentSemesterCode(),
+            optedIn: store.optedInHolidayIDs, now: AppClock.now()
+        )
     }
 
-    static func quietDayKeys(calendar: AcademicCalendar, optedIn: Set<Int>, now: Date) -> Set<String> {
-        calendar.quietDays(optedIn: optedIn).quietDayKeys(from: now, days: outsideTermHorizonDays)
+    static func quietDayKeys(calendar: AcademicCalendar, semester: String, optedIn: Set<Int>, now: Date) -> Set<String> {
+        calendar.quietDays(optedIn: optedIn, semester: semester).quietDayKeys(from: now, days: outsideTermHorizonDays)
     }
 
     /// An unchanged snapshot and language are neither written nor reloaded: this runs on every
@@ -99,7 +102,7 @@ final class WidgetSnapshotWriter {
             isLoggedIn: isLoggedIn(),
             accentColorHex: UInt32(bitPattern: Int32(truncatingIfNeeded: accentHex)),
             now: now,
-            quietDayKeys: Self.quietDayKeys(calendar: calendar, optedIn: optedIn, now: now),
+            quietDayKeys: Self.quietDayKeys(calendar: calendar, semester: semester, optedIn: optedIn, now: now),
             changes: .cached,
             term: calendar.terms.first { $0.code == semester }?.days,
             accentGradient: accentGradient
@@ -107,7 +110,7 @@ final class WidgetSnapshotWriter {
         let snapshot = WidgetSnapshotBuilder.build(input)
         let importedPeople = importedPeople()
         let othersQuietDayKeys = importedPeople.isEmpty || optedIn.isEmpty
-            ? input.quietDayKeys : Self.quietDayKeys(calendar: calendar, optedIn: [], now: now)
+            ? input.quietDayKeys : Self.quietDayKeys(calendar: calendar, semester: semester, optedIn: [], now: now)
         let people = importedPeople.map { person in
             var friend = input
             friend.courses = person.courses(in: semester)
