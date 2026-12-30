@@ -323,7 +323,7 @@ struct MoodleMemberRow: View {
 
     var body: some View {
         HStack(spacing: TigerDuckTheme.Spacing.md) {
-            MoodleAvatar(name: member.name, size: Self.avatarSize, picture: picture)
+            PersonAvatar(name: member.name, size: Self.avatarSize, picture: picture)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: TigerDuckTheme.Spacing.xs) {
                     Text(member.name)

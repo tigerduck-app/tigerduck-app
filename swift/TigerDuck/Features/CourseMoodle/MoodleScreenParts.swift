@@ -70,30 +70,3 @@ nonisolated enum MoodlePersonName {
         return id.contains(where: \.isNumber) && !name.isEmpty ? (id, name) : nil
     }
 }
-
-struct MoodleAvatar: View {
-    let name: String
-    let size: CGFloat
-    var picture: CGImage?
-
-    var body: some View {
-        Group {
-            if let picture {
-                Image(decorative: picture, scale: 1)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Circle()
-                    .fill(Color.textSecondary.opacity(0.25))
-                    .overlay {
-                        Text(name.first.map { String($0) } ?? "")
-                            .font(.system(size: size * 0.5, weight: .semibold))
-                            .foregroundStyle(Color.textPrimary)
-                    }
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .accessibilityHidden(true)
-    }
-}

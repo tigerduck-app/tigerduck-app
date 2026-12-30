@@ -42,7 +42,7 @@ struct MoodleAnnouncementView: View {
         HStack(spacing: TigerDuckTheme.Spacing.sm) {
             if let name = discussion.authorName.map(MoodlePersonName.displayName), !name.isEmpty {
                 let member = store.member(discussion.authorId)
-                MoodleAvatar(name: name, size: 24, picture: member?.pictureURL.flatMap { store.pictures[$0] })
+                PersonAvatar(name: name, size: 24, picture: member?.pictureURL.flatMap { store.pictures[$0] })
                     .task(id: member?.pictureURL) {
                         if let member { await store.loadPicture(of: member) }
                     }

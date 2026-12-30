@@ -271,7 +271,7 @@ struct MoodleMemberProfile: View {
 
     @ViewBuilder
     private var pictureButton: some View {
-        let image = MoodleAvatar(name: member.name, size: Self.avatarSize, picture: picture)
+        let image = PersonAvatar(name: member.name, size: Self.avatarSize, picture: picture)
         if picture != nil {
             Button(action: openPicture) {
                 image.overlay { if isOpeningPicture { ProgressView() } }

@@ -9,18 +9,20 @@ nonisolated final class MoodleFileRedirects: NSObject, URLSessionTaskDelegate, S
     private let posts: Bool
     private let key: String?
     private let staysOnFiles: Bool
+    private let mayFollow: (@Sendable (URL) -> Bool)?
     private let isCurrent: @Sendable () -> Bool
 
-    init(request: URLRequest, siteURL: URL, staysOnFiles: Bool, isCurrent: @escaping @Sendable () -> Bool) {
+    init(request: URLRequest, siteURL: URL, staysOnFiles: Bool, mayFollow: (@Sendable (URL) -> Bool)? = nil, isCurrent: @escaping @Sendable () -> Bool) {
         self.siteURL = siteURL
         posts = request.httpMethod == "POST"
         key = Self.accessKey(of: request)
         self.staysOnFiles = staysOnFiles
+        self.mayFollow = mayFollow
         self.isCurrent = isCurrent
     }
 
     private func follows(_ url: URL) -> Bool {
-        guard !holdsStrayKey(url) else { return false }
+        guard !holdsStrayKey(url), mayFollow?(url) != false else { return false }
         if staysOnFiles { return MoodleFileTransfer.isFileHop(url, siteURL: siteURL, posts: posts) }
         return !(MoodleFileTransfer.isSiteOrigin(url, siteURL: siteURL) && MoodleFileTransfer.carriesCredential(url))
     }

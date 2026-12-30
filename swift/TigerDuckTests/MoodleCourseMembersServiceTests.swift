@@ -171,6 +171,37 @@ struct MoodleCourseMembersServiceTests {
         #expect(SettingsAPIStub.bodyData(from: request) == Data("token=t0k".utf8))
     }
 
+    @Test("a student's public picture is asked for without a token, and the theme's default throws")
+    func publicPicture() async throws {
+        let id = Int.random(in: 1_000_000...9_000_000)
+        let picture = MoodleCourseMembersService.publicPicture(of: id, siteURL: Self.site)
+        #expect(picture.absoluteString == "https://moodle-stub.invalid/user/pix.php/\(id)/f1.jpg")
+        let png = Data([0x89, 0x50, 0x4E, 0x47])
+        func answer(maxAge: Int) -> SettingsAPIStub.StubResponse {
+            .init(statusCode: 200, body: png, headerFields: [
+                "Content-Type": "image/png", "Cache-Control": "public, max-age=\(maxAge), no-transform",
+            ])
+        }
+        SettingsAPIStub.enqueue(answer(maxAge: 31_536_000), for: picture)
+        SettingsAPIStub.enqueue(answer(maxAge: 1_209_600), for: picture)
+        SettingsAPIStub.enqueue(.init(statusCode: 303, body: Data()), for: picture)
+
+        let data = try await MoodleCourseMembersService.publicPicture(picture, for: testSignIn, session: Self.session(), siteURL: Self.site)
+        #expect(data == png)
+        for _ in 0..<2 {
+            await #expect(throws: MoodleCourseMembersService.NoOwnPicture.self) {
+                try await MoodleCourseMembersService.publicPicture(picture, for: testSignIn, session: Self.session(), siteURL: Self.site)
+            }
+        }
+        let requests = SettingsAPIStub.requests(for: picture)
+        #expect(requests.map(\.httpMethod) == ["GET", "GET", "GET"])
+        #expect(requests.allSatisfy { SettingsAPIStub.bodyData(from: $0) == nil })
+        await #expect(throws: MoodleWebserviceError.self) {
+            let elsewhere = try #require(URL(string: "https://example.com/user/pix.php/1/f1.jpg"))
+            return try await MoodleCourseMembersService.publicPicture(elsewhere, for: testSignIn, session: Self.session(), siteURL: Self.site)
+        }
+    }
+
     @Test("site info keeps the private access key that file URLs take, none when Moodle sends none")
     func privateAccessKey() async throws {
         let token = UUID().uuidString

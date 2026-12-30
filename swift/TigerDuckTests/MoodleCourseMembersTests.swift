@@ -339,6 +339,19 @@ struct MoodleCourseMembersTests {
         #expect(site.pictureCalls.count == 2)
     }
 
+    @Test("a kept picture goes when Moodle has none of the student's own any more")
+    func pictureRemoved() async throws {
+        let folder = Folder(), site = Site()
+        let member = Self.withPicture(Self.classmate, rev: 5)
+        await Self.store(folder, site: site).loadPicture(of: member)
+        #expect(pictures(folder) == ["B11399002"])
+
+        let reopened = Self.store(folder, site: site) { throw MoodleCourseMembersService.NoOwnPicture() }
+        await reopened.loadPicture(of: member)
+        #expect(reopened.pictures.isEmpty)
+        #expect(pictures(folder).isEmpty)
+    }
+
     @Test("a kept picture shows while Moodle's is asked for, and Moodle's replaces it when it differs")
     func keptPictureShowsFirst() async throws {
         let folder = Folder()
