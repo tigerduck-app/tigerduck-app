@@ -225,7 +225,13 @@ nonisolated enum PenPalAPI {
     }
 
     struct Report: Encodable, Equatable, Sendable {
+        /// The backend counts code points, of which one emoji can hold several.
         static let detailsLimit = 500
+
+        static func limited(_ details: String) -> String {
+            var room = detailsLimit
+            return String(details.prefix { room -= $0.unicodeScalars.count; return room >= 0 })
+        }
 
         let studentId: String
         let reason: ReportReason
