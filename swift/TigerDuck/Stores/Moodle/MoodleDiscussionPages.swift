@@ -100,11 +100,8 @@ final class MoodleDiscussionPages {
             guard let index = list.discussions.firstIndex(where: { $0.id == discussionId }) else { return }
             list.discussions[index].unreadCount = 0
         }
-        let shownCount = forums.value?.forums.first { $0.id == forumId }?.unreadPostCount ?? 0
         forums.applyUserEdit { term in
             guard let index = term.forums.firstIndex(where: { $0.id == forumId }) else { return }
-            let wasReadElsewhere = term.forums[index].unreadPostCount < shownCount
-            guard !wasReadElsewhere else { return }
             term.forums[index].unreadPostCount = max(0, term.forums[index].unreadPostCount - unread)
         }
     }

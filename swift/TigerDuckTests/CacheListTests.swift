@@ -239,10 +239,10 @@ struct CacheListTests {
     }
 
     @Test(
-        "reading an announcement counts it off the forum list another load stored since, unless that list has fewer unread already",
-        arguments: [(stored: 1, expected: 1), (stored: 2, expected: 1), (stored: 3, expected: 2)]
+        "reading an announcement on a page older than the stored forum list has that list asked for again",
+        arguments: [true, false]
     )
-    func readCount(stored newer: Int, expected: Int) async throws {
+    func readOnOlderPage(anotherLoadStoredSince: Bool) async throws {
         let bench = Bench()
         func forums(unread: Int) -> MoodleTermForums {
             MoodleTermForums(courseIds: [11], forums: [
@@ -258,17 +258,17 @@ struct CacheListTests {
         )
         let list = MoodleFeed<MoodleDiscussionList>(cacheName: "discussions", ttl: Self.day, context: bench.context)
         await list.refresh { MoodleDiscussionList(forumId: 1, discussions: [announcement], pageCount: 1, hasMore: true) }
-        let (shown, later) = (forums(unread: 2), forums(unread: newer))
+        let (shown, later) = (forums(unread: 2), forums(unread: 1))
         let page = feed()
         await page.refresh { shown }
-        await feed().refresh { later }
+        if anotherLoadStoredSince { await feed().refresh { later } }
+        #expect(feed().status == .ok)
 
         let api = MoodleCourseAPI(functions: { [] }, forums: { _ in [] }, discussions: { _, _ in [] }, markViewed: { _, _ in })
         MoodleDiscussionPages(forumId: 1, feed: list, date: \.created, forums: page, api: api).markRead(7)
 
-        let stored = bench.cache.moodle.loadMoodleData(MoodleTermForums.self, name: MoodleTermForums.cacheName, account: "B11399001")
-        #expect(stored?.value.forums.first?.unreadPostCount == expected)
         #expect(page.value?.forums.first?.unreadPostCount == 1)
+        #expect(feed().status == (anotherLoadStoredSince ? .unknown : .ok))
     }
 
     @Test("leaving the app ends the request in flight, and the next round asks for it again")

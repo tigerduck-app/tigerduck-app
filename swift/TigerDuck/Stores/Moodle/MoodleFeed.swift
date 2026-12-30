@@ -60,6 +60,10 @@ final class MoodleFeed<Value: Codable & Sendable> {
             if let askedAt { context.cache.moodleDataAskedAt[name] = askedAt }
             context.save(value, fetchedAt: fetchedAt, name: name)
         }
+
+        func askAgainAtNextOpening() {
+            if let stored = load() { save(stored.value, fetchedAt: .distantPast) }
+        }
     }
 
     @ObservationIgnored private var copy: Copy
@@ -118,7 +122,9 @@ final class MoodleFeed<Value: Codable & Sendable> {
         guard value != nil, fetchedAt != nil, context.signIn.isCurrent else { return }
         edits.recordUserEdit()
         context.cache.moodleDataEdits[copy.name, default: EditToken()].recordUserEdit()
+        let mayAlreadyHoldTheEdit = copy.storedWasAskedLater
         applyDerived(change)
+        if mayAlreadyHoldTheEdit { copy.askAgainAtNextOpening() }
     }
 
     private func run(_ fetch: @Sendable () async throws -> Value) async {
