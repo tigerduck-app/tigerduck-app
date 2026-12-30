@@ -64,7 +64,7 @@ struct SettingsCatalogTests {
     func movedRowsReadTheirNewPlace() {
         let notifications = String(localized: "settings_section_notifications")
         for row in [SettingsRow.notificationPermissions, .liveActivity, .assignmentReminders, .bulletinPush,
-                    .mailNotifications, .moodleNotifications] {
+                    .mailNotifications, .moodleNotifications, .inboxNotifications] {
             #expect(row.place == .section(.notifications))
             #expect(SettingsSearch.path(of: row) == [notifications, row.label], "\(row)")
         }

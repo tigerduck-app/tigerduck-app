@@ -1,3 +1,4 @@
+import Defaults
 import SwiftUI
 
 struct SettingsNotificationsSection: View {
@@ -6,6 +7,7 @@ struct SettingsNotificationsSection: View {
 
     @Environment(\.settingsState) private var state
     @Environment(\.turnOnWithSync) private var turnOnWithSync
+    @Default(.inboxNotifications) private var tellsInboxNews
 
     var body: some View {
         Section(String(localized: "settings_section_notifications")) {
@@ -45,6 +47,12 @@ struct SettingsNotificationsSection: View {
                 }
             }
             .settingsRow(.moodleNotifications)
+            Toggle(SettingsRow.inboxNotifications.label, isOn: state.school.isSignedIn ? $tellsInboxNews : .constant(false))
+                .settingsRow(.inboxNotifications)
+                .onChange(of: tellsInboxNews) {
+                    BackgroundRefresh.update()
+                    if tellsInboxNews { Task { await NotificationPermission.requestIfNeeded() } }
+                }
         }
     }
 
