@@ -197,16 +197,24 @@ struct TextFileRowView: View {
         if row.text.characters.isEmpty {
             // SwiftUI gives an empty selectable Text more height than a line of its font.
             Text(verbatim: " ").textSelection(.disabled).accessibilityHidden(true)
-        } else if showsWhitespace, #available(macOS 15, *) {
-            Text(row.text).textRenderer(WhitespaceRenderer(String(row.text.characters)))
         } else {
-            Text(row.text)
+            ZStack(alignment: .topLeading) {
+                Text(row.text)
+                if showsWhitespace, #available(macOS 15, *) {
+                    // iOS 18 never calls the renderer of a selectable Text.
+                    Text(row.text)
+                        .textRenderer(WhitespaceMarks(String(row.text.characters)))
+                        .textSelection(.disabled)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
         }
     }
 }
 
 @available(macOS 15, *)
-struct WhitespaceRenderer: TextRenderer {
+struct WhitespaceMarks: TextRenderer {
     private static let breaksWithoutGlyph: Set<UInt16> = [0x0C, 0x85, 0x2028, 0x2029]
 
     let units: [UInt16]
@@ -214,7 +222,6 @@ struct WhitespaceRenderer: TextRenderer {
     init(_ text: String) { units = Array(text.utf16.drop { Self.breaksWithoutGlyph.contains($0) }) }
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
-        for line in layout { context.draw(line) }
         let glyphs = layout.flatMap { $0.flatMap { $0 } }
         guard let start = glyphs.compactMap(\.characterIndices.first).min() else { return }
         var marks = Path()
