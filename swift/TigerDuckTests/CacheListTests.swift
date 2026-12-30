@@ -174,10 +174,11 @@ struct CacheListTests {
         #expect(stored?.value.forums.first?.unreadPostCount == 0)
     }
 
-    @Test("no network ends the round, and the copy is asked for in the next")
-    func offline() async {
+    @Test("no network or a cancelled request ends the round, and the copy is asked for in the next",
+          arguments: [URLError.Code.notConnectedToInternet, .cancelled])
+    func notAsked(code: URLError.Code) async {
         let bench = Bench()
-        bench.failures = ["a/1": MoodleWebserviceError.transientNetwork(underlying: "offline", code: .notConnectedToInternet)]
+        bench.failures = ["a/1": MoodleWebserviceError.network(URLError(code))]
         let entry = bench.entry("a", [1, 2])
         await bench.run(entry)
         #expect(bench.loaded == ["a/1"])
@@ -211,6 +212,53 @@ struct CacheListTests {
 
         let stored = bench.cache.moodle.loadMoodleData(MoodleTermForums.self, name: MoodleTermForums.cacheName, account: "B11399001")
         #expect(stored?.value.forums.first?.discussionCount == 2)
+    }
+
+    @Test("a count one page reads goes into the forum list another load stored since, and leaves the rest of it")
+    func derivedCount() async throws {
+        let bench = Bench()
+        func forums(_ count: Int) -> MoodleTermForums {
+            MoodleTermForums(courseIds: [11], forums: [1, 2].map { id in
+                MoodleForum(id: id, courseId: 11, type: "news", name: "", cmid: id, discussionCount: count, unreadPostCount: 0)
+            })
+        }
+        func feed() -> MoodleFeed<MoodleTermForums> {
+            MoodleFeed(cacheName: MoodleTermForums.cacheName, ttl: Self.day, context: bench.context)
+        }
+        let (earlier, later) = (forums(1), forums(5))
+        let page = feed()
+        await page.refresh { earlier }
+        bench.now += 60
+        await feed().refresh { later }
+        page.applyDerived { $0.forums[0].discussionCount = 6 }
+
+        let stored = bench.cache.moodle.loadMoodleData(MoodleTermForums.self, name: MoodleTermForums.cacheName, account: "B11399001")
+        #expect(stored?.value.forums.map(\.discussionCount) == [6, 5])
+        #expect(stored?.fetchedAt == bench.now)
+        #expect(page.value?.forums.map(\.discussionCount) == [6, 1])
+    }
+
+    @Test("leaving the app ends the request in flight, and the next round asks for it again")
+    func leavingEndsTheRequest() async throws {
+        let bench = Bench()
+        bench.cache.moodle.replaceMoodleCourseIdMap(["1151CS1001301": 11], enrolled: [11], for: bench.signedIn.signIn)
+        let api = MoodleCourseAPI(
+            functions: { MoodleCourseStore.forumFunctions },
+            forums: { _ in
+                await MainActor.run { bench.loaded.append("asked") }
+                try await Task.sleep(for: .seconds(5))
+                return []
+            }, discussions: { _, _ in [] }, markViewed: { _, _ in }
+        )
+        let entry = try #require(CacheListEntry.moodle(in: bench.context, api: api, term: "1151").first { $0.name == "forums" })
+        let round = Task { await bench.run(entry) }
+        try await waitUntil { bench.loaded == ["asked"] }
+        round.cancel()
+        await round.value
+
+        #expect(entry.copies[0].fetchedAt() == nil)
+        let log = bench.cache.moodle.loadMoodleData(CacheListLog.self, name: CacheListLog.cacheName, account: "B11399001")?.value
+        #expect((log ?? CacheListLog()).triesInLastDay(now: bench.now) == 0)
     }
 
     @Test("a course with a downloaded file keeps its materials, and another term's forums stay while they are fresh")

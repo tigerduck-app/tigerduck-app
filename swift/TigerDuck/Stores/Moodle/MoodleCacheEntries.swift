@@ -80,7 +80,12 @@ private struct MoodleCachePages {
         _ courseId: Int, feed: KeyPath<MoodleCourseStore, MoodleFeed<Value>>, refresh: (MoodleCourseStore) async -> Void
     ) async throws {
         let store = store(of: courseId)
-        await refresh(store)
-        if let failure = store[keyPath: feed].failure { throw failure }
+        let loading = store[keyPath: feed]
+        await withTaskCancellationHandler {
+            await refresh(store)
+        } onCancel: {
+            Task { @MainActor in loading.cancelRefresh() }
+        }
+        if let failure = loading.failure { throw failure }
     }
 }

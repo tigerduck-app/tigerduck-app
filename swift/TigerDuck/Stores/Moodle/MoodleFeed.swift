@@ -44,6 +44,16 @@ final class MoodleFeed<Value: Codable & Sendable> {
     private struct Copy {
         let name: String
         let context: MoodleCacheContext
+        var askedAt: ContinuousClock.Instant?
+
+        var storedWasAskedLater: Bool {
+            guard let stored = context.cache.moodleDataAskedAt[name] else { return false }
+            return askedAt.map { stored > $0 } ?? true
+        }
+
+        func load() -> (value: Value, fetchedAt: Date)? {
+            context.cache.loadMoodleData(Value.self, name: name, account: context.account)
+        }
 
         func save(_ value: Value, fetchedAt: Date, askedAt: ContinuousClock.Instant? = nil) {
             guard (value as? any MoodleMemoryOnly)?.staysInMemory != true else { return }
@@ -52,7 +62,7 @@ final class MoodleFeed<Value: Codable & Sendable> {
         }
     }
 
-    @ObservationIgnored private let copy: Copy
+    @ObservationIgnored private var copy: Copy
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private var edits = EditToken()
 
@@ -60,9 +70,9 @@ final class MoodleFeed<Value: Codable & Sendable> {
     private var storedEdits: EditToken { context.cache.moodleDataEdits[copy.name, default: EditToken()] }
 
     init(cacheName: String, ttl: TimeInterval, context: MoodleCacheContext) {
-        copy = Copy(name: cacheName, context: context)
+        copy = Copy(name: cacheName, context: context, askedAt: context.cache.moodleDataAskedAt[cacheName])
         self.ttl = ttl
-        if let cached = context.cache.loadMoodleData(Value.self, name: cacheName, account: context.account) {
+        if let cached = copy.load() {
             value = cached.value
             fetchedAt = cached.fetchedAt
             if MoodleRefreshTimer.wait(fetchedAt: cached.fetchedAt, lastTry: nil, ttl: ttl, now: context.now()) > 0 {
@@ -82,6 +92,8 @@ final class MoodleFeed<Value: Codable & Sendable> {
         if running == task { running = nil }
     }
 
+    func cancelRefresh() { running?.cancel() }
+
     func refreshAfterSiteChange(_ fetch: @escaping @Sendable () async throws -> Value) async {
         if let earlier = running {
             await earlier.value
@@ -94,7 +106,12 @@ final class MoodleFeed<Value: Codable & Sendable> {
         guard var changed = value, let fetchedAt, context.signIn.isCurrent else { return }
         change(&changed)
         value = changed
-        copy.save(changed, fetchedAt: fetchedAt)
+        if copy.storedWasAskedLater, var stored = copy.load() {
+            change(&stored.value)
+            copy.save(stored.value, fetchedAt: stored.fetchedAt)
+        } else {
+            copy.save(changed, fetchedAt: fetchedAt)
+        }
     }
 
     func applyUserEdit(_ change: (inout Value) -> Void) {
@@ -119,9 +136,8 @@ final class MoodleFeed<Value: Codable & Sendable> {
             let now = context.now()
             value = fresh
             fetchedAt = now
-            // Another page's edit of the stored copy, or its answer to a later request, is newer.
-            guard !storedEdits.editedSince(startedStored),
-                  askedAt >= context.cache.moodleDataAskedAt[copy.name] ?? askedAt else { return }
+            copy.askedAt = askedAt
+            guard !storedEdits.editedSince(startedStored), !copy.storedWasAskedLater else { return }
             copy.save(fresh, fetchedAt: now, askedAt: askedAt)
         } catch {
             guard context.signIn.isCurrent else { return }

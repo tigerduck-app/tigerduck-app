@@ -61,7 +61,6 @@ final class MoodleFiles: AccountScoped {
         return entry.map { ($0.value, $0.fetchedAt) }
     }
 
-    /// Without decoding the value.
     func moodleDataFetchedAt(name: String, account: String) -> Date? {
         let url = moodleFileURL(name: name, account: account)
         let stamp: Stamp? = JSONFiles(directory: url.deletingLastPathComponent()).load(url.lastPathComponent)

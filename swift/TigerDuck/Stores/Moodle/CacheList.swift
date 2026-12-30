@@ -95,7 +95,7 @@ final class CacheList {
         case refused
         /// Moodle was asked and gave nothing usable, which can be this copy's fault or Moodle's.
         case failed
-        /// No network, or an ended sign-in.
+        /// No network, an ended sign-in or a round that ended.
         case notAsked
     }
 
@@ -106,7 +106,7 @@ final class CacheList {
         } catch {
             switch error as? MoodleWebserviceError {
             case .accessDenied: return .refused
-            case .transientNetwork(_, .notConnectedToInternet?): return .notAsked
+            case .transientNetwork(_, .notConnectedToInternet?), .transientNetwork(_, .cancelled?): return .notAsked
             case .malformedResponse, .httpStatus, .transientNetwork, .siteMaintenance, .invalidToken: return .failed
             default: return .notAsked
             }
