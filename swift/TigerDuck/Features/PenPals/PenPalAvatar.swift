@@ -5,13 +5,23 @@ struct PenPalAvatar: View {
     let studentId: String
     let moodleUserId: Int?
     var size: CGFloat = 44
+    var opensPicture = false
 
     @Environment(PenPalPictures.self) private var pictures: PenPalPictures?
 
     var body: some View {
         let userId = pictures?.userId(moodleUserId, studentId: studentId)
-        PersonAvatar(name: name, size: size, picture: pictures?.picture(of: userId))
-            .task(id: userId) { await pictures?.load(userId, studentId: studentId) }
+        let picture = pictures?.picture(of: userId)
+        Group {
+            if opensPicture {
+                PersonPictureButton(name: name, size: size, picture: picture) {
+                    await pictures?.preview(of: userId, studentId: studentId, name: name ?? studentId)
+                }
+            } else {
+                PersonAvatar(name: name, size: size, picture: picture)
+            }
+        }
+        .task(id: userId) { await pictures?.load(userId, studentId: studentId) }
     }
 }
 

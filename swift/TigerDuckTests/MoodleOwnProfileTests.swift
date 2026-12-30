@@ -250,7 +250,7 @@ struct MoodleOwnProfileTests {
             for canChange in [true, false] {
                 let window = try show(MoodleMemberProfile(
                     member: Self.member(Self.ownId, "Tiger Duck"), picture: nil, policy: VisualStylePolicy(preset: .default),
-                    writeTo: { _ in }, openPicture: {}, changePicture: canChange ? { asked += 1 } : nil
+                    writeTo: { _ in }, largePicture: { nil }, changePicture: canChange ? { asked += 1 } : nil
                 ))
                 defer { window.isHidden = true }
                 let root = try #require(window.rootViewController?.view)

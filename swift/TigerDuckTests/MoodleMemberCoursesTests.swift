@@ -481,7 +481,7 @@ struct MoodleMemberCommonCoursesScreenTests {
         ScrollView {
             MoodleMemberProfile(
                 member: member, picture: nil, policy: VisualStylePolicy(preset: .default),
-                writeTo: { _ in }, openPicture: {}, commonCourses: terms
+                writeTo: { _ in }, largePicture: { nil }, commonCourses: terms
             )
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             .padding(.vertical, TigerDuckTheme.Spacing.xxl)

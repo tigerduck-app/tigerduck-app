@@ -85,7 +85,9 @@ struct PenPalCodePage: View {
         NavigationStack {
             VStack(spacing: 26) {
                 PenPalCode(model: model, side: Self.side, castsShadow: true)
-                if let owner = model.owner { PenPalCodeOwner(owner: owner, nameFont: .title.weight(.bold), idFont: .title3) }
+                if let owner = model.owner {
+                    PenPalCodeOwner(owner: owner, nameFont: .title.weight(.bold), idFont: .title3).minimumScaleFactor(0.4)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .toolbar { toolbar }

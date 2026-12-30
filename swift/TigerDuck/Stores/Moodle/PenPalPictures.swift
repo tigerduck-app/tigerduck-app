@@ -43,9 +43,18 @@ final class PenPalPictures {
 
     func load(_ moodleUserId: Int?, studentId: String) async {
         guard let moodleUserId, let pictures else { return }
-        await pictures.loadPicture(of: MoodleMember(
-            id: moodleUserId, fullName: studentId, idNumber: studentId, email: nil, groups: [], roles: [],
+        await pictures.loadPicture(of: member(moodleUserId, studentId: studentId, name: studentId))
+    }
+
+    func preview(of moodleUserId: Int?, studentId: String, name: String) async -> URL? {
+        guard let moodleUserId, let pictures else { return nil }
+        return await pictures.picturePreview(of: member(moodleUserId, studentId: studentId, name: name))
+    }
+
+    private func member(_ moodleUserId: Int, studentId: String, name: String) -> MoodleMember {
+        MoodleMember(
+            id: moodleUserId, fullName: name, idNumber: studentId, email: nil, groups: [], roles: [],
             pictureURL: MoodleCourseMembersService.publicPicture(of: moodleUserId), description: "", interests: [], fields: []
-        ))
+        )
     }
 }

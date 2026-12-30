@@ -2,7 +2,6 @@
 import PhotosUI
 #endif
 import Defaults
-import QuickLook
 import SwiftUI
 
 struct MoodleMemberView: View {
@@ -13,8 +12,6 @@ struct MoodleMemberView: View {
     @Environment(\.openURL) private var openURL
     @Default(.guessDepartmentsInCourseMembers) private var guessesDepartments
     @AccountDefault(.schoolDepartment) private var schoolDepartment
-    @State private var picturePreview: URL?
-    @State private var isOpeningPicture = false
     #if os(iOS)
     @State private var mail: MemberMail?
     @State private var sentCopyNotice: String?
@@ -57,8 +54,7 @@ struct MoodleMemberView: View {
                     picture: shown.pictureURL.flatMap { store.pictures[$0] },
                     policy: app.preferences.visualStylePolicy,
                     writeTo: writeTo,
-                    isOpeningPicture: isOpeningPicture,
-                    openPicture: openPicture,
+                    largePicture: { await store.picturePreview(of: shown) },
                     changePicture: changePicture,
                     isUploadingPicture: isUploadingPicture,
                     commonCourses: store.memberCourses.terms(with: member)
@@ -72,7 +68,6 @@ struct MoodleMemberView: View {
         .background(Color.backgroundPrimary)
         .moodleArticleChrome(page: .profile(userId: member.id, courseId: store.courseId))
         .moodleAutoRefresh(every: shared.ttl, fetchedAt: { shared.fetchedAt }) { await store.memberCourses.refresh(with: member) }
-        .quickLookPreview($picturePreview)
         #if os(iOS)
         .overlay(alignment: .bottomTrailing) {
             if isOwn { editOnMoodleButton }
@@ -170,15 +165,6 @@ struct MoodleMemberView: View {
     private var editButtonRoom: CGFloat { 0 }
     #endif
 
-    private func openPicture() {
-        guard !isOpeningPicture else { return }
-        isOpeningPicture = true
-        Task {
-            picturePreview = await store.picturePreview(of: shown)
-            isOpeningPicture = false
-        }
-    }
-
     private func writeTo(_ address: String) {
         #if os(iOS)
         if MailAccountManager.shared.isLoggedIn {
@@ -197,8 +183,7 @@ struct MoodleMemberProfile: View {
     let picture: CGImage?
     let policy: VisualStylePolicy
     let writeTo: (String) -> Void
-    var isOpeningPicture = false
-    let openPicture: () -> Void
+    let largePicture: () async -> URL?
     /// Nil hides the camera button: Moodle changes only the signed-in account's picture, and only
     /// on a site that lists `core_user_update_picture`.
     var changePicture: (() -> Void)? = nil
@@ -250,7 +235,7 @@ struct MoodleMemberProfile: View {
     }
 
     private var avatar: some View {
-        pictureButton
+        PersonPictureButton(name: member.name, size: Self.avatarSize, picture: picture, largePicture: largePicture)
             .overlay { if isUploadingPicture { ProgressView() } }
             .overlay(alignment: .bottomTrailing) {
                 if let changePicture {
@@ -267,21 +252,6 @@ struct MoodleMemberProfile: View {
                     .accessibilityLabel(String(localized: "course_member_change_picture"))
                 }
             }
-    }
-
-    @ViewBuilder
-    private var pictureButton: some View {
-        let image = PersonAvatar(name: member.name, size: Self.avatarSize, picture: picture)
-        if picture != nil {
-            Button(action: openPicture) {
-                image.overlay { if isOpeningPicture { ProgressView() } }
-            }
-            .buttonStyle(.plain)
-            .disabled(isOpeningPicture)
-            .accessibilityLabel(String(localized: "course_member_profile_picture"))
-        } else {
-            image
-        }
     }
 
     nonisolated struct Row: Equatable {

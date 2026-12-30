@@ -40,9 +40,10 @@ nonisolated enum MoodleCourseMembersService {
     /// The 512 px size of a member's own picture: Moodle names it `f3` where `profileimageurl`
     /// names the 100 px `f1`, and sends `f1` for a picture uploaded before Moodle kept `f3`.
     static func largePicture(_ url: URL) -> URL? {
-        guard url.lastPathComponent == "f1",
+        let name = url.lastPathComponent
+        guard ["f1", "f1.jpg"].contains(name),
               var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
-        components.percentEncodedPath = String(components.percentEncodedPath.dropLast(2)) + "f3"
+        components.percentEncodedPath = String(components.percentEncodedPath.dropLast(name.count)) + "f3" + name.dropFirst(2)
         return components.url
     }
 
@@ -63,7 +64,15 @@ nonisolated enum MoodleCourseMembersService {
         guard isPublicPicture(url, siteURL: siteURL) else {
             throw MoodleWebserviceError.malformedResponse(detail: "not a student's picture")
         }
-        return try await image(URLRequest(url: url), for: signIn, session: session, siteURL: siteURL, onlyOwn: true)
+        func answer(_ url: URL) async throws -> (data: Data, source: URL?) {
+            try await image(URLRequest(url: url), for: signIn, session: session, siteURL: siteURL, onlyOwn: true)
+        }
+        guard url.lastPathComponent == "f3.jpg" else { return try await answer(url).data }
+        // Moodle's public address knows only the two small sizes and sends the smallest for any
+        // other name. The large one is beside the picture the address leads to.
+        let small = try await answer(url.deletingLastPathComponent().appending(path: "f1.jpg"))
+        guard let large = small.source.flatMap(largePicture), isOwnPicture(large, siteURL: siteURL) else { return small.data }
+        return try await answer(large).data
     }
 
     struct NoOwnPicture: Error {}
@@ -86,12 +95,12 @@ nonisolated enum MoodleCourseMembersService {
               let download = MoodleFileTransfer.downloadRequest(for: url, accessKey: accessKey, token: token, siteURL: siteURL) else {
             throw MoodleWebserviceError.malformedResponse(detail: "not a member's picture")
         }
-        return try await image(download, for: signIn, session: session, siteURL: siteURL)
+        return try await image(download, for: signIn, session: session, siteURL: siteURL).data
     }
 
     private static func image(
         _ request: URLRequest, for signIn: SignIn, session: URLSession, siteURL: URL, onlyOwn: Bool = false
-    ) async throws -> Data {
+    ) async throws -> (data: Data, source: URL?) {
         guard signIn.isCurrent else { throw CancellationError() }
         var mayFollow: (@Sendable (URL) -> Bool)?
         if onlyOwn { mayFollow = { isOwnPicture($0, siteURL: siteURL) } }
@@ -110,7 +119,7 @@ nonisolated enum MoodleCourseMembersService {
             throw MoodleWebserviceError.malformedResponse(detail: "not a picture")
         }
         guard !isThemeDefault(http) else { throw NoOwnPicture() }
-        return data
+        return (data, http.url)
     }
 }
 

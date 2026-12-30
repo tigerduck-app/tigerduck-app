@@ -9,9 +9,11 @@ struct ClassTableListView: View {
     let preferences: PenPalPreferences
     @State private var dialogs: ShownPersonModel
     @State private var openPenPal: UUID?
+    @State private var pictures = PenPalPictures()
     @State private var isRenamingOwn = false
     @State private var ownDraft = ""
     @State private var renamingFor = AccountSession.school.currentSignIn
+    @Environment(AppEnvironment.self) private var app: AppEnvironment?
 
     init(store: ImportedClassTableStore, userName: String, preferences: PenPalPreferences = .shared) {
         self.store = store
@@ -34,7 +36,11 @@ struct ClassTableListView: View {
         .ignoresSafeArea()
         .navigationTitle(String(localized: "class_table_list_title"))
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $openPenPal) { PenPalPage(store: store, id: $0) }
+        .navigationDestination(item: $openPenPal) { id in
+            PenPalPage(store: store, id: id)
+                .environment(pictures)
+                .task { if let app { await pictures.connect(app.authService, for: AccountSession.school.currentSignIn) } }
+        }
         .modifier(ClassTablePersonDialogs(people: dialogs))
         .alert(String(localized: "class_table_rename_title"), isPresented: $isRenamingOwn) {
             TextField(userName, text: $ownDraft)

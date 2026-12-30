@@ -60,23 +60,25 @@ struct PenPalPage: View {
             if let person, let penPal = person.penPal {
                 Section {
                     VStack(spacing: 4) {
-                        PenPalAvatar(name: penPal.name, studentId: person.studentId ?? "", moodleUserId: penPal.moodleUserId, size: 88)
-                            .padding(.bottom, TigerDuckTheme.Spacing.sm)
-                        Button { dialogs.startRenamingPerson(person) } label: {
-                            Text(verbatim: person.nickname).font(.title2.bold()).contentShape(.rect)
+                        PenPalAvatar(
+                            name: penPal.name, studentId: person.studentId ?? "", moodleUserId: penPal.moodleUserId,
+                            size: 88, opensPicture: true
+                        )
+                        .padding(.bottom, TigerDuckTheme.Spacing.sm)
+                        VStack(spacing: 4) {
+                            Button { dialogs.startRenamingPerson(person) } label: {
+                                Text(verbatim: person.nickname).font(.title2.bold()).contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            Text(verbatim: identity(of: person, penPal))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.plain)
-                        Text(verbatim: identity(of: person, penPal))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                        Text(verbatim: String(format: String(localized: "pen_pal_since"), penPal.pairedAt.moodleListDateString()))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAction(named: Text("class_table_rename_title")) { dialogs.startRenamingPerson(person) }
                     }
                     .frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAction(named: Text("class_table_rename_title")) { dialogs.startRenamingPerson(person) }
                     .listRowBackground(Color.clear)
                 }
                 if drawn != nil, penPal.mayRead(.classTable) {
@@ -100,7 +102,10 @@ struct PenPalPage: View {
                 }
                 Section {
                     Button(String(localized: "pen_pal_report")) { reports = true }
-                    Button(String(localized: "pen_pal_end"), role: .destructive) { model.asksToEnd = true }
+                    Button(
+                        String(format: String(localized: "pen_pal_end_since"), penPal.pairedAt.fullDateString),
+                        role: .destructive
+                    ) { model.asksToEnd = true }
                         .disabled(model.isBusy)
                         .alert(
                             String(format: String(localized: "pen_pal_end_confirm"), person.nickname),
