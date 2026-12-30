@@ -60,6 +60,7 @@ struct TigerDuckLiveActivityLiveActivity: Widget {
             .widgetURL(snapshot.deepLink)
             .keylineTint(hexColor(snapshot.accentHex))
         }
+        .supplementalActivityFamilies([.small])
     }
 }
 
@@ -67,9 +68,18 @@ struct LockScreenView: View {
     let snapshot: LiveActivitySnapshot
     let language: AppLanguage
 
+    @Environment(\.activityFamily) private var family
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        if family == .small {
+            SmallActivityView(snapshot: snapshot, language: language)
+        } else {
+            banner
+        }
+    }
+
+    private var banner: some View {
         VStack(alignment: .leading, spacing: 8) {
             // all the slack between them. Do not apply .fixedSize() to the timer or its
             // container: it breaks the widget reservation of Text(timerInterval:).
@@ -93,7 +103,7 @@ struct LockScreenView: View {
             }
             .frame(maxWidth: .infinity)
 
-            title(snapshot, on: colorScheme)
+            activityTitle(snapshot, on: colorScheme)
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -119,7 +129,7 @@ private struct ExpandedBottomView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            title(snapshot, on: .dark)
+            activityTitle(snapshot, on: .dark)
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -144,7 +154,7 @@ private struct ExpandedBottomView: View {
 /// gets throttled, so the bar looks stuck. `ProgressView(timerInterval:countsDown:)`
 /// hands the system a time interval that the OS interpolates inside the widget
 /// extension with no CPU or push cost, the mechanism `Text(timerInterval:)` uses.
-private struct AutoProgressBar: View {
+struct AutoProgressBar: View {
     let snapshot: LiveActivitySnapshot
 
     var body: some View {
@@ -271,7 +281,7 @@ private func statusLabel(for scenario: LiveActivityScenarioKind, in language: Ap
 }
 
 @ViewBuilder
-private func countdownLabel(_ snapshot: LiveActivitySnapshot, in language: AppLanguage) -> some View {
+func countdownLabel(_ snapshot: LiveActivitySnapshot, in language: AppLanguage) -> some View {
     // Compare in app-clock space (fake time aware), but hand SwiftUI a
     // real-time range — `Text(timerInterval:)` ticks against the system
     // clock and would otherwise show ~a day off when fake time is set.
@@ -298,11 +308,11 @@ private func terminalLabel(for scenario: LiveActivityScenarioKind, in language: 
 }
 
 /// The app's change ink: a value the school changed for the day.
-private func changeInk(_ scheme: ColorScheme) -> Color {
+func changeInk(_ scheme: ColorScheme) -> Color {
     scheme == .dark ? hexColor(0xFDBA74) : hexColor(0x7C2D12)
 }
 
-private func title(_ snapshot: LiveActivitySnapshot, on scheme: ColorScheme) -> CourseName {
+func activityTitle(_ snapshot: LiveActivitySnapshot, on scheme: ColorScheme) -> CourseName {
     let ink = AssessmentInk.hex(isAssessment: snapshot.assessment == true, onDark: scheme == .dark)
     return CourseName(snapshot.title, assessmentInk: ink.map { hexColor(Int($0)) })
 }
@@ -322,7 +332,7 @@ private func accentFill(_ snapshot: LiveActivitySnapshot) -> AnyShapeStyle {
     snapshot.accentGradient?.shapeStyle(color: hexColor) ?? AnyShapeStyle(hexColor(snapshot.accentHex))
 }
 
-private func hexColor(_ hex: Int) -> Color {
+func hexColor(_ hex: Int) -> Color {
     let masked = UInt32(bitPattern: Int32(truncatingIfNeeded: hex)) & 0xFFFFFF
     let r = Double((masked >> 16) & 0xFF) / 255.0
     let g = Double((masked >> 8) & 0xFF) / 255.0

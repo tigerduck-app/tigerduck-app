@@ -186,6 +186,7 @@
 		7A9E1A5E30BB000100000001 /* Exceptions for "TigerDuckLiveActivity" folder in "TigerDuck" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				SmallActivityView.swift,
 				TigerDuckLiveActivityLiveActivity.swift,
 			);
 			target = 424C46552F6E763C009D1DDA /* TigerDuck */;

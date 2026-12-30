@@ -81,6 +81,36 @@ struct WidgetAppLanguageTests {
         }
     }
 
+    /// The Smart Stack on 40 and 46 mm:
+    /// https://developer.apple.com/design/human-interface-guidelines/live-activities
+    @Test(arguments: [LiveActivityScenarioKind.classPreparing, .inClass, .assignmentUrgent], [CGSize(width: 152, height: 69.5), CGSize(width: 194, height: 80.5)])
+    func theWatchShowsTheRoomAndTheTimeLeft(scenario: LiveActivityScenarioKind, size: CGSize) async throws {
+        try await withAccessibilityAutomation {
+            let now = Date()
+            let isAssignment = scenario == .assignmentUrgent
+            let snapshot = LiveActivitySnapshot(
+                scenario: scenario, title: isAssignment ? "作業三：二元搜尋樹與走訪" : "資料結構與演算法",
+                subtitle: TimeRange.liveActivitySubtitle("10:20", "12:10"), locationText: isAssignment ? nil : "RB-708C4",
+                instructor: "王大明", countdownTarget: now.addingTimeInterval(95 * 60), progressStart: now.addingTimeInterval(-15 * 60),
+                accentHex: 0x4ECDC4, deepLink: nil, sourceId: "CS2001"
+            )
+            let view = LockScreenView(snapshot: snapshot, language: AppLanguage(tag: "zh-Hant"))
+                .environment(\.activityFamily, .small)
+                .frame(width: size.width, height: size.height)
+            let window = try Host.show(view, size: size, style: .dark, background: Color(white: 0.16), margins: 0)
+            defer { window.isHidden = true }
+
+            let texts = try await Host.texts(in: window, waitingFor: snapshot.title)
+
+            #expect(texts.contains("RB-708C4") != isAssignment, "\(texts)")
+            let timer = try #require(texts.first { $0.wholeMatch(of: #/1:3\d:\d{2}/#) != nil }, "\(texts) shows no countdown")
+            let shown = try #require(accessibilityElement(labeled: timer, in: window)).accessibilityFrame.width
+            let font = UIFont.monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .headline).pointSize, weight: .semibold)
+            #expect(shown >= ("0:00:00" as NSString).size(withAttributes: [.font: font]).width - 1, "the countdown is cut to \(shown) pt")
+            window.saveSnapshot(as: "live-activity-watch-\(scenario.rawValue)-\(Int(size.width))")
+        }
+    }
+
     @Test func withoutATagTheLiveActivityShowsTheSystemsLanguage() async throws {
         try await withAccessibilityAutomation {
             let window = try Self.showLiveActivity(.inClass, in: Self.written(nil))
