@@ -130,6 +130,30 @@ struct InboxStoreTests {
         #expect(told == [["HW 2"]])
     }
 
+    @Test("what overlapping refreshes list is told once, when the last one ends, but for what was read or is gone by then")
+    func tellsOnce() {
+        var told: [[String]] = []
+        let store = InboxStore(folders: Folder().folders) { told.append($0.map(\.title).sorted()) }
+        Self.note([], in: store)
+        store.note(Self.report([("A", .pending), ("B", .pending)]), now: Self.now, for: testSignIn)
+
+        store.holdNews()
+        store.holdNews()
+        Self.note([Self.record(1, modified: 10), Self.record(2, modified: 10)], in: store, at: Self.now + 60)
+        store.releaseNews()
+        store.note(Self.report([("A", .graded), ("B", .pending)]), now: Self.now + 60, for: testSignIn)
+        store.setRead(true, for: testSignIn) { $0.title == "HW 1" }
+        #expect(told.isEmpty)
+        store.releaseNews()
+        #expect(told == [["Course A", "HW 2"]])
+
+        store.holdNews()
+        store.note(Self.report([("A", .graded), ("B", .graded)]), now: Self.now + 120, for: testSignIn)
+        store.update(for: testSignIn) { $0.replace(with: []) }
+        store.releaseNews()
+        #expect(told.count == 1)
+    }
+
     private static func item(_ id: Int, at offset: TimeInterval, isRead: Bool = false) -> InboxItem {
         InboxItem(content: .announcement(discussionId: id), title: "\(id)", date: now + offset, isRead: isRead)
     }

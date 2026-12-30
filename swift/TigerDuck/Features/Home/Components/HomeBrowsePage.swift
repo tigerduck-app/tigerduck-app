@@ -57,12 +57,14 @@ struct HomeBrowsePage: View {
         }
         .onChange(of: app.authService.session.currentSignIn) { inbox = nil }
         .pullToRefresh(pull) {
+            InboxStore.shared.holdNews()
+            defer { InboxStore.shared.releaseNews() }
             let refresh = viewModel.triggerRefresh(authService: app.authService)
             let signIn = app.authService.session.currentSignIn
             Task { await SchoolRefresh.courseChanges(for: signIn) }
             SchoolRefresh.penPals(for: signIn)
             CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: true)
-            Task { await InboxRefresh.run(auth: app.authService, for: signIn, force: true) }
+            InboxRefresh.start(auth: app.authService, for: signIn, force: true)
             if Defaults[.cloudSyncEnabled] {
                 Task { await app.fullSync.sync() }
             }

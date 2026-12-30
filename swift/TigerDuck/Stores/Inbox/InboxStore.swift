@@ -13,6 +13,8 @@ final class InboxStore: AccountScoped {
     @ObservationIgnored private let files: InboxFiles
     @ObservationIgnored private let tell: (_ news: [InboxItem]) -> Void
     private var stored: InboxDocument?
+    @ObservationIgnored private var untold: Set<InboxItem.ID> = []
+    @ObservationIgnored private var holds = 0
 
     init(folders: CacheFolders = .app, tell: @escaping (_ news: [InboxItem]) -> Void = { _ in }) {
         files = InboxFiles(folders: folders)
@@ -26,6 +28,7 @@ final class InboxStore: AccountScoped {
 
     static func forgetAccount(in storage: AccountStorage) {
         shared.stored = InboxDocument()
+        shared.untold = []
     }
 
     /// Reads the list a locked phone kept shut when the app started.
@@ -43,8 +46,22 @@ final class InboxStore: AccountScoped {
     }
 
     private func list(for signIn: SignIn, _ change: (inout InboxDocument) -> [InboxItem]) {
-        var news: [InboxItem] = []
-        update(for: signIn) { news = change(&$0) }
+        update(for: signIn) { untold.formUnion(change(&$0).map(\.id)) }
+        tellNews()
+    }
+
+    /// Keeps news back until as many `releaseNews()` followed, so refreshes that overlap tell theirs once.
+    func holdNews() { holds += 1 }
+
+    func releaseNews() {
+        holds -= 1
+        tellNews()
+    }
+
+    private func tellNews() {
+        guard holds == 0, !untold.isEmpty else { return }
+        let news = items.filter { untold.contains($0.id) && !$0.isRead }
+        untold = []
         if !news.isEmpty { tell(news) }
     }
 

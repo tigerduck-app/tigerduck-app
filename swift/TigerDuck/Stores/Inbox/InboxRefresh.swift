@@ -7,7 +7,17 @@ enum InboxRefresh {
     private static let gradesPullPolicy = FreshnessPolicy(lifetime: 5 * 60)
     private static var gradesAskedAt = SignInBound<Date?>(empty: nil)
 
+    static func start(auth: AuthService, for signIn: SignIn, force: Bool = false) {
+        InboxStore.shared.holdNews()
+        Task {
+            await run(auth: auth, for: signIn, force: force)
+            InboxStore.shared.releaseNews()
+        }
+    }
+
     static func run(auth: AuthService, for signIn: SignIn, force: Bool = false) async {
+        InboxStore.shared.holdNews()
+        defer { InboxStore.shared.releaseNews() }
         InboxStore.shared.loadIfUnread()
         guard !signIn.isDemo, let studentId = auth.storedStudentId, let password = auth.storedPassword else { return }
         async let grades: Void = grades(studentId: studentId, password: password, for: signIn, force: force)
@@ -22,6 +32,8 @@ enum InboxRefresh {
     static func pull(auth: AuthService, for signIn: SignIn) async {
         TransientRetry.hurry()
         guard await SchoolRefresh.begin(for: signIn) else { return }
+        InboxStore.shared.holdNews()
+        defer { InboxStore.shared.releaseNews() }
         SchoolRefresh.dropMoodleCourses()
         async let inbox: Void = run(auth: auth, for: signIn, force: true)
         await SchoolRefresh.assignments(authService: auth, for: signIn)
