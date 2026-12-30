@@ -80,9 +80,12 @@ nonisolated struct AcademicCalendar: Codable, Equatable, Sendable {
             ?? terms.min(by: { $0.start < $1.start })
     }
 
-    func quietDays(optedIn: Set<Int>) -> QuietDayCalendar {
-        QuietDayCalendar(
-            terms: terms.map(\.days),
+    /// With `semester`, only the days of that term are in session, for a class table of one term. A
+    /// term the school has not published leaves every term's days in session.
+    func quietDays(optedIn: Set<Int>, semester: String? = nil) -> QuietDayCalendar {
+        let held = terms.filter { $0.code == semester }
+        return QuietDayCalendar(
+            terms: (held.isEmpty ? terms : held).map(\.days),
             holidays: holidays.map { QuietDayCalendar.Holiday(id: $0.id, span: .init(start: $0.start, end: $0.end)) },
             optedIn: optedIn
         )

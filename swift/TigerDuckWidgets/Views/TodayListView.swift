@@ -67,6 +67,7 @@ struct TodayColumn: View {
     var title: String? = nil
     let rows: [WidgetClassRow]
     let palette: WidgetPalette
+    var showsAll = false
 
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 46
     private let spacing: CGFloat = 8
@@ -76,15 +77,21 @@ struct TodayColumn: View {
             WidgetDayHeader(day: day, title: title, titleFont: .headline, dateFont: .footnote, palette: palette)
             if rows.isEmpty {
                 TodayMessage(key: TodayMessage.noClasses(on: day), palette: palette)
+            } else if showsAll {
+                list(rows[...])
             } else {
                 GeometryReader { geometry in
                     let limit = max(1, Int((geometry.size.height + spacing) / (rowHeight + spacing)))
-                    VStack(spacing: spacing) {
-                        ForEach(WidgetDayLayout.window(rows, limit: limit)) { row in
-                            TodayColumnRow(item: row, height: rowHeight, palette: palette)
-                        }
-                    }
+                    list(WidgetDayLayout.window(rows, limit: limit))
                 }
+            }
+        }
+    }
+
+    private func list(_ shown: ArraySlice<WidgetClassRow>) -> some View {
+        VStack(spacing: spacing) {
+            ForEach(shown) { row in
+                TodayColumnRow(item: row, height: rowHeight, palette: palette)
             }
         }
     }
