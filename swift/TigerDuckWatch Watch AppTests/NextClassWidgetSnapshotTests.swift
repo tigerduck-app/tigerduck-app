@@ -107,19 +107,17 @@ final class NextClassWidgetSnapshotTests: XCTestCase {
             let policy = WatchVisualStylePolicy(preset: .default)
             func page(width: CGFloat) -> some View {
                 VStack(spacing: 12) {
-                    ClassCard(title: words.string("watch_now"), course: now, span: span, policy: policy, language: words)
+                    ClassCard(course: now, span: span, caption: nil, policy: policy, language: words)
                     ClassCard(
-                        title: NextClassResolver.Day.today.headline(todayKey: "watch_next", in: words), course: next,
-                        span: nil, policy: policy, language: words
+                        course: next, span: nil, caption: NextClassResolver.Day.today.headline(todayKey: "watch_next", in: words),
+                        policy: policy, language: words
                     )
                 }
                 .padding(.horizontal, 8)
                 .frame(width: width, alignment: .top)
             }
-            let threeHourPage = ClassCard(
-                title: words.string("watch_now"), course: threeHourClass, span: threeHours, policy: policy, language: words
-            )
-            .padding(.horizontal, 8)
+            let threeHourPage = ClassCard(course: threeHourClass, span: threeHours, caption: nil, policy: policy, language: words)
+                .padding(.horizontal, 8)
 
             let pictures: [(name: String, view: AnyView, size: CGSize?)] = [
                 ("page", AnyView(page(width: 208)), CGSize(width: 208, height: 248)),

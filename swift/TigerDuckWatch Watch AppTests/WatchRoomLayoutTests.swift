@@ -29,42 +29,58 @@ struct WatchRoomLayoutTests {
         )
     }
 
-    private func keepsItsRoom(_ view: some View, width: CGFloat, height: CGFloat?) throws {
-        let squeezed = try #require(renderOnWatch(view, width: width, height: height))
-        let roomy = try #require(renderOnWatch(view, width: 1_000, height: height))
-        let whole = inkCount(roomy, near: magenta)
-        #expect(whole > 0)
-        #expect(Double(inkCount(squeezed, near: magenta)) >= 0.95 * Double(whole))
-    }
-
-    private func drawsWhole(_ view: some View, width: CGFloat, height: CGFloat) throws {
+    private func drawsWhole(_ view: some View, width: CGFloat, height: CGFloat, at location: SourceLocation = #_sourceLocation) throws {
         let head = try #require(renderOnWatch(view, width: width, height: height, truncation: .head))
         let tail = try #require(renderOnWatch(view, width: width, height: height, truncation: .tail))
-        #expect(rgbaBytes(head) == rgbaBytes(tail))
+        #expect(rgbaBytes(head) == rgbaBytes(tail), sourceLocation: location)
     }
 
-    @Test func thePageCardKeepsTheWholeRoomBesideALongName() throws {
-        let card = ClassCard(
-            title: "NOW", course: course(name: longName, room: "IB-1005 國際大樓階梯教室"), span: notBegun,
-            policy: WatchVisualStylePolicy(preset: .default), language: en
+    private static let rooms = ["RB-708C4", "TR-310-1, TR-310-2", "IB-1005 階梯教室", "華夏聚鈺樓國際會議廳"]
+    /// The rectangular family on 40 and 46 mm:
+    /// https://developer.apple.com/design/human-interface-guidelines/live-activities
+    private static let faces = [CGSize(width: 152, height: 69.5), CGSize(width: 194, height: 80.5)]
+
+    @Test(arguments: rooms, faces)
+    func aRoomIsShownWholeOnTheRectangular(room: String, face: CGSize) throws {
+        let course = course(name: "Networks", room: room, start: "09:10", end: "12:00")
+        try drawsWhole(RectangularView(entry: entry(next: course)), width: face.width, height: face.height)
+        try drawsWhole(RectangularView(entry: entry(current: course)), width: face.width, height: face.height)
+    }
+
+    /// A page card on 40 and 46 mm; a list row is 8 pt narrower.
+    @Test(arguments: rooms, [146, 192] as [CGFloat])
+    func aRoomIsShownWholeOnThePages(room: String, width: CGFloat) throws {
+        let course = course(name: "Networks", room: room)
+        let policy = WatchVisualStylePolicy(preset: .default)
+        try drawsWhole(ClassCard(course: course, span: nil, caption: "Next", policy: policy, language: en), width: width, height: 150)
+        try drawsWhole(ClassCard(course: course, span: notBegun, caption: nil, policy: policy, language: en), width: width, height: 150)
+        try drawsWhole(TodayRow(course: course, policy: policy, language: en), width: width - 8, height: 80)
+    }
+
+    @Test func aLongNameWithoutARoomTakesTwoLines() throws {
+        let course = course(name: longName, room: "")
+        let policy = WatchVisualStylePolicy(preset: .iosInspired)
+        try drawsWhole(RectangularView(entry: entry(next: course)), width: Self.faces[0].width, height: Self.faces[0].height)
+        try drawsWhole(ClassCard(course: course, span: nil, caption: nil, policy: policy, language: en), width: 146, height: 150)
+        let shorter = self.course(name: "Data Structures and Algorithms", room: "")
+        try drawsWhole(TodayRow(course: shorter, policy: policy, language: en), width: 138, height: 80)
+    }
+
+    @Test func aChangedRoomIsShownWholeBesideItsMark() throws {
+        let moved = WatchCourse(
+            id: "A", courseNo: "A", name: "Networks", teacher: "", classroom: "RB-708C4", colorHex: "#FF00FF",
+            weekday: 1, startHHmm: "10:20", endHHmm: "12:10", periodLabel: "3-4",
+            dayChange: WatchCourseChange(cancelled: false, room: "RB-708C4")
         )
-        try keepsItsRoom(card, width: 192, height: nil)
-    }
-
-    @Test func theRectangularKeepsTheWholeRoomBesideALongNameAndRange() throws {
-        let view = RectangularView(entry: entry(current: course(name: longName, room: "IB-1005 階梯教室")))
-        try keepsItsRoom(view, width: 193, height: 82)
-    }
-
-    @Test func theRectangularShowsTheNextClassesRoomAndDayAndTimeWhole() throws {
-        let tomorrow = entry(next: course(name: "Networks", room: "IB-1005 階梯教室", start: "09:10", end: "12:00"), day: .tomorrow)
-        try drawsWhole(RectangularView(entry: tomorrow), width: 193, height: 82)
+        try drawsWhole(RectangularView(entry: entry(next: moved)), width: Self.faces[0].width, height: Self.faces[0].height)
+        try drawsWhole(TodayRow(course: moved, policy: WatchVisualStylePolicy(preset: .iosInspired), language: en), width: 138, height: 80)
     }
 
     // The corner is left out: ImageRenderer draws it flat, and on the face the system lays the
     // curved room out and can clip a long one, which the view can only shrink to half size.
-    @Test func theCircularShowsALongRoomWhole() throws {
-        try drawsWhole(CircularView(entry: entry(current: course(name: longName, room: "IB-1005 階梯教室"))), width: 50, height: 50)
+    @Test(arguments: rooms)
+    func theCircularShowsARoomWhole(room: String) throws {
+        try drawsWhole(CircularView(entry: entry(current: course(name: longName, room: room))), width: 50, height: 50)
     }
 
     /// 144 pt is the countdown's width in a page card on a 176 pt wide 41 mm screen; 171.5 and 193 pt

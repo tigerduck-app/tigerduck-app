@@ -176,6 +176,7 @@
 				Persistence/AppUserDefaults.swift,
 				Shared/AppLanguageEnvironment.swift,
 				Shared/AssessmentMark.swift,
+				Shared/FittedRoom.swift,
 				Support/Clock/AppClock.swift,
 				Support/Clock/ClockOverride.swift,
 				"UI/Theme/AccentGradient+ShapeStyle.swift",
@@ -193,6 +194,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Persistence/AppUserDefaults.swift,
+				Shared/CourseBlockRoom.swift,
+				Shared/FittedRoom.swift,
 				Support/Clock/AppClock.swift,
 				Support/Clock/ClockOverride.swift,
 				Support/Concurrency/StateSignal.swift,
@@ -275,6 +278,7 @@
 				Services/SharedAppGroup.swift,
 				Services/WatchAppLogger.swift,
 				UI/ClassCountdown.swift,
+				UI/WatchRoom.swift,
 				UI/WatchTheme.swift,
 			);
 			target = C3D0F1102FC0A00000AE2430 /* TigerDuckWatchWidgetExtension */;
@@ -283,6 +287,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Persistence/AppUserDefaults.swift,
+				Shared/CourseBlockRoom.swift,
+				Shared/FittedRoom.swift,
 				Support/Clock/AppClock.swift,
 				Support/Clock/ClockOverride.swift,
 			);
@@ -1613,6 +1619,7 @@
 					FilePreview.swift,
 					FilterChipBar.swift,
 					FirstPullGate.swift,
+					FittedRoom.swift,
 					FloatingButton.swift,
 					FlowLayout.swift,
 					FreshInstallKeychainPurge.swift,
@@ -2339,6 +2346,7 @@
 					FilePreview.swift,
 					FilterChipBar.swift,
 					FirstPullGate.swift,
+					FittedRoom.swift,
 					FloatingButton.swift,
 					FlowLayout.swift,
 					FreshInstallKeychainPurge.swift,

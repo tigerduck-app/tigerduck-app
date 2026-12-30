@@ -6,9 +6,18 @@ struct InlineView: View {
     let entry: NextClassEntry
 
     var body: some View {
-        Text(text)
+        content
             .widgetAccentable()
             .containerBackground(.fill.tertiary, for: .widget)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if entry.current == nil, entry.next == nil {
+            Label(text, systemImage: entry.noClassReason.symbol)
+        } else {
+            Text(text)
+        }
     }
 
     var text: String {
@@ -17,7 +26,7 @@ struct InlineView: View {
         } else if let n = entry.next {
             return "\(n.roomOrName) · \(entry.nextDay.inlineCaption(n.startHHmm, in: entry.language))"
         } else {
-            return entry.language.string("watch_no_upcoming_classes")
+            return entry.noClassReason.label(in: entry.language)
         }
     }
 }

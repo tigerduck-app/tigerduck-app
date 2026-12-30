@@ -3,6 +3,7 @@ import SwiftUI
 import Testing
 @testable import TigerDuckWatch_Watch_App
 import TigerDuckCore
+import WidgetKit
 
 @MainActor
 struct NowNextRoomAndRangeTests {
@@ -31,25 +32,15 @@ struct NowNextRoomAndRangeTests {
         return TaipeiTime.calendar.date(from: DateComponents(year: 2026, month: 5, day: 11, hour: parts[0], minute: parts[1]))!
     }
 
-    private let policy = WatchVisualStylePolicy(preset: .default)
     private let zh = AppLanguage(tag: "zh-Hant")
 
-    @Test func thePageCaptionsEachClassWithItsRange() {
-        #expect(ClassCard(title: "現在", course: course(), span: nil, policy: policy, language: zh).caption == "現在 · \(TimeRange.text("10:20", "12:10"))")
-        #expect(ClassCard(title: "下一堂", course: course(), span: nil, policy: policy, language: zh).caption == "下一堂 · \(TimeRange.text("10:20", "12:10"))")
-    }
-
-    @Test func voiceOverReadsEachRangeInWords() {
-        #expect(ClassCard(title: "現在", course: course(), span: nil, policy: policy, language: zh).spokenCaption == "現在, 10:20 至 12:10")
-        #expect(RectangularView(entry: entry(current: course(), languageTag: "zh-Hant")).spokenSubhead == "10:20 至 12:10")
-        #expect(RectangularView(entry: entry(next: course(), day: .tomorrow, languageTag: "zh-Hant")).spokenSubhead == "明天 10:20 至 12:10")
-    }
-
-    @Test(arguments: [("TR-412", "\(TimeRange.text("10:20", "12:10")) · TR-412", "10:20 至 12:10, TR-412"), ("", TimeRange.text("10:20", "12:10"), "10:20 至 12:10")])
-    func todayJoinsTheRangeOnlyToARoom(room: String, shown: String, spoken: String) {
-        let row = TodayRow(course: course(room: room), policy: policy, language: zh)
-        #expect(row.detail == shown)
-        #expect(row.spokenDetail == spoken)
+    @Test func thePageIsNamedAfterTheClassItLeadsWith() {
+        func title(_ hhmm: String, _ courses: [WatchCourse]) -> String {
+            NextClassResolver.resolve(courses: courses, now: mondayAt(hhmm)).pageTitle(in: zh)
+        }
+        #expect(title("11:00", [course()]) == "上課中")
+        #expect(title("09:00", [course()]) == "下一堂")
+        #expect(title("11:00", []) == "現在動態")
     }
 
     @Test func voiceOverHearsTheRoomAndTheRangeOnTheCornerAndCircular() throws {
@@ -65,19 +56,35 @@ struct NowNextRoomAndRangeTests {
     }
 
     @Test func theRoomStaysWholeWhenTheNameIsLong() {
-        let long = entry(current: course(name: longName, room: longRoom))
-        #expect(InlineView(entry: long).text == longRoom)
-        #expect(CircularView(entry: long).label == longRoom)
-        #expect(CornerView(entry: long).label == longRoom)
-        #expect(RectangularView(entry: long).room == longRoom)
+        #expect(InlineView(entry: entry(current: course(name: longName, room: longRoom))).text == longRoom)
     }
 
     @Test func aClassWithoutARoomIsNamedInstead() {
-        let online = entry(current: course(room: ""))
-        #expect(InlineView(entry: online).text == "資料結構與演算法")
-        #expect(CircularView(entry: online).label == "資料結構與演算法")
-        #expect(CornerView(entry: online).label == "資料結構與演算法")
-        #expect(RectangularView(entry: online).room == nil)
+        #expect(InlineView(entry: entry(current: course(room: ""))).text == "資料結構與演算法")
+        #expect(CircularView.lines(of: course(room: "")).texts == ["資料結構與演算法"])
+    }
+
+    @Test(arguments: [
+        ("TR-310-1", ["TR", "310-1"], true), ("TR-310-1, TR-310-2", ["TR-310-1", "TR-310-2"], false),
+        ("IB-1005 階梯教室", ["IB-1005 階梯教室"], false), ("IB-1005 Hall", ["IB-1005 Hall"], false), ("體育館", ["體育館"], false),
+    ])
+    func theCircularPutsABuildingOverItsNumber(room: String, texts: [String], isCode: Bool) {
+        let lines = CircularView.lines(of: course(room: room))
+        #expect(lines.texts == texts)
+        #expect(lines.isCode == isCode)
+    }
+
+    @Test func theComplicationsTellNoClassesFromNoSync() {
+        func text(_ snapshot: WatchSnapshot?) -> String {
+            let entries = NextClassProvider().timeline(for: snapshot, now: mondayAt("11:00")).entries
+            return InlineView(entry: entries[0]).text
+        }
+        func snapshot(loggedIn: Bool) -> WatchSnapshot {
+            WatchSnapshot(courses: [], accentHex: "#FF8800", syncedAtMs: 0, loggedIn: loggedIn, languageTag: "en")
+        }
+        #expect(text(nil) == String(localized: "watch_not_synced"))
+        #expect(text(snapshot(loggedIn: false)) == "Not signed in")
+        #expect(text(snapshot(loggedIn: true)) == "No classes")
     }
 
     @Test func theClassOnNowCarriesItsSpanForTheLiveProgress() {
