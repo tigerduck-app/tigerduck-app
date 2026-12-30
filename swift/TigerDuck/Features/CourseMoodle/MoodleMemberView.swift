@@ -115,7 +115,8 @@ struct MoodleMemberView: View {
 
     private var editOnMoodleButton: some View {
         FloatingCircleButton(
-            title: String(localized: "course_member_edit_on_moodle"), systemImage: "pencil", action: openProfileEditor
+            title: String(localized: "course_member_edit_on_moodle"), systemImage: "pencil", glyphWeight: .black,
+            action: openProfileEditor
         )
         .padding(TigerDuckTheme.Spacing.lg)
     }
