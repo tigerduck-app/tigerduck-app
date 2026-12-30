@@ -117,7 +117,9 @@ struct InboxView: View {
         case .graded(let id, let cmId): openAssignment(id, cmId: cmId, in: item.course, atGrade: true)
         case .termGrade: feature = .gpa
         case .penPalRequest: penPals = .requests
-        case .penPalPaired(let id): penPals = .penPal(id)
+        case .penPalPaired(let id):
+            penPals = .penPal(id, among: ImportedClassTableStore.shared.people)
+            if penPals == nil { feature = .penPals }
         }
     }
 

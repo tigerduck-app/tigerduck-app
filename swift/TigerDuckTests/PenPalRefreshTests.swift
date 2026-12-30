@@ -319,6 +319,37 @@ struct PenPalRefreshTests {
         }
     }
 
+    @Test("the class tables of a switch turned off go at once, also when the rest cannot be read", arguments: [true, false])
+    func oneSwitchTurnedOff(latest: Bool) async throws {
+        try await Self.withSyncOn { world in
+            let both = ["latest_class_table": true, "past_class_tables": true, "assignments": true]
+            let terms = ["1151", "1142"].map { ##"{"semester": "\##($0)", "courses": [{"course_no": "CS1010001", "color": "#D35400"}]}"## }
+            world.list([Self.listed(allows: both, versions: Versions(assignments: "c1"))], etag: "\"v1\"")
+            world.answer(world.path(Self.ming, "/class-table"), #"{"terms": [\#(terms.joined(separator: ","))], "version": "a1"}"#)
+            world.answer(world.path(Self.ming, "/assignments"), #"{"assignments": [], "version": "c1"}"#)
+            await world.refresh.refresh(for: testSignIn)
+            #expect(world.list.people.first?.terms.map(\.semester) == ["1151", "1142"])
+            #expect(world.refresh.assignments[Self.ming] != nil)
+
+            let off = both.merging([latest ? "latest_class_table" : "past_class_tables": false]) { $1 }
+            let kept = latest ? "1142" : "1151"
+            world.list([Self.listed(allows: off, versions: Versions(classTable: "a2", assignments: "c2"))], etag: "\"v2\"")
+            world.answer(world.path(Self.ming, "/class-table"), status: 503)
+            world.answer(world.path(Self.ming, "/assignments"), status: 503)
+            await world.refresh.refresh(for: testSignIn)
+            #expect(world.list.people.first?.terms.map(\.semester) == [kept])
+            #expect(world.penPal.map { Array($0.colors.keys) } == [kept])
+            #expect(world.refresh.assignments.isEmpty)
+
+            world.answer("/pen-pals", status: 304)
+            world.answer(world.path(Self.ming, "/class-table"), Self.classTable("a2"))
+            world.answer(world.path(Self.ming, "/assignments"), #"{"assignments": [], "version": "c2"}"#)
+            await world.refresh.refresh(for: testSignIn)
+            #expect(world.penPal?.applied.classTable == "a2")
+            #expect(world.refresh.assignments[Self.ming]?.version == "c2")
+        }
+    }
+
     @Test("a pairing that ended while shown leaves the list, the screen and what the widgets read")
     func anEndedPairingWhileShown() async throws {
         try await Self.withSyncOn { world in

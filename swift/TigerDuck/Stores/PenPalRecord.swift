@@ -1,4 +1,5 @@
 import Foundation
+import TigerDuckCore
 
 extension ImportedPerson {
     /// What makes a person in the class table list a pen pal: what the backend last said of the
@@ -73,7 +74,7 @@ extension ImportedPerson.PenPal {
         if !mayRead(.clubs) { dropClubs() }
     }
 
-    /// Apps before 4.3.0 forgot the applied class table with each new build, and the colours still tell of it.
+    /// A stored record may hold a class table without its applied version; the colours tell of it then.
     var holdsReadClassTable: Bool { applied.classTable != nil || !colors.isEmpty }
 
     /// Has everything read again, with the class table still known as one that was read.
@@ -84,6 +85,12 @@ extension ImportedPerson.PenPal {
     mutating func dropReadClassTable() {
         colors = [:]
         applied.classTable = nil
+    }
+
+    /// The version read no longer fits what is left, so the class tables are read again.
+    mutating func dropReadClassTables(of semesters: [String]) {
+        for semester in semesters { colors[semester] = nil }
+        applied.classTable = ""
     }
 
     mutating func dropClubs() {
@@ -110,11 +117,23 @@ extension ImportedPerson {
         return !terms.isEmpty && !penPal.holdsReadClassTable && !penPal.mayRead(.classTable)
     }
 
-    /// Lets go of a class table the pen pal no longer shares. One imported from a share code stays.
-    mutating func dropUnsharedClassTable() {
-        guard let penPal, penPal.holdsReadClassTable, !penPal.allowsMe.sharesClassTables else { return }
-        terms = []
-        self.penPal?.dropReadClassTable()
+    /// Lets go of the class tables the pen pal shared `before` and no longer does. One imported
+    /// from a share code stays.
+    mutating func dropUnsharedClassTables(sharedBefore before: PenPalAPI.Allows?, currentTerm: String) {
+        guard let penPal, penPal.holdsReadClassTable else { return }
+        guard penPal.allowsMe.sharesClassTables else {
+            terms = []
+            self.penPal?.dropReadClassTable()
+            return
+        }
+        guard let before else { return }
+        let ended = terms.map(\.semester).filter { semester in
+            let shared: PenPal.Switch = AcademicTerm.precedes(semester, currentTerm) ? .pastClassTables : .latestClassTable
+            return before[shared] && !penPal.allowsMe[shared]
+        }
+        guard !ended.isEmpty else { return }
+        terms.removeAll { ended.contains($0.semester) }
+        self.penPal?.dropReadClassTables(of: ended)
     }
 
     func ownerColors(in semester: String) -> [String: UInt32] {

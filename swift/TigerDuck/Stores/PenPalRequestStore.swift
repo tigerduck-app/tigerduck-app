@@ -54,7 +54,11 @@ final class PenPalRequestStore: AccountScoped {
     /// when the list had not changed. A read of the requests that failed is made up for then.
     func listed(_ ids: [UUID]?, for signIn: SignIn) async {
         guard signIn.isCurrent else { return }
-        if let ids { keepWaiting(ids, for: signIn) }
+        if let ids {
+            keepWaiting(ids, for: signIn)
+            // Requests told of before a relaunch are not held here, and none waits any more.
+            if ids.isEmpty, requests == nil { noteReceived([], signIn) }
+        }
         let held = (requests?.waiting ?? []).map(\.id.uuidString)
         if Set(Defaults[.penPalRequestsWaiting]) != Set(held) { await load(for: signIn) }
     }
@@ -106,20 +110,20 @@ final class PenPalRequestStore: AccountScoped {
 
     func accept(_ request: PenPalAPI.Requests.Received, for signIn: SignIn) async -> PenPalPairingFailure? {
         if let blocked = blocked(signIn) { return blocked }
-        return await change(request.student.studentId, for: signIn, mayChangePenPals: true) {
+        return await change(request.student.studentId, for: signIn, endsRequest: true, mayChangePenPals: true) {
             _ = try await client.acceptRequest(request.id, for: signIn)
         }
     }
 
     /// Refuses a request, or clears a withdrawn one.
     func refuse(_ request: PenPalAPI.Requests.Received, blocking: Bool = false, for signIn: SignIn) async -> PenPalPairingFailure? {
-        await change(request.student.studentId, for: signIn) {
+        await change(request.student.studentId, for: signIn, endsRequest: true) {
             try await client.refuseRequest(from: request.student.studentId, blocking: blocking, for: signIn)
         }
     }
 
     func withdraw(_ request: PenPalAPI.Requests.Sent, for signIn: SignIn) async -> PenPalPairingFailure? {
-        await change(request.student.studentId, for: signIn) {
+        await change(request.student.studentId, for: signIn, endsRequest: true) {
             try await client.withdrawRequest(to: request.student.studentId, for: signIn)
         }
     }
@@ -129,13 +133,13 @@ final class PenPalRequestStore: AccountScoped {
 
     func report(_ report: PenPalAPI.Report, for signIn: SignIn) async -> PenPalPairingFailure? {
         guard changes[report.studentId] == nil else { return .unreachable }
-        return await change(report.studentId, for: signIn, mayChangePenPals: true) { try await client.report(report, for: signIn) }
+        return await change(report.studentId, for: signIn, endsRequest: report.block, mayChangePenPals: true) { try await client.report(report, for: signIn) }
     }
 
     /// Every change is read back, as it can move more than the request it names. A request that was
     /// answered or withdrawn elsewhere is no failure: the lists then show what became of it.
     private func change(
-        _ studentId: String, for signIn: SignIn, mayChangePenPals: Bool = false, _ send: () async throws -> Void
+        _ studentId: String, for signIn: SignIn, endsRequest: Bool = false, mayChangePenPals: Bool = false, _ send: () async throws -> Void
     ) async -> PenPalPairingFailure? {
         guard signIn.isCurrent, changes[studentId] == nil else { return nil }
         let mark = UUID()
@@ -150,13 +154,14 @@ final class PenPalRequestStore: AccountScoped {
             return signIn.isCurrent ? PenPalPairingFailure(error) : nil
         }
         guard signIn.isCurrent, !signIn.isDemo else { return nil }
+        if endsRequest { drop(studentId, for: signIn) }
         await load(for: signIn)
         if mayChangePenPals { refreshPenPals(signIn) }
         return nil
     }
 
     private func drop(_ studentId: String, for signIn: SignIn) {
-        guard var requests else { return }
+        guard signIn.isCurrent, var requests else { return }
         requests.received.removeAll { $0.student.studentId == studentId }
         requests.sent.removeAll { $0.student.studentId == studentId }
         show(requests, for: signIn)

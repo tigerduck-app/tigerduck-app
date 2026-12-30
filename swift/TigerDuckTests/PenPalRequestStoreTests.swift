@@ -62,6 +62,7 @@ struct PenPalRequestStoreTests {
         try await Self.with { world in
             await world.store.listed([], for: testSignIn)
             #expect(world.reads == 0)
+            #expect(world.noted == [[]], "what an earlier run told of is gone")
 
             world.lists(received: [Self.received(), Self.received(UUID(), withdrawn: true)], sent: [Self.sent])
             await world.store.listed([Self.ming], for: testSignIn)
@@ -104,6 +105,30 @@ struct PenPalRequestStoreTests {
             #expect(await world.store.ask(studentId: "B11300011", for: testSignIn) == .failed(.needsSync))
             #expect(world.refreshes == 1)
             #expect(world.store.answering.isEmpty)
+        }
+    }
+
+    @Test("a request refused or blocked with a report leaves the list before the lists are read again", arguments: [false, true])
+    func anAnswerWithoutARead(reported: Bool) async throws {
+        try await Self.with { world in
+            world.lists(received: [Self.received()], sent: [Self.sent])
+            await world.store.load(for: testSignIn)
+            let request = try #require(world.store.requests?.received.first)
+            let gate = SettingsAPIStub.ReplyGate()
+            world.answer("/refuse", status: 204)
+            SettingsAPIStub.enqueue(.init(statusCode: 204, body: Data()), for: URL(string: world.base.absoluteString + "/pen-pals/reports")!)
+            world.answer("", status: 503, gate: gate)
+
+            let answer = Task {
+                let report = PenPalAPI.Report(studentId: request.student.studentId, reason: .other, details: "", block: true)
+                return reported ? await world.store.report(report, for: testSignIn) : await world.store.refuse(request, for: testSignIn)
+            }
+            try await waitUntil { world.received == [] }
+            gate.open()
+            #expect(await answer.value == nil)
+            #expect(world.received == [])
+            #expect(world.store.requests?.sent.count == 1)
+            #expect(Defaults[.penPalRequestsWaiting].isEmpty)
         }
     }
 

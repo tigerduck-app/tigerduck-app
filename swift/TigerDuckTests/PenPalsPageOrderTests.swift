@@ -38,6 +38,13 @@ struct PenPalsPageOrderTests {
         }
     }
 
+    @Test("a pen pal's page opens only while the pairing lasts")
+    func thePageOfAnEndedPairing() {
+        let person = Self.penPal(1)
+        #expect(PenPalsPage.penPal(person.id, among: [person]) == .penPal(person.id))
+        #expect(PenPalsPage.penPal(person.id, among: []) == nil)
+    }
+
     @Test("a move that changes nothing sends nothing, and one keeps the pairings only another device holds")
     func whatAMoveKeeps() async throws {
         try await Self.with { order in

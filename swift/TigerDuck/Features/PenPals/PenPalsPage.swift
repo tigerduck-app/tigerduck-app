@@ -4,6 +4,11 @@ import SwiftUI
 nonisolated enum PenPalsPage: Hashable, Sendable {
     case requests, blocked
     case penPal(UUID)
+
+    /// The page of the pen pal with `id`; nil once the pairing has ended.
+    static func penPal(_ id: UUID, among people: [ImportedPerson]) -> PenPalsPage? {
+        people.contains { $0.id == id } ? .penPal(id) : nil
+    }
 }
 
 struct PenPalsPageView: View {

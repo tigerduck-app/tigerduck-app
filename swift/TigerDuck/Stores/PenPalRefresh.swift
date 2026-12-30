@@ -28,6 +28,7 @@ final class PenPalRefresh: AccountScoped {
     @ObservationIgnored private let client: PenPalClient
     @ObservationIgnored private let listRead: @MainActor ([ImportedPerson], [UUID]?, SignIn) async -> Void
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let currentTerm: () -> String
     @ObservationIgnored let courses: PenPalCourseLookups
     @ObservationIgnored private let gate = FullSyncGate()
     @ObservationIgnored private var asked: SignIn?
@@ -45,6 +46,7 @@ final class PenPalRefresh: AccountScoped {
         self.client = client
         self.listRead = listRead
         self.now = now
+        self.currentTerm = currentTerm
         courses = PenPalCourseLookups(list: list, currentTerm: currentTerm, lookUpTerm: lookUpTerm)
     }
 
@@ -100,11 +102,13 @@ final class PenPalRefresh: AccountScoped {
         guard mayRead(for: signIn) else { return false }
         let listed = Set(answer.penPals.map(\.id))
         var people = list.people.filter { $0.penPal == nil || listed.contains($0.id) }
-        var replaced: [UUID: UUID] = [:]
+        var replaced: [UUID: UUID] = [:], switched: Set<UUID> = []
         for penPal in answer.penPals {
             if let index = people.firstIndex(where: { $0.id == penPal.id }) {
+                let before = people[index].penPal?.allowsMe
                 people[index].penPal?.take(penPal)
-                people[index].dropUnsharedClassTable()
+                if before != penPal.allowsMe { switched.insert(penPal.id) }
+                people[index].dropUnsharedClassTables(sharedBefore: before, currentTerm: currentTerm())
             } else if let index = people.firstIndex(where: { $0.penPal == nil && $0.studentId == penPal.studentId }) {
                 let copy = people[index]
                 replaced[copy.id] = penPal.id
@@ -127,7 +131,7 @@ final class PenPalRefresh: AccountScoped {
         let shown = list.shownPersonID
         guard list.update(for: signIn, penPalsETag: .some(etag), { $0 = people }) == .saved else { return false }
         if let shown, let pairing = replaced[shown] { list.show(pairing) }
-        let kept = assignments.filter { record($0.key)?.mayRead(.assignments) == true }
+        let kept = assignments.filter { !switched.contains($0.key) && record($0.key)?.mayRead(.assignments) == true }
         if kept.count != assignments.count { assignments = kept }
         return true
     }
