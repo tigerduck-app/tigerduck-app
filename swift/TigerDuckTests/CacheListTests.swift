@@ -238,6 +238,39 @@ struct CacheListTests {
         #expect(page.value?.forums.map(\.discussionCount) == [6, 1])
     }
 
+    @Test(
+        "reading an announcement counts it off the forum list another load stored since, unless that list has fewer unread already",
+        arguments: [(stored: 1, expected: 1), (stored: 2, expected: 1), (stored: 3, expected: 2)]
+    )
+    func readCount(stored newer: Int, expected: Int) async throws {
+        let bench = Bench()
+        func forums(unread: Int) -> MoodleTermForums {
+            MoodleTermForums(courseIds: [11], forums: [
+                MoodleForum(id: 1, courseId: 11, type: "news", name: "", cmid: 1, discussionCount: 5, unreadPostCount: unread),
+            ])
+        }
+        func feed() -> MoodleFeed<MoodleTermForums> {
+            MoodleFeed(cacheName: MoodleTermForums.cacheName, ttl: Self.day, context: bench.context)
+        }
+        let announcement = MoodleDiscussion(
+            id: 7, postId: 7, title: "", message: "", preview: "", created: bench.now, modified: bench.now,
+            isPinned: false, unreadCount: 1, replyCount: 0, authorName: nil, attachments: []
+        )
+        let list = MoodleFeed<MoodleDiscussionList>(cacheName: "discussions", ttl: Self.day, context: bench.context)
+        await list.refresh { MoodleDiscussionList(forumId: 1, discussions: [announcement], pageCount: 1, hasMore: true) }
+        let (shown, later) = (forums(unread: 2), forums(unread: newer))
+        let page = feed()
+        await page.refresh { shown }
+        await feed().refresh { later }
+
+        let api = MoodleCourseAPI(functions: { [] }, forums: { _ in [] }, discussions: { _, _ in [] }, markViewed: { _, _ in })
+        MoodleDiscussionPages(forumId: 1, feed: list, date: \.created, forums: page, api: api).markRead(7)
+
+        let stored = bench.cache.moodle.loadMoodleData(MoodleTermForums.self, name: MoodleTermForums.cacheName, account: "B11399001")
+        #expect(stored?.value.forums.first?.unreadPostCount == expected)
+        #expect(page.value?.forums.first?.unreadPostCount == 1)
+    }
+
     @Test("leaving the app ends the request in flight, and the next round asks for it again")
     func leavingEndsTheRequest() async throws {
         let bench = Bench()
