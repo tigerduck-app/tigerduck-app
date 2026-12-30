@@ -988,6 +988,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../tools/localization/build_apple_lproj.sh",
+				"$(SRCROOT)/../tools/localization/extension-keys",
 				"$(SRCROOT)/../app-translation/tools/localization/generate_localizations.py",
 				"$(SRCROOT)/../app-translation/config",
 				"$(SRCROOT)/../app-translation/source",
@@ -1011,6 +1012,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../tools/localization/build_apple_lproj.sh",
+				"$(SRCROOT)/../tools/localization/extension-keys",
 				"$(SRCROOT)/../app-translation/tools/localization/generate_localizations.py",
 				"$(SRCROOT)/../app-translation/config",
 				"$(SRCROOT)/../app-translation/source",
@@ -1034,6 +1036,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../tools/localization/build_apple_lproj.sh",
+				"$(SRCROOT)/../tools/localization/extension-keys",
 				"$(SRCROOT)/../app-translation/tools/localization/generate_localizations.py",
 				"$(SRCROOT)/../app-translation/config",
 				"$(SRCROOT)/../app-translation/source",
@@ -1057,6 +1060,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../tools/localization/build_apple_lproj.sh",
+				"$(SRCROOT)/../tools/localization/extension-keys",
 				"$(SRCROOT)/../app-translation/tools/localization/generate_localizations.py",
 				"$(SRCROOT)/../app-translation/config",
 				"$(SRCROOT)/../app-translation/source",
@@ -1080,6 +1084,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../tools/localization/build_apple_lproj.sh",
+				"$(SRCROOT)/../tools/localization/extension-keys",
 				"$(SRCROOT)/../app-translation/tools/localization/generate_localizations.py",
 				"$(SRCROOT)/../app-translation/config",
 				"$(SRCROOT)/../app-translation/source",
@@ -1103,6 +1108,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../tools/localization/build_apple_lproj.sh",
+				"$(SRCROOT)/../tools/localization/extension-keys",
 				"$(SRCROOT)/../app-translation/tools/localization/generate_localizations.py",
 				"$(SRCROOT)/../app-translation/config",
 				"$(SRCROOT)/../app-translation/source",

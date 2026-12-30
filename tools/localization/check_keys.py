@@ -87,7 +87,8 @@ def mask(src: str) -> tuple[str, list[tuple[int, int, str, bool]]]:
     """Blank comments, hide literal text and return the literals.
 
     The masked copy keeps offsets and newlines, so structure can be scanned on it while
-    a literal's value comes from the returned (start, end, value, interpolated) list.
+    a literal's value comes from the returned (start, end, value, interpolated) list. In the
+    value one INTERP stands for each interpolation.
     """
     out = list(src)
     lits: list[tuple[int, int, str, bool]] = []
@@ -115,6 +116,7 @@ def mask(src: str) -> tuple[str, list[tuple[int, int, str, bool]]]:
                 break
             if src.startswith(interp, i):
                 interpolated = True
+                value.append(INTERP)
                 for k in range(i, i + len(interp)):
                     out[k] = INTERP
                 i = code(i + len(interp), True)

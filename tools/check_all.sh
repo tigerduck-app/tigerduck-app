@@ -16,6 +16,7 @@ run tools/run_python.sh tools/check_account_state.py
 run tools/run_python.sh tools/check_macos_sources.py
 run tools/run_python.sh tools/check_privacy_manifests.py
 run tools/run_python.sh tools/localization/check_keys.py
+run tools/run_python.sh tools/localization/extension_keys.py
 run tools/run_python.sh tools/generate_licenses.py --check
 run tools/run_python.sh tools/generate_app_icon_previews.py --check
 run tools/run_python.sh -m unittest discover -s tools -p 'test_*.py'
