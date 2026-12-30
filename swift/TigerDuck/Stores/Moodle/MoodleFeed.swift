@@ -45,8 +45,9 @@ final class MoodleFeed<Value: Codable & Sendable> {
         let name: String
         let context: MoodleCacheContext
 
-        func save(_ value: Value, fetchedAt: Date) {
+        func save(_ value: Value, fetchedAt: Date, askedAt: ContinuousClock.Instant? = nil) {
             guard (value as? any MoodleMemoryOnly)?.staysInMemory != true else { return }
+            if let askedAt { context.cache.moodleDataAskedAt[name] = askedAt }
             context.save(value, fetchedAt: fetchedAt, name: name)
         }
     }
@@ -56,6 +57,7 @@ final class MoodleFeed<Value: Codable & Sendable> {
     @ObservationIgnored private var edits = EditToken()
 
     private var context: MoodleCacheContext { copy.context }
+    private var storedEdits: EditToken { context.cache.moodleDataEdits[copy.name, default: EditToken()] }
 
     init(cacheName: String, ttl: TimeInterval, context: MoodleCacheContext) {
         copy = Copy(name: cacheName, context: context)
@@ -98,6 +100,7 @@ final class MoodleFeed<Value: Codable & Sendable> {
     func applyUserEdit(_ change: (inout Value) -> Void) {
         guard value != nil, fetchedAt != nil, context.signIn.isCurrent else { return }
         edits.recordUserEdit()
+        context.cache.moodleDataEdits[copy.name, default: EditToken()].recordUserEdit()
         applyDerived(change)
     }
 
@@ -105,6 +108,8 @@ final class MoodleFeed<Value: Codable & Sendable> {
         isRefreshing = true
         defer { isRefreshing = false }
         let started = edits
+        let startedStored = storedEdits
+        let askedAt = ContinuousClock.now
         do {
             let fresh = try await fetch()
             guard context.signIn.isCurrent else { return }
@@ -114,7 +119,10 @@ final class MoodleFeed<Value: Codable & Sendable> {
             let now = context.now()
             value = fresh
             fetchedAt = now
-            copy.save(fresh, fetchedAt: now)
+            // Another page's edit of the stored copy, or its answer to a later request, is newer.
+            guard !storedEdits.editedSince(startedStored),
+                  askedAt >= context.cache.moodleDataAskedAt[copy.name] ?? askedAt else { return }
+            copy.save(fresh, fetchedAt: now, askedAt: askedAt)
         } catch {
             guard context.signIn.isCurrent else { return }
             status = .failed

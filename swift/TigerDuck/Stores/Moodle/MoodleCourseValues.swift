@@ -1,6 +1,8 @@
 import Foundation
 
 nonisolated struct MoodleTermForums: Codable, Sendable, Equatable {
+    static let cacheName = "forums"
+
     let courseIds: [Int]
     var forums: [MoodleForum]
 }
@@ -49,6 +51,8 @@ nonisolated struct MoodleDiscussionThread: Codable, Sendable, Equatable {
 
 nonisolated struct MoodleCourseGrades: Codable, Sendable, Equatable {
     var items: [MoodleGradeItem]
+
+    static func cacheName(courseId: Int) -> String { "courses/\(courseId)/grades" }
 
     var total: MoodleGradeItem? {
         items.first { $0.isCourseTotal && $0.isShown }

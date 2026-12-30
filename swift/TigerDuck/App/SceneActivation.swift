@@ -86,6 +86,7 @@ final class SceneActivation {
         offlineRetry.isInFront = false
         launchRefresh = LaunchRefresh()
         app.feed.stopPolling()
+        CacheList.shared.stop()
         #if os(iOS)
         InboxStore.shared.keepChoices(for: app.authService.session.currentSignIn)
         BackgroundRefresh.update()
@@ -166,6 +167,7 @@ final class SceneActivation {
             }
             app.uploads.reportMoodleNotifications(for: signIn)
             await self.refreshDepartment(for: signIn)
+            await self.loadCacheList(for: signIn)
         }
     }
 
@@ -207,7 +209,15 @@ final class SceneActivation {
             #endif
             app.uploads.uploadDepartment(for: signIn)
             app.uploads.reportMoodleNotifications(for: signIn)
+            await loadCacheList(for: signIn)
         }
+    }
+
+    /// Not without a backend session: asking for the rollout would sign in for one.
+    private func loadCacheList(for signIn: SignIn) async {
+        guard await app.authTokenManager.isLoggedIn, await MoodleTokenService.shared.currentToken(for: signIn) != nil,
+              offlineRetry.isInFront, signIn.isCurrent, let context = MoodleCacheContext.signedIn(app.authService, for: signIn) else { return }
+        CacheList.shared.start(CacheListEntry.moodle(in: context), in: context)
     }
 
     private static func fetchSchoolData(

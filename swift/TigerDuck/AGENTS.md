@@ -65,6 +65,10 @@ Each rule below has one home; call it instead of writing the rule again.
 - A cached answer revalidated with its ETag: `ConditionalGet` in `Backend/Client/ConditionalGet.swift`.
 - A full sync's categories: one `CategoryReconciler` each, in `Backend/Sync/Reconcilers/`.
 - Freshness of a cached answer: `Persistence/FreshnessPolicy.swift`.
+- Data a page keeps on the device, loaded before the page is first opened: one more `CacheListEntry`,
+  with its own name and lifetime, that loads and stores it as the page does. `CacheList` in
+  `Stores/Moodle/` runs them one at a time. Devices keep the names: never rename one, and raise
+  its `version` when the page needs more than the stored copies hold.
 - The demo account's data: `Account/Demo/demo.json`, shared with the Android app's
   `app/src/main/assets/demo.json`; a change here comes with an Android issue to copy it.
 - Waiting for a state: `StateSignal` in `Support/Concurrency/`; for a time: `AppClock.sleep(until:)`
