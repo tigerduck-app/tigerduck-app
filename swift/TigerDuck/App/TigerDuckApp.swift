@@ -118,7 +118,9 @@ struct TigerDuckApp: App {
                     app.pushSchedule.bindPushDelegate(pushAppDelegate)
                     if let nd = pushAppDelegate.notificationDelegate {
                         let router = app.router
-                        nd.allowForegroundPresentation = { InboxNotifier.presentation(of: $0.request.content.userInfo) }
+                        nd.allowForegroundPresentation = {
+                            InboxNotifier.arrived($0.request.content.userInfo, for: app.authService.session.currentSignIn)
+                        }
                         nd.routeTap = { [weak router] response in
                             Task { @MainActor in
                                 router?.openNotification(response.notification.request.content.userInfo) {

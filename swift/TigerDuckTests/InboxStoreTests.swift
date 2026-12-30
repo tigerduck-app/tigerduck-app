@@ -385,4 +385,50 @@ struct InboxStoreTests {
         store.update(for: testSignIn) { Self.take([Self.item(3, at: 2)], into: &$0) }
         #expect(store.items.map(\.title) == ["3", "1"])
     }
+
+    private static func request(_ id: UUID, name: String? = "王小明", withdrawn: Bool = false) -> PenPalAPI.Requests.Received {
+        .init(id: id, student: .init(studentId: "B11300009", name: name), receivedAt: now, withdrawn: withdrawn)
+    }
+
+    @Test("a pen pal request is listed unread while it waits, the first ones too, and leaves once answered or withdrawn")
+    func penPalRequests() {
+        var told: [InboxItem] = []
+        let store = InboxStore(folders: Folder().folders) { told += $0 }
+        let ids = [UUID(), UUID()]
+        store.note([Self.request(ids[0]), Self.request(ids[1], name: nil)], for: testSignIn)
+        #expect(Set(store.items.map(\.title)) == Set(["王小明", "B11300009"].map { String(format: String(localized: "notification_pen_pal_request"), $0) }))
+        #expect(store.items.allSatisfy { !$0.isRead && $0.detail == "B11300009" })
+        #expect(told.isEmpty)
+
+        store.setRead(true, for: testSignIn) { $0.content == .penPalRequest(id: ids[0]) }
+        store.note([Self.request(ids[0]), Self.request(ids[1], withdrawn: true)], for: testSignIn)
+        #expect(store.items.map(\.content) == [.penPalRequest(id: ids[0])])
+        #expect(!store.hasUnread)
+
+        store.note([PenPalAPI.Requests.Received](), for: testSignIn)
+        #expect(store.items.isEmpty)
+    }
+
+    @Test("a pairing is listed only for the student whose step did not make it, and leaves with the pen pal")
+    func pairings() {
+        let store = InboxStore(folders: Folder().folders)
+        func person(_ id: UUID, byMe: Bool?) -> ImportedPerson {
+            let allows = PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false)
+            var record = ImportedPerson.PenPal(name: "王小明", pairedAt: Self.now, allowsMe: allows, iAllow: allows)
+            record.pairedByMe = byMe
+            return ImportedPerson(
+                id: id, studentId: "B11300009", nickname: "阿明", importedAt: Self.now, sharedAt: nil, terms: [], penPal: record
+            )
+        }
+        let earlier = person(UUID(), byMe: false), theirs = person(UUID(), byMe: false)
+        store.note(penPals: [earlier], for: testSignIn)
+        #expect(!store.hasUnread)
+
+        store.note(penPals: [earlier, theirs, person(UUID(), byMe: true), person(UUID(), byMe: nil)], for: testSignIn)
+        #expect(store.items.filter { !$0.isRead }.map(\.content) == [.penPalPaired(id: theirs.id)])
+        #expect(store.items.count == 2)
+
+        store.note(penPals: [earlier], for: testSignIn)
+        #expect(store.items.map(\.content) == [.penPalPaired(id: earlier.id)])
+    }
 }

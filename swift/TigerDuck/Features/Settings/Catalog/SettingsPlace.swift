@@ -62,14 +62,14 @@ nonisolated extension SettingsRow {
         case .accentColor, .visualPreset, .colorTheme, .tabBar: .section(.appearance)
         case .accentGradientOnWidgets, .accentGradientOnWatch, .accentGradientOnLiveActivities: .page(.accentGradient)
         case .notificationPermissions, .liveActivity, .assignmentReminders, .bulletinPush,
-             .mailNotifications, .moodleNotifications, .inboxNotifications: .section(.notifications)
+             .mailNotifications, .moodleNotifications, .inboxNotifications, .penPalNotifications: .section(.notifications)
         case .tigerSync: .section(.tigerSync)
         case .language: .section(.language)
         case .appIcon, .apiEndpoint, .storage: .section(.other)
         case .version, .checkForUpdates, .whatsNew, .website, .aboutOthers: .section(.about)
         case .serverStatus, .feedback, .privacyPolicy, .deleteAccount, .licenses, .sourceCode: .page(.aboutOthers)
         case .invertSlider: .page(.home)
-        case .classTableList, .penPalList, .classTableExport, .pinTodayCourses, .showClassroom, .outlineRequiredCourses, .showAllPeriods,
+        case .classTableList, .classTableExport, .pinTodayCourses, .showClassroom, .outlineRequiredCourses, .showAllPeriods,
              .showWithdrawnCourses, .courseNameSize, .englishCourseNames, .englishClassroomNames, .mandarinClassroomNames,
              .reassignCourseColors: .page(.classTable)
         case .mailDisplayName, .mailStorage: .page(.mail)
@@ -82,7 +82,7 @@ nonisolated extension SettingsRow {
     var gate: SettingsGate? {
         switch self {
         case .assignmentReminders, .liveActivity: .tigerSync
-        case .bulletinPush, .moodleNotifications, .inboxNotifications: .schoolSignIn
+        case .bulletinPush, .moodleNotifications, .inboxNotifications, .penPalNotifications: .schoolSignIn
         case .mailNotifications, .mailDisplayName: .mailSignIn
         case .flipToLibrary: .librarySignIn
         default: nil

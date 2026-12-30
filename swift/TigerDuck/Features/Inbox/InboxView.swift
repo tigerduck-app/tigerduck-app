@@ -11,6 +11,8 @@ struct InboxView: View {
     @State private var announcement: InboxAnnouncement?
     @State private var assignment: MoodleAssignmentPage?
     @State private var feature: AppFeature?
+    @State private var penPals: PenPalsPage?
+    @State private var pictures = PenPalPictures()
 
     private let store = InboxStore.shared
 
@@ -47,12 +49,16 @@ struct InboxView: View {
         .task(id: scenePhase) {
             if scenePhase == .active { await InboxNotifier.removeDelivered() }
         }
-        .onAppear { InboxNotifier.isPageShown = true }
+        .onAppear {
+            InboxNotifier.isPageShown = true
+            pictures.connect(app.authService)
+        }
         .onDidAppear { openLinked() }
         .onDisappear { InboxNotifier.isPageShown = false }
         .navigationDestination(item: $announcement) { InboxAnnouncementView(announcement: $0) }
         .moodleAssignmentDestination($assignment, signIn: signIn, preferences: app.preferences)
         .navigationDestination(item: $feature) { HomeFeatureDestination(feature: $0) }
+        .navigationDestination(item: $penPals) { PenPalsPageView(page: $0, signIn: signIn, pictures: pictures) }
     }
 
     @ViewBuilder
@@ -112,6 +118,8 @@ struct InboxView: View {
         case .assignment(let id, let cmId): openAssignment(id, cmId: cmId, in: item.course)
         case .graded(let id, let cmId): openAssignment(id, cmId: cmId, in: item.course, atGrade: true)
         case .termGrade: feature = .gpa
+        case .penPalRequest: penPals = .requests
+        case .penPalPaired(let id): penPals = .penPal(id)
         }
     }
 

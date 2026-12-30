@@ -64,8 +64,15 @@ enum InboxNotifier {
         return .inbox(item)
     }
 
+    /// A push that arrived while the app is in use. One about pen pals has their list read again.
+    static func arrived(_ userInfo: [AnyHashable: Any], for signIn: SignIn) -> UNNotificationPresentationOptions {
+        if let kind = userInfo["kind"] as? String, PenPalPush.kinds.contains(kind) { SchoolRefresh.penPals(for: signIn) }
+        return presentation(of: userInfo)
+    }
+
     /// The bell keeps what a banner told while the app is in use, so Notification Center does not.
     static func presentation(of userInfo: [AnyHashable: Any]) -> UNNotificationPresentationOptions {
-        userInfo["kind"] as? String == kind ? [.banner, .sound] : [.banner, .sound, .list]
+        let isKept = (userInfo["kind"] as? String).map { $0 == kind || PenPalPush.kinds.contains($0) } ?? false
+        return isKept ? [.banner, .sound] : [.banner, .sound, .list]
     }
 }

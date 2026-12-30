@@ -33,18 +33,14 @@ nonisolated extension PushDeviceRequests {
         }
     }
 
-    func sendBulletinPushEnabled(_ enabled: Bool, for signIn: SignIn) async throws {
+    func send(_ push: DevicePushSwitch, _ enabled: Bool, for signIn: SignIn) async throws {
         do {
-            let response = try await apiClient.updateDevicePreferences(
-                deviceId: identity.storedUUID(), bulletinPushEnabled: enabled, for: signIn
-            )
-            guard response.bulletinPushEnabled == enabled else {
-                throw PushAPIError.invalidResponse
-            }
-            await MainActor.run { Defaults[.bulletinPushEnabled] = enabled }
-            logger.info("bulletin push enabled=\(enabled, privacy: .public) propagated")
+            let answered = try await push.send(enabled, deviceId: identity.storedUUID(), through: apiClient, for: signIn)
+            guard answered == enabled else { throw PushAPIError.invalidResponse }
+            await MainActor.run { Defaults[push.key] = enabled }
+            logger.info("\(push.rawValue, privacy: .public) push enabled=\(enabled, privacy: .public) propagated")
         } catch {
-            logger.error("bulletin push enabled=\(enabled, privacy: .public) did not propagate: \(error.localizedDescription, privacy: .private)")
+            logger.error("\(push.rawValue, privacy: .public) push enabled=\(enabled, privacy: .public) did not propagate: \(error.localizedDescription, privacy: .private)")
             throw error
         }
     }

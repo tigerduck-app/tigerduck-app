@@ -6,6 +6,8 @@ nonisolated struct InboxItem: Codable, Equatable, Identifiable, Sendable {
         case assignment(id: Int, cmId: Int)
         case graded(assignmentId: Int, cmId: Int)
         case termGrade(term: String, courseNo: String)
+        case penPalRequest(id: UUID)
+        case penPalPaired(id: UUID)
     }
 
     struct Course: Codable, Equatable, Sendable {
@@ -26,7 +28,7 @@ nonisolated struct InboxItem: Codable, Equatable, Identifiable, Sendable {
     var assignmentId: Int? {
         switch content {
         case .assignment(let id, _), .graded(let id, _): id
-        case .announcement, .termGrade: nil
+        case .announcement, .termGrade, .penPalRequest, .penPalPaired: nil
         }
     }
 
@@ -37,23 +39,26 @@ nonisolated struct InboxItem: Codable, Equatable, Identifiable, Sendable {
     /// The kind and the course, under the name the class table shows.
     func subtitle(customNames: [String: String]) -> String {
         let courseName = course.map { customNames[$0.courseNo] ?? $0.name } ?? ""
-        return [String(localized: content.nameKey), courseName].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [content.nameKey.map { String(localized: $0) }, courseName].compactMap { $0 }.filter { !$0.isEmpty }
+            .joined(separator: " · ")
     }
 }
 
 nonisolated extension InboxItem.Content {
-    var nameKey: LocalizedStringResource {
+    /// Nil for a kind the title alone tells.
+    var nameKey: LocalizedStringResource? {
         switch self {
         case .announcement: "inbox_kind_announcement"
         case .assignment: "inbox_kind_assignment"
         case .graded: "inbox_kind_graded"
         case .termGrade: "inbox_kind_term_grade"
+        case .penPalRequest, .penPalPaired: nil
         }
     }
 }
 
 nonisolated enum InboxSource: String, Sendable {
-    case assignments, grades, moodleNotifications
+    case assignments, grades, moodleNotifications, penPalRequests, penPals
 }
 
 nonisolated struct InboxDocument: Equatable, Sendable {
@@ -91,9 +96,10 @@ nonisolated struct InboxDocument: Equatable, Sendable {
     /// Lists what `source` found and had not found before. What its first read finds is no news to the
     /// student, so it comes read. `item` returns nil for what is not to be listed, which then counts
     /// as seen all the same; `lastRead` is nil on the first read. Returns the unread ones.
+    /// `firstIsNews` is for a source whose first read is news too.
     @discardableResult
     mutating func take<Found>(
-        _ found: [Found], from source: InboxSource, now: Date, key: (Found) -> String,
+        _ found: [Found], from source: InboxSource, now: Date, firstIsNews: Bool = false, key: (Found) -> String,
         item: (_ found: Found, _ lastRead: Date?) -> InboxItem?
     ) -> [InboxItem] {
         let last = reads[source.rawValue]
@@ -101,7 +107,7 @@ nonisolated struct InboxDocument: Equatable, Sendable {
         reads[source.rawValue] = Read(at: now, seen: (last?.seen ?? []).union(new.map(key)))
         return add(new.compactMap { found in
             var item = item(found, last?.at)
-            if last == nil { item?.isRead = true }
+            if last == nil, !firstIsNews { item?.isRead = true }
             return item
         }).filter { !$0.isRead }
     }
@@ -132,6 +138,10 @@ nonisolated struct InboxDocument: Equatable, Sendable {
 
     mutating func setRead(_ isRead: Bool, where matches: (InboxItem) -> Bool) {
         for index in items.indices where matches(items[index]) { items[index].isRead = isRead }
+    }
+
+    mutating func remove(where matches: (InboxItem) -> Bool) {
+        items.removeAll(where: matches)
     }
 
     private mutating func sortAndTrim() {

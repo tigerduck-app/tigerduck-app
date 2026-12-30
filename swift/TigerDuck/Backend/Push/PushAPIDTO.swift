@@ -18,6 +18,8 @@ enum PushAPI {
         let device_secret: String?
         var notification_permission: String? = nil
         var app_icons: [String]? = nil
+        /// Sent by the apps that can open a pen pal push. The backend sends none to a device without it.
+        var pen_pal_push_enabled: Bool? = nil
     }
 
     nonisolated struct PushTokenIn: Encodable, Sendable {
@@ -69,6 +71,7 @@ enum PushAPI {
         var syncLiveActivity: Bool?
         var cloudSyncEnabled: Bool?
         var bulletinPushEnabled: Bool?
+        var penPalPushEnabled: Bool?
         var notificationPermission: String?
 
         enum CodingKeys: String, CodingKey {
@@ -82,6 +85,7 @@ enum PushAPI {
             case syncLiveActivity = "sync_live_activity"
             case cloudSyncEnabled = "cloud_sync_enabled"
             case bulletinPushEnabled = "bulletin_push_enabled"
+            case penPalPushEnabled = "pen_pal_push_enabled"
         }
     }
 
@@ -96,6 +100,7 @@ enum PushAPI {
         let syncLiveActivity: Bool
         let cloudSyncEnabled: Bool
         let bulletinPushEnabled: Bool
+        var penPalPushEnabled: Bool?
 
         enum CodingKeys: String, CodingKey {
             case deviceId = "device_id"
@@ -108,6 +113,7 @@ enum PushAPI {
             case syncLiveActivity = "sync_live_activity"
             case cloudSyncEnabled = "cloud_sync_enabled"
             case bulletinPushEnabled = "bulletin_push_enabled"
+            case penPalPushEnabled = "pen_pal_push_enabled"
         }
     }
 

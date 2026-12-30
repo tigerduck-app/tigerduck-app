@@ -48,3 +48,26 @@ extension View {
         }
     }
 }
+
+struct HeaderIconButton: View {
+    let symbol: String
+    let labelKey: LocalizedStringResource
+    /// A red dot for what the student has not seen.
+    var hasDot = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .overlay(alignment: .topTrailing) {
+                    if hasDot { UnreadDot(size: 8, style: AnyShapeStyle(Color.badgeRed)).offset(x: 2, y: -2) }
+                }
+                .headerControlLabel()
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text(labelKey))
+        .headerCircle()
+    }
+}

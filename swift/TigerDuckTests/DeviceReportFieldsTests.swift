@@ -61,6 +61,7 @@ struct DeviceReportFieldsTests {
             #expect(sent["app_build"] as? String == (try #require(AppVersion.bundleBuild)))
             #expect(sent["notification_permission"] as? String == "provisional")
             #expect(sent["app_icons"] as? [String] == AppIcon.allCases.map(\.rawValue))
+            #expect(sent["pen_pal_push_enabled"] as? Bool == Defaults[.penPalPushEnabled])
             #expect(Defaults[.notificationPermissionReported] == "provisional")
         }
     }
