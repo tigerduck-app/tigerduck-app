@@ -85,6 +85,7 @@ struct DemoAccountTests {
             courses: cache.courses, colors: CourseColorStore(files: cache.colors), rounds: AssignmentRounds(),
             classmates: folder.classmates, statuses: statuses, demoSignedIn: folder.demoSignedIn,
             moodle: { MoodleCacheContext(account: $0, cache: cache.moodle, assignments: cache.assignments, signIn: $1) },
+            showInbox: { items, signIn in InboxStore(folders: cache.folders).update(for: signIn) { $0.replace(with: items) } },
             keepBulletins: { BulletinFeed.keep($0, files: cache.bulletins, for: $1) },
             keepCourseChanges: courseChanges ?? { feed, _ in calls.courseChanges.append(feed) },
             keepScores: { NTUSTScoreService.keep($0, studentId: $1, files: ScoreReportFiles(folders: cache.folders), for: $2) },

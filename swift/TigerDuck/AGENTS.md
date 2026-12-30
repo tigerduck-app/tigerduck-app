@@ -40,6 +40,10 @@ Each rule below has one home; call it instead of writing the rule again.
   `Stores/AssignmentStore.swift`.
 - Course colors: `Stores/CourseColorStore.swift`.
 - The cached Moodle assignments: `AssignmentFetch` in `School/Moodle/`.
+- The notifications page Home's bell opens: `Stores/Inbox/`. A new kind of notification is a case
+  of `InboxItem.Content`, and its source, a case of `InboxSource`, hands all it found to
+  `InboxDocument.take`, which tells what is new. Devices keep the list: never rename
+  a stored case or its labels, and make a new field of `InboxItem` optional.
 - Settings: a `Defaults` key in `App/AppDefaults.swift`; a raw `UserDefaults` key goes through
   `Persistence/AppUserDefaults.swift`, which also names the App Group the extensions share.
 - Term codes: `AcademicTerm` in TigerDuckCore.

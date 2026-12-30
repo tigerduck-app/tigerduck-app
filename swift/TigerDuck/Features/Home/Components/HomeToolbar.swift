@@ -3,11 +3,15 @@ import SwiftUI
 struct HomeToolbar: ToolbarContent {
     let reminders: LiveActivityPreferencesStore
     var pull: PullRefresh? = nil
+    var openInbox: (() -> Void)?
     let onEdit: () -> Void
 
     var body: some ToolbarContent {
         HeaderToolbarItem {
             SyncStatusDot(servers: [.moodle, .backend], lastSynced: .schoolData, pull: pull)
+        }
+        if let openInbox {
+            HeaderToolbarItem { InboxButton(hasUnread: InboxStore.shared.hasUnread, action: openInbox) }
         }
         HeaderToolbarItem {
             PageMenuButton(page: .home, accessibilityLabel: String(localized: "home_more_actions")) {

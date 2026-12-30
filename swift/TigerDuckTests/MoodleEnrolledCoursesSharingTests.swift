@@ -55,6 +55,17 @@ struct MoodleEnrolledCoursesSharingTests {
         #expect(counter.calls == 2)
     }
 
+    @Test("a request that may renew the token and one that may not are never shared")
+    func answerIsKeyedByRenewal() async throws {
+        MoodleEnrolledCoursesService.dropSharedAnswer()
+        let counter = Counter()
+        let now = Date()
+        async let renewing = MoodleEnrolledCoursesService.shared(token: "a", now: now, fetch: fetch(counter))
+        async let quiet = MoodleEnrolledCoursesService.shared(token: "a", renewsToken: false, now: now, fetch: fetch(counter))
+        _ = try await (renewing, quiet)
+        #expect(counter.calls == 2)
+    }
+
     @Test("a failure is not kept, and a drop starts a new request")
     func failuresAndDropsRefetch() async throws {
         MoodleEnrolledCoursesService.dropSharedAnswer()

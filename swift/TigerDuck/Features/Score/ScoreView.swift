@@ -65,6 +65,9 @@ struct ScoreView: View {
             await viewModel.triggerRefresh(authService: app.authService).value
             await viewModel.refreshing.wait(until: { !$0 })
         }
+        .onChange(of: viewModel.cachedAt, initial: true) {
+            InboxStore.shared.setRead(true, for: app.authService.session.currentSignIn, where: \.isTermGrade)
+        }
         .refreshesScoresOnceOnline(viewModel, authService: app.authService)
         .queuedSheet(item: $selectedCourse) { course in
             let signIn = app.authService.session.currentSignIn

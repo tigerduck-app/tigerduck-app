@@ -56,6 +56,22 @@ struct CourseMoodleDestination: View {
         guard let idnumber = course.moodleIdNumber, !idnumber.isEmpty,
               let courseId = CourseLookup.moodleCourseId(idnumber: idnumber),
               let context = MoodleCacheContext.signedIn(authService, for: signIn) else { return nil }
+        return store(courseId: courseId, idnumber: idnumber, courseNo: course.courseNo, context: context)
+    }
+
+    static func store(courseId: Int, authService: AuthService, signIn: SignIn) -> MoodleCourseStore? {
+        guard let context = MoodleCacheContext.signedIn(authService, for: signIn) else { return nil }
+        guard let idnumber = CourseLookup.moodleCourseIds().first(where: { $0.value == courseId })?.key else {
+            return MoodleCourseStore(courseId: courseId, termCourseIds: [courseId], context: context)
+        }
+        return store(
+            courseId: courseId, idnumber: idnumber, courseNo: CourseStore.Course.courseNoFromMoodleId(idnumber), context: context
+        )
+    }
+
+    private static func store(
+        courseId: Int, idnumber: String, courseNo: String, context: MoodleCacheContext
+    ) -> MoodleCourseStore {
         let term = AcademicTerm.codePrefix(ofMoodleId: idnumber)
         let idMap = CourseLookup.moodleCourseIds()
         let termCourseIds = idMap
@@ -64,9 +80,7 @@ struct CourseMoodleDestination: View {
         return MoodleCourseStore(
             courseId: courseId,
             termCourseIds: termCourseIds,
-            courseCodes: courseCodes(
-                idnumber: idnumber, courseNo: course.courseNo, courseId: courseId, idMap: idMap
-            ),
+            courseCodes: courseCodes(idnumber: idnumber, courseNo: courseNo, courseId: courseId, idMap: idMap),
             context: context
         )
     }

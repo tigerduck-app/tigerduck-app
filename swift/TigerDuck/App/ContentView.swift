@@ -306,7 +306,7 @@ struct MainTabView: View {
         switch link {
         case .bulletin: host.closePresentations { _ in open(.announcements) }
         case .schoolMail where SchoolMailAvailability.isEnabled: host.closePresentations { _ in open(.schoolMail) }
-        case .assignment: open(.home)
+        case .assignment, .inbox: open(.home)
         case .schoolMail, nil: break
         }
     }

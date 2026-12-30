@@ -136,19 +136,24 @@ final class SceneActivation {
             // Behind a captive Wi-Fi login page the link is "satisfied" but egress is blocked, and
             // the pinned NTUST hosts would fail with an ATS error; say "no internet" instead.
             guard await SchoolRefresh.begin(for: signIn) else { return }
-            if recheckSubmissions { MoodleEnrolledCoursesService.dropSharedAnswer() }
-            await RefreshOrder.run(
-                pull: { await app.fullSync.sync(followUpIfBusy: true) },
-                pushOutbox: { await app.cloudSyncCoordinator.syncTick() },
-                fetchSchool: {
-                    await Self.fetchSchoolData(app.authService, recheckSubmissions, afterBackendPull: $0, for: signIn)
-                }
-            )
-            guard !Task.isCancelled else { return }
-            NTUSTSessionManager.shared.loadingState = .loaded
-            #if os(iOS)
-            CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
-            #endif
+            do {
+                InboxStore.shared.holdNews()
+                defer { InboxStore.shared.releaseNews() }
+                if recheckSubmissions { MoodleEnrolledCoursesService.dropSharedAnswer() }
+                await RefreshOrder.run(
+                    pull: { await app.fullSync.sync(followUpIfBusy: true) },
+                    pushOutbox: { await app.cloudSyncCoordinator.syncTick() },
+                    fetchSchool: {
+                        await Self.fetchSchoolData(app.authService, recheckSubmissions, afterBackendPull: $0, for: signIn)
+                    }
+                )
+                guard !Task.isCancelled else { return }
+                NTUSTSessionManager.shared.loadingState = .loaded
+                #if os(iOS)
+                CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
+                InboxRefresh.start(auth: app.authService, for: signIn)
+                #endif
+            }
             app.uploads.reportMoodleNotifications(for: signIn)
             await self.refreshDepartment(for: signIn)
         }
@@ -177,6 +182,8 @@ final class SceneActivation {
         }
         let signIn = app.authService.session.currentSignIn
         Task { [app] in
+            InboxStore.shared.holdNews()
+            defer { InboxStore.shared.releaseNews() }
             await RefreshOrder.run(
                 pull: { await app.feed.pollOnReturn() },
                 pushOutbox: { await app.cloudSyncCoordinator.syncTick() },
@@ -186,6 +193,7 @@ final class SceneActivation {
             )
             #if os(iOS)
             CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
+            InboxRefresh.start(auth: app.authService, for: signIn)
             #endif
             app.uploads.uploadDepartment(for: signIn)
             app.uploads.reportMoodleNotifications(for: signIn)

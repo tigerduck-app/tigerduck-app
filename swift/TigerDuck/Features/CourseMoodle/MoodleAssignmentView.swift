@@ -9,12 +9,15 @@ struct MoodleAssignmentView: View {
     let policy: VisualStylePolicy
     let accent: Color
     var openCourse: (() -> Void)?
+    var opensAtGrade = false
     var noteSleep: @Sendable (Duration) async -> Void = { try? await AppClock.sleep(until: ContinuousClock.now + $0) }
 
+    @Environment(AppEnvironment.self) private var app: AppEnvironment?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var openedId: Int?
     @State private var files = MoodleFileOpener()
+    @State private var didOpenAtGrade = false
 
     private var record: MoodleAssignmentRecord { entry.record }
 
@@ -24,49 +27,53 @@ struct MoodleAssignmentView: View {
         let isSubmitted = MoodleAssignmentDetails.isSubmitted(record: record, listed: entry.listed, submission: submission)
         let due = MoodleAssignmentDetails.due(of: entry, submission: submission)
         let description = MoodleAssignmentDetails.markdown(ofHTML: record.intro)
-        ScrollView {
-            VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xl) {
-                header
-                MoodleAssignmentSummaryCard(
-                    due: due, isSubmitted: isSubmitted, group: submission?.groupName, policy: policy, accent: accent
-                )
-                if !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    section(String(localized: "assignment_detail_description")) {
-                        MoodleAssignmentMarkdown(text: description, accent: accent, files: files)
-                    }
-                }
-                if !record.introAttachments.isEmpty {
-                    section(String(localized: "school_mail_attachments")) {
-                        MoodleAssignmentFileRows(
-                            refs: record.introAttachments.map { MoodleFileRef(file: $0, owner: .module(record.cmId)) },
-                            store: store, files: files, openOnMoodle: openOnMoodle
-                        )
-                        .presetCard(policy: policy)
-                    }
-                }
-                if !record.noSubmissions {
-                    Divider()
-                    MoodleAssignmentSubmissionSection(
-                        store: store, record: record, feed: feed,
-                        badge: MoodleAssignmentDetails.badge(
-                            isSubmitted: isSubmitted,
-                            submittedAt: MoodleAssignmentDetails.submittedAt(of: entry.listed, submission: submission),
-                            due: due
-                        ),
-                        policy: policy, accent: accent, files: files, openOnMoodle: openOnMoodle
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xl) {
+                    header
+                    MoodleAssignmentSummaryCard(
+                        due: due, isSubmitted: isSubmitted, group: submission?.groupName, policy: policy, accent: accent
                     )
+                    if !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        section(String(localized: "assignment_detail_description")) {
+                            MoodleAssignmentMarkdown(text: description, accent: accent, files: files)
+                        }
+                    }
+                    if !record.introAttachments.isEmpty {
+                        section(String(localized: "school_mail_attachments")) {
+                            MoodleAssignmentFileRows(
+                                refs: record.introAttachments.map { MoodleFileRef(file: $0, owner: .module(record.cmId)) },
+                                store: store, files: files, openOnMoodle: openOnMoodle
+                            )
+                            .presetCard(policy: policy)
+                        }
+                    }
+                    if !record.noSubmissions {
+                        Divider()
+                        MoodleAssignmentSubmissionSection(
+                            store: store, record: record, feed: feed,
+                            badge: MoodleAssignmentDetails.badge(
+                                isSubmitted: isSubmitted,
+                                submittedAt: MoodleAssignmentDetails.submittedAt(of: entry.listed, submission: submission),
+                                due: due
+                            ),
+                            policy: policy, accent: accent, files: files, openOnMoodle: openOnMoodle
+                        )
+                    }
+                    if let grade = MoodleAssignmentDetails.shownGrade(
+                        of: submission, report: store.grades.value?.assignmentGrade(cmId: record.cmId)
+                    ) {
+                        MoodleAssignmentGradeSection(grade: grade, policy: policy, accent: accent, files: files)
+                            .padding(.top, TigerDuckTheme.Spacing.sm)
+                            .id(Self.gradeID)
+                            .onAppear { openAtGrade(scroll) }
+                    }
                 }
-                if let grade = MoodleAssignmentDetails.shownGrade(
-                    of: submission, report: store.grades.value?.assignmentGrade(cmId: record.cmId)
-                ) {
-                    MoodleAssignmentGradeSection(grade: grade, policy: policy, accent: accent, files: files)
-                        .padding(.top, TigerDuckTheme.Spacing.sm)
-                }
+                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+                .padding(.top, TigerDuckTheme.Spacing.xxl)
+                .padding(.bottom, TigerDuckTheme.Spacing.xl)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-            .padding(.top, TigerDuckTheme.Spacing.xxl)
-            .padding(.bottom, TigerDuckTheme.Spacing.xl)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Color.backgroundPrimary)
         .safeAreaInset(edge: .bottom) {
@@ -77,6 +84,9 @@ struct MoodleAssignmentView: View {
         .task(id: record.assignId) {
             guard openedId != record.assignId else { return }
             openedId = record.assignId
+            if let signIn = app?.authService.session.currentSignIn {
+                InboxStore.shared.setRead(true, for: signIn) { $0.assignmentId == record.assignId }
+            }
             await store.assignments.refreshSubmission(of: record)
         }
         .onChange(of: scenePhase) { _, phase in
@@ -84,6 +94,15 @@ struct MoodleAssignmentView: View {
             Task { await store.assignments.refreshSubmission(of: record) }
         }
         .moodleFilePresentation(files)
+    }
+
+    private static let gradeID = "grade"
+
+    private func openAtGrade(_ scroll: ScrollViewProxy) {
+        guard opensAtGrade, !didOpenAtGrade else { return }
+        didOpenAtGrade = true
+        // The page is laid out with the grade once the update that added it has finished.
+        DispatchQueue.main.async { scroll.scrollTo(Self.gradeID, anchor: .top) }
     }
 
     private var header: some View {
@@ -132,6 +151,7 @@ struct MoodleAssignmentPage: Hashable {
     let store: MoodleCourseStore
     let courseName: String
     var course: OpenedCourse?
+    var opensAtGrade = false
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.entry == rhs.entry && lhs.store === rhs.store && lhs.courseName == rhs.courseName
@@ -144,7 +164,8 @@ struct MoodleAssignmentPage: Hashable {
     }
 
     static func open(
-        _ assignment: AssignmentStore.Assignment, authService: AuthService, openURL: OpenURLAction, show: (MoodleAssignmentPage) -> Void
+        _ assignment: AssignmentStore.Assignment, atGrade: Bool = false, authService: AuthService, openURL: OpenURLAction,
+        show: (MoodleAssignmentPage) -> Void
     ) {
         if let context = MoodleCacheContext.signedIn(authService, for: authService.session.currentSignIn),
            let store = MoodleCourseStore.forAssignment(assignment.assignmentId, context: context),
@@ -154,7 +175,8 @@ struct MoodleAssignmentPage: Hashable {
                 in: assignment.semester ?? SchoolTerms.current
             )
             show(MoodleAssignmentPage(
-                entry: entry, store: store, courseName: assignment.displayCourseName(matching: course?.course), course: course
+                entry: entry, store: store, courseName: assignment.displayCourseName(matching: course?.course), course: course,
+                opensAtGrade: atGrade
             ))
         } else {
             Task { await openURL(assignment) }
@@ -182,7 +204,7 @@ private struct MoodleAssignmentDestination: ViewModifier {
                 MoodleAssignmentView(
                     store: page.store, entry: page.entry, courseName: page.courseName,
                     policy: preferences.visualStylePolicy, accent: preferences.accentColor,
-                    openCourse: page.course.map { course in { openedCourse = course } }
+                    openCourse: page.course.map { course in { openedCourse = course } }, opensAtGrade: page.opensAtGrade
                 )
                 .moodleLinkOpening()
                 .courseDetailSheet($openedCourse)
