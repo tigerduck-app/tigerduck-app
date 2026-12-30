@@ -55,7 +55,8 @@ nonisolated extension Defaults.Keys {
     static let textFileWrapsLines = Key<Bool>(AppConstants.UserDefaultsKeys.textFileWrapsLines, default: true)
     static let textFileShowsLineNumbers = Key<Bool>(AppConstants.UserDefaultsKeys.textFileShowsLineNumbers, default: true)
     static let textFileDarkTheme = Key<Bool>(AppConstants.UserDefaultsKeys.textFileDarkTheme, default: true)
-    static let textFileTextZoom = Key<Int>(AppConstants.UserDefaultsKeys.textFileTextZoom, default: PageZoom.standard)
+    static let textFileShowsWhitespace = Key<Bool>(AppConstants.UserDefaultsKeys.textFileShowsWhitespace, default: false)
+    static let textFileFontSize = Key<Int?>(AppConstants.UserDefaultsKeys.textFileFontSize)
     static let moodleOpenTarget = Key<MoodleOpenTarget>(
         AppConstants.UserDefaultsKeys.moodleOpenTarget,
         default: .platformDefault

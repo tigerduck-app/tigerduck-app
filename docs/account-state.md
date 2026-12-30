@@ -176,8 +176,9 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `syncCourses` | device |  |
 | defaults | `syncPreferencesPushPending` | device |  |
 | defaults | `textFileDarkTheme` | device |  |
+| defaults | `textFileFontSize` | device |  |
 | defaults | `textFileShowsLineNumbers` | device |  |
-| defaults | `textFileTextZoom` | device |  |
+| defaults | `textFileShowsWhitespace` | device |  |
 | defaults | `textFileWrapsLines` | device |  |
 | defaults | `useEnglishClassroomAbbreviation` | device |  |
 | defaults | `useEnglishCourseAbbreviation` | device |  |

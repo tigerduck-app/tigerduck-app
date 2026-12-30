@@ -9,6 +9,7 @@ nonisolated enum TextFile {
     static let highlightedBytes = 100_000
     /// A row of the viewer holds at most this many characters, so a minified line stays drawable.
     static let rowCharacters = 2_000
+    static let fontSizes = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24]
 
     enum Route: Equatable {
         case quickLook
@@ -20,6 +21,11 @@ nonisolated enum TextFile {
         let text: String
         let language: String?
         let isTruncated: Bool
+    }
+
+    static func fontSize(nearest size: CGFloat) -> Int {
+        guard let largest = fontSizes.last, size <= CGFloat(largest) else { return Int(size.rounded()) }
+        return fontSizes.min { abs(CGFloat($0) - size) < abs(CGFloat($1) - size) } ?? largest
     }
 
     static func route(for url: URL) -> Route {
