@@ -67,7 +67,7 @@ struct PenPalPage: View {
                         .padding(.bottom, TigerDuckTheme.Spacing.sm)
                         VStack(spacing: 4) {
                             Button { dialogs.startRenamingPerson(person) } label: {
-                                Text(verbatim: person.nickname).font(.title2.bold()).contentShape(.rect)
+                                EditableName(name: person.nickname).contentShape(.rect)
                             }
                             .buttonStyle(.plain)
                             Text(verbatim: identity(of: person, penPal))
@@ -135,6 +135,23 @@ struct PenPalPage: View {
         }
         .onChange(of: person == nil) { _, isGone in
             if isGone { dismiss() }
+        }
+    }
+}
+
+/// The hidden pencil on the left keeps the name in the middle.
+private struct EditableName: View {
+    let name: String
+
+    private var pencil: some View {
+        Image(systemName: "pencil").font(.subheadline.weight(.black)).foregroundStyle(.secondary).accessibilityHidden(true)
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            pencil.hidden()
+            Text(verbatim: name).font(.title2.bold())
+            pencil
         }
     }
 }
