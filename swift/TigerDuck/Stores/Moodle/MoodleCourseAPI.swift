@@ -41,8 +41,9 @@ nonisolated struct MoodleCourseAPI: Sendable {
         return try await call()
     }
 
-    static func live(for signIn: SignIn) -> MoodleCourseAPI {
-        let tokens = MoodleWebserviceClient.TokenSource.keychain(for: signIn)
+    static func live(for signIn: SignIn, renewsToken: Bool = true) -> MoodleCourseAPI {
+        let stored = MoodleWebserviceClient.TokenSource.keychain(for: signIn)
+        let tokens = renewsToken ? stored : stored.withoutRenewal
         let siteInfo = MoodleSiteInfoService.shared
         return MoodleCourseAPI(
             functions: {
@@ -67,13 +68,15 @@ nonisolated struct MoodleCourseAPI: Sendable {
                 try await markDiscussionViewed(discussionId, for: signIn)
             },
             materials: { courseId, shown in
-                try await materials(courseId: courseId, shown: shown, for: signIn)
+                try await materials(courseId: courseId, shown: shown, for: signIn, tokens: tokens)
             },
             markMaterialViewed: { material, signIn in
                 try await logMaterialView(material, for: signIn)
             },
             download: { file, progress in
-                try await MoodleFileRequests.download(file, for: signIn, progress: progress)
+                try await MoodleTraffic.shared.track {
+                    try await MoodleFileRequests.download(file, for: signIn, progress: progress)
+                }
             },
             members: { courseId in
                 try await MoodleWebserviceClient.withRenewingToken(tokens) { token in

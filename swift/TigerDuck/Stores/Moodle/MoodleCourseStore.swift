@@ -50,12 +50,12 @@ final class MoodleCourseStore {
             courseCodes: courseCodes, api: api, context: context, downloads: downloads ?? .shared
         )
         self.source = source
-        let forums = MoodleFeed<MoodleTermForums>(cacheName: "forums", ttl: MoodleRefreshInterval.forums, context: context)
+        let forums = MoodleFeed<MoodleTermForums>(cacheName: MoodleTermForums.cacheName, ttl: MoodleRefreshInterval.forums, context: context)
         self.forums = forums
         materials = MoodleFeed(
             cacheName: MoodleCourseMaterials.cacheName(courseId: courseId), ttl: MoodleRefreshInterval.materials, context: context
         )
-        grades = MoodleFeed(cacheName: "courses/\(courseId)/grades", ttl: MoodleRefreshInterval.grades, context: context)
+        grades = MoodleFeed(cacheName: MoodleCourseGrades.cacheName(courseId: courseId), ttl: MoodleRefreshInterval.grades, context: context)
         let members = MoodleFeed<MoodleMemberList>(
             cacheName: MoodleMemberList.cacheName(courseId: courseId), ttl: MoodleRefreshInterval.members, context: context
         )
@@ -63,7 +63,7 @@ final class MoodleCourseStore {
         memberCourses = MoodleMemberCourses(
             courseId: courseId, members: members, api: api, context: context, classTable: courses ?? .shared
         )
-        summary = MoodleFeed(cacheName: "courses/\(courseId)/summary", ttl: MoodleRefreshInterval.summary, context: context)
+        summary = MoodleFeed(cacheName: MoodleCourseSummary.cacheName(courseId: courseId), ttl: MoodleRefreshInterval.summary, context: context)
         assignments = MoodleCourseAssignments(courseId: courseId, context: context, api: api)
         forumStore = MoodleCourseForums(
             courseId: courseId, termCourseIds: source.termCourseIds, forums: forums, api: api, context: context
@@ -109,13 +109,13 @@ final class MoodleCourseStore {
 
     var materialsFetchedAt: Date? { materials.fetchedAt }
 
-    func refreshMaterials() async {
+    func refreshMaterials(removesOutdatedFiles: Bool = true) async {
         await materials.refresh { [api, courseId, shown = materials.value] in
             try await api.ifAllowed(MoodleCourseContentsService.contentsFunction, else: MoodleCourseMaterials(sections: [])) {
                 try await api.materials(courseId, shown)
             }
         }
-        guard materials.status == .ok, let fresh = materials.value else { return }
+        guard removesOutdatedFiles, materials.status == .ok, let fresh = materials.value else { return }
         downloads.removeOutdated(fresh.fileRefs.map { ($0.file, location(of: $0.file, in: $0.owner)) })
     }
 

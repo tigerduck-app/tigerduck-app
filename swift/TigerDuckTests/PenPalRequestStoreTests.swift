@@ -122,6 +122,30 @@ struct PenPalRequestStoreTests {
         }
     }
 
+    @Test("asking a student whose request is still being withdrawn says it was not sent")
+    func askingDuringAWithdrawal() async throws {
+        try await Self.with { world in
+            world.lists(sent: [Self.sent])
+            await world.store.load(for: testSignIn)
+            let request = try #require(world.store.requests?.sent.first)
+            let gate = SettingsAPIStub.ReplyGate()
+            world.answer("/withdraw", status: 204, gate: gate)
+            world.lists()
+            async let withdrawn = world.store.withdraw(request, for: testSignIn)
+            try await waitUntil { world.store.answering.contains(request.student.studentId) }
+            #expect(await world.store.ask(studentId: request.student.studentId, for: testSignIn) == .failed(.unreachable))
+            gate.open()
+            #expect(await withdrawn == nil)
+        }
+    }
+
+    @Test("a report's details are held to the backend's count of code points")
+    func reportDetails() {
+        let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}"
+        #expect(PenPalAPI.Report.limited("abc" + String(repeating: family, count: 200)) == "abc" + String(repeating: family, count: 99))
+        #expect(PenPalAPI.Report.limited("騷擾訊息") == "騷擾訊息")
+    }
+
     @Test("a request refused or blocked with a report leaves the list before the lists are read again", arguments: [false, true])
     func anAnswerWithoutARead(reported: Bool) async throws {
         try await Self.with { world in

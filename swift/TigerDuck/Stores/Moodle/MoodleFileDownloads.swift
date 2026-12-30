@@ -45,12 +45,21 @@ final class MoodleFileDownloads {
         self.root = root
     }
 
-    nonisolated func location(of file: MoodleFile, owner: MoodleFileOwner, courseId: Int, account: String) -> URL {
+    private nonisolated func folder(courseId: Int, account: String) -> URL {
         let accountFolder = String(account.unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init))
         return root
             .appendingPathComponent(accountFolder.isEmpty ? "_" : accountFolder, isDirectory: true)
             .appendingPathComponent(Self.filesFolder, isDirectory: true)
             .appendingPathComponent(String(courseId), isDirectory: true)
+    }
+
+    nonisolated func hasFiles(courseId: Int, account: String) -> Bool {
+        FileManager.default.enumerator(at: folder(courseId: courseId, account: account), includingPropertiesForKeys: nil)?
+            .contains { ($0 as? URL)?.hasDirectoryPath == false } ?? false
+    }
+
+    nonisolated func location(of file: MoodleFile, owner: MoodleFileOwner, courseId: Int, account: String) -> URL {
+        folder(courseId: courseId, account: account)
             .appendingPathComponent(owner.folderName, isDirectory: true)
             .appendingPathComponent(file.downloadDigest, isDirectory: true)
             .appendingPathComponent(Self.safeName(file.name))

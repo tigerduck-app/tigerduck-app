@@ -103,6 +103,7 @@ final class PenPalRequestStore: AccountScoped {
     /// Asks the student with `studentId`. The backend does not say whether there is one.
     func ask(studentId: String, for signIn: SignIn) async -> Asked {
         if let blocked = blocked(signIn) { return .failed(blocked) }
+        guard changes[studentId] == nil else { return .failed(.unreachable) }
         var asked = Asked.sent
         let failure = await change(studentId, for: signIn, mayChangePenPals: true) {
             if try await client.request(studentId: studentId, for: signIn).penPal != nil { asked = .paired }

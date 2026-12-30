@@ -36,7 +36,8 @@ struct PenPalReportView: View {
                         .focused($isWriting)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { detailsFrame = $0 }
                         .onChange(of: details) { _, typed in
-                            if typed.count > PenPalRequestStore.Report.detailsLimit { details = String(typed.prefix(PenPalRequestStore.Report.detailsLimit)) }
+                            let kept = PenPalRequestStore.Report.limited(typed)
+                            if kept != typed { details = kept }
                         }
                 }
                 Section {

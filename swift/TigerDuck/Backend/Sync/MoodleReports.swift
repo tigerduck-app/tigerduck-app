@@ -5,10 +5,6 @@ import Foundation
 /// to read a course with a new one at once and to ask Moodle less often about the others
 /// (`POST /v4/moodle/reports`, https://github.com/tigerduck-app/tigerduck-backend/blob/main/docs/api-v4.md).
 enum MoodleReports {
-    private nonisolated struct Flags: Decodable, Sendable {
-        let flags: [String: Bool]
-    }
-
     private nonisolated struct Report: Encodable, Sendable {
         struct Discussion: Encodable, Hashable, Sendable {
             let forumId: Int
@@ -37,8 +33,7 @@ enum MoodleReports {
     ) async throws -> Bool {
         guard !signIn.isDemo, policy.isDue(after: Defaults[.moodleReportCheckedAt], now: now) else { return false }
         Defaults[.moodleReportCheckedAt] = now
-        let flags = try await client.send(BackendRequest("GET", "me", "flags").sent(for: signIn), as: Flags.self).flags
-        guard flags["moodle_reports"] == true, wanted() else { return false }
+        guard try await FeatureFlag.moodleReports.isOn(for: signIn, client: client), wanted() else { return false }
         let discussions = try await MoodleNotificationListService.latest(
             for: signIn, tokens: tokens, session: session, siteURL: siteURL
         ).compactMap { notification -> Report.Discussion? in
