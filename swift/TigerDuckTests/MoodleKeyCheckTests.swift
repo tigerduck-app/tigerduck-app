@@ -142,12 +142,13 @@ struct MoodleKeyCheckTests {
     }
 
     @Test("a caller cancelled before it asks sends no lookup")
+    @MainActor
     func cancelledCallerSendsNoLookup() async {
         let keys = Keys([nil])
         let signedIn = TestSignIn()
         let signIn = signedIn.signIn
         let service = keys.service
-        let caller = Task { @MainActor in try await service.siteInfo(token: "token", for: signIn) }
+        let caller = Task { try await service.siteInfo(token: "token", for: signIn) }
         caller.cancel()
         await #expect(throws: CancellationError.self) { try await caller.value }
         #expect(await keys.lookups == 0)
