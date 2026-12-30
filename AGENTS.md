@@ -69,9 +69,10 @@ the same build folder.
 - Label issues and pull requests as `docs/issue-triage.md` says.
 - Localized strings come from the `app-translation` submodule, which takes its own pull requests.
   Each Apple target's build generates its `.lproj` bundles, so `swift/` holds no `*.lproj` folder
-  or `.strings` file. What's New feature pages are the exception: their zh-Hant and English copy
-  is written in Swift, in `swift/TigerDuck/Features/Updates/` (`WhatsNewCatalog.swift` and its
-  page files).
+  or `.strings` file. Two exceptions hold zh-Hant and English only: What's New feature pages,
+  whose copy is written in Swift in `swift/TigerDuck/Features/Updates/` (`WhatsNewCatalog.swift`
+  and its page files), and Siri's phrases, which Apple's build tools read from
+  `swift/TigerDuck/AppShortcuts.xcstrings`.
 - A function, property or table that hands out a localization key returns or holds a
   `LocalizedStringResource`; `tools/localization/check_keys.py` does not read a key held in a
   plain `String`.

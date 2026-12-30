@@ -27,6 +27,10 @@ QuickActionSceneDelegate.swift
 # App/ContentView.swift — iOS-only
 ContentView.swift
 
+# Devices/Widgets — App Shortcuts, which macOS does not support
+ClassAnswer.swift
+ClassShortcuts.swift
+
 # App — alternate app icons, a UIApplication API with no counterpart in a native Mac app
 AppIconSwitch.swift
 ShownAppIcon.swift
