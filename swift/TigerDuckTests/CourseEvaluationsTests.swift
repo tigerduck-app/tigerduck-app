@@ -12,13 +12,18 @@ struct CourseEvaluationsTests {
         return (model, session)
     }
 
-    @Test("the demo account lists made-up courses, one of them done, without the school")
+    private static let listed = DemoFixture.bundled?.courseEvaluations?.courses ?? []
+    private static let done = listed.filter { $0.done == true }.count
+    private static let toFill = listed.filter { $0.done != true && $0.withdrawn != true }.count
+
+    @Test("the demo account lists made-up courses, some done, some to fill and one withdrawn from, without the school")
     func demoList() async {
         let (model, _) = await Self.demo()
         let courses = model.courses(in: .general)
-        #expect(courses.count == 3)
-        #expect(courses.filter(\.isDone).count == 1)
-        #expect(model.fillable(in: .general).count == 2)
+        #expect(courses.count == Self.listed.count)
+        #expect(courses.filter(\.isDone).count == Self.done && Self.done > 0)
+        #expect(model.fillable(in: .general).count == Self.toFill && Self.toFill > 1)
+        #expect(courses.filter { model.state(of: $0) == .withdrawn }.count == 1)
         #expect(model.fillable(in: .lecture).isEmpty)
         #expect(model.isDemo && model.site == nil)
     }
@@ -27,7 +32,7 @@ struct CourseEvaluationsTests {
     func demoFillAll() async {
         let (model, _) = await Self.demo()
         await model.fillAll(.general)
-        #expect(model.courses(in: .general).allSatisfy { $0.isDone })
+        #expect(model.courses(in: .general).allSatisfy { $0.isDone || $0.isWithdrawn })
         #expect(model.fillable(in: .general).isEmpty)
         #expect(model.batchResult == nil)
         #expect(!model.isBusy)
@@ -116,7 +121,7 @@ struct CourseEvaluationsTests {
         let (model, session) = await Self.demo("D00000001")
         await model.fillAll(.general)
         await model.load(studentId: "D00000002", password: "not-a-password", signIn: session.startDemoSignIn())
-        #expect(model.fillable(in: .general).count == 2)
+        #expect(model.fillable(in: .general).count == Self.toFill)
     }
 
     @Test("one post at a time: a course held for its form page keeps one tap and other posts out until released")
@@ -129,10 +134,10 @@ struct CourseEvaluationsTests {
         #expect(model.state(of: first) == .sending)
         #expect(model.isBusy)
         await model.fillAll(.general)
-        #expect(model.courses(in: .general).filter { $0.isDone }.count == 1)
+        #expect(model.courses(in: .general).filter { $0.isDone }.count == Self.done)
         model.release(first.courseNo)
         #expect(!model.isBusy)
-        #expect(model.fillable(in: .general).count == 2)
+        #expect(model.fillable(in: .general).count == Self.toFill)
     }
 
     @Test("a withdrawn course is listed, dimmed and never filled, and leaves no red dot")

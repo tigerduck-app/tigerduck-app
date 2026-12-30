@@ -169,7 +169,3 @@ final class PenPalRequestStore: AccountScoped {
         show(requests, for: signIn)
     }
 }
-
-nonisolated extension PenPalAPI.Requests {
-    var waiting: [Received] { received.filter { !$0.withdrawn } }
-}

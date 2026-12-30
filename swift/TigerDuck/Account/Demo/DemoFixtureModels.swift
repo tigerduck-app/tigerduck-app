@@ -6,9 +6,10 @@ extension DemoFixture.Course {
         let byWeekday = (schedule ?? [:]).compactMap { key, periods in Int(key).map { ($0, periods) } }
         return SDCourse(
             courseNo: courseNo, courseName: name.text(in: language), instructor: instructor?.text(in: language) ?? "",
-            credits: credits ?? 0, classroom: classroom ?? "",
+            credits: credits ?? 0, classroom: classroom ?? "", enrolledCount: students ?? 0, maxCount: capacity ?? 0,
             schedule: Dictionary(byWeekday, uniquingKeysWith: { first, _ in first }),
-            moodleIdNumber: onMoodle ? semester + courseNo : nil, semester: semester, classroomMap: classroomMap ?? [:]
+            moodleIdNumber: onMoodle ? semester + courseNo : nil, semester: semester, classroomMap: classroomMap ?? [:],
+            dimension: dimension ?? "", allYear: allYear ?? "", requireOption: requireOption ?? ""
         )
     }
 
@@ -28,25 +29,37 @@ extension DemoFixture.Assignment {
     }
 }
 
+private extension UUID {
+    /// The same at every launch: the student ID's digits after `kind`.
+    init(demo kind: String, studentId: String) {
+        self = UUID(uuidString: "\(kind)-0000-4000-8000-0000\(studentId.suffix(8))") ?? UUID()
+    }
+}
+
 extension DemoFixture.PenPal {
-    static let id = UUID(uuidString: "DE300000-0000-4000-8000-00000000DE30") ?? UUID()
+    var id: UUID { UUID(demo: "DE300000", studentId: studentId) }
 
     func person(in language: DemoLanguage, semester: String, now: Date) -> ImportedPerson {
-        let courses = (courses ?? []).filter { CourseSelectionService.isCourseNo(Substring($0.courseNo)) }
-        let allows = PenPalAPI.Allows(latestClassTable: true, pastClassTables: true, clubs: true, assignments: true)
-        var record = ImportedPerson.PenPal(name: name.text(in: language), pairedAt: now, allowsMe: allows, iAllow: allows)
+        let shared = courses ?? []
+        let all = PenPalAPI.Allows(latestClassTable: true, pastClassTables: true, clubs: true, assignments: true)
+        var record = ImportedPerson.PenPal(
+            name: name.text(in: language), pairedAt: DemoTime.date(pairedAt) ?? now, allowsMe: allowsMe ?? all, iAllow: iAllow ?? all
+        )
+        record.pairedByMe = pairedByMe
+        record.paused = pausedBy != nil
+        record.pausedBy = pausedBy
         record.listed = PenPalAPI.Versions(classTable: "demo", clubs: "demo", assignments: "demo")
         record.clubs = (clubs ?? []).map { PenPalAPI.Clubs.Club(id: $0.id, color: $0.colorHex) }
-        record.colors = [semester: Dictionary(courses.compactMap { course in course.colorHex.map { (course.courseNo, $0) } }) { first, _ in first }]
+        record.colors = [semester: Dictionary(shared.compactMap { course in course.colorHex.map { (course.courseNo, $0) } }) { first, _ in first }]
         var person = ImportedPerson(
-            id: Self.id, studentId: studentId, nickname: "", importedAt: now, sharedAt: nil,
-            terms: [ImportedPerson.Term(
-                semester: semester, courseNos: courses.map(\.courseNo),
-                courses: courses.map { $0.course(in: language, semester: semester, onMoodle: false) }
+            id: id, studentId: studentId, nickname: "", importedAt: now, sharedAt: nil,
+            terms: courses == nil ? [] : [ImportedPerson.Term(
+                semester: semester, courseNos: shared.map(\.courseNo),
+                courses: shared.map { $0.course(in: language, semester: semester, onMoodle: false) }
             )],
-            penPal: record
+            placement: placement.flatMap(ImportedPerson.Placement.init) ?? .rotation, penPal: record
         )
-        person.nickname = person.defaultNickname
+        person.nickname = nickname?.text(in: language) ?? person.defaultNickname
         return person
     }
 
@@ -61,15 +74,20 @@ extension DemoFixture.PenPal {
 }
 
 extension DemoFixture.PenPalRequests {
-    private static let receivedId = UUID(uuidString: "DE300000-0000-4000-8000-00000000DE31") ?? UUID()
-
-    func requests(in language: DemoLanguage, now: Date) -> PenPalAPI.Requests {
-        PenPalAPI.Requests(
-            received: [.init(
-                id: Self.receivedId, student: .init(studentId: received.studentId, name: received.name.text(in: language)),
-                receivedAt: now.addingTimeInterval(-3600), withdrawn: false
-            )],
-            sent: [.init(student: .init(studentId: sentTo, name: nil), sentAt: now.addingTimeInterval(-86_400))]
+    func requests(in language: DemoLanguage) -> PenPalAPI.Requests {
+        let student = { (request: Request) in
+            PenPalAPI.Student(studentId: request.studentId, name: request.name?.text(in: language))
+        }
+        return PenPalAPI.Requests(
+            received: received.compactMap { request in
+                DemoTime.date(request.date).map {
+                    .init(
+                        id: UUID(demo: "DE310000", studentId: request.studentId), student: student(request), receivedAt: $0,
+                        withdrawn: request.withdrawn ?? false
+                    )
+                }
+            },
+            sent: sent.compactMap { request in DemoTime.date(request.date).map { .init(student: student(request), sentAt: $0) } }
         )
     }
 }
@@ -94,13 +112,15 @@ extension DemoFixture.CourseChange {
     }
 }
 
+extension AcademicTerm {
+    func regular(termsAgo: Int) -> AcademicTerm { (0..<termsAgo).reduce(self) { later, _ in later.previousRegular } }
+}
+
 extension DemoFixture.Scores {
-    /// Earned credits are those of every listed course, and enrolled ones those of the current term.
+    /// As the school counts them, a grade of the current term leaves its credits under enrolled.
     func report(in language: DemoLanguage, currentTerm: String, enrolledCredits: Double) -> ScoreReport? {
         guard let current = AcademicTerm(code: currentTerm) else { return nil }
-        let placed = (terms ?? []).map { term in
-            (term, (0..<term.termsAgo).reduce(current) { later, _ in later.previousRegular }.code)
-        }
+        let placed = (terms ?? []).map { ($0, current.regular(termsAgo: $0.termsAgo).code) }
         let rankings = placed.compactMap { term, code in
             term.semester.map { SemesterRanking(term: code, semester: $0.stats, cumulative: (term.cumulative ?? $0).stats) }
         }
@@ -108,20 +128,35 @@ extension DemoFixture.Scores {
             (term.courses ?? []).enumerated().map { index, course in
                 CourseGrade(
                     index: index + 1, term: code, code: course.code, name: course.name.text(in: language),
-                    credits: course.credits, creditType: .normal, grade: course.grade,
-                    status: course.status.flatMap(GradeStatus.init(rawValue:)) ?? .graded, remark: "",
-                    geDimension: nil, distanceLearning: false
+                    credits: course.credits, creditType: course.creditType.flatMap(CreditType.init) ?? .normal, grade: course.grade,
+                    status: course.status.flatMap(GradeStatus.init(rawValue:)) ?? .graded, remark: course.remark ?? "",
+                    geDimension: course.dimension, distanceLearning: course.distanceLearning ?? false, manualGrade: course.manualGrade
                 )
             }
         }
-        let earned = courses.compactMap(\.credits).reduce(0, +)
-        func inPerson(_ credits: Double) -> CreditBreakdown { CreditBreakdown(inPerson: credits, distance: 0, total: credits) }
+        let earned = courses
+            .filter { $0.term != current.code && [.graded, .passed, .exempted].contains($0.status) && !$0.isUnearned }
+        let distance = earned.filter(\.distanceLearning).compactMap(\.credits).reduce(0, +)
+        let inPerson = earned.compactMap(\.credits).reduce(0, +) - distance
+        func breakdown(_ inPerson: Double, distance: Double = 0) -> CreditBreakdown {
+            CreditBreakdown(inPerson: inPerson, distance: distance, total: inPerson + distance)
+        }
         return ScoreReport(
             student: student?.text(in: language) ?? "", currentTerm: currentTerm, rankings: rankings, courses: courses,
             creditSummary: CreditSummary(
-                earned: inPerson(earned), enrolled: inPerson(enrolledCredits), total: inPerson(earned + enrolledCredits)
+                earned: breakdown(inPerson, distance: distance), enrolled: breakdown(enrolledCredits),
+                total: breakdown(inPerson + enrolledCredits, distance: distance)
             )
         )
+    }
+
+    func inboxItems(of report: ScoreReport) -> [InboxItem] {
+        let given = (terms ?? []).first { $0.termsAgo == 0 }?.courses ?? []
+        return given.compactMap { course in
+            guard let date = DemoTime.date(course.gradedAt),
+                  let grade = report.courses.first(where: { $0.term == report.currentTerm && $0.code == course.code }) else { return nil }
+            return InboxItem(grade, date: date)
+        }
     }
 }
 

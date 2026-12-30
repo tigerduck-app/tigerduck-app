@@ -165,10 +165,7 @@ final class InboxStore: AccountScoped {
                 !given.contains(seen) && graded.contains { seen.hasPrefix("\($0.manualGradeKey)-") }
             }
             return document.take(graded, from: .grades, now: now, key: key) { course, lastRead in
-                lastRead == nil ? nil : InboxItem(
-                    content: .termGrade(term: course.term, courseNo: course.code), title: course.name,
-                    detail: course.finalGrade, date: now
-                )
+                lastRead == nil ? nil : InboxItem(course, date: now)
             }
         }
     }
@@ -192,14 +189,7 @@ final class InboxStore: AccountScoped {
         let ids = Set(penPals.map(\.id))
         update(for: signIn) { document in
             document.remove { if case .penPalPaired(let id) = $0.content { !ids.contains(id) } else { false } }
-            document.take(penPals, from: .penPals, now: now, key: \.id.uuidString) { person, _ in
-                guard let penPal = person.penPal, penPal.pairedByMe == false else { return nil }
-                return InboxItem(
-                    content: .penPalPaired(id: person.id),
-                    title: String(format: String(localized: "notification_pen_pal_paired"), penPal.name ?? person.nickname),
-                    detail: person.studentId, date: penPal.pairedAt
-                )
-            }
+            document.take(penPals, from: .penPals, now: now, key: \.id.uuidString) { person, _ in InboxItem(paired: person) }
         }
     }
 
@@ -231,6 +221,22 @@ extension InboxItem {
             content: .penPalRequest(id: request.id),
             title: String(format: String(localized: "notification_pen_pal_request"), student.name ?? student.studentId),
             detail: student.studentId, date: request.receivedAt
+        )
+    }
+
+    /// Nil unless another student's step made the pairing.
+    init?(paired person: ImportedPerson) {
+        guard let penPal = person.penPal, penPal.pairedByMe == false else { return nil }
+        self.init(
+            content: .penPalPaired(id: person.id),
+            title: String(format: String(localized: "notification_pen_pal_paired"), penPal.name ?? person.nickname),
+            detail: person.studentId, date: penPal.pairedAt
+        )
+    }
+
+    init(_ grade: CourseGrade, date: Date) {
+        self.init(
+            content: .termGrade(term: grade.term, courseNo: grade.code), title: grade.name, detail: grade.finalGrade, date: date
         )
     }
 }
