@@ -72,7 +72,7 @@ final class PenPalRefresh: AccountScoped {
     private static func tell(_ people: [ImportedPerson], _ requests: [UUID]?, for signIn: SignIn) async {
         #if os(iOS)
         InboxStore.shared.note(penPals: people, for: signIn)
-        await PenPalRequestStore.shared.listed(requests, for: signIn)
+        await PenPalRequestStore.shared.listed(requests, penPals: Set(people.filter { $0.penPal != nil }.compactMap(\.studentId)), for: signIn)
         #endif
     }
 
@@ -102,12 +102,12 @@ final class PenPalRefresh: AccountScoped {
         guard mayRead(for: signIn) else { return false }
         let listed = Set(answer.penPals.map(\.id))
         var people = list.people.filter { $0.penPal == nil || listed.contains($0.id) }
-        var replaced: [UUID: UUID] = [:], switched: Set<UUID> = []
+        var replaced: [UUID: UUID] = [:], narrowed: Set<UUID> = []
         for penPal in answer.penPals {
             if let index = people.firstIndex(where: { $0.id == penPal.id }) {
                 let before = people[index].penPal?.allowsMe
                 people[index].penPal?.take(penPal)
-                if before != penPal.allowsMe { switched.insert(penPal.id) }
+                if penPal.allowsMe.sharesFewerTerms(than: before) { narrowed.insert(penPal.id) }
                 people[index].dropUnsharedClassTables(sharedBefore: before, currentTerm: currentTerm())
             } else if let index = people.firstIndex(where: { $0.penPal == nil && $0.studentId == penPal.studentId }) {
                 let copy = people[index]
@@ -131,7 +131,7 @@ final class PenPalRefresh: AccountScoped {
         let shown = list.shownPersonID
         guard list.update(for: signIn, penPalsETag: .some(etag), { $0 = people }) == .saved else { return false }
         if let shown, let pairing = replaced[shown] { list.show(pairing) }
-        let kept = assignments.filter { !switched.contains($0.key) && record($0.key)?.mayRead(.assignments) == true }
+        let kept = assignments.filter { !narrowed.contains($0.key) && record($0.key)?.mayRead(.assignments) == true }
         if kept.count != assignments.count { assignments = kept }
         return true
     }

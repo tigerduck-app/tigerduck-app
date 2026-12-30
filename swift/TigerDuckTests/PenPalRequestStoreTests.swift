@@ -77,6 +77,20 @@ struct PenPalRequestStoreTests {
         }
     }
 
+    @Test("a request sent to a student who is a pen pal now has the requests read again")
+    func anAcceptedRequest() async throws {
+        try await Self.with { world in
+            world.lists(sent: [Self.sent])
+            await world.store.load(for: testSignIn)
+            await world.store.listed([], penPals: ["B11300009"], for: testSignIn)
+            #expect(world.reads == 1)
+
+            world.lists()
+            await world.store.listed([], penPals: ["B11300009", "B11300010"], for: testSignIn)
+            #expect(world.store.requests?.sent.isEmpty == true)
+        }
+    }
+
     @Test("a read that failed is made up for after a list that had not changed")
     func aFailedReadIsMadeUpFor() async throws {
         try await Self.with { world in

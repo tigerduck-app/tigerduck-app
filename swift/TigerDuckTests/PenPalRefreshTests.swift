@@ -347,6 +347,11 @@ struct PenPalRefreshTests {
             await world.refresh.refresh(for: testSignIn)
             #expect(world.penPal?.applied.classTable == "a2")
             #expect(world.refresh.assignments[Self.ming]?.version == "c2")
+
+            world.list([Self.listed(allows: off.merging(["clubs": true]) { $1 }, versions: Versions(classTable: "a2", assignments: "c3"))], etag: "\"v3\"")
+            world.answer(world.path(Self.ming, "/assignments"), status: 503)
+            await world.refresh.refresh(for: testSignIn)
+            #expect(world.refresh.assignments[Self.ming]?.version == "c2", "clubs say nothing about the terms")
         }
     }
 

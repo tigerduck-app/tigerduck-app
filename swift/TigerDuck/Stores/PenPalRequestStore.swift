@@ -51,8 +51,9 @@ final class PenPalRequestStore: AccountScoped {
     }
 
     /// Follows a read of the pen pal list, which names the received requests that wait; `ids` is nil
-    /// when the list had not changed. A read of the requests that failed is made up for then.
-    func listed(_ ids: [UUID]?, for signIn: SignIn) async {
+    /// when the list had not changed. A read of the requests that failed is made up for then. One
+    /// sent to a student who is among the `penPals` now was accepted.
+    func listed(_ ids: [UUID]?, penPals: Set<String> = [], for signIn: SignIn) async {
         guard signIn.isCurrent else { return }
         if let ids {
             keepWaiting(ids, for: signIn)
@@ -60,7 +61,8 @@ final class PenPalRequestStore: AccountScoped {
             if ids.isEmpty, requests == nil { noteReceived([], signIn) }
         }
         let held = (requests?.waiting ?? []).map(\.id.uuidString)
-        if Set(Defaults[.penPalRequestsWaiting]) != Set(held) { await load(for: signIn) }
+        let wasAccepted = requests?.sent.contains { penPals.contains($0.student.studentId) } == true
+        if wasAccepted || Set(Defaults[.penPalRequestsWaiting]) != Set(held) { await load(for: signIn) }
     }
 
     /// Whether the requests were read, or a newer read or change took this one's place.

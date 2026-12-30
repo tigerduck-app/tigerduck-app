@@ -135,6 +135,11 @@ final class PenPalSwitchesModel {
 }
 
 nonisolated extension PenPalAPI.Allows {
+    func sharesFewerTerms(than before: Self?) -> Bool {
+        guard let before else { return false }
+        return (before.latestClassTable && !latestClassTable) || (before.pastClassTables && !pastClassTables)
+    }
+
     subscript(shared: ImportedPerson.PenPal.Switch) -> Bool {
         get {
             switch shared {
