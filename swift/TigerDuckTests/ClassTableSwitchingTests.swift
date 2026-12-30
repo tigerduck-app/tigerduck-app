@@ -92,7 +92,7 @@ struct ClassTableSwitchingTests {
     func aPenPalsAssignmentsAndClubs() throws {
         try Self.withCatalogue(["1152", "1151", "1142", "1141"], storedPick: nil) {
             let people = try Self.people(Folder())
-            let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: true)
+            let allows = PenPalAPI.Allows(latestClassTable: true, clubs: true, assignments: true)
             var record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
             record.listed = PenPalAPI.Versions(classTable: "a", clubs: "c", assignments: "s")
             record.clubs = [.init(id: 93, color: "#D35400"), .init(id: 41, color: nil)]

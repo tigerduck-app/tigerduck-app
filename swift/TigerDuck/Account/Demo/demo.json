@@ -297,6 +297,10 @@
       }
     ]
   },
+  "penPalRequests": {
+    "received": { "studentId": "B11309015", "name": { "zh": "李承恩", "en": "Lee Cheng-En" } },
+    "sentTo": "B11308977"
+  },
   "assignments": [
     {
       "id": "900001",

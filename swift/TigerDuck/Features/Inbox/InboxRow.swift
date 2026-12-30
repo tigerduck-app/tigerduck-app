@@ -14,7 +14,7 @@ struct InboxRow: View {
     }
 
     private var subtitle: String {
-        [item.subtitle(customNames: customNames), item.detail].compactMap { $0 }.joined(separator: " · ")
+        [item.subtitle(customNames: customNames), item.detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var body: some View {
@@ -67,6 +67,8 @@ private extension InboxItem.Content {
         case .assignment: "book.fill"
         case .graded: "checkmark.seal.fill"
         case .termGrade: "graduationcap.fill"
+        case .penPalRequest: "person.badge.plus"
+        case .penPalPaired: "person.2.fill"
         }
     }
 
@@ -76,6 +78,7 @@ private extension InboxItem.Content {
         case .assignment: TigerDuckTheme.Tint.orange
         case .graded: TigerDuckTheme.Tint.green
         case .termGrade: TigerDuckTheme.Tint.purple
+        case .penPalRequest, .penPalPaired: TigerDuckTheme.Tint.cyan
         }
     }
 }

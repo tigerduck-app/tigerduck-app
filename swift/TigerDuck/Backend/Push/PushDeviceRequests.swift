@@ -118,7 +118,8 @@ nonisolated struct PushDeviceRequests: Sendable {
             server_push_enabled: !Defaults[.serverPushUserOptOut],
             device_secret: identity.secret,
             notification_permission: permission,
-            app_icons: AppIcon.allCases.map(\.rawValue)
+            app_icons: AppIcon.allCases.map(\.rawValue),
+            pen_pal_push_enabled: Defaults[.penPalPushEnabled]
         )
     }
 

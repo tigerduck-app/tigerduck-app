@@ -9,7 +9,7 @@ import Testing
 /// up with two holders and a real screen would mean mutating the display
 /// brightness of whatever machine the suite runs on.
 @MainActor
-struct LibraryBrightnessCoordinatorTests {
+struct BrightnessCoordinatorTests {
 
     private final class FakePanel: BrightnessControllable {
         var brightness: CGFloat
@@ -19,7 +19,7 @@ struct LibraryBrightnessCoordinatorTests {
     @Test
     func boostPinsTheScreenAndReleaseRestoresIt() {
         let panel = FakePanel(0.4)
-        let c = LibraryBrightnessCoordinator()
+        let c = BrightnessCoordinator()
         let token = UUID()
 
         c.boost(panel, token: token)
@@ -32,7 +32,7 @@ struct LibraryBrightnessCoordinatorTests {
     @Test
     func secondHolderDoesNotCaptureTheBoostedValue() {
         let panel = FakePanel(0.4)
-        let c = LibraryBrightnessCoordinator()
+        let c = BrightnessCoordinator()
         let a = UUID(), b = UUID()
 
         c.boost(panel, token: a)
@@ -49,7 +49,7 @@ struct LibraryBrightnessCoordinatorTests {
     @Test
     func repeatedBoostsFromOneHolderStillRestoreTheOriginal() {
         let panel = FakePanel(0.25)
-        let c = LibraryBrightnessCoordinator()
+        let c = BrightnessCoordinator()
         let token = UUID()
 
         c.boost(panel, token: token)
@@ -62,7 +62,7 @@ struct LibraryBrightnessCoordinatorTests {
     @Test
     func movingToAnotherScreenRestoresTheOneBeingLeft() {
         let inner = FakePanel(0.4), outer = FakePanel(0.7)
-        let c = LibraryBrightnessCoordinator()
+        let c = BrightnessCoordinator()
         let token = UUID()
 
         c.boost(inner, token: token)
@@ -77,7 +77,7 @@ struct LibraryBrightnessCoordinatorTests {
     @Test
     func claimsOnSeparateDisplaysDoNotEvictEachOther() {
         let first = FakePanel(0.4), second = FakePanel(0.7)
-        let c = LibraryBrightnessCoordinator()
+        let c = BrightnessCoordinator()
         let a = UUID(), b = UUID()
 
         c.boost(first, token: a)
@@ -96,7 +96,7 @@ struct LibraryBrightnessCoordinatorTests {
     @Test
     func releasingAnUnknownTokenLeavesAnActiveBoostAlone() {
         let panel = FakePanel(0.4)
-        let c = LibraryBrightnessCoordinator()
+        let c = BrightnessCoordinator()
         let held = UUID()
 
         c.boost(panel, token: held)
@@ -109,7 +109,7 @@ struct LibraryBrightnessCoordinatorTests {
 
     @Test
     func aDeallocatedScreenDropsTheOverrideCleanly() {
-        let c = LibraryBrightnessCoordinator()
+        let c = BrightnessCoordinator()
         let token = UUID()
         do {
             let transient = FakePanel(0.5)

@@ -8,7 +8,7 @@ struct PenPalChanges {
     var readListAgain: @MainActor (SignIn) -> Void = { SchoolRefresh.penPals(for: $0) }
 
     /// The demo account's pen pal is on no backend, so its changes are the list's alone.
-    func allow(_ shared: ImportedPerson.PenPal.Shared, _ value: Bool, of id: UUID, for signIn: SignIn) async throws {
+    func allow(_ shared: ImportedPerson.PenPal.Switch, _ value: Bool, of id: UUID, for signIn: SignIn) async throws {
         do {
             let answered = signIn.isDemo ? nil : try await client.allow(PenPalAPI.AllowChange(shared, value), of: id, for: signIn).iAllow
             edit(for: signIn) { people in
@@ -33,13 +33,18 @@ struct PenPalChanges {
         }
     }
 
-    func end(_ id: UUID, for signIn: SignIn) async throws {
+    /// `person` as the student saw them: the list may have dropped them since.
+    func end(_ person: ImportedPerson, blocking: Bool = false, for signIn: SignIn) async throws {
         do {
-            if !signIn.isDemo { try await client.end(id, for: signIn) }
+            if !signIn.isDemo { try await client.end(person.id, blocking: blocking, for: signIn) }
         } catch PenPalAPI.Refusal.penPalNotFound {
             // The other student or another device ended it first.
         }
-        remove(id, for: signIn)
+        // The backend says nothing of a block it passed over, as the other student had ended the pairing.
+        if blocking, !signIn.isDemo, let studentId = person.studentId {
+            try await client.refuseRequest(from: studentId, blocking: true, for: signIn)
+        }
+        remove(person.id, for: signIn)
     }
 
     private func remove(_ id: UUID, for signIn: SignIn) {
@@ -96,7 +101,7 @@ final class PenPalSwitchesModel {
 
     @discardableResult
     func set(
-        _ shared: ImportedPerson.PenPal.Shared, to value: Bool, of id: UUID, from stored: PenPalAPI.Allows, for signIn: SignIn
+        _ shared: ImportedPerson.PenPal.Switch, to value: Bool, of id: UUID, from stored: PenPalAPI.Allows, for signIn: SignIn
     ) -> Task<Void, Never>? {
         guard !isBusy else { return nil }
         var wanted = stored
@@ -114,12 +119,12 @@ final class PenPalSwitchesModel {
     }
 
     @discardableResult
-    func end(_ id: UUID, for signIn: SignIn) -> Task<Void, Never>? {
+    func end(_ person: ImportedPerson, blocking: Bool = false, for signIn: SignIn) -> Task<Void, Never>? {
         guard !isBusy else { return nil }
         isEnding = true
         return Task {
             do {
-                try await changes.end(id, for: signIn)
+                try await changes.end(person, blocking: blocking, for: signIn)
             } catch {
                 failure = failure(for: error, otherwise: .end)
                 showsFailed = true
@@ -130,17 +135,24 @@ final class PenPalSwitchesModel {
 }
 
 nonisolated extension PenPalAPI.Allows {
-    subscript(shared: ImportedPerson.PenPal.Shared) -> Bool {
+    func sharesFewerTerms(than before: Self?) -> Bool {
+        guard let before else { return false }
+        return (before.latestClassTable && !latestClassTable) || (before.pastClassTables && !pastClassTables)
+    }
+
+    subscript(shared: ImportedPerson.PenPal.Switch) -> Bool {
         get {
             switch shared {
-            case .classTable: liveClassTable
+            case .latestClassTable: latestClassTable
+            case .pastClassTables: pastClassTables
             case .clubs: clubs
             case .assignments: assignments
             }
         }
         set {
             switch shared {
-            case .classTable: liveClassTable = newValue
+            case .latestClassTable: latestClassTable = newValue
+            case .pastClassTables: pastClassTables = newValue
             case .clubs: clubs = newValue
             case .assignments: assignments = newValue
             }
@@ -149,11 +161,13 @@ nonisolated extension PenPalAPI.Allows {
 }
 
 nonisolated extension PenPalAPI.AllowChange {
-    init(_ shared: ImportedPerson.PenPal.Shared, _ value: Bool) {
-        self.init(
-            liveClassTable: shared == .classTable ? value : nil, clubs: shared == .clubs ? value : nil,
-            assignments: shared == .assignments ? value : nil
-        )
+    init(_ shared: ImportedPerson.PenPal.Switch, _ value: Bool) {
+        switch shared {
+        case .latestClassTable: self.init(latestClassTable: value)
+        case .pastClassTables: self.init(pastClassTables: value)
+        case .clubs: self.init(clubs: value)
+        case .assignments: self.init(assignments: value)
+        }
     }
 }
 

@@ -248,7 +248,7 @@ struct ClassTableImportModelTests {
     }
 
     private func addPenPal(live: Bool) -> ImportedPerson {
-        let allows = PenPalAPI.Allows(liveClassTable: live, clubs: false, assignments: false)
+        let allows = PenPalAPI.Allows(latestClassTable: live, clubs: false, assignments: false)
         var record = ImportedPerson.PenPal(name: nil, pairedAt: Self.sharedAt, allowsMe: allows, iAllow: allows)
         record.listed = PenPalAPI.Versions(classTable: "a1", clubs: "0", assignments: "0")
         record.applied.classTable = "a1"
@@ -275,8 +275,8 @@ struct ClassTableImportModelTests {
         #expect(store.people.first?.terms.map(\.semester) == ["1142"])
     }
 
-    @Test("a pen pal who turned the live class table off takes a code's, until their live one is read again")
-    func aFrozenPenPalTakesACode() async throws {
+    @Test("a pen pal who shares no class table takes a code's, until theirs is read again")
+    func anUnsharedClassTableTakesACode() async throws {
         let penPal = addPenPal(live: false)
         lookup.courses["1151"] = [Self.course("CS1010001", "Data Structures", semester: "1151")]
         let model = makeModel()

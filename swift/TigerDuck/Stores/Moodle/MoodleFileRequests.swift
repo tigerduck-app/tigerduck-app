@@ -32,7 +32,10 @@ nonisolated enum MoodleFileRequests {
         session: URLSession = MoodleWebserviceClient.session,
         siteURL: URL = AppConstants.moodleBaseURL
     ) async throws -> Data {
-        try await MoodleWebserviceClient.withRenewingToken((tokens ?? .keychain(for: signIn)).bound(to: signIn)) { token in
+        if MoodleCourseMembersService.isPublicPicture(url, siteURL: siteURL) {
+            return try await MoodleCourseMembersService.publicPicture(url, for: signIn, session: session, siteURL: siteURL)
+        }
+        return try await MoodleWebserviceClient.withRenewingToken((tokens ?? .keychain(for: signIn)).bound(to: signIn)) { token in
             let key = try await siteInfo.privateAccessKey(token: token, for: signIn)
             return try await MoodleCourseMembersService.picture(
                 url, accessKey: key, token: token, for: signIn, session: session, siteURL: siteURL

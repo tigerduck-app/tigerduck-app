@@ -8,6 +8,7 @@ struct DemoFixture: Decodable {
     let assignments: [Assignment]
     let moodle: Moodle
     let mail: Mail
+    let penPal: PenPal
 
     struct Course: Decodable {
         let courseNo: String
@@ -26,6 +27,10 @@ struct DemoFixture: Decodable {
 
     struct MoodleCourse: Decodable {
         let courseNo: String
+    }
+
+    struct PenPal: Decodable {
+        let name: Text
     }
 
     struct Mail: Decodable {
@@ -59,7 +64,7 @@ struct DemoFixture: Decodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case studentId, courses, assignments, moodle, mail
+        case studentId, courses, assignments, moodle, mail, penPal
         case password = "school-password"
     }
 

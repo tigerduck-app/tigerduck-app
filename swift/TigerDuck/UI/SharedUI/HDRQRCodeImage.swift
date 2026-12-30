@@ -41,12 +41,9 @@ final class EDRMetalQRView: UIView {
     private var pendingImage: UIImage?
     private var texture: MTLTexture?
     private var lastUploadedImage: UIImage?
-    /// Coalesces every `redraw()` request made in one run-loop turn into a
-    /// single draw. `updateUIView` + `setImage` + `layoutSubviews` used to
-    /// each grab a drawable synchronously; the layer only has three and
-    /// none is returned until the frame is presented, so the fourth
-    /// `nextDrawable()` blocked the main thread for its 1 s timeout —
-    /// the "whole app freezes when the QR refreshes" report.
+    /// Every `redraw()` asked for in one run-loop turn is a single draw: the layer has three
+    /// drawables and gets none back before the frame is presented, so a fourth `nextDrawable()`
+    /// blocks the main thread for its 1 s timeout.
     private var redrawScheduled = false
 
     var brightness: Float = 5.0 {
@@ -136,8 +133,8 @@ final class EDRMetalQRView: UIView {
     }
 
     private func redraw() {
-        // Off-window layers never present, so their drawables never come
-        // back — asking for one would just burn the timeout.
+        // A layer off the window never presents, so its drawables never come back and
+        // `nextDrawable()` waits out its timeout.
         guard
             window != nil,
             let stack,
@@ -233,11 +230,12 @@ final class EDRMetalStack {
             fragment float4 qr_fragment(VertexOut in [[stage_in]],
                                         texture2d<float> tex [[texture(0)]],
                                         constant float &brightness [[buffer(0)]]) {
-                constexpr sampler s(mag_filter::nearest, min_filter::nearest);
+                constexpr sampler s(mag_filter::linear, min_filter::linear);
                 // Source is black/white grayscale: white modules = 1, black = 0.
                 // Scale by `brightness` so the white pixels punch above SDR.
-                float v = tex.sample(s, in.uv).r * brightness;
-                return float4(v, v, v, 1.0);
+                float4 texel = tex.sample(s, in.uv);
+                float v = texel.r * brightness;
+                return float4(v, v, v, texel.a);
             }
             """
         do {

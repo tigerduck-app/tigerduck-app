@@ -173,6 +173,36 @@ final class InboxStore: AccountScoped {
         }
     }
 
+    /// Lists the pen pal requests that wait for an answer and drops the others. A push told of each
+    /// one already, so none is news to tell here.
+    func note(_ received: [PenPalAPI.Requests.Received], now: Date = Date(), for signIn: SignIn) {
+        let waiting = received.filter { !$0.withdrawn }
+        let ids = Set(waiting.map(\.id))
+        update(for: signIn) { document in
+            document.remove { if case .penPalRequest(let id) = $0.content { !ids.contains(id) } else { false } }
+            document.take(waiting, from: .penPalRequests, now: now, firstIsNews: true, key: \.id.uuidString) { request, _ in
+                InboxItem(request)
+            }
+        }
+    }
+
+    /// Lists the pairings another student's step made, and drops those of pen pals no longer there.
+    func note(penPals people: [ImportedPerson], now: Date = Date(), for signIn: SignIn) {
+        let penPals = people.filter { $0.penPal != nil }
+        let ids = Set(penPals.map(\.id))
+        update(for: signIn) { document in
+            document.remove { if case .penPalPaired(let id) = $0.content { !ids.contains(id) } else { false } }
+            document.take(penPals, from: .penPals, now: now, key: \.id.uuidString) { person, _ in
+                guard let penPal = person.penPal, penPal.pairedByMe == false else { return nil }
+                return InboxItem(
+                    content: .penPalPaired(id: person.id),
+                    title: String(format: String(localized: "notification_pen_pal_paired"), penPal.name ?? person.nickname),
+                    detail: person.studentId, date: penPal.pairedAt
+                )
+            }
+        }
+    }
+
     /// Lists `notifications` but the posts of forums that are not a course's announcements.
     func note(
         _ notifications: [MoodleNotification], courses: [Int: InboxItem.Course], isNewsForum: [Int: Bool],
@@ -191,6 +221,17 @@ final class InboxStore: AccountScoped {
                 )
             }
         }
+    }
+}
+
+extension InboxItem {
+    init(_ request: PenPalAPI.Requests.Received) {
+        let student = request.student
+        self.init(
+            content: .penPalRequest(id: request.id),
+            title: String(format: String(localized: "notification_pen_pal_request"), student.name ?? student.studentId),
+            detail: student.studentId, date: request.receivedAt
+        )
     }
 }
 

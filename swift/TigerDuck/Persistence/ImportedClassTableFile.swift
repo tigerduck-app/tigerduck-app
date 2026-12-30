@@ -53,7 +53,7 @@ struct ImportedClassTableFile {
             var contents = try JSONDecoder().decode(Contents.self, from: data)
             if contents.writtenBy != AppVersion.bundleVersionAndBuild {
                 contents.penPalsETag = nil
-                for index in contents.people.indices { contents.people[index].penPal?.applied = .init() }
+                for index in contents.people.indices { contents.people[index].penPal?.forgetApplied() }
             }
             return .contents(contents)
         } catch {

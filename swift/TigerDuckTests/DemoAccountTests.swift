@@ -50,6 +50,7 @@ struct DemoAccountTests {
         var clubs: [ClubCard] = []
         var clubActivities: [ClubActivity] = []
         var penPalAssignments: [PenPalAPI.Assignment] = []
+        var penPalRequests: PenPalAPI.Requests?
         var subscribedClubs: [Int] = []
         var storedClubsShown = 0
         var servicesSignedOut = 0
@@ -95,6 +96,7 @@ struct DemoAccountTests {
                 calls.clubActivities = activities
             },
             showPenPalAssignments: { assignments, _ in calls.penPalAssignments = assignments },
+            showPenPalRequests: { requests, _ in calls.penPalRequests = requests },
             showStoredClubs: { calls.storedClubsShown += 1 },
             dropScores: { NTUSTScoreService.invalidateCache(studentId: $0, files: ScoreReportFiles(folders: cache.folders)) },
             signOutServices: { calls.servicesSignedOut += 1 },
@@ -112,7 +114,7 @@ struct DemoAccountTests {
         let raw = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         #expect(Set(raw.keys) == [
             "anchor", "studentId", "department", "school-password", "library-password", "mail", "libraryQr", "courses", "classmates",
-            "penPal", "assignments", "bulletins", "calendar", "courseChanges", "scores", "clubs", "moodle", "emptyClassroom",
+            "penPal", "penPalRequests", "assignments", "bulletins", "calendar", "courseChanges", "scores", "clubs", "moodle", "emptyClassroom",
             "informationSystem", "courseEvaluations",
         ])
 
@@ -250,7 +252,7 @@ struct DemoAccountTests {
 
         #expect(folder.classmates.people.map(\.nickname) == ["Duckling", "Lin Hsiao-Hu"])
         let penPal = try #require(folder.classmates.people.last)
-        let allowed = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: true)
+        let allowed = PenPalAPI.Allows(latestClassTable: true, pastClassTables: true, clubs: true, assignments: true)
         #expect((penPal.id, penPal.penPal?.allowsMe, penPal.penPal?.iAllow) == (DemoFixture.PenPal.id, allowed, allowed))
         #expect(penPal.terms.first?.courses.map(\.courseName) == ["Data Structures", "Computer Networks", "Badminton"])
         #expect(penPal.penPal?.colors[semester]?["CS3011301"] == "#F06292")
@@ -264,6 +266,8 @@ struct DemoAccountTests {
             }
         }
         account.write(try #require(account.fixture), for: signIn)
+        #expect(calls.penPalRequests?.received.map(\.student.name) == ["Lee Cheng-En"])
+        #expect(calls.penPalRequests?.sent.map(\.student) == [.init(studentId: "B11308977", name: nil)])
         #expect(calls.penPalAssignments.map(\.semester) == ["1141", "1141"], "the assignments follow the term the pen pal is listed in")
         #expect(calls.subscribedClubs == [93, 139])
         #expect(calls.clubs.count == account.fixture?.clubs?.count)

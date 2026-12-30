@@ -101,7 +101,7 @@ struct TouchAreaScreenTests {
 
     /// Another suite's window can cover this one, and on iOS 26.5 a new window's first touch can go
     /// nowhere, so a tap that did nothing is made again.
-    private static func tap(
+    static func tap(
         _ label: String, offBy offset: CGPoint, in window: UIWindow, until done: @escaping @MainActor () -> Bool
     ) async throws {
         let element = try await CopyToastScreenTests.element(label, in: window)

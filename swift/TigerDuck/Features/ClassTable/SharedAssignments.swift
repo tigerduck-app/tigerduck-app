@@ -11,49 +11,65 @@ nonisolated struct SharedAssignment: Hashable {
     let description: String
 }
 
-extension ShownPersonModel {
+/// What a pen pal shares of their unfinished assignments.
+@MainActor
+struct SharedAssignments {
     private static let idPrefix = "pen-pal-"
 
-    /// The Mac's course sheet has no page for a description, so it lists none.
-    private func unfinished(courseNo: String, semester: String) -> [PenPalRefresh.Assignments.Element] {
+    private let person: ImportedPerson
+    private let unfinished: [PenPalRefresh.Assignments.Element]
+
+    /// Nil until they are read. The Mac's course sheet has no page for a description, so it lists none.
+    init?(of person: ImportedPerson?) {
         #if os(iOS)
-        guard let person = shownPerson, person.penPal?.mayRead(.assignments) == true else { return [] }
-        return PenPalRefresh.shared.assignments[person.id]?.unfinished(courseNo: courseNo, semester: semester) ?? []
+        guard let person, person.penPal?.mayRead(.assignments) == true,
+              let read = PenPalRefresh.shared.assignments[person.id] else { return nil }
+        self.person = person
+        unfinished = read.unfinished
         #else
-        return []
+        return nil
         #endif
     }
 
-    func hasAssignment(courseNo: String, semester: String) -> Bool {
-        !unfinished(courseNo: courseNo, semester: semester).isEmpty
-    }
-
-    /// The course sheet's rows take the type of the student's own assignments. These belong to
-    /// no model context and must never be inserted into one.
-    func assignments(courseNo: String, semester: String) -> [AssignmentStore.Assignment] {
-        unfinished(courseNo: courseNo, semester: semester).map {
+    /// The rows take the type of the student's own assignments. These belong to no model context
+    /// and must never be inserted into one.
+    var listed: [AssignmentStore.Assignment] {
+        unfinished.map { shared in
             AssignmentStore.Assignment(
-                assignmentId: Self.idPrefix + String($0.id), courseNo: $0.courseNo, courseName: "", title: $0.title,
-                dueDate: $0.dueAt, cutoffDate: $0.cutoffAt, semester: $0.semester
+                assignmentId: Self.idPrefix + String(shared.id), courseNo: shared.courseNo,
+                courseName: person.courses(in: shared.semester).first { $0.courseNo == shared.courseNo }?.displayName ?? "",
+                title: shared.title, dueDate: shared.dueAt, cutoffDate: shared.cutoffAt, semester: shared.semester
             )
         }
         .sortedByDueDate()
     }
 
-    func sharedAssignment(_ listed: AssignmentStore.Assignment) -> SharedAssignment? {
-        guard listed.assignmentId.hasPrefix(Self.idPrefix), let semester = listed.semester else { return nil }
-        return unfinished(courseNo: listed.courseNo, semester: semester)
-            .first { Self.idPrefix + String($0.id) == listed.assignmentId }
-            .map {
-                SharedAssignment(
-                    id: listed.assignmentId, courseNo: listed.courseNo, semester: semester,
-                    title: listed.displayTitle, due: $0.dueAt, description: $0.description
-                )
-            }
+    func opened(_ listed: AssignmentStore.Assignment) -> SharedAssignment? {
+        guard let shared = unfinished.first(where: { Self.idPrefix + String($0.id) == listed.assignmentId }) else { return nil }
+        return SharedAssignment(
+            id: listed.assignmentId, courseNo: shared.courseNo, semester: shared.semester,
+            title: listed.displayTitle, due: shared.dueAt, description: shared.description
+        )
     }
 
     /// Nil once the pen pal no longer shares it, which closes a page still showing it.
     func current(_ shared: SharedAssignment) -> SharedAssignment? {
-        assignments(courseNo: shared.courseNo, semester: shared.semester).lazy.compactMap(sharedAssignment).first { $0.id == shared.id }
+        listed.lazy.compactMap(opened).first { $0.id == shared.id }
     }
+}
+
+extension ShownPersonModel {
+    private var shared: SharedAssignments? { SharedAssignments(of: shownPerson) }
+
+    func hasAssignment(courseNo: String, semester: String) -> Bool {
+        !assignments(courseNo: courseNo, semester: semester).isEmpty
+    }
+
+    func assignments(courseNo: String, semester: String) -> [AssignmentStore.Assignment] {
+        shared?.listed.filter { $0.courseNo == courseNo && $0.semester == semester } ?? []
+    }
+
+    func sharedAssignment(_ listed: AssignmentStore.Assignment) -> SharedAssignment? { shared?.opened(listed) }
+
+    func current(_ assignment: SharedAssignment) -> SharedAssignment? { shared?.current(assignment) }
 }

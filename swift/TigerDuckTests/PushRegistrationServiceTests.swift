@@ -154,8 +154,9 @@ struct PushRegistrationServiceTests {
         baseURL.appendingPathComponent("devices/test-device/preferences")
     }
 
-    private static func preferencesBody(bulletinPushEnabled: Bool?) -> Data {
-        let echo = bulletinPushEnabled.map { ",\n  \"bulletin_push_enabled\": \($0)" } ?? ""
+    private static func preferencesBody(bulletinPushEnabled: Bool?, penPalPushEnabled: Bool? = nil) -> Data {
+        let echo = [("bulletin", bulletinPushEnabled), ("pen_pal", penPalPushEnabled)]
+            .compactMap { name, value in value.map { ",\n  \"\(name)_push_enabled\": \($0)" } }.joined()
         return Data("""
         {
           "device_id": "server-device",
@@ -856,7 +857,7 @@ struct PushRegistrationServiceTests {
             )
 
             await #expect(throws: (any Error).self) {
-                try await service.updateBulletinPushEnabled(false)
+                try await service.update(.bulletin, false)
             }
 
             #expect(Defaults[.bulletinPushEnabled] == true)
@@ -873,9 +874,29 @@ struct PushRegistrationServiceTests {
                 for: Self.preferencesURL(baseURL)
             )
 
-            try await service.updateBulletinPushEnabled(false)
+            try await service.update(.bulletin, false)
 
             #expect(Defaults[.bulletinPushEnabled] == false)
+        }
+    }
+
+    @Test("the pen pal switch is kept once the server confirms it, and by itself", arguments: [false, nil])
+    func penPalPatch(answered: Bool?) async throws {
+        try await Self.withBulletinPreference(startingAt: true) {
+            let saved = Defaults[.penPalPushEnabled]
+            defer { Defaults[.penPalPushEnabled] = saved }
+            Defaults[.penPalPushEnabled] = true
+            let baseURL = SettingsAPIStub.uniqueBaseURL(), url = Self.preferencesURL(baseURL)
+            SettingsAPIStub.enqueue(
+                .init(statusCode: 200, body: Self.preferencesBody(bulletinPushEnabled: true, penPalPushEnabled: answered)), for: url
+            )
+
+            try? await Self.makeService(baseURL: baseURL).update(.penPal, false)
+
+            #expect(Defaults[.penPalPushEnabled] == (answered ?? true))
+            #expect(Defaults[.bulletinPushEnabled])
+            let body = try #require(SettingsAPIStub.requests(for: url).first.flatMap(SettingsAPIStub.bodyData))
+            #expect(try JSONSerialization.jsonObject(with: body) as? [String: Bool] == ["pen_pal_push_enabled": false])
         }
     }
 
@@ -890,7 +911,7 @@ struct PushRegistrationServiceTests {
             )
 
             await #expect(throws: (any Error).self) {
-                try await service.updateBulletinPushEnabled(false)
+                try await service.update(.bulletin, false)
             }
 
             #expect(Defaults[.bulletinPushEnabled] == true)
@@ -908,7 +929,7 @@ struct PushRegistrationServiceTests {
             )
 
             await #expect(throws: (any Error).self) {
-                try await service.updateBulletinPushEnabled(false)
+                try await service.update(.bulletin, false)
             }
 
             #expect(Defaults[.bulletinPushEnabled] == true)

@@ -23,10 +23,10 @@ struct InboxNotifierTests {
         InboxItem.Content.announcement(discussionId: 1), .assignment(id: 2, cmId: 20), .graded(assignmentId: 2, cmId: 20),
         .termGrade(term: "1151", courseNo: "ZZ0000001"),
     ])
-    func one(content: InboxItem.Content) {
+    func one(content: InboxItem.Content) throws {
         let banner = InboxNotifier.content(for: [Self.item(content, "HW")], customNames: ["ZZ0000001": "Maths"])
         #expect(banner.title == "HW")
-        #expect(banner.body == "\(String(localized: content.nameKey)) · Maths")
+        #expect(banner.body == "\(String(localized: try #require(content.nameKey))) · Maths")
         #expect(Self.tapped(banner) == .inbox(content))
     }
 
@@ -48,6 +48,15 @@ struct InboxNotifierTests {
         #expect(InboxNotifier.tells(isOn: isOn, isPageShown: isPageShown, isAppInUse: isAppInUse) == told)
     }
 
+    @Test("a tap on a pen pal push opens the requests, or the pen pals", arguments: [
+        (PenPalPush.request, PenPalsPage.requests), (PenPalPush.paired, nil),
+    ])
+    func penPalPush(kind: String, page: PenPalsPage?) {
+        let router = AppRouter()
+        router.openNotification(["kind": kind, "pairing_id": UUID().uuidString]) { [] }
+        #expect(router.pendingDeepLink == .penPals(page))
+    }
+
     @Test("the page clears its own notifications and no other")
     func removesItsOwn() async {
         let center = DeliveredNotificationsStub([
@@ -61,7 +70,9 @@ struct InboxNotifierTests {
 
     @Test("Notification Center keeps every banner but those the page lists")
     func presentation() {
-        #expect(!InboxNotifier.presentation(of: ["kind": InboxNotifier.kind]).contains(.list))
+        for kind in [InboxNotifier.kind, PenPalPush.request, PenPalPush.paired] {
+            #expect(!InboxNotifier.presentation(of: ["kind": kind]).contains(.list))
+        }
         #expect(InboxNotifier.presentation(of: ["kind": MailConstants.notificationKind]).contains(.list))
     }
 }

@@ -7,6 +7,8 @@ enum DeepLink: Equatable {
     case assignment(String)
     /// The notifications page, and the item to open on it.
     case inbox(InboxItem.Content?)
+    /// The pen pals page, and the page to open on it.
+    case penPals(PenPalsPage?)
 }
 
 struct ServerPopupPayload: Equatable, Identifiable {

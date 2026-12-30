@@ -141,7 +141,7 @@ final class ImportedClassTableStore: AccountScoped {
             person.importedAt = importedAt
             person.sharedAt = code.sharedAt
             person.terms = terms
-            person.penPal?.applied.classTable = nil
+            person.penPal?.dropReadClassTable()
             updated[index] = person
         } else {
             let name = nickname.trimmingCharacters(in: .whitespacesAndNewlines)

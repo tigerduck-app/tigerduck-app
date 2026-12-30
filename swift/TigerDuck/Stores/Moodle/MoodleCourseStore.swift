@@ -57,7 +57,7 @@ final class MoodleCourseStore {
         )
         grades = MoodleFeed(cacheName: "courses/\(courseId)/grades", ttl: MoodleRefreshInterval.grades, context: context)
         let members = MoodleFeed<MoodleMemberList>(
-            cacheName: "courses/\(courseId)/members", ttl: MoodleRefreshInterval.members, context: context
+            cacheName: MoodleMemberList.cacheName(courseId: courseId), ttl: MoodleRefreshInterval.members, context: context
         )
         self.members = members
         memberCourses = MoodleMemberCourses(

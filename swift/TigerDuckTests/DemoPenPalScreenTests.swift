@@ -53,7 +53,7 @@ struct DemoPenPalScreenTests {
 
                 let credits = String(format: String(localized: "class_table_total_credits_value"), model.grid.totalCredits.creditsText)
                 let table = VStack(alignment: .trailing) {
-                    ClassTableOwnerLabel(owner: penPal.nickname, credits: credits, mark: penPal.listMark(ownSyncOff: false))
+                    ClassTableOwnerLabel(owner: penPal.nickname, credits: credits, isPaused: penPal.isPausedPenPal(ownSyncOff: false))
                         .padding(.horizontal)
                     TimetableGridView(viewModel: model)
                     Spacer(minLength: 0)

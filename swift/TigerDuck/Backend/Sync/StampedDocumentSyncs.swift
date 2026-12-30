@@ -24,10 +24,12 @@ final class StampedDocumentSyncs {
     private let clubs: ClubSubscriptionsSyncer
     private let penPals: StampedDocumentSyncer<PenPalPreferences>
     private let scheduleDisplay: StampedDocumentSyncer<StampedDocumentBox<ScheduleDisplayDocument>>
-    /// The Mac has no home page and its own tabs, so it neither reads nor writes `home_layout`.
+    /// The Mac has no home page, its own tabs and no pen pals page, so it reads and writes neither
+    /// `home_layout` nor `pen_pals_page`.
     #if os(iOS)
     private let homeLayout: StampedDocumentSyncer<StampedDocumentBox<HomeLayoutDocument>>
-    private var all: [any StampedDocumentSyncing] { [clubs, penPals, scheduleDisplay, homeLayout] }
+    private let penPalsPage: StampedDocumentSyncer<StampedDocumentBox<PenPalsPageDocument>>
+    private var all: [any StampedDocumentSyncing] { [clubs, penPals, scheduleDisplay, homeLayout, penPalsPage] }
     #else
     private var all: [any StampedDocumentSyncing] { [clubs, penPals, scheduleDisplay] }
     #endif
@@ -38,6 +40,7 @@ final class StampedDocumentSyncs {
         scheduleDisplay = StampedDocumentSyncer(store: ScheduleDisplay.shared.box, authTokenManager: authTokenManager)
         #if os(iOS)
         homeLayout = StampedDocumentSyncer(store: HomeArrangement.shared.box, authTokenManager: authTokenManager)
+        penPalsPage = StampedDocumentSyncer(store: PenPalsPageOrder.shared.box, authTokenManager: authTokenManager)
         #endif
     }
 
@@ -55,6 +58,9 @@ final class StampedDocumentSyncs {
         #if os(iOS)
         HomeArrangement.shared.box.onChange = { [weak self] in
             Task { await self?.homeLayout.sync() }
+        }
+        PenPalsPageOrder.shared.box.onChange = { [weak self] in
+            Task { await self?.penPalsPage.sync() }
         }
         #endif
     }

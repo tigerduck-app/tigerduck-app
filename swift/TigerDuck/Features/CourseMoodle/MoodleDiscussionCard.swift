@@ -66,7 +66,7 @@ struct MoodleDiscussionCard: View {
     private var footer: some View {
         HStack(spacing: 6) {
             if let authorName {
-                MoodleAvatar(name: authorName, size: 18)
+                PersonAvatar(name: authorName, studentId: discussion.authorName.flatMap(MoodlePersonName.studentId), size: 18)
                 Text(authorName)
                     .lineLimit(1)
             }

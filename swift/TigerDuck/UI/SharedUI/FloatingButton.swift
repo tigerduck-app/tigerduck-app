@@ -21,13 +21,14 @@ struct FloatingCircleButton: View {
 
     let title: String
     let systemImage: String
+    var glyphWeight = Font.Weight.regular
     var glyphLift: CGFloat = 0
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.title2)
+                .font(.title2.weight(glyphWeight))
                 .offset(y: -glyphLift)
                 .frame(width: Self.size, height: Self.size)
                 .modifier(FloatingButtonSurface(outline: .circle))

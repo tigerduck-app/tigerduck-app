@@ -109,7 +109,7 @@ extension ImportedPerson {
 
 extension PenPalsDocument {
     /// A document without an order lists pen pals by the time they paired, on every device.
-    private static func byPairing(_ penPals: [ImportedPerson]) -> [String] {
+    static func byPairing(_ penPals: [ImportedPerson]) -> [String] {
         let paired: [(key: String, at: Date)] = penPals.map { (key($0.id), $0.penPal?.pairedAt ?? .distantPast) }
         let sorted = paired.sorted { first, second in
             first.at == second.at ? first.key < second.key : first.at < second.at
@@ -130,7 +130,7 @@ extension PenPalsDocument {
         let penPals = people.filter { $0.penPal != nil }
         let ids = penPals.map { Self.key($0.id) }
         guard ordered(Self.byPairing(penPals)) != ids else { return }
-        order = StampedValue(value: ids + (order?.value ?? []).filter { !ids.contains($0) }, at: stamp)
+        order = .order(ids, insteadOf: order, at: stamp)
     }
 
     /// The document orders pen pals among themselves; an imported class table stays where it is.

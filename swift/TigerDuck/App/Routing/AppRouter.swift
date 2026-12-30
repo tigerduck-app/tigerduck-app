@@ -81,6 +81,8 @@ final class AppRouter {
             pendingDeepLink = DeepLink.schoolMailLink(from: info)
         case InboxNotifier.kind:
             pendingDeepLink = InboxNotifier.link(from: info)
+        case PenPalPush.request: pendingDeepLink = .penPals(.requests)
+        case PenPalPush.paired: pendingDeepLink = .penPals(nil)
         default:
             break
         }

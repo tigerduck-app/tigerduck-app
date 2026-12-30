@@ -104,7 +104,10 @@ struct DemoAccount: AccountScoped {
         let courseNames = Dictionary(
             (fixture.courses ?? []).map { ($0.courseNo, $0.name.text(in: language)) }, uniquingKeysWith: { first, _ in first }
         )
-        stores.showInbox(moodle.inboxItems(listed: assignments, courseNames: courseNames, now: now()), signIn)
+        let requests = fixture.penPalRequests?.requests(in: language, now: now()).received ?? []
+        stores.showInbox(
+            requests.map(InboxItem.init) + moodle.inboxItems(listed: assignments, courseNames: courseNames, now: now()), signIn
+        )
         let school = (fixture.calendar ?? []).enumerated().compactMap { $1.event(index: $0) }
         let kept = context.assignments.loadCalendarEvents().filter { $0.source == .moodle }
         _ = context.assignments.saveCalendarEvents(kept + school, for: signIn)
@@ -119,13 +122,14 @@ struct DemoAccount: AccountScoped {
         showUnstored(of: fixture, for: signIn)
     }
 
-    /// The clubs and the pen pal's assignments live in memory only, so a launch behind the lock
-    /// screen, which writes nothing else, shows them again.
+    /// The clubs, the pen pal's assignments and the pen pal requests live in memory only, so a launch
+    /// behind the lock screen, which writes nothing else, shows them again.
     private func showUnstored(of fixture: DemoFixture, for signIn: SignIn) {
         let language = language()
         let clubs = fixture.clubs ?? []
         stores.showClubs(clubs.map { $0.card(in: language) }, clubs.flatMap { $0.activities(in: language, from: now()) })
         stores.showSubscribedClubs(clubs.filter { $0.subscribed == true }.map(\.id), signIn)
+        if let requests = fixture.penPalRequests { stores.showPenPalRequests(requests.requests(in: language, now: now()), signIn) }
         guard let penPal = fixture.penPal else { return }
         let listed = stores.classmates.people.first { $0.id == DemoFixture.PenPal.id }?.terms.first?.semester
         let semester = listed ?? CourseSelectionService.currentSemesterCode()
@@ -201,6 +205,11 @@ struct DemoStores {
     }
     var showPenPalAssignments: (_ assignments: [PenPalAPI.Assignment], _ id: UUID) -> Void = {
         PenPalRefresh.shared.show($0, of: $1)
+    }
+    var showPenPalRequests: (_ requests: PenPalAPI.Requests, _ signIn: SignIn) -> Void = { requests, signIn in
+        #if os(iOS)
+        PenPalRequestStore.shared.show(requests, for: signIn)
+        #endif
     }
     var showStoredClubs: () -> Void = {
         ClubSubscriptions.shared.showStored()

@@ -53,6 +53,8 @@ struct SettingsNotificationsSection: View {
                     BackgroundRefresh.update()
                     if tellsInboxNews { Task { await NotificationPermission.requestIfNeeded() } }
                 }
+            PenPalNotificationsToggle(isSignedIn: state.school.isSignedIn)
+                .settingsRow(.penPalNotifications)
         }
     }
 
@@ -70,6 +72,35 @@ struct SettingsNotificationsSection: View {
         } else {
             NavigationLink(row.label) { destination.view }
                 .settingsRow(row)
+        }
+    }
+}
+
+/// The backend sends the pushes, so the switch moves only once it took the change.
+private struct PenPalNotificationsToggle: View {
+    let isSignedIn: Bool
+
+    @Environment(AppEnvironment.self) private var app: AppEnvironment?
+    @Default(.penPalPushEnabled) private var isOn
+    @State private var sending: Bool?
+    @State private var failureKey: LocalizedStringResource?
+
+    var body: some View {
+        Toggle(SettingsRow.penPalNotifications.label, isOn: Binding(
+            get: { isSignedIn && (sending ?? isOn) },
+            set: { send($0) }
+        ))
+        .disabled(sending != nil)
+        .penPalFailure($failureKey)
+    }
+
+    private func send(_ wanted: Bool) {
+        guard sending == nil, let pushes = app?.pushSchedule else { return }
+        sending = wanted
+        Task {
+            if wanted { await NotificationPermission.requestIfNeeded() }
+            do { try await pushes.update(.penPal, wanted) } catch { failureKey = "error_network_unavailable" }
+            sending = nil
         }
     }
 }

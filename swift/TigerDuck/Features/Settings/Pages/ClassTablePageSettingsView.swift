@@ -19,8 +19,6 @@ struct ClassTablePageSettingsView: View {
                     }
                     .settingsRow(.classTableList)
                 }
-                NavigationLink(SettingsRow.penPalList.label) { PenPalListView(store: .shared) }
-                    .settingsRow(.penPalList)
                 if SettingsRow.classTableExport.isShown(in: state) {
                     NavigationLink(SettingsRow.classTableExport.label) {
                         AppDestination { ClassTableExportPage(studentId: $0.authService.storedStudentId) }

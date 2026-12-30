@@ -9,9 +9,11 @@ struct ClassTableListView: View {
     let preferences: PenPalPreferences
     @State private var dialogs: ShownPersonModel
     @State private var openPenPal: UUID?
+    @State private var pictures = PenPalPictures()
     @State private var isRenamingOwn = false
     @State private var ownDraft = ""
     @State private var renamingFor = AccountSession.school.currentSignIn
+    @Environment(AppEnvironment.self) private var app: AppEnvironment?
 
     init(store: ImportedClassTableStore, userName: String, preferences: PenPalPreferences = .shared) {
         self.store = store
@@ -34,7 +36,11 @@ struct ClassTableListView: View {
         .ignoresSafeArea()
         .navigationTitle(String(localized: "class_table_list_title"))
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $openPenPal) { PenPalSwitchesView(store: store, id: $0) }
+        .navigationDestination(item: $openPenPal) { id in
+            PenPalPage(store: store, id: id)
+                .environment(pictures)
+                .task { if let app { await pictures.connect(app.authService, for: AccountSession.school.currentSignIn) } }
+        }
         .modifier(ClassTablePersonDialogs(people: dialogs))
         .alert(String(localized: "class_table_rename_title"), isPresented: $isRenamingOwn) {
             TextField(userName, text: $ownDraft)
@@ -57,14 +63,9 @@ struct ClassTableListRows: UIViewRepresentable {
 
     /// The user's own row has no id.
     nonisolated struct Row: Hashable {
-        nonisolated enum Mark: Hashable {
-            case paused
-            case frozen(Date)
-        }
-
         let id: UUID?
         let name: String
-        var mark: Mark?
+        var isPaused = false
         var isPenPal = false
 
         var penPal: UUID? { isPenPal ? id : nil }
@@ -119,16 +120,14 @@ struct ClassTableListRows: UIViewRepresentable {
         private var dataSource: UICollectionViewDiffableDataSource<ImportedPerson.Placement, Row>?
 
         func connect(_ view: UICollectionView) {
-            let cells = UICollectionView.CellRegistration<ClassTableListCell, Row> { [weak self] cell, _, row in
+            let cells = UICollectionView.CellRegistration<UICollectionViewListCell, Row> { [weak self] cell, _, row in
                 var content = cell.defaultContentConfiguration()
                 content.attributedText = row.title(font: content.textProperties.font, traits: cell.traitCollection)
                 cell.contentConfiguration = content
                 let open: UICellAccessory? = row.penPal.map { id in Self.detailButton { self?.parent?.openPenPal(id) } }
                 let reorder = UICellAccessory.reorder(displayed: .always, options: .init(showsVerticalSeparator: false))
                 cell.accessories = [open, row.id == nil ? nil : reorder].compactMap(\.self)
-                cell.nameLength = (row.name as NSString).length
-                cell.activate = { self?.tapped(row, onName: false) }
-                cell.accessibilityLabel = [row.name, row.mark?.spoken].compactMap(\.self).joined(separator: ", ")
+                cell.accessibilityLabel = [row.name, row.isPaused ? PausedPenPalMark.spoken : nil].compactMap(\.self).joined(separator: ", ")
                 cell.accessibilityTraits = .button
                 cell.accessibilityCustomActions = self?.actions(for: row.id) ?? []
             }
@@ -155,7 +154,7 @@ struct ClassTableListRows: UIViewRepresentable {
             snapshot.appendSections(ImportedPerson.Placement.allCases)
             snapshot.appendItems([Row(id: nil, name: parent.userName)], toSection: .rotation)
             for person in parent.people {
-                let row = Row(id: person.id, name: person.nickname, mark: person.listMark(ownSyncOff: parent.pausesPenPals), isPenPal: person.penPal != nil)
+                let row = Row(id: person.id, name: person.nickname, isPaused: person.isPausedPenPal(ownSyncOff: parent.pausesPenPals), isPenPal: person.penPal != nil)
                 snapshot.appendItems([row], toSection: person.placement)
             }
             // A row's VoiceOver actions name the placements it is not in.
@@ -244,7 +243,7 @@ struct ClassTableListRows: UIViewRepresentable {
                 self?.askToRemove(person)
                 return true
             }
-            return [rename] + moves + [delete]
+            return (person.penPal == nil ? [rename] : []) + moves + [delete]
         }
 
         /// The user's row stays first in the rotation.
@@ -262,11 +261,7 @@ struct ClassTableListRows: UIViewRepresentable {
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
             collectionView.deselectItem(at: indexPath, animated: true)
             guard let row = dataSource?.itemIdentifier(for: indexPath) else { return }
-            tapped(row, onName: (collectionView.cellForItem(at: indexPath) as? ClassTableListCell)?.takeTouchOnName() ?? false)
-        }
-
-        func tapped(_ row: Row, onName: Bool) {
-            if let penPal = row.penPal, !onName {
+            if let penPal = row.penPal {
                 parent?.openPenPal(penPal)
             } else {
                 rename(row.id)
@@ -274,42 +269,3 @@ struct ClassTableListRows: UIViewRepresentable {
         }
     }
 }
-
-final class ClassTableListCell: UICollectionViewListCell {
-    private static let nameSlop: CGFloat = 8
-
-    var activate: () -> Void = {}
-    var nameLength = 0
-    var wasTouchedOnName = false
-
-    func isOnName(_ point: CGPoint) -> Bool {
-        guard let content = contentView as? UIListContentView, let guide = content.textLayoutGuide,
-              let title = (contentConfiguration as? UIListContentConfiguration)?.attributedText
-        else { return false }
-        let name = title.attributedSubstring(from: NSRange(location: 0, length: min(nameLength, title.length)))
-        let line = content.convert(guide.layoutFrame, to: self)
-        return point.x <= line.minX + min(line.width, name.size().width.rounded(.up)) + Self.nameSlop
-    }
-
-    func takeTouchOnName() -> Bool {
-        defer { wasTouchedOnName = false }
-        return wasTouchedOnName
-    }
-
-    override func prepareForReuse() {
-        super.prepareForReuse()
-        wasTouchedOnName = false
-    }
-
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        wasTouchedOnName = touches.first.map { isOnName($0.location(in: self)) } ?? false
-        super.touchesBegan(touches, with: event)
-    }
-
-    /// VoiceOver activates a row at its middle, which is on a long name and beside a short one.
-    override func accessibilityActivate() -> Bool {
-        activate()
-        return true
-    }
-}
-

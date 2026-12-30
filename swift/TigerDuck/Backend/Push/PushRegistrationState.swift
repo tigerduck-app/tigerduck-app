@@ -27,7 +27,7 @@ extension PushRegistrationService {
 
     nonisolated struct PatchChains {
         var optOut = RequestChain()
-        var bulletin = RequestChain()
+        var pushes: [DevicePushSwitch: RequestChain] = [:]
         var syncPreferences = RequestChain()
         var cloudSync = RequestChain()
     }

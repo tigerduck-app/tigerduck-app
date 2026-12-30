@@ -50,7 +50,7 @@ struct CourseChangeListTests {
             terms: [.init(semester: term, courseNos: ["EE1010002"]), .init(semester: "0991", courseNos: ["PE1010003"])]
         )
         try #require(imported.add(code, nickname: "Ming", courses: [:], for: testSignIn) != nil)
-        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+        let allows = PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false)
         let penPal = ImportedPerson(
             id: UUID(), studentId: "B11300009", nickname: "Hua", importedAt: Date(), sharedAt: nil,
             terms: [.init(semester: term, courseNos: ["CH1010004"], courses: [])],

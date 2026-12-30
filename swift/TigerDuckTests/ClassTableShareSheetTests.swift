@@ -388,7 +388,7 @@ struct ClassTableShareQRCodeTests {
         case .tat: "HTTPS://NTUST-TAT.WEB.APP/S/TAT21151B11300000CS1010001.134-EE1010002.256"
         case .eightTerms: try Self.eightTermsCode()
         }
-        let image = try #require(ClassTableShareQRCode.image(for: text))
+        let image = try #require(QRCodeImage.image(for: text))
 
         let feature = try #require(Self.scan(image))
         #expect(feature.messageString == text)
@@ -406,6 +406,23 @@ struct ClassTableShareQRCodeTests {
 import SwiftUI
 import UIKit
 import Vision
+
+@MainActor
+struct RoundedQRCodeTests {
+    @Test("a code reads back from its rounded card, which is clear outside its corners", arguments: ["B11300000", "https://example.com/0123456789abcdef"])
+    func readsBack(payload: String) async throws {
+        let image = try #require(await Task.detached { RoundedQRCode(payload)?.card() }.value?.cgImage)
+
+        #expect(ClassTableShareQRCodeTests.scan(image, enlargedBy: 1)?.messageString == payload)
+        let corner = try #require(image.cropping(to: CGRect(x: 0, y: 0, width: 1, height: 1)))
+        var pixel = [UInt8](repeating: 0, count: 4)
+        CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )?.draw(corner, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        #expect(pixel[3] == 0)
+    }
+}
 
 @MainActor
 @Suite(.serialized)

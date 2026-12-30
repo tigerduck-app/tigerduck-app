@@ -120,13 +120,14 @@ struct MoodleCourseMembersServiceTests {
              "https://moodle-stub.invalid/webservice/pluginfile.php/88/user/icon/moove/f3"),
             ("https://moodle-stub.invalid/pluginfile.php/88/user/icon/f1?rev=5",
              "https://moodle-stub.invalid/pluginfile.php/88/user/icon/f3?rev=5"),
+            ("https://moodle-stub.invalid/user/pix.php/43/f1.jpg", "https://moodle-stub.invalid/user/pix.php/43/f3.jpg"),
             ("https://moodle-stub.invalid/pluginfile.php/88/user/icon/moove/f2?rev=5", nil),
             ("https://moodle-stub.invalid/pluginfile.php/88/user/icon/moove/f3?rev=5", nil),
         ]
         for (picture, large) in cases {
             let derived = MoodleCourseMembersService.largePicture(try #require(URL(string: picture)))
             #expect(derived?.absoluteString == large, "\(picture)")
-            if let derived {
+            if let derived, !MoodleCourseMembersService.isPublicPicture(derived, siteURL: Self.site) {
                 #expect(MoodleCourseMembersService.isOwnPicture(derived, siteURL: Self.site), "\(picture)")
             }
         }
@@ -169,6 +170,61 @@ struct MoodleCourseMembersServiceTests {
         let request = try #require(SettingsAPIStub.requests(for: download).first)
         #expect(request.httpMethod == "POST")
         #expect(SettingsAPIStub.bodyData(from: request) == Data("token=t0k".utf8))
+    }
+
+    @Test("a student's public picture is asked for without a token, and the theme's default throws")
+    func publicPicture() async throws {
+        let id = Int.random(in: 1_000_000...9_000_000)
+        let picture = MoodleCourseMembersService.publicPicture(of: id, siteURL: Self.site)
+        #expect(picture.absoluteString == "https://moodle-stub.invalid/user/pix.php/\(id)/f1.jpg")
+        let png = Data([0x89, 0x50, 0x4E, 0x47])
+        func answer(maxAge: Int) -> SettingsAPIStub.StubResponse {
+            .init(statusCode: 200, body: png, headerFields: [
+                "Content-Type": "image/png", "Cache-Control": "public, max-age=\(maxAge), no-transform",
+            ])
+        }
+        SettingsAPIStub.enqueue(answer(maxAge: 31_536_000), for: picture)
+        SettingsAPIStub.enqueue(answer(maxAge: 1_209_600), for: picture)
+        SettingsAPIStub.enqueue(.init(statusCode: 303, body: Data()), for: picture)
+
+        let data = try await MoodleCourseMembersService.publicPicture(picture, for: testSignIn, session: Self.session(), siteURL: Self.site)
+        #expect(data == png)
+        for _ in 0..<2 {
+            await #expect(throws: MoodleCourseMembersService.NoOwnPicture.self) {
+                try await MoodleCourseMembersService.publicPicture(picture, for: testSignIn, session: Self.session(), siteURL: Self.site)
+            }
+        }
+        let requests = SettingsAPIStub.requests(for: picture)
+        #expect(requests.map(\.httpMethod) == ["GET", "GET", "GET"])
+        #expect(requests.allSatisfy { SettingsAPIStub.bodyData(from: $0) == nil })
+        await #expect(throws: MoodleWebserviceError.self) {
+            let elsewhere = try #require(URL(string: "https://example.com/user/pix.php/1/f1.jpg"))
+            return try await MoodleCourseMembersService.publicPicture(elsewhere, for: testSignIn, session: Self.session(), siteURL: Self.site)
+        }
+    }
+
+    @Test("the large public picture is the one beside where the small one leads, without a token")
+    func largePublicPicture() async throws {
+        let id = Int.random(in: 1_000_000...9_000_000)
+        let small = MoodleCourseMembersService.publicPicture(of: id, siteURL: Self.site)
+        let large = try #require(MoodleCourseMembersService.largePicture(small))
+        func answer(_ body: String, from url: URL) -> SettingsAPIStub.StubResponse {
+            var answer = SettingsAPIStub.StubResponse(
+                statusCode: 200, body: Data(body.utf8),
+                headerFields: ["Content-Type": "image/png", "Cache-Control": "public, max-age=31536000"]
+            )
+            answer.url = url
+            return answer
+        }
+        let icon = "https://moodle-stub.invalid/pluginfile.php/\(id)/user/icon"
+        let kept = try #require(URL(string: "\(icon)/f3"))
+        SettingsAPIStub.enqueue(answer("small", from: try #require(URL(string: "\(icon)/f1"))), for: small)
+        SettingsAPIStub.enqueue(answer("large", from: kept), for: kept)
+
+        let data = try await MoodleCourseMembersService.publicPicture(large, for: testSignIn, session: Self.session(), siteURL: Self.site)
+        #expect(String(decoding: data, as: UTF8.self) == "large")
+        #expect(SettingsAPIStub.requests(for: large).isEmpty)
+        #expect(SettingsAPIStub.requests(for: kept).allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil && $0.httpBody == nil })
     }
 
     @Test("site info keeps the private access key that file URLs take, none when Moodle sends none")
