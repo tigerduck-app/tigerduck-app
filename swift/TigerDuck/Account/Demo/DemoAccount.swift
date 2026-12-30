@@ -31,7 +31,7 @@ struct DemoAccount: AccountScoped {
         let semester = CourseSelectionService.currentSemesterCode()
         let penPals = (fixture.penPals ?? []).map { $0.person(in: language(), semester: semester, now: now()) }
         stores.classmates.update(for: signIn) { people in
-            people += penPals.filter { penPal in !people.contains { $0.id == penPal.id } }
+            people += penPals.filter { penPal in !people.contains { Self.isPenPal(penPal.studentId, $0) } }
         }
         write(fixture, for: signIn)
         makeChoices(of: fixture, for: signIn)
@@ -142,6 +142,10 @@ struct DemoAccount: AccountScoped {
         )
     }
 
+    private static func isPenPal(_ studentId: String?, _ person: ImportedPerson) -> Bool {
+        person.penPal != nil && person.studentId == studentId
+    }
+
     /// The clubs, the pen pals' assignments and the pen pal requests live in memory only, so a launch
     /// behind the lock screen, which writes nothing else, shows them again.
     private func showUnstored(of fixture: DemoFixture, for signIn: SignIn) {
@@ -151,9 +155,9 @@ struct DemoAccount: AccountScoped {
         stores.showSubscribedClubs(clubs.filter { $0.subscribed == true }.map(\.id), signIn)
         if let requests = fixture.penPalRequests { stores.showPenPalRequests(requests.requests(in: language), signIn) }
         for penPal in fixture.penPals ?? [] {
-            let listed = stores.classmates.people.first { $0.id == penPal.id }?.terms.first?.semester
-            let semester = listed ?? CourseSelectionService.currentSemesterCode()
-            stores.showPenPalAssignments(penPal.shared(in: language, semester: semester), penPal.id)
+            let listed = stores.classmates.people.first { Self.isPenPal(penPal.studentId, $0) }
+            let semester = listed?.terms.first?.semester ?? CourseSelectionService.currentSemesterCode()
+            stores.showPenPalAssignments(penPal.shared(in: language, semester: semester), listed?.id ?? penPal.id)
         }
     }
 

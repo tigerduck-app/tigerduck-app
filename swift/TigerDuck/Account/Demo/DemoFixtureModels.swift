@@ -30,7 +30,6 @@ extension DemoFixture.Assignment {
 }
 
 private extension UUID {
-    /// The same at every launch: the student ID's digits after `kind`.
     init(demo kind: String, studentId: String) {
         self = UUID(uuidString: "\(kind)-0000-4000-8000-0000\(studentId.suffix(8))") ?? UUID()
     }

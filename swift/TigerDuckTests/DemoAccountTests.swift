@@ -485,6 +485,15 @@ struct DemoAccountTests {
         }
         let classmate = try #require(folder.classmates.people.first)
         folder.classmates.delete(classmate.id, for: auth.session.signIns.currentSignIn)
+        let penPalId = UUID()
+        folder.classmates.update(for: auth.session.signIns.currentSignIn) { people in
+            guard let index = people.firstIndex(where: { $0.penPal != nil }) else { return }
+            let stored = people[index]
+            people[index] = ImportedPerson(
+                id: penPalId, studentId: stored.studentId, nickname: stored.nickname, importedAt: stored.importedAt,
+                sharedAt: stored.sharedAt, terms: stored.terms, placement: stored.placement, penPal: stored.penPal
+            )
+        }
         calls.clubs = []
         calls.subscribedClubs = []
         calls.penPalAssignments = [:]
@@ -493,6 +502,7 @@ struct DemoAccountTests {
         #expect(calls.clubs.count == demo.fixture?.clubs?.count)
         #expect(calls.subscribedClubs == Self.subscribedClubs)
         #expect(calls.penPalAssignments.values.joined().count == demo.fixture?.penPals?.flatMap { $0.assignments ?? [] }.count)
+        #expect(calls.penPalAssignments[penPalId]?.count == demo.fixture?.penPals?.first?.assignments?.count)
         keychain.isLocked = false
         SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: unlocked) }
 
@@ -500,7 +510,7 @@ struct DemoAccountTests {
         #expect(unlocked.signIns.currentSignIn.isDemo)
         #expect(folder.cache.courses.loadCourses(semester: CourseSelectionService.currentSemesterCode()).count == demo.fixture?.courses?.count)
         #expect(!folder.classmates.people.contains { $0.id == classmate.id })
-        #expect(folder.classmates.people.filter { $0.penPal != nil }.map(\.id) == demo.fixture?.penPals?.map(\.id))
+        #expect(folder.classmates.people.filter { $0.penPal != nil }.map(\.studentId) == demo.fixture?.penPals?.map(\.studentId))
         #expect(calls.syncTurnedOff == 3)
     }
 
