@@ -377,13 +377,21 @@ struct DemoAccountTests {
         folder.classmates.update(for: signIn) { people in
             for index in people.indices where people[index].penPal != nil {
                 people[index].terms = people[index].terms.map { ImportedPerson.Term(semester: "1141", courseNos: $0.courseNos, courses: $0.courses) }
+                people[index].penPal?.colors = [:]
+                people[index].penPal?.clubs = []
             }
         }
         account.write(fixture, for: signIn)
         #expect(calls.penPalRequests == fixture.penPalRequests?.requests(in: .en))
         #expect(calls.penPalRequests?.waiting.isEmpty == false)
         let terms = Set(calls.penPalAssignments.values.joined().map(\.semester))
-        #expect(terms == ["1141"], "the assignments follow the term the pen pal is listed in")
+        #expect(terms == [semester])
+        for penPal in penPals {
+            let stored = try #require(folder.classmates.people.first { $0.id == penPal.id })
+            #expect(stored.terms.map(\.semester) == (penPal.courses == nil ? [] : [semester]))
+            #expect((stored.penPal?.colors[semester] ?? [:]).count == (penPal.courses ?? []).count)
+            #expect(stored.penPal?.clubs.map(\.id) == (penPal.clubs ?? []).map(\.id))
+        }
         #expect(calls.subscribedClubs == Self.subscribedClubs)
         #expect(calls.clubs.count == account.fixture?.clubs?.count)
         #expect(ServerKind.allCases.allSatisfy { statuses.status(for: $0) == .ok })
@@ -490,8 +498,9 @@ struct DemoAccountTests {
             guard let index = people.firstIndex(where: { $0.penPal != nil }) else { return }
             let stored = people[index]
             people[index] = ImportedPerson(
-                id: penPalId, studentId: stored.studentId, nickname: stored.nickname, importedAt: stored.importedAt,
-                sharedAt: stored.sharedAt, terms: stored.terms, placement: stored.placement, penPal: stored.penPal
+                id: penPalId, studentId: stored.studentId, nickname: "Kept", importedAt: stored.importedAt,
+                sharedAt: stored.sharedAt, terms: [ImportedPerson.Term(semester: "1141", courseNos: [], courses: [])],
+                placement: stored.placement, penPal: stored.penPal
             )
         }
         calls.clubs = []
@@ -502,7 +511,9 @@ struct DemoAccountTests {
         #expect(calls.clubs.count == demo.fixture?.clubs?.count)
         #expect(calls.subscribedClubs == Self.subscribedClubs)
         #expect(calls.penPalAssignments.values.joined().count == demo.fixture?.penPals?.flatMap { $0.assignments ?? [] }.count)
-        #expect(calls.penPalAssignments[penPalId]?.count == demo.fixture?.penPals?.first?.assignments?.count)
+        let shown = try #require(calls.penPalAssignments[penPalId])
+        #expect(shown.count == demo.fixture?.penPals?.first?.assignments?.count)
+        #expect(Set(shown.map(\.semester)) == ["1141"], "the assignments follow the term the pen pal is listed in")
         keychain.isLocked = false
         SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: unlocked) }
 
@@ -511,6 +522,9 @@ struct DemoAccountTests {
         #expect(folder.cache.courses.loadCourses(semester: CourseSelectionService.currentSemesterCode()).count == demo.fixture?.courses?.count)
         #expect(!folder.classmates.people.contains { $0.id == classmate.id })
         #expect(folder.classmates.people.filter { $0.penPal != nil }.map(\.studentId) == demo.fixture?.penPals?.map(\.studentId))
+        let penPal = try #require(folder.classmates.people.first { $0.id == penPalId })
+        #expect(penPal.nickname == "Kept")
+        #expect(penPal.terms.first?.courseNos == demo.fixture?.penPals?.first?.courses?.map(\.courseNo))
         #expect(calls.syncTurnedOff == 3)
     }
 

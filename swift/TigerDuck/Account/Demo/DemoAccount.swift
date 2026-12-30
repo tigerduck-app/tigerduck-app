@@ -28,8 +28,7 @@ struct DemoAccount: AccountScoped {
         guard let fixture, signIn.isDemo else { return }
         NTUSTSessionManager.shared.markLoginSuccess(for: signIn)
         importClassmates(of: fixture, for: signIn)
-        let semester = CourseSelectionService.currentSemesterCode()
-        let penPals = (fixture.penPals ?? []).map { $0.person(in: language(), semester: semester, now: now()) }
+        let penPals = penPals(of: fixture)
         stores.classmates.update(for: signIn) { people in
             people += penPals.filter { penPal in !people.contains { Self.isPenPal(penPal.studentId, $0) } }
         }
@@ -132,7 +131,28 @@ struct DemoAccount: AccountScoped {
         stores.keepCourseChanges((try? JSONEncoder().encode(changes)) ?? Data(), signIn)
         if let scores { stores.keepScores(scores, fixture.normalizedStudentId, signIn) }
         if let department = fixture.department { stores.keepDepartment(department, now(), signIn) }
+        refreshPenPals(of: fixture, for: signIn)
         showUnstored(of: fixture, for: signIn)
+    }
+
+    private func penPals(of fixture: DemoFixture) -> [ImportedPerson] {
+        let semester = CourseSelectionService.currentSemesterCode()
+        return (fixture.penPals ?? []).map { $0.person(in: language(), semester: semester, now: now()) }
+    }
+
+    /// Replaces what a stored pen pal shares, so that it matches the assignments shown with it, and
+    /// leaves the nickname, the place in the switcher and the permissions as the student set them.
+    private func refreshPenPals(of fixture: DemoFixture, for signIn: SignIn) {
+        let penPals = penPals(of: fixture)
+        stores.classmates.update(for: signIn) { people in
+            for penPal in penPals {
+                guard let shared = penPal.penPal,
+                      let index = people.firstIndex(where: { Self.isPenPal(penPal.studentId, $0) }) else { continue }
+                people[index].terms = penPal.terms
+                people[index].penPal?.colors = shared.colors
+                people[index].penPal?.clubs = shared.clubs
+            }
+        }
     }
 
     private func report(of fixture: DemoFixture) -> ScoreReport? {
