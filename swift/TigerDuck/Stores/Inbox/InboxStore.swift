@@ -1,5 +1,8 @@
 import Foundation
 import Observation
+#if os(iOS)
+import UIKit
+#endif
 
 /// What the notifications page lists. Read marks stay on this device; Moodle's are left alone.
 @Observable
@@ -13,7 +16,6 @@ final class InboxStore: AccountScoped {
     @ObservationIgnored private let files: InboxFiles
     @ObservationIgnored private let tell: (_ news: [InboxItem]) -> Void
     private var stored: InboxDocument?
-    @ObservationIgnored private var untold: Set<InboxItem.ID> = []
     @ObservationIgnored private var holds = 0
 
     init(folders: CacheFolders = .app, tell: @escaping (_ news: [InboxItem]) -> Void = { _ in }) {
@@ -28,7 +30,6 @@ final class InboxStore: AccountScoped {
 
     static func forgetAccount(in storage: AccountStorage) {
         shared.stored = InboxDocument()
-        shared.untold = []
     }
 
     /// Reads the list a locked phone kept shut when the app started.
@@ -46,22 +47,28 @@ final class InboxStore: AccountScoped {
     }
 
     private func list(for signIn: SignIn, _ change: (inout InboxDocument) -> [InboxItem]) {
-        update(for: signIn) { untold.formUnion(change(&$0).map(\.id)) }
+        update(for: signIn) { document in
+            let news = change(&document)
+            document.untold.formUnion(news.map(\.id))
+        }
         tellNews()
     }
 
     /// Keeps news back until as many `releaseNews()` followed, so refreshes that overlap tell theirs once.
     func holdNews() { holds += 1 }
 
-    func releaseNews() {
+    /// News not told here waits for the next refresh.
+    func releaseNews(tells: Bool = true) {
         holds -= 1
-        tellNews()
+        if tells { tellNews() }
     }
 
     private func tellNews() {
-        guard holds == 0, !untold.isEmpty else { return }
-        let news = items.filter { untold.contains($0.id) && !$0.isRead }
-        untold = []
+        guard holds == 0, var document = stored, !document.untold.isEmpty else { return }
+        let news = document.items.filter { document.untold.contains($0.id) && !$0.isRead }
+        document.untold = []
+        stored = document
+        files.save(document)
         if !news.isEmpty { tell(news) }
     }
 
@@ -73,16 +80,69 @@ final class InboxStore: AccountScoped {
     /// course, comes read.
     func note(_ assignments: [SDAssignment], records: [MoodleAssignmentRecord], now: Date = Date(), for signIn: SignIn) {
         let assignments = Dictionary(assignments.map { ($0.assignmentId, $0) }, uniquingKeysWith: { first, _ in first })
+        note(records, now: now, for: signIn) { record in
+            assignments[String(record.assignId)].map {
+                (InboxItem.Course($0, moodleId: record.courseId), $0.isCompleted || $0.isArchived || $0.isPastDue(now: now))
+            }
+        }
+    }
+
+    /// Lists the new assignments of `document.courses`, with nothing known of what was handed in.
+    func note(_ records: [MoodleAssignmentRecord], now: Date = Date(), for signIn: SignIn) {
+        let known = document
+        note(records, now: now, for: signIn) { record in
+            known.courses[record.courseId].map {
+                ($0, known.ignoredCourses.contains($0.courseNo) || record.dueDate.map { $0 < now } ?? false)
+            }
+        }
+    }
+
+    private func note(
+        _ records: [MoodleAssignmentRecord], now: Date, for signIn: SignIn,
+        about: (MoodleAssignmentRecord) -> (course: InboxItem.Course, isRead: Bool)?
+    ) {
         list(for: signIn) { document in
             document.take(records, from: .assignments, now: now, key: { String($0.assignId) }) { record, lastRead in
-                guard let assignment = assignments[String(record.assignId)] else { return nil }
-                return InboxItem(
-                    content: .assignment(id: record.assignId, cmId: record.cmId), title: assignment.displayTitle,
-                    course: InboxItem.Course(assignment, moodleId: record.courseId),
-                    date: Self.date(of: record, lastRead: lastRead, now: now),
-                    isRead: assignment.isCompleted || assignment.isArchived || assignment.isPastDue(now: now)
-                )
+                about(record).map {
+                    InboxItem(
+                        content: .assignment(id: record.assignId, cmId: record.cmId), title: record.name.decodingHTMLEntities(),
+                        course: $0.course, date: Self.date(of: record, lastRead: lastRead, now: now), isRead: $0.isRead
+                    )
+                }
             }
+        }
+    }
+
+    func note(courses: [MoodleEnrolledCourse], for signIn: SignIn) {
+        guard Self.canReadChoices else { return }
+        update(for: signIn) { document in
+            document.courses = Dictionary(courses.map { ($0.id, InboxItem.Course($0)) }, uniquingKeysWith: { first, _ in first })
+        }
+        keepChoices(for: signIn)
+    }
+
+    /// Copies what the student chose for the term's courses to where a locked phone can read it.
+    func keepChoices(for signIn: SignIn) {
+        guard Self.canReadChoices else { return }
+        keepChoices(
+            marks: AssignmentStore.shared.assignmentMarks(semester: SchoolTerms.current),
+            customNames: CourseStore.shared.loadCourseCustomNamesFlat(), for: signIn
+        )
+    }
+
+    private static var canReadChoices: Bool {
+        #if os(iOS)
+        UIApplication.shared.isProtectedDataAvailable
+        #else
+        true
+        #endif
+    }
+
+    func keepChoices(marks: AssignmentMarks, customNames: [String: String], for signIn: SignIn) {
+        update(for: signIn) { document in
+            guard !document.courses.isEmpty else { return }
+            document.ignoredCourses = Set(document.courses.values.map(\.courseNo).filter { marks.ignores(courseNo: $0) })
+            document.customNames = customNames
         }
     }
 

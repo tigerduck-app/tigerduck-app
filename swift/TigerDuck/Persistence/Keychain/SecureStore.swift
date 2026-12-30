@@ -29,7 +29,7 @@ nonisolated enum SecureStore {
     /// after class, and registering it reads the backend session, device id and secret, and
     /// endpoint override. In ``shared`` they are unreadable then: the launch would act signed
     /// out, mint a throwaway device id, use the default endpoint and leave the activity up.
-    /// NTUST, Moodle and library credentials stay in ``shared``: no background work needs them.
+    /// `BackgroundRefresh` reads the Moodle token. No background work posts the NTUST or library password.
     private static let readableWhileLockedKeys: Set<String> = [
         AuthTokenManager.accessTokenKey,
         AuthTokenManager.refreshTokenKey,
@@ -39,6 +39,7 @@ nonisolated enum SecureStore {
         AppConstants.KeychainKeys.pushDeviceId,
         AppConstants.KeychainKeys.pushDeviceSecret,
         DebugEndpointStore.keychainKey,
+        AppConstants.KeychainKeys.moodleToken,
     ]
 
     private static let neverInShared: Set<String> = [
@@ -49,7 +50,11 @@ nonisolated enum SecureStore {
     /// Home of ``readableWhileLockedKeys``. `.afterFirstUnlockThisDeviceOnly`
     /// is readable once the phone has been unlocked after a restart, and
     /// like ``shared`` never leaves the device.
-    private static let readableWhileLocked = Valet.valet(
+    private static var readableWhileLocked: any KeychainStore {
+        if let sharedForTesting, sharedForTesting.holdsEveryItem { sharedForTesting } else { readableWhileLockedValet }
+    }
+
+    private static let readableWhileLockedValet = Valet.valet(
         with: Identifier(nonEmpty: "org.ntust.app.TigerDuck")!,
         accessibility: .afterFirstUnlockThisDeviceOnly
     )
@@ -229,10 +234,16 @@ nonisolated enum SecureStore {
 }
 
 nonisolated protocol KeychainStore: AnyObject, Sendable {
+    /// Whether a test's store stands in for the device's whole Keychain.
+    var holdsEveryItem: Bool { get }
     func object(forKey key: String) throws -> Data
     func setObject(_ object: Data, forKey key: String) throws
     func removeObject(forKey key: String) throws
     func removeAllObjects() throws
+}
+
+nonisolated extension KeychainStore {
+    var holdsEveryItem: Bool { false }
 }
 
 nonisolated extension Valet: KeychainStore {}

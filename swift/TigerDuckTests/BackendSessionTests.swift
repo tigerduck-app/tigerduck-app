@@ -2740,6 +2740,7 @@ private func withNoPasswordRefusals<T>(_ body: () async throws -> T) async rethr
 }
 
 nonisolated final class MemoryKeychain: KeychainStore, @unchecked Sendable {
+    let holdsEveryItem = true
     private let lock = NSLock()
     private var items: [String: Data] = [:]
 

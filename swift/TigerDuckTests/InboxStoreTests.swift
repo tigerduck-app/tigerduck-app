@@ -72,6 +72,82 @@ struct InboxStoreTests {
         #expect(Set(store.items.filter { !$0.isRead }.map(\.title)) == ["HW 2", "HW 3", "HW 4"])
     }
 
+    @Test("news a refresh could not tell is told by the next one, once, also after the app ended")
+    func toldAfterTheAppEnded() {
+        let folder = Folder()
+        var told: [[String]] = []
+        let ended = InboxStore(folders: folder.folders) { told.append($0.map(\.title)) }
+        Self.note([Self.record(1, modified: -500)], in: ended)
+        ended.holdNews()
+        Self.note([Self.record(1, modified: -500), Self.record(2, modified: 600)], in: ended, at: Self.now + 3600)
+        ended.releaseNews(tells: false)
+        #expect(told.isEmpty)
+
+        let next = InboxStore(folders: folder.folders) { told.append($0.map(\.title)) }
+        for _ in 0..<2 {
+            next.holdNews()
+            next.releaseNews()
+        }
+        #expect(told == [["HW 2"]])
+    }
+
+    private static func keepCourses(in store: InboxStore, ignored: Set<String> = []) {
+        store.note(courses: [7, 8].map {
+            MoodleEnrolledCourse(
+                id: $0, fullname: "ZZ000000\($0) Course \($0)", shortname: "", idnumber: "", startDate: nil, endDate: nil
+            )
+        }, for: testSignIn)
+        store.update(for: testSignIn) { document in
+            document.courses = document.courses.mapValues {
+                InboxItem.Course(moodleId: $0.moodleId, courseNo: "ZZ000000\($0.moodleId)", name: $0.name)
+            }
+        }
+        store.keepChoices(
+            marks: AssignmentMarks(archivedIds: [], ignoredCourses: ignored, semester: "1151"),
+            customNames: ["ZZ0000007": "Maths"], for: testSignIn
+        )
+    }
+
+    @Test("a check with only the kept courses lists a new assignment once, and the next full round leaves it alone")
+    func assignmentsOfKeptCourses() {
+        let store = InboxStore(folders: Folder().folders)
+        Self.note([Self.record(1, modified: -500)], in: store)
+        Self.keepCourses(in: store)
+        let records = [
+            Self.record(1, modified: -500), Self.record(2, modified: 600), Self.record(3, modified: 600, due: 1800),
+        ]
+        store.note(records, now: Self.now + 3600, for: testSignIn)
+
+        #expect(store.items.filter { !$0.isRead }.map(\.title) == ["HW 2"])
+        #expect(store.items.first { $0.title == "HW 2" }?.course?.courseNo == "ZZ0000007")
+        store.setRead(true, for: testSignIn) { _ in true }
+        Self.note(records, in: store, at: Self.now + 7200)
+        #expect(store.items.count == 3)
+        #expect(!store.hasUnread)
+    }
+
+    @Test("a check with only the kept courses lists an ignored course's assignment read, once the choice was kept")
+    func assignmentsOfIgnoredCourse() {
+        let store = InboxStore(folders: Folder().folders)
+        Self.note([Self.record(1, modified: -500)], in: store)
+        Self.keepCourses(in: store, ignored: ["1151:ZZ0000007"])
+        store.note([Self.record(2, modified: 600)], now: Self.now + 3600, for: testSignIn)
+        #expect(store.items.map(\.title) == ["HW 2", "HW 1"])
+        #expect(!store.hasUnread)
+    }
+
+    @Test("a list kept for a locked phone reads back with its courses and the student's choices")
+    func readableWhileLocked() {
+        let folder = Folder()
+        let store = InboxStore(folders: folder.folders)
+        Self.keepCourses(in: store, ignored: ["1151:ZZ0000008", "1142:ZZ0000007"])
+        let read = InboxStore(folders: folder.folders).document
+        #expect(read == store.document)
+        #expect(read.courses.keys.sorted() == [7, 8])
+        #expect(read.ignoredCourses == ["ZZ0000008"])
+        #expect(read.customNames == ["ZZ0000007": "Maths"])
+    }
+
     @Test("a new assignment that is handed in or ignored comes read")
     func nothingLeftToDo() {
         let store = InboxStore(folders: Folder().folders)
