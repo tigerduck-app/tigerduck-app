@@ -52,16 +52,26 @@ enum AppIconSwitch {
 
     private static func show(_ choice: AppIcon?, host: any AlternateIconHost, primary: AppIcon?) async -> Bool {
         let name = alternateName(for: choice, primary: primary)
-        guard host.alternateIconName != name else { return true }
+        guard host.alternateIconName != name else {
+            share(choice ?? primary)
+            return true
+        }
         guard host.supportsAlternateIcons, !isChanging else { return false }
         isChanging = true
         defer { isChanging = false }
         do {
             try await host.setAlternateIconName(name)
+            share(choice ?? primary)
             return true
         } catch {
             AppLogger.captureError(error, context: ["phase": "appIcon.set"])
             return false
         }
+    }
+
+    private static func share(_ icon: AppIcon?) {
+        let light = UITraitCollection(userInterfaceStyle: .light)
+        guard let icon, let preview = UIImage(named: "\(icon.rawValue)Preview", in: .main, compatibleWith: light) else { return }
+        ShownAppIcon().write(preview)
     }
 }

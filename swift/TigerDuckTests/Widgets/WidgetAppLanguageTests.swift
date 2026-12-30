@@ -31,7 +31,8 @@ struct WidgetAppLanguageTests {
     }
 
     private static func showLiveActivity(
-        _ scenario: LiveActivityScenarioKind, assessment: Bool = false, in language: AppLanguage
+        _ scenario: LiveActivityScenarioKind, assessment: Bool = false, roomChanged: Bool = false, timeChanged: Bool = false,
+        style: UIUserInterfaceStyle = .light, in language: AppLanguage
     ) throws -> UIWindow {
         let now = Date()
         var snapshot = LiveActivitySnapshot(
@@ -40,10 +41,12 @@ struct WidgetAppLanguageTests {
             progressStart: now.addingTimeInterval(-10 * 60), accentHex: 0x4ECDC4, deepLink: nil, sourceId: "CS2001"
         )
         snapshot.assessment = assessment
+        snapshot.roomChanged = roomChanged
+        snapshot.timeChanged = timeChanged
         let view = LockScreenView(snapshot: snapshot, language: language)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(red: 0.306, green: 0.804, blue: 0.769).opacity(0.12))
-        return try Host.show(view, size: CGSize(width: 364, height: 136), background: Color(white: 0.96), margins: 0)
+        return try Host.show(view, size: CGSize(width: 364, height: 136), style: style, background: Color(white: style == .dark ? 0.1 : 0.96), margins: 0)
     }
 
     private static func showNextClass(_ family: WidgetFamily, at now: Date, in language: AppLanguage) throws -> UIWindow {
@@ -78,6 +81,40 @@ struct WidgetAppLanguageTests {
             defer { window.isHidden = true }
 
             _ = try await Host.texts(in: window, waitingFor: try Self.zhHant("live_activity_status_class_preparing"))
+        }
+    }
+
+    @Test func onlyAValueChangedForTheDayTakesAMark() async throws {
+        try await withAccessibilityAutomation {
+            @MainActor func leading(_ text: String, roomChanged: Bool, timeChanged: Bool, style: UIUserInterfaceStyle = .light) async throws -> CGFloat {
+                let window = try Self.showLiveActivity(.inClass, roomChanged: roomChanged, timeChanged: timeChanged, style: style, in: AppLanguage(tag: "zh-Hant"))
+                defer { window.isHidden = true }
+                _ = try await Host.texts(in: window, waitingFor: text)
+                window.saveSnapshot(as: "live-activity-\(roomChanged ? "room" : timeChanged ? "time" : "plain")-\(style == .dark ? "dark" : "light")")
+                return try #require(accessibilityElement(labeled: text, in: window)).accessibilityFrame.minX
+            }
+            let plain = try await leading("TR-412", roomChanged: false, timeChanged: false)
+            #expect(try await leading("TR-412", roomChanged: true, timeChanged: false) > plain + 10)
+            #expect(try await leading("TR-412", roomChanged: false, timeChanged: true, style: .dark) == plain)
+        }
+    }
+
+    @Test(arguments: [
+        (LiveActivityScenarioKind.inClass, "live_activity_status_in_class_short"),
+        (.classPreparing, "live_activity_status_class_preparing"), (.assignmentUrgent, "live_activity_status_assignment_short"),
+    ])
+    func theSmallestIconSaysWhatItIsAbout(scenario: LiveActivityScenarioKind, key: String) async throws {
+        try await withAccessibilityAutomation {
+            let snapshot = LiveActivitySnapshot(
+                scenario: scenario, title: "", subtitle: "", locationText: nil, instructor: nil, countdownTarget: nil,
+                progressStart: nil, accentHex: 0x4ECDC4, deepLink: nil, sourceId: "CS2001"
+            )
+            let icon = scenarioIcon(snapshot, in: AppLanguage(tag: "zh-Hant")).frame(width: 37, height: 37).background(.black, in: .circle)
+            let window = try Host.show(icon, size: CGSize(width: 60, height: 60), margins: 0)
+            defer { window.isHidden = true }
+
+            _ = try await Host.texts(in: window, waitingFor: try Self.zhHant(key))
+            window.saveSnapshot(as: "live-activity-minimal-\(scenario.rawValue)")
         }
     }
 

@@ -174,6 +174,7 @@
 				Devices/LiveActivity/Runtime/TigerDuckActivityAttributes.swift,
 				Persistence/AppLanguageStore.swift,
 				Persistence/AppUserDefaults.swift,
+				Persistence/ShownAppIcon.swift,
 				Shared/AppLanguageEnvironment.swift,
 				Shared/AssessmentMark.swift,
 				Shared/FittedRoom.swift,
