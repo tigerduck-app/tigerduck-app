@@ -106,38 +106,59 @@ struct TextFileTests {
         var line = AttributedString(before)
         line.foregroundColor = .red
         line += AttributedString(space + after)
-        let marked = try #require(try Self.changedColumns(line))
+        let marked = try #require(try Self.markedArea(line))
 
         let start = before.isEmpty ? 0 : try Self.image(AttributedString(before)).width
         let end = try Self.image(line).width - Self.image(AttributedString(after)).width
-        #expect(marked.lowerBound >= start - 2)
-        #expect(marked.upperBound <= end + 2)
+        #expect(marked.columns.lowerBound >= start - 2)
+        #expect(marked.columns.upperBound <= end + 2)
+    }
+
+    @MainActor
+    @Test("a mark on a wrapped line stays inside its own space or tab on that line", arguments: [" ", "\t"])
+    func wrappedMark(space: String) throws {
+        let firstLine = String(repeating: "a", count: 8)
+        let width = try Self.image(AttributedString(firstLine)).width
+        let lineHeight = try Self.image("a").height
+
+        let marked = try #require(try Self.markedArea(AttributedString("\(firstLine)b\(space)c"), wrappedTo: CGFloat(width)))
+
+        let start = try Self.image("b").width
+        let end = try Self.image(AttributedString("b\(space)c")).width - Self.image("c").width
+        #expect(marked.columns.lowerBound >= start - 2)
+        #expect(marked.columns.upperBound <= end + 2)
+        #expect(marked.rows.lowerBound >= lineHeight - 1)
+        #expect(marked.rows.upperBound <= lineHeight * 2)
     }
 
     @MainActor
     @Test("text without whitespace gets no mark", arguments: ["ab", "課程"])
     func noMark(line: String) throws {
-        #expect(try Self.changedColumns(AttributedString(line)) == nil)
+        #expect(try Self.markedArea(AttributedString(line)) == nil)
     }
 
     @MainActor
-    private static func changedColumns(_ line: AttributedString) throws -> ClosedRange<Int>? {
-        let (plain, marked) = (try image(line), try image(line, showsWhitespace: true))
+    private static func markedArea(
+        _ line: AttributedString, wrappedTo width: CGFloat? = nil
+    ) throws -> (columns: ClosedRange<Int>, rows: ClosedRange<Int>)? {
+        let plain = try image(line, wrappedTo: width)
+        let marked = try image(line, showsWhitespace: true, wrappedTo: width)
         let (old, new) = (try #require(plain.dataProvider?.data as Data?), try #require(marked.dataProvider?.data as Data?))
-        let columns = zip(old, new).enumerated().filter { $0.element.0 != $0.element.1 }
-            .map { $0.offset % plain.bytesPerRow / (plain.bitsPerPixel / 8) }
-        guard let first = columns.min(), let last = columns.max() else { return nil }
-        return first...last
+        let changed = zip(old, new).enumerated().filter { $0.element.0 != $0.element.1 }.map(\.offset)
+        let columns = changed.map { $0 % plain.bytesPerRow / (plain.bitsPerPixel / 8) }
+        guard let left = columns.min(), let right = columns.max(), let top = changed.first, let bottom = changed.last else { return nil }
+        return (left...right, top / plain.bytesPerRow...bottom / plain.bytesPerRow)
     }
 
     @MainActor
     private static func image(
-        _ line: AttributedString, showsWhitespace: Bool = false, lineNumber: Int? = nil
+        _ line: AttributedString, showsWhitespace: Bool = false, lineNumber: Int? = nil, wrappedTo width: CGFloat? = nil
     ) throws -> CGImage {
         let row = TextFileRowView(
-            row: TextFileRow(id: 0, lineNumber: lineNumber, text: line), widestLineNumber: lineNumber, wrapsLines: false,
+            row: TextFileRow(id: 0, lineNumber: lineNumber, text: line), widestLineNumber: lineNumber, wrapsLines: width != nil,
             showsWhitespace: showsWhitespace
         )
-        return try #require(ImageRenderer(content: row.font(.system(size: 12, design: .monospaced)).textSelection(.enabled)).cgImage)
+        let content = row.font(.system(size: 12, design: .monospaced)).textSelection(.enabled).frame(width: width)
+        return try #require(ImageRenderer(content: content).cgImage)
     }
 }
