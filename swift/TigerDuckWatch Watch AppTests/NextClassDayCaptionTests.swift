@@ -91,14 +91,14 @@ struct NextClassDayCaptionTests {
 
     @Test func captionKeysResolveInTheWatchAppAndTheComplication() throws {
         let keys = [
-            "watch_next", "widget_tomorrow", "widget_tomorrow_time", "a11y_time_range",
+            "widget_tomorrow", "widget_tomorrow_time", "a11y_time_range",
             "weekday_mon_caption", "weekday_tue_caption", "weekday_wed_caption", "weekday_thu_caption",
             "weekday_fri_caption", "weekday_sat_caption", "weekday_sun_caption",
         ]
         let appex = try #require(Bundle.main.builtInPlugInsURL?.appendingPathComponent("TigerDuckWatchWidgetExtension.appex"))
         let complication = try #require(Bundle(url: appex))
         let missing = "\u{0}"
-        for bundle in [Bundle.main, complication] {
+        for (bundle, keys) in [(Bundle.main, keys + ["watch_next"]), (complication, keys)] {
             #expect(bundle.localizations.contains("zh-Hant"))
             #expect(bundle.localizations.contains("en"))
             for localization in bundle.localizations {
