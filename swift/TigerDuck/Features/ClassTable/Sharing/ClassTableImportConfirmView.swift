@@ -17,7 +17,7 @@ struct ClassTableImportConfirmView: View {
                 }
                 Section {
                     ForEach(ClassTableImportSummary.rows(for: code), id: \.title) { row in
-                        LabeledContent(row.title, value: row.value)
+                        LabeledContent(row.title) { Text(row.value).accessibilityLabel(row.spokenValue ?? row.value) }
                     }
                 }
             }

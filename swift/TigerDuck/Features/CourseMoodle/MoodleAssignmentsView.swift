@@ -107,7 +107,7 @@ private struct MoodleAssignmentRow: View {
                             .font(TigerDuckTheme.Typography.caption.weight(.semibold))
                             .foregroundStyle(status.textColor)
                     }
-                    Text(row.entry.dueDate?.absoluteTimeString ?? "—")
+                    Text(row.entry.dueDate?.dateTimeString() ?? "—")
                         .font(TigerDuckTheme.Typography.caption)
                         .monospacedDigit()
                         .foregroundStyle(Color.textSecondary)

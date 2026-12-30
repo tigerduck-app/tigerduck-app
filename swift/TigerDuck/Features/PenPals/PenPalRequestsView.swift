@@ -63,7 +63,7 @@ struct PenPalRequestsView: View {
                     if request.withdrawn {
                         Text("pen_pal_request_withdrawn")
                     } else {
-                        Text(verbatim: request.receivedAt.moodleListDateString())
+                        Text(verbatim: request.receivedAt.listDateString())
                     }
                 }
                 .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
@@ -123,7 +123,7 @@ struct PenPalRequestsView: View {
             PenPalAvatar(request.student)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: request.student.name ?? request.student.studentId)
-                Text(verbatim: [request.student.name == nil ? nil : request.student.studentId, request.sentAt.moodleListDateString()]
+                Text(verbatim: [request.student.name == nil ? nil : request.student.studentId, request.sentAt.listDateString()]
                     .compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
             }

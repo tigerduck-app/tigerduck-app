@@ -103,10 +103,10 @@ struct MoodleAssignmentPageStateTests {
             .exactly(Self.key("assignment_detail_description")), .holding("binary search tree"),
             .exactly(Self.key("school_mail_attachments")), .holding("spec.pdf"),
             .exactly(Self.key("assignment_detail_submission")), .exactly(late),
-            .row(Self.key("assignment_detail_submitted_at"), MoodleAssignmentDetails.timeText(submittedAt)), .holding("hw.pdf"),
+            .row(Self.key("assignment_detail_submitted_at"), submittedAt.spokenDateTime), .holding("hw.pdf"),
             .exactly(Self.key("assignment_detail_comments")), .holding("The fifth answer"), .holding("Noted."),
             .exactly(Self.key("assignment_detail_grade")), .exactly(MoodleAssignmentDetails.Score(value: "85", max: "100").spoken),
-            .row(Self.key("assignment_detail_graded_at"), MoodleAssignmentDetails.timeText(due + 86_400)),
+            .row(Self.key("assignment_detail_graded_at"), (due + 86_400).spokenDateTime),
             .exactly(Self.key("assignment_detail_feedback")), .holding("Case 7"),
             .exactly(Self.key("assignment_detail_submit_on_moodle")),
         ]
@@ -127,7 +127,7 @@ struct MoodleAssignmentPageStateTests {
         let timeLeft = MoodleAssignmentDetails.Deadline.left(86_400 + 4 * 3_600, urgent: true).text
         let found = Self.order(of: [
             .row(Self.key("assignment_detail_due"), timeLeft), .exactly(notSubmitted),
-            .row(Self.key("assignment_detail_draft"), MoodleAssignmentDetails.timeText(draftedAt)), .holding("hw.pdf"),
+            .row(Self.key("assignment_detail_draft"), draftedAt.spokenDateTime), .holding("hw.pdf"),
         ], in: texts)
         #expect(found.allSatisfy { $0 != nil }, "\(texts)")
         #expect(found.compactMap { $0 } == found.compactMap { $0 }.sorted(), "\(texts)")
@@ -156,7 +156,7 @@ struct MoodleAssignmentPageStateTests {
             .row(Self.key("assignment_detail_due"), MoodleAssignmentDetails.Deadline.left(9 * 86_400 + 2 * 3_600, urgent: false).text),
             .row(Self.key("assignment_detail_group"), "Project team A"),
             .exactly(early),
-            .row(Self.key("assignment_detail_submitted_at"), MoodleAssignmentDetails.timeText(submittedAt)), .holding("work split"),
+            .row(Self.key("assignment_detail_submitted_at"), submittedAt.spokenDateTime), .holding("work split"),
             .exactly(Self.key("assignment_detail_comments")), .holding("final draft"),
         ]
         let found = Self.order(of: parts, in: texts)

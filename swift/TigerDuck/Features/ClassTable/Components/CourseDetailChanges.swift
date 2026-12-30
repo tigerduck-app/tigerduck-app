@@ -22,7 +22,7 @@ struct CourseDetailChanges: View {
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: TigerDuckTheme.Spacing.lg, verticalSpacing: 6) {
                     ForEach(rows, id: \.day) { row in
                         GridRow {
-                            Text(Date.dayWeekdayFormatter.string(from: row.day))
+                            Text(row.day.dayWeekdayString)
                                 .foregroundStyle(Color.textSecondary)
                                 .fixedSize()
                             Text(row.summary)

@@ -24,7 +24,7 @@ struct NextTeachingDayButton: View {
             onSelect(day)
         } label: {
             HStack(spacing: TigerDuckTheme.Spacing.sm) {
-                Text(EmptyClassroomDayText.date(day))
+                Text(day.dayWeekdayString)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.bold))
                     .accessibilityHidden(true)

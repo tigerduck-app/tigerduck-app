@@ -131,7 +131,8 @@ struct WidgetDayHeader: View {
             Text(title ?? weekdayTitle)
                 .font(titleFont)
                 .foregroundStyle(palette.onSurface)
-            Text(day.formatted(dateStyle))
+            Text(day.formatted(DateText.day))
+                .accessibilityLabel(day.formatted(spokenDate))
                 .font(dateFont)
                 .foregroundStyle(palette.onSurfaceVariant)
         }
@@ -157,7 +158,7 @@ struct WidgetDayHeader: View {
     }
 
     /// Widgets take the app's language, which can differ from the region the date would follow.
-    private var dateStyle: Date.FormatStyle {
+    private var spokenDate: Date.FormatStyle {
         Date.FormatStyle(
             locale: Locale(identifier: language.tag ?? Bundle.main.preferredLocalizations.first ?? "en"),
             timeZone: TaipeiTime.timeZone

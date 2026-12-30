@@ -222,7 +222,7 @@ struct EmptyClassroomContent: View {
         RoomDaySheet(
             room: room,
             place: place(of: room, viewModel: viewModel),
-            day: EmptyClassroomDayText.date(viewModel.selectedDay),
+            day: viewModel.selectedDay.dayWeekdayString,
             period: viewModel.selectedPeriod,
             ended: viewModel.endedPeriods,
             nowPeriod: viewModel.currentPeriod,

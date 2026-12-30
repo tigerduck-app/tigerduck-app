@@ -163,23 +163,13 @@ struct CourseTimeCard: View {
         }
     }
 
-    // `en_US_POSIX` keeps the numeric date stable on ROC or Buddhist-calendar devices.
-    private static let shortDateLabelFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.calendar = Calendar(identifier: .gregorian)
-        f.timeZone = TaipeiTime.timeZone
-        f.dateFormat = "M/d"
-        return f
-    }()
-
     @ViewBuilder
     private static func dateLabel(from date: Date) -> some View {
         ViewThatFits(in: .horizontal) {
-            Text(Date.dayWeekdayFormatter.string(from: date))
+            Text(date.dayWeekdayString)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-            Text(shortDateLabelFormatter.string(from: date))
+            Text(date.formatted(DateText.day))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }

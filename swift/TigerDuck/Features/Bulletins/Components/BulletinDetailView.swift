@@ -71,6 +71,7 @@ struct BulletinDetailView: View {
             Spacer(minLength: 0)
             if let posted = bulletin.postedAt {
                 Text(posted.fullDateString)
+                    .accessibilityLabel(posted.spokenDate)
                     .font(TigerDuckTheme.Typography.caption)
                     .foregroundStyle(Color.textSecondary)
                     .monospacedDigit()

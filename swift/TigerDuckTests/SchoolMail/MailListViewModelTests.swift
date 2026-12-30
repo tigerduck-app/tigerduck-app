@@ -858,8 +858,8 @@ struct MailListViewModelTests {
 
     @Test func listDatesShowTheTimeTodayAndTheDateOtherwise() {
         let now = ISO8601DateFormatter().date(from: "2026-09-16T12:00:00+08:00")!
-        #expect(MailDateFormatter.listString(for: now.addingTimeInterval(-3300), now: now) == "11:05")
-        #expect(MailDateFormatter.listString(for: now.addingTimeInterval(-13 * 3600), now: now) == "9/15")
+        #expect(now.addingTimeInterval(-3300).listDateString(now: now) == "11:05")
+        #expect(now.addingTimeInterval(-13 * 3600).listDateString(now: now) == "9/15")
     }
 
     @Test func settingFlagsAfterAFolderChangeDropsTheCacheAndReloads() async throws {

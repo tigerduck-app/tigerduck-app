@@ -26,7 +26,8 @@ struct MacBulletinRow: View {
                             )
                     }
                     if let posted = bulletin.postedAt {
-                        Text(posted, format: .dateTime.month().day())
+                        Text(posted.shortDateString())
+                            .accessibilityLabel(posted.spokenDate)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }

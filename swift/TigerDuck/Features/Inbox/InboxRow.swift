@@ -34,7 +34,7 @@ struct InboxRow: View {
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(item.date.moodleListDateString())
+                    Text(item.date.listDateString())
                         .font(TigerDuckTheme.Typography.caption)
                         .monospacedDigit()
                         .foregroundStyle(Color.textSecondary)

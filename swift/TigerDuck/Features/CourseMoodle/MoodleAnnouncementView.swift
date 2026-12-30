@@ -60,7 +60,8 @@ struct MoodleAnnouncementView: View {
                 }
             }
             Spacer(minLength: 0)
-            Text(discussion.created.moodleDateTimeString)
+            Text(discussion.created.fullDateTimeString)
+                .accessibilityLabel(discussion.created.spokenDateTime)
                 .font(TigerDuckTheme.Typography.caption)
                 .monospacedDigit()
                 .foregroundStyle(Color.textSecondary)

@@ -150,7 +150,7 @@ struct MoodleFileRow: View {
 
     static func subline(name: String, size: Int64?, modified: Date?, now: Date) -> String {
         [
-            modified?.moodleDateString(now: now),
+            modified?.shortDateString(now: now),
             size.map(\.fileSizeText),
             MoodleFileKind.typeLabel(of: name),
         ].compactMap(\.self).joined(separator: " · ")

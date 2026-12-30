@@ -630,9 +630,9 @@ struct EmptyClassroomViewModelTests {
     func dayLabels() {
         let harness = Harness(at: Self.time(14, 10, 5))
         let model = harness.model
-        #expect(model.dayLabel(Self.day(14)) == "\(String(localized: "calendar_today")) \(EmptyClassroomDayText.date(Self.day(14)))")
-        #expect(model.dayLabel(Self.day(15)) == "\(String(localized: "widget_tomorrow")) \(EmptyClassroomDayText.date(Self.day(15)))")
-        #expect(model.dayLabel(Self.day(16)) == EmptyClassroomDayText.date(Self.day(16)))
+        #expect(model.dayLabel(Self.day(14)) == "\(String(localized: "calendar_today")) \(Self.day(14).dayWeekdayString)")
+        #expect(model.dayLabel(Self.day(15)) == "\(String(localized: "widget_tomorrow")) \(Self.day(15).dayWeekdayString)")
+        #expect(model.dayLabel(Self.day(16)) == Self.day(16).dayWeekdayString)
         #expect(model.days.count == 14)
         #expect(EmptyClassroomDayText.timeRange(of: 2) == "10:20–11:10")
     }

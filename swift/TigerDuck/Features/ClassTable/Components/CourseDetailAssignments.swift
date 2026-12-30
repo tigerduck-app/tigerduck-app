@@ -26,7 +26,7 @@ struct CourseDetailAssignments: View {
                             Text(assignment.displayTitle)
                                 .font(TigerDuckTheme.Typography.body)
                                 .foregroundStyle(Color.textPrimary)
-                            Text(String(format: String(localized: "course_detail_due_prefix"), assignment.dueDate?.absoluteTimeString ?? "—"))
+                            Text(String(format: String(localized: "course_detail_due_prefix"), assignment.dueDate?.dateTimeString() ?? "—"))
                                 .font(TigerDuckTheme.Typography.caption)
                                 .foregroundStyle(assignment.isOverdue ? Color.badgeRedText : Color.textSecondary)
                                 .accessibilityHidden(assignment.dueDate == nil)

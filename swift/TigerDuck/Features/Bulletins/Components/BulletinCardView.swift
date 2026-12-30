@@ -39,7 +39,7 @@ struct BulletinCardView: View {
             }
             Spacer()
             if let posted = bulletin.postedAt {
-                Text(posted.shortDateString)
+                Text(posted.shortDateString())
                     .font(TigerDuckTheme.Typography.caption)
                     .foregroundStyle(Color.textSecondary)
             }

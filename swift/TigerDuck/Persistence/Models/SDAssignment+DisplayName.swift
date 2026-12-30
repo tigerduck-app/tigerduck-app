@@ -16,7 +16,7 @@ extension SDAssignment {
 
     func dueLabel(now: Date) -> String {
         guard let dueDate else { return "—" }
-        return dueDate < now ? dueDate.absoluteTimeString : dueDate.relativeTimeString(from: now)
+        return dueDate < now ? dueDate.dateTimeString(now: now) : dueDate.relativeTimeString(from: now)
     }
 
     /// The date Home shows and sorts an assignment by: a submission's time stands in for a missing
@@ -25,6 +25,6 @@ extension SDAssignment {
 
     func listedTimeLines(now: Date) -> [String] {
         guard let date = listedDate else { return [] }
-        return date > now ? [date.relativeTimeString(from: now), date.absoluteTimeString] : [date.absoluteTimeString]
+        return date > now ? [date.relativeTimeString(from: now), date.dateTimeString(now: now)] : [date.dateTimeString(now: now)]
     }
 }

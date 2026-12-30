@@ -4,81 +4,55 @@ import TigerDuckCore
 extension Date {
     static let scheduleCalendar: Calendar = TaipeiTime.calendar
 
-    var shortDateString: String {
-        var style = Date.FormatStyle.dateTime.month(.defaultDigits).day()
-        style.timeZone = TaipeiTime.timeZone
-        return formatted(style)
+    var timeString: String { formatted(DateText.time) }
+
+    /// `1/2`, and `2025/01/02` in another year.
+    func shortDateString(now: Date = AppClock.now()) -> String {
+        isInYear(of: now) ? formatted(DateText.day) : fullDateString
     }
 
-    var fullDateString: String {
-        Self.fullDateFormatter.string(from: self)
+    var fullDateString: String { formatted(DateText.fullDate) }
+
+    /// The time today, else the short date.
+    func listDateString(now: Date = AppClock.now()) -> String {
+        isSameDay(as: now) ? timeString : shortDateString(now: now)
     }
 
-    private static let fullDateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy/MM/dd"
-        // Pin to gregorian + en_US_POSIX so a device set to ROC /
-        // Buddhist calendar doesn't render `2026-04-23` as `0115/04/23`.
-        // Pin time zone too so a traveler sees Taipei's calendar day.
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.calendar = Calendar(identifier: .gregorian)
-        f.timeZone = TaipeiTime.timeZone
-        return f
-    }()
+    func dateTimeString(now: Date = AppClock.now()) -> String { "\(shortDateString(now: now)) \(timeString)" }
 
-    /// `HH:mm` in Taipei time, on a 24-hour clock in every locale as the class times are; a
-    /// 12-hour locale's hour cycle without its AM or PM would show 20:03 as 08:03.
-    var timeString: String {
-        formatted(Self.timeStyle)
+    var fullDateTimeString: String { "\(fullDateString) \(timeString)" }
+
+    var monthString: String { formatted(DateText.month) }
+
+    /// `1/2 (Fri)`, or a single character for the weekday in a language where no two days share it.
+    var dayWeekdayString: String {
+        var calendar = Self.scheduleCalendar
+        calendar.locale = .autoupdatingCurrent
+        let letters = calendar.veryShortWeekdaySymbols
+        let names = Set(letters).count == letters.count ? letters : calendar.shortWeekdaySymbols
+        return "\(formatted(DateText.day)) (\(names[calendar.component(.weekday, from: self) - 1]))"
     }
 
-    static let timeStyle = Date.VerbatimFormatStyle(
-        format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
-        timeZone: TaipeiTime.timeZone,
-        calendar: TaipeiTime.calendar
-    )
-
-    func moodleListDateString(now: Date = AppClock.now()) -> String {
-        if isSameDay(as: now) { return timeString }
-        return moodleDateString(now: now)
+    /// The day with its weekday, led by today's or tomorrow's name.
+    func dayLabel(today: Date = AppClock.now(), spoken: Bool = false) -> String {
+        let day = spoken ? spokenDay : dayWeekdayString
+        if isSameDay(as: today) { return "\(String(localized: "calendar_today")) \(day)" }
+        if let tomorrow = Self.scheduleCalendar.date(byAdding: .day, value: 1, to: today), isSameDay(as: tomorrow) {
+            return "\(String(localized: "widget_tomorrow")) \(day)"
+        }
+        return day
     }
 
-    func moodleDateString(now: Date = AppClock.now()) -> String {
-        let calendar = Self.scheduleCalendar
-        let thisYear = calendar.component(.year, from: self) == calendar.component(.year, from: now)
-        return (thisYear ? Self.moodleMonthDayFormatter : Self.fullDateFormatter).string(from: self)
-    }
+    /// What VoiceOver says for a date, a day or a month, as it reads the slashes out.
+    var spokenDate: String { formatted(Self.spoken.year().month(.wide).day()) }
+    var spokenDateTime: String { "\(spokenDate) \(timeString)" }
+    var spokenDay: String { formatted(Self.spoken.weekday(.wide).month(.wide).day()) }
+    var spokenMonth: String { formatted(Self.spoken.year().month(.wide)) }
 
-    var moodleDateTimeString: String {
-        Self.moodleDateTimeFormatter.string(from: self)
-    }
+    private static let spoken = Date.FormatStyle(calendar: TaipeiTime.calendar, timeZone: TaipeiTime.timeZone)
 
-    func moodlePostDateString(now: Date = AppClock.now()) -> String {
-        let calendar = Self.scheduleCalendar
-        let thisYear = calendar.component(.year, from: self) == calendar.component(.year, from: now)
-        return (thisYear ? Self.absoluteFormatter : Self.moodleDateTimeFormatter).string(from: self)
-    }
-
-    private static let moodleMonthDayFormatter = posixFormatter("M/d")
-    private static let moodleDateTimeFormatter = posixFormatter("yyyy/MM/dd HH:mm")
-
-    /// `M/d (EEEEE)`. The pinned gregorian calendar keeps the numeric date stable on ROC or
-    /// Buddhist-calendar devices; the weekday still follows `Locale.current`.
-    static let dayWeekdayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.timeZone = TaipeiTime.timeZone
-        f.dateFormat = "M/d (EEEEE)"
-        return f
-    }()
-
-    private static func posixFormatter(_ format: String) -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.dateFormat = format
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = TaipeiTime.timeZone
-        return formatter
+    private func isInYear(of other: Date) -> Bool {
+        Self.scheduleCalendar.isDate(self, equalTo: other, toGranularity: .year)
     }
 
     var weekdayIndex: Int { ClassTimeline.weekday(of: self) - 1 }
@@ -118,12 +92,6 @@ extension Date {
         case 12..<18: return String(localized: "greeting_afternoon")
         default: return String(localized: "greeting_evening")
         }
-    }
-
-    private static let absoluteFormatter = posixFormatter("M/d HH:mm")
-
-    var absoluteTimeString: String {
-        Self.absoluteFormatter.string(from: self)
     }
 
     func relativeTimeString(from now: Date) -> String {

@@ -118,7 +118,7 @@ struct CalendarMonthSwipeScreenTests {
         func rests(on month: Date) -> Bool {
             let offset = CGFloat(CalendarViewModel.monthPage(of: month)) * pager.bounds.width
             return !pager.isDragging && !pager.isDecelerating && abs(pager.contentOffset.x - offset) < 0.5
-                && model.displayedMonth == month && shows(MonthCalendarView.title(of: month))
+                && model.displayedMonth == month && shows(month.spokenMonth)
         }
 
         var state: String {
@@ -315,7 +315,7 @@ struct CalendarMonthSwipeScreenTests {
             if #available(iOS 26, *) {
                 #expect(posts.titles.isEmpty)
             } else {
-                #expect(posts.titles == [MonthCalendarView.title(of: Self.january)], "only the swipe posts")
+                #expect(posts.titles == [Self.january.spokenMonth], "only the swipe posts")
             }
         }
     }
@@ -377,7 +377,7 @@ struct CalendarMonthSwipeScreenTests {
             #expect(screen.scrollLeftPageAsVoiceOverDoes())
             try await screen.settle(on: Self.january)
             #expect(screen.element(on: CalendarMonthPageTests.month(2027, 1, day: 31)) != nil)
-            let january = MonthCalendarView.title(of: Self.january)
+            let january = Self.january.spokenMonth
             if #available(iOS 26, *) {
                 let status = screen.scrollStatus
                 #expect(status == january)

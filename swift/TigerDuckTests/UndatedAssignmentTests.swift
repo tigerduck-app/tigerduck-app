@@ -45,7 +45,7 @@ struct UndatedAssignmentTests {
         #expect(handedIn.moodleStatus(now: .distantFuture) == .submitted)
         #expect(open.dueLabel(now: Self.now) == "\u{2014}")
         #expect(open.listedTimeLines(now: Self.now).isEmpty)
-        #expect(handedIn.listedTimeLines(now: Self.now) == [Self.now.absoluteTimeString])
+        #expect(handedIn.listedTimeLines(now: Self.now) == [Self.now.dateTimeString(now: Self.now)])
     }
 
     @Test("Home shows a date to come relative and absolute, a past one absolute only")
@@ -54,9 +54,9 @@ struct UndatedAssignmentTests {
         let past = Self.assignment("past", due: -Self.hour)
 
         #expect(soon.listedTimeLines(now: Self.now) == [
-            soon.dueDate!.relativeTimeString(from: Self.now), soon.dueDate!.absoluteTimeString,
+            soon.dueDate!.relativeTimeString(from: Self.now), soon.dueDate!.dateTimeString(now: Self.now),
         ])
-        #expect(past.listedTimeLines(now: Self.now) == [past.dueDate!.absoluteTimeString])
+        #expect(past.listedTimeLines(now: Self.now) == [past.dueDate!.dateTimeString(now: Self.now)])
     }
 
     @Test("Home pins undated work still to do by title, dates a submission by its time, and puts other undated rows last",

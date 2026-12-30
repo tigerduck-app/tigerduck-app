@@ -15,29 +15,42 @@ struct MoodleDateFormatTests {
 
     @Test("a list shows the time today, the day this year, and the year before it")
     func listStamps() {
-        #expect(Self.taipei(2026, 10, 13, 10, 24).moodleListDateString(now: Self.now) == "10:24")
-        #expect(Self.taipei(2026, 10, 13, 0, 5).moodleListDateString(now: Self.now) == "00:05")
-        #expect(Self.taipei(2026, 9, 8, 7, 5).moodleListDateString(now: Self.now) == "9/8")
-        #expect(Self.taipei(2025, 12, 30, 23, 59).moodleListDateString(now: Self.now) == "2025/12/30")
+        #expect(Self.taipei(2026, 10, 13, 10, 24).listDateString(now: Self.now) == "10:24")
+        #expect(Self.taipei(2026, 10, 13, 0, 5).listDateString(now: Self.now) == "00:05")
+        #expect(Self.taipei(2026, 9, 8, 7, 5).listDateString(now: Self.now) == "9/8")
+        #expect(Self.taipei(2025, 12, 30, 23, 59).listDateString(now: Self.now) == "2025/12/30")
     }
 
     @Test("a file's date is the day, with the year when it is not this one, never the time")
     func fileDates() {
-        #expect(Self.taipei(2026, 10, 13, 10, 24).moodleDateString(now: Self.now) == "10/13")
-        #expect(Self.taipei(2026, 1, 2).moodleDateString(now: Self.now) == "1/2")
-        #expect(Self.taipei(2024, 3, 4).moodleDateString(now: Self.now) == "2024/03/04")
+        #expect(Self.taipei(2026, 10, 13, 10, 24).shortDateString(now: Self.now) == "10/13")
+        #expect(Self.taipei(2026, 1, 2).shortDateString(now: Self.now) == "1/2")
+        #expect(Self.taipei(2024, 3, 4).shortDateString(now: Self.now) == "2024/03/04")
     }
 
     @Test("an article's masthead carries the full date and time")
     func masthead() {
-        #expect(Self.taipei(2026, 10, 13, 10, 24).moodleDateTimeString == "2026/10/13 10:24")
+        #expect(Self.taipei(2026, 10, 13, 10, 24).fullDateTimeString == "2026/10/13 10:24")
     }
 
     @Test("a discussion's post shows its day and time, with the year when it is not this one")
     func postStamps() {
-        #expect(Self.taipei(2026, 10, 13, 9, 30).moodlePostDateString(now: Self.now) == "10/13 09:30")
-        #expect(Self.taipei(2026, 1, 2, 23, 5).moodlePostDateString(now: Self.now) == "1/2 23:05")
-        #expect(Self.taipei(2025, 12, 31, 8, 0).moodlePostDateString(now: Self.now) == "2025/12/31 08:00")
+        #expect(Self.taipei(2026, 10, 13, 9, 30).dateTimeString(now: Self.now) == "10/13 09:30")
+        #expect(Self.taipei(2026, 1, 2, 23, 5).dateTimeString(now: Self.now) == "1/2 23:05")
+        #expect(Self.taipei(2025, 12, 31, 8, 0).dateTimeString(now: Self.now) == "2025/12/31 08:00")
+    }
+
+    @Test("a day carries its weekday, and leads with today's or tomorrow's name")
+    func dayLabels() {
+        let day = Self.taipei(2026, 10, 14)
+        var calendar = TaipeiTime.calendar
+        calendar.locale = .autoupdatingCurrent
+        #expect(day.dayWeekdayString.hasPrefix("10/14 ("))
+        #expect([calendar.veryShortWeekdaySymbols[3], calendar.shortWeekdaySymbols[3]].contains { day.dayWeekdayString == "10/14 (\($0))" })
+        #expect(day.dayLabel(today: day) == "\(String(localized: "calendar_today")) \(day.dayWeekdayString)")
+        #expect(day.dayLabel(today: Self.now) == "\(String(localized: "widget_tomorrow")) \(day.dayWeekdayString)")
+        #expect(day.dayLabel(today: Self.taipei(2026, 10, 15)) == day.dayWeekdayString)
+        #expect(day.monthString == "2026/10")
     }
 }
 
