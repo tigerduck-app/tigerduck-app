@@ -634,6 +634,6 @@ struct EmptyClassroomViewModelTests {
         #expect(model.dayLabel(Self.day(15)) == "\(String(localized: "widget_tomorrow")) \(Self.day(15).dayWeekdayString)")
         #expect(model.dayLabel(Self.day(16)) == Self.day(16).dayWeekdayString)
         #expect(model.days.count == 14)
-        #expect(EmptyClassroomDayText.timeRange(of: 2) == "10:20–11:10")
+        #expect(EmptyClassroomDayText.timeRange(of: 2) == TimeRange.text("10:20", "11:10"))
     }
 }

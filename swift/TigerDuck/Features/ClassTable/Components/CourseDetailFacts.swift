@@ -180,7 +180,7 @@ struct EmphasisCard: View {
     var edge: HorizontalEdge = .leading
     let policy: VisualStylePolicy
 
-    static let valueFont = Font.system(.title2, design: .rounded).weight(.semibold).monospacedDigit()
+    static let valueFont = Font.system(.title2, design: .rounded).weight(.semibold)
 
     var body: some View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
