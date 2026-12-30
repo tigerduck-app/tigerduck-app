@@ -40,6 +40,7 @@ final class LiveActivityRefresher {
             return CourseTimeSlot.isSkipped(slotId: slotId, in: courses)
                 || CourseTimeSlot.hasEnded(slotId: slotId, in: courses, at: AppClock.now())
         }
+        AppIconSwitch.shownIconChanged = { [weak self] in Task { await self?.coordinator.redrawRunningActivities() } }
     }
 
     deinit {

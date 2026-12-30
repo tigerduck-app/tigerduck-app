@@ -83,7 +83,8 @@ nonisolated struct NextClassProvider: TimelineProvider {
             currentSpan: r.currentSpan,
             accentHex: snapshot?.accentHex ?? WatchSnapshot.defaultAccentHex,
             languageTag: snapshot?.languageTag,
-            relevance: relevance(for: r, now: appNow)
+            relevance: relevance(for: r, now: appNow),
+            noClassReason: NoClassReason(snapshot)
         )
     }
 

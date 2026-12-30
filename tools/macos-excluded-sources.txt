@@ -29,6 +29,7 @@ ContentView.swift
 
 # App — alternate app icons, a UIApplication API with no counterpart in a native Mac app
 AppIconSwitch.swift
+ShownAppIcon.swift
 
 # Debug — iOS-only debug surfaces
 DebugServerFailureView.swift
@@ -590,4 +591,5 @@ WidgetDayLayout.swift
 WidgetPalette.swift
 
 # TigerDuckLiveActivity — the Live Activity's views, which the app compiles only for the phone tests that draw them
+SmallActivityView.swift
 TigerDuckLiveActivityLiveActivity.swift

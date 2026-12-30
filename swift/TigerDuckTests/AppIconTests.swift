@@ -121,6 +121,37 @@ struct AppIconTests {
         }
     }
 
+    @Test("the Live Activity is given the icon the Home Screen shows, and keeps it when iOS refuses another")
+    func sharingTheShownIcon() async throws {
+        let shared = try #require(AppUserDefaults.suite(AppUserDefaults.appGroupIdentifier))
+        try await Self.withStoredChoice(nil) {
+            let saved = shared.data(forKey: ShownAppIcon.key), appsHandler = AppIconSwitch.shownIconChanged
+            defer {
+                shared.set(saved, forKey: ShownAppIcon.key)
+                AppIconSwitch.shownIconChanged = appsHandler
+            }
+            shared.removeObject(forKey: ShownAppIcon.key)
+            var changes = 0
+            AppIconSwitch.shownIconChanged = { changes += 1 }
+            let host = FakeAlternateIconHost()
+
+            await AppIconSwitch.reconcile(host: host, primary: Self.primary)
+            await AppIconSwitch.reconcile(host: host, primary: Self.primary)
+            #expect(changes == 1)
+            let primary = try #require(shared.data(forKey: ShownAppIcon.key))
+            await AppIconSwitch.choose(.tigerDuck, host: host, primary: Self.primary)
+            let chosen = try #require(shared.data(forKey: ShownAppIcon.key))
+            host.refuses = true
+            await AppIconSwitch.choose(.tigerDuckChristmas, host: host, primary: Self.primary)
+
+            #expect(primary != chosen)
+            #expect(changes == 2)
+            #expect(shared.data(forKey: ShownAppIcon.key) == chosen)
+            #expect(UIImage(data: chosen)?.size == CGSize(width: 72, height: 72))
+            #expect(ShownAppIcon().read() != nil)
+        }
+    }
+
     @Test("pinning the icon iOS already shows stores the choice without asking again")
     func pinningWhatIsShown() async {
         await Self.withStoredChoice(nil) {

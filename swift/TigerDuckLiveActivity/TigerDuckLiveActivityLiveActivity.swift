@@ -47,7 +47,7 @@ struct TigerDuckLiveActivityLiveActivity: Widget {
                         .foregroundStyle(snapshot.roomChanged == true ? changeInk(.dark) : hexColor(snapshot.accentHex))
                         .lineLimit(1)
                 } else {
-                    scenarioIcon(snapshot)
+                    scenarioIcon(snapshot, in: language)
                 }
             } compactTrailing: {
                 countdownLabel(snapshot, in: language)
@@ -55,11 +55,12 @@ struct TigerDuckLiveActivityLiveActivity: Widget {
                     .foregroundStyle(hexColor(snapshot.accentHex))
                     .frame(width: 60, alignment: .leading)
             } minimal: {
-                scenarioIcon(snapshot)
+                scenarioIcon(snapshot, in: language)
             }
             .widgetURL(snapshot.deepLink)
             .keylineTint(hexColor(snapshot.accentHex))
         }
+        .supplementalActivityFamilies([.small])
     }
 }
 
@@ -67,9 +68,18 @@ struct LockScreenView: View {
     let snapshot: LiveActivitySnapshot
     let language: AppLanguage
 
+    @Environment(\.activityFamily) private var family
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        if family == .small {
+            SmallActivityView(snapshot: snapshot, language: language)
+        } else {
+            banner
+        }
+    }
+
+    private var banner: some View {
         VStack(alignment: .leading, spacing: 8) {
             // all the slack between them. Do not apply .fixedSize() to the timer or its
             // container: it breaks the widget reservation of Text(timerInterval:).
@@ -93,7 +103,7 @@ struct LockScreenView: View {
             }
             .frame(maxWidth: .infinity)
 
-            title(snapshot, on: colorScheme)
+            activityTitle(snapshot, on: colorScheme)
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -119,7 +129,7 @@ private struct ExpandedBottomView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            title(snapshot, on: .dark)
+            activityTitle(snapshot, on: .dark)
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -144,7 +154,7 @@ private struct ExpandedBottomView: View {
 /// gets throttled, so the bar looks stuck. `ProgressView(timerInterval:countsDown:)`
 /// hands the system a time interval that the OS interpolates inside the widget
 /// extension with no CPU or push cost, the mechanism `Text(timerInterval:)` uses.
-private struct AutoProgressBar: View {
+struct AutoProgressBar: View {
     let snapshot: LiveActivitySnapshot
 
     var body: some View {
@@ -175,59 +185,31 @@ private struct MetadataRowView: View {
         HStack(spacing: 0) {
             switch snapshot.scenario {
             case .assignmentUrgent:
-                HStack(spacing: 4) {
-                    if !snapshot.subtitle.isEmpty {
-                        Image(systemName: "text.book.closed.fill")
-                        Text(snapshot.subtitle)
-                    }
-                }
-
-                Spacer(minLength: 8)
-
-                HStack(spacing: 4) {
-                    if let ins = snapshot.instructor, !ins.isEmpty {
-                        Image(systemName: "person.fill")
-                        Text(ins)
-                    }
-                }
-
+                Text(snapshot.subtitle)
             case .inClass, .classPreparing:
-                let hasLocation = snapshot.locationText?.isEmpty == false
-
-                if hasLocation {
-                    HStack(spacing: 4) {
-                        if let loc = snapshot.locationText {
-                            Image(systemName: "mappin.and.ellipse")
-                            Text(loc)
-                        }
-                    }
-                    .changed(snapshot.roomChanged == true, ink: changeInk(colorScheme))
-
+                if let room = snapshot.locationText, !room.isEmpty {
+                    value(Text(room), mark: "arrow.left.arrow.right", isChanged: snapshot.roomChanged == true)
                     Spacer(minLength: 8)
                 }
-
-                HStack(spacing: 4) {
-                    if !snapshot.subtitle.isEmpty {
-                        Image(systemName: "clock.fill")
-                        classTime(snapshot.subtitle)
-                    }
-                }
-                .changed(snapshot.timeChanged == true, ink: changeInk(colorScheme))
-
-                Spacer(minLength: 8)
-
-                HStack(spacing: 4) {
-                    if let ins = snapshot.instructor, !ins.isEmpty {
-                        Image(systemName: "person.fill")
-                        Text(ins)
-                    }
-                }
+                value(classTime(snapshot.subtitle), mark: "clock.fill", isChanged: snapshot.timeChanged == true)
             }
+            Spacer(minLength: 8)
+            Text(snapshot.instructor ?? "")
         }
         .font(.caption)
         .foregroundStyle(.secondary)
         .lineLimit(1)
         .frame(maxWidth: .infinity)
+    }
+
+    private func value(_ text: Text, mark: String, isChanged: Bool) -> some View {
+        HStack(spacing: 4) {
+            if isChanged {
+                Image(systemName: mark).accessibilityHidden(true)
+            }
+            text
+        }
+        .changed(isChanged, ink: changeInk(colorScheme))
     }
 
     private func classTime(_ subtitle: String) -> Text {
@@ -237,29 +219,21 @@ private struct MetadataRowView: View {
     }
 }
 
-/// assignment about to be due; the countdown alone cannot. The full-colour
-/// artwork is not accent-tinted and needs its fixed 20pt frame, or the widget
-/// lays the asset-catalog image out at natural size and blows the slot open.
-@ViewBuilder
-private func scenarioIcon(_ snapshot: LiveActivitySnapshot) -> some View {
-    switch snapshot.scenario {
-    case .inClass:
-        Image("AppLogo")
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .frame(width: 20, height: 20)
-    case .classPreparing, .assignmentUrgent:
-        Image(systemName: iconName(for: snapshot.scenario))
-            .foregroundStyle(hexColor(snapshot.accentHex))
+/// The app icon needs its fixed frame: a widget lays an image out at its natural size.
+func scenarioIcon(_ snapshot: LiveActivitySnapshot, in language: AppLanguage) -> some View {
+    Group {
+        switch snapshot.scenario {
+        case .inClass:
+            (ShownAppIcon().read() ?? Image("AppLogo"))
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: ShownAppIcon.side, height: ShownAppIcon.side)
+        case .classPreparing: Image(systemName: "hourglass")
+        case .assignmentUrgent: Image(systemName: "doc.text.fill")
+        }
     }
-}
-
-private func iconName(for scenario: LiveActivityScenarioKind) -> String {
-    switch scenario {
-    case .inClass: return "graduationcap.fill"
-    case .classPreparing: return "clock.arrow.circlepath"
-    case .assignmentUrgent: return "doc.text.fill"
-    }
+    .foregroundStyle(hexColor(snapshot.accentHex))
+    .accessibilityLabel(statusLabel(for: snapshot.scenario, in: language))
 }
 
 private func statusLabel(for scenario: LiveActivityScenarioKind, in language: AppLanguage) -> String {
@@ -271,7 +245,7 @@ private func statusLabel(for scenario: LiveActivityScenarioKind, in language: Ap
 }
 
 @ViewBuilder
-private func countdownLabel(_ snapshot: LiveActivitySnapshot, in language: AppLanguage) -> some View {
+func countdownLabel(_ snapshot: LiveActivitySnapshot, in language: AppLanguage) -> some View {
     // Compare in app-clock space (fake time aware), but hand SwiftUI a
     // real-time range — `Text(timerInterval:)` ticks against the system
     // clock and would otherwise show ~a day off when fake time is set.
@@ -298,11 +272,11 @@ private func terminalLabel(for scenario: LiveActivityScenarioKind, in language: 
 }
 
 /// The app's change ink: a value the school changed for the day.
-private func changeInk(_ scheme: ColorScheme) -> Color {
+func changeInk(_ scheme: ColorScheme) -> Color {
     scheme == .dark ? hexColor(0xFDBA74) : hexColor(0x7C2D12)
 }
 
-private func title(_ snapshot: LiveActivitySnapshot, on scheme: ColorScheme) -> CourseName {
+func activityTitle(_ snapshot: LiveActivitySnapshot, on scheme: ColorScheme) -> CourseName {
     let ink = AssessmentInk.hex(isAssessment: snapshot.assessment == true, onDark: scheme == .dark)
     return CourseName(snapshot.title, assessmentInk: ink.map { hexColor(Int($0)) })
 }
@@ -322,7 +296,7 @@ private func accentFill(_ snapshot: LiveActivitySnapshot) -> AnyShapeStyle {
     snapshot.accentGradient?.shapeStyle(color: hexColor) ?? AnyShapeStyle(hexColor(snapshot.accentHex))
 }
 
-private func hexColor(_ hex: Int) -> Color {
+func hexColor(_ hex: Int) -> Color {
     let masked = UInt32(bitPattern: Int32(truncatingIfNeeded: hex)) & 0xFFFFFF
     let r = Double((masked >> 16) & 0xFF) / 255.0
     let g = Double((masked >> 8) & 0xFF) / 255.0

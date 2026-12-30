@@ -1,4 +1,5 @@
 import SwiftUI
+import TigerDuckCore
 import WidgetKit
 
 /// The system advances both views without a timeline reload:
@@ -17,8 +18,6 @@ struct ClassCountdown: View {
             }
             .tint(tint)
             .widgetAccentable()
-            // In a widget, timer text fills the width it is offered, so a hidden copy of its widest
-            // value sizes it: https://developer.apple.com/documentation/swiftui/text/init(timerinterval:pausetime:countsdown:showshours:)
             Text(widest)
                 .hidden()
                 .overlay(alignment: .trailing) {
@@ -34,9 +33,7 @@ struct ClassCountdown: View {
     }
 
     var widest: String {
-        let seconds = Int(span.upperBound.timeIntervalSince(span.lowerBound))
-        func zeros(_ value: Int) -> String { String(repeating: "0", count: String(value).count) }
-        return seconds >= 3_600 ? zeros(seconds / 3_600) + ":00:00" : zeros(seconds / 60) + ":00"
+        CountdownWidth.widest(seconds: Int(span.upperBound.timeIntervalSince(span.lowerBound)))
     }
 }
 
