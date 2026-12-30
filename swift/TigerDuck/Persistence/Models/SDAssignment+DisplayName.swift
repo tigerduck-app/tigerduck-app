@@ -14,17 +14,18 @@ extension SDAssignment {
 
     var displayTitle: String { title.decodingHTMLEntities() }
 
-    func dueLabel(now: Date) -> String {
+    func dueLabel(now: Date, spoken: Bool = false) -> String {
         guard let dueDate else { return "—" }
-        return dueDate < now ? dueDate.dateTimeString(now: now) : dueDate.relativeTimeString(from: now)
+        return dueDate < now ? dueDate.dateTimeString(now: now, spoken: spoken) : dueDate.relativeTimeString(from: now)
     }
 
     /// The date Home shows and sorts an assignment by: a submission's time stands in for a missing
     /// due date.
     var listedDate: Date? { dueDate ?? (isCompleted ? submittedAt : nil) }
 
-    func listedTimeLines(now: Date) -> [String] {
+    func listedTimeLines(now: Date, spoken: Bool = false) -> [String] {
         guard let date = listedDate else { return [] }
-        return date > now ? [date.relativeTimeString(from: now), date.dateTimeString(now: now)] : [date.dateTimeString(now: now)]
+        let dated = date.dateTimeString(now: now, spoken: spoken)
+        return date > now ? [date.relativeTimeString(from: now), dated] : [dated]
     }
 }

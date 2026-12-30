@@ -35,6 +35,7 @@ struct InboxRow: View {
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(item.date.listDateString())
+                        .accessibilityLabel(item.date.listDateString(spoken: true))
                         .font(TigerDuckTheme.Typography.caption)
                         .monospacedDigit()
                         .foregroundStyle(Color.textSecondary)

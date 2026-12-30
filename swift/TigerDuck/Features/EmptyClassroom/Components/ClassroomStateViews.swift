@@ -25,6 +25,7 @@ struct NextTeachingDayButton: View {
         } label: {
             HStack(spacing: TigerDuckTheme.Spacing.sm) {
                 Text(day.dayWeekdayString)
+                    .accessibilityLabel(day.spokenDay)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.bold))
                     .accessibilityHidden(true)

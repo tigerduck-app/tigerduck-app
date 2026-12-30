@@ -183,7 +183,9 @@ private struct TLSCertificateList: View {
                 Section {
                     LabeledContent(String(localized: "tls_certificate_name"), value: certificate.name)
                     LabeledContent(String(localized: "tls_certificate_issuer"), value: certificate.issuer)
-                    LabeledContent(String(localized: "tls_certificate_validity"), value: Self.validity(certificate))
+                    LabeledContent(String(localized: "tls_certificate_validity")) {
+                        Text(Self.validity(certificate)).accessibilityLabel(Self.validity(certificate, as: \.spokenDate))
+                    }
                     VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
                         Text(String(localized: "tls_certificate_fingerprint"))
                         Text(certificate.sha256Fingerprint)
@@ -224,8 +226,8 @@ private struct TLSCertificateList: View {
             : String(localized: "tls_certificate_intermediate")
     }
 
-    static func validity(_ certificate: TLSCertificateSummary) -> String {
-        [certificate.notBefore, certificate.notAfter].compactMap { $0?.fullDateString }.joined(separator: " – ")
+    static func validity(_ certificate: TLSCertificateSummary, as text: KeyPath<Date, String> = \.fullDateString) -> String {
+        [certificate.notBefore, certificate.notAfter].compactMap { $0?[keyPath: text] }.joined(separator: " – ")
     }
 }
 

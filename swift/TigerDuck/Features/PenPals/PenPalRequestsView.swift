@@ -64,6 +64,7 @@ struct PenPalRequestsView: View {
                         Text("pen_pal_request_withdrawn")
                     } else {
                         Text(verbatim: request.receivedAt.listDateString())
+                            .accessibilityLabel(request.receivedAt.listDateString(spoken: true))
                     }
                 }
                 .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
@@ -123,8 +124,9 @@ struct PenPalRequestsView: View {
             PenPalAvatar(request.student)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: request.student.name ?? request.student.studentId)
-                Text(verbatim: [request.student.name == nil ? nil : request.student.studentId, request.sentAt.listDateString()]
-                    .compactMap { $0 }.joined(separator: " · "))
+                let studentId = request.student.name.map { _ in request.student.studentId + " · " } ?? ""
+                Text(verbatim: studentId + request.sentAt.listDateString())
+                    .accessibilityLabel(studentId + request.sentAt.listDateString(spoken: true))
                     .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)

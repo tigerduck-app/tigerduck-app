@@ -7,18 +7,21 @@ extension Date {
     var timeString: String { formatted(DateText.time) }
 
     /// `1/2`, and `2025/01/02` in another year.
-    func shortDateString(now: Date = AppClock.now()) -> String {
-        isInYear(of: now) ? formatted(DateText.day) : fullDateString
+    func shortDateString(now: Date = AppClock.now(), spoken: Bool = false) -> String {
+        guard isInYear(of: now) else { return spoken ? spokenDate : fullDateString }
+        return spoken ? formatted(Self.spoken.month(.wide).day()) : formatted(DateText.day)
     }
 
     var fullDateString: String { formatted(DateText.fullDate) }
 
     /// The time today, else the short date.
-    func listDateString(now: Date = AppClock.now()) -> String {
-        isSameDay(as: now) ? timeString : shortDateString(now: now)
+    func listDateString(now: Date = AppClock.now(), spoken: Bool = false) -> String {
+        isSameDay(as: now) ? timeString : shortDateString(now: now, spoken: spoken)
     }
 
-    func dateTimeString(now: Date = AppClock.now()) -> String { "\(shortDateString(now: now)) \(timeString)" }
+    func dateTimeString(now: Date = AppClock.now(), spoken: Bool = false) -> String {
+        "\(shortDateString(now: now, spoken: spoken)) \(timeString)"
+    }
 
     var fullDateTimeString: String { "\(fullDateString) \(timeString)" }
 
@@ -43,7 +46,8 @@ extension Date {
         return day
     }
 
-    /// What VoiceOver says for a date, a day or a month, as it reads the slashes out.
+    /// What VoiceOver says for a date, a day or a month, as it reads the slashes out. The dates whose
+    /// parts depend on today take `spoken: true` instead.
     var spokenDate: String { formatted(Self.spoken.year().month(.wide).day()) }
     var spokenDateTime: String { "\(spokenDate) \(timeString)" }
     var spokenDay: String { formatted(Self.spoken.weekday(.wide).month(.wide).day()) }

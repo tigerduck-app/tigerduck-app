@@ -61,6 +61,7 @@ struct MailRowView: View {
         }
         if let date = summary.date {
             Text(date.listDateString(now: Date()))
+                .accessibilityLabel(date.listDateString(now: Date(), spoken: true))
                 .font(TigerDuckTheme.Typography.caption)
                 .foregroundStyle(Color.textSecondary)
         }

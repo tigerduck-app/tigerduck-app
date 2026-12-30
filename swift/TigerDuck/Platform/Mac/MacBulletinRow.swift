@@ -27,7 +27,7 @@ struct MacBulletinRow: View {
                     }
                     if let posted = bulletin.postedAt {
                         Text(posted.shortDateString())
-                            .accessibilityLabel(posted.spokenDate)
+                            .accessibilityLabel(posted.shortDateString(spoken: true))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }

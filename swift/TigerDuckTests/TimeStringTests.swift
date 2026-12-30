@@ -44,4 +44,14 @@ struct TimeStringTests {
         #expect(spoken.contains(Self.taipei(20, 3).fullDateString.prefix(4)))
         #expect(spoken.hasSuffix(" 20:03"))
     }
+
+    @Test("a spoken list date is the time today, a day in words this year, and has its year in another")
+    func spokenListDates() {
+        let evening = Self.taipei(20, 3)
+        let (nextDay, nextYear) = (evening + 86_400, evening + 400 * 86_400)
+        #expect(evening.listDateString(now: evening, spoken: true) == "20:03")
+        #expect(!evening.listDateString(now: nextDay, spoken: true).contains(evening.fullDateString.prefix(4)))
+        #expect(!evening.dateTimeString(now: nextDay, spoken: true).contains("/"))
+        #expect(evening.listDateString(now: nextYear, spoken: true) == evening.spokenDate)
+    }
 }

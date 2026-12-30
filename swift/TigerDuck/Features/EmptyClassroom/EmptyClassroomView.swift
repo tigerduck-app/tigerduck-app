@@ -130,7 +130,7 @@ struct EmptyClassroomContent: View {
                 selectedDay: viewModel.selectedDay,
                 period: viewModel.selectedPeriod,
                 policy: policy,
-                label: viewModel.dayLabel,
+                label: viewModel.dayLabel(_:spoken:),
                 onSelect: viewModel.select(day:)
             )
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
@@ -222,7 +222,7 @@ struct EmptyClassroomContent: View {
         RoomDaySheet(
             room: room,
             place: place(of: room, viewModel: viewModel),
-            day: viewModel.selectedDay.dayWeekdayString,
+            day: viewModel.selectedDay,
             period: viewModel.selectedPeriod,
             ended: viewModel.endedPeriods,
             nowPeriod: viewModel.currentPeriod,

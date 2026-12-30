@@ -108,6 +108,7 @@ private struct MoodleAssignmentRow: View {
                             .foregroundStyle(status.textColor)
                     }
                     Text(row.entry.dueDate?.dateTimeString() ?? "—")
+                        .accessibilityLabel(row.entry.dueDate?.dateTimeString(spoken: true) ?? "")
                         .font(TigerDuckTheme.Typography.caption)
                         .monospacedDigit()
                         .foregroundStyle(Color.textSecondary)

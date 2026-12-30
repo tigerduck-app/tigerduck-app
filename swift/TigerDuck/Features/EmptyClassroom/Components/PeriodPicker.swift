@@ -5,7 +5,7 @@ struct ClassroomTimeBar: View {
     let selectedDay: Date
     let period: Int
     let policy: VisualStylePolicy
-    let label: (Date) -> String
+    let label: (_ day: Date, _ spoken: Bool) -> String
     let onSelect: (Date) -> Void
 
     var body: some View {
@@ -28,7 +28,7 @@ struct ClassroomTimeBar: View {
         let menu = Menu {
             Picker(selection: Binding(get: { selectedDay }, set: onSelect)) {
                 ForEach(days, id: \.self) { day in
-                    Text(label(day)).tag(day)
+                    Text(label(day, false)).accessibilityLabel(label(day, true)).tag(day)
                 }
             } label: {
                 EmptyView()
@@ -36,7 +36,8 @@ struct ClassroomTimeBar: View {
             .pickerStyle(.inline)
         } label: {
             HStack(spacing: TigerDuckTheme.Spacing.xs) {
-                Text(label(selectedDay))
+                Text(label(selectedDay, false))
+                    .accessibilityLabel(label(selectedDay, true))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                 Image(systemName: "chevron.down")

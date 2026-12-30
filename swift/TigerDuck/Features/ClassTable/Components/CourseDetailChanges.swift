@@ -23,6 +23,7 @@ struct CourseDetailChanges: View {
                     ForEach(rows, id: \.day) { row in
                         GridRow {
                             Text(row.day.dayWeekdayString)
+                                .accessibilityLabel(row.day.spokenDay)
                                 .foregroundStyle(Color.textSecondary)
                                 .fixedSize()
                             Text(row.summary)

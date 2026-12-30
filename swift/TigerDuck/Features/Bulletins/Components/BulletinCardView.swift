@@ -40,6 +40,7 @@ struct BulletinCardView: View {
             Spacer()
             if let posted = bulletin.postedAt {
                 Text(posted.shortDateString())
+                    .accessibilityLabel(posted.shortDateString(spoken: true))
                     .font(TigerDuckTheme.Typography.caption)
                     .foregroundStyle(Color.textSecondary)
             }

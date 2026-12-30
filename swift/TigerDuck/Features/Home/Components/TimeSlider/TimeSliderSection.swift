@@ -100,7 +100,8 @@ struct TimeSliderSection: View {
 
     private var timeLabel: some View {
         HStack {
-            Text(timeLabelString)
+            Text(timeLabel(day: \.dayWeekdayString))
+                .accessibilityLabel(timeLabel(day: \.spokenDay))
                 .font(.caption.bold())
                 .foregroundStyle(Color.textPrimary.opacity(0.9))
                 .contentTransition(.numericText())
@@ -108,9 +109,9 @@ struct TimeSliderSection: View {
         }
     }
 
-    private var timeLabelString: String {
+    private func timeLabel(day: KeyPath<Date, String>) -> String {
         let time = viewModel.selectedTime
-        return time.isToday ? time.timeString : "\(time.dayWeekdayString) \(time.timeString)"
+        return time.isToday ? time.timeString : "\(time[keyPath: day]) \(time.timeString)"
     }
 
     private var emptyState: some View {
