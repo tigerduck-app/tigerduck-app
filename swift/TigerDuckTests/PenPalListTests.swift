@@ -32,7 +32,7 @@ struct PenPalListTests {
         return (store, folder)
     }
 
-    @Test("a row reads its pen pal and whether they are paused, and VoiceOver can rename and remove", arguments: ClubScreensTests.looks)
+    @Test("a row reads its pen pal and whether they are paused, and VoiceOver can remove", arguments: ClubScreensTests.looks)
     func rows(look: ClubScreensTests.Look) async throws {
         try await withAccessibilityAutomation {
             let people = [
@@ -42,7 +42,7 @@ struct PenPalListTests {
             let rows = List(people) { person in
                 PenPalRow(
                     person: person, penPal: person.penPal!, isPaused: person.isPausedPenPal(ownSyncOff: false),
-                    policy: AppPreferences().visualStylePolicy, open: {}, rename: {}, remove: {}
+                    policy: AppPreferences().visualStylePolicy, open: {}, remove: {}
                 )
             }
             let window = try ClubScreensTests.show(rows, look: look)
@@ -52,10 +52,7 @@ struct PenPalListTests {
             let ming = try #require(accessibilityElement(labeled: "Ming", in: window))
             #expect(ming.accessibilityTraits.contains(.button))
             #expect(accessibilityElement(labeled: "Bob, " + String(localized: "a11y_pen_pal_paused"), in: window) != nil)
-            let actions = ming.accessibilityCustomActions?.map(\.name) ?? []
-            for name in [String(localized: "class_table_rename_title"), String(localized: "pen_pal_end")] {
-                #expect(actions.contains(name), "\(actions)")
-            }
+            #expect(ming.accessibilityCustomActions?.map(\.name) == [String(localized: "pen_pal_end")])
             window.saveSnapshot(as: "pen-pal-rows-\(look.testDescription)-\(UIDevice.current.systemVersion)")
         }
     }
@@ -95,6 +92,13 @@ struct PenPalListTests {
         #expect(PersonAvatar.initials(of: name) == long)
         #expect(PersonAvatar.initials(of: name, short: true) == short)
         #expect(PersonAvatar.initials(of: " -") == nil)
+    }
+
+    @Test("a person has one color by their student ID however a page spells the two, and by their name without one")
+    func avatarColor() {
+        #expect(PersonAvatar.color(name: "王小明", studentId: "B11300009") == PersonAvatar.color(name: "Wang Hsiao-Ming", studentId: "b11300009"))
+        #expect(PersonAvatar.color(name: "王小明", studentId: nil) == TigerDuckTheme.personColor(for: "王小明"))
+        #expect(Set((1...60).map { PersonAvatar.color(name: "", studentId: "B113000\($0 + 10)") }).count == 6)
     }
 
     @Test("while one pen pal is being removed, another cannot be asked about")

@@ -85,7 +85,7 @@ struct PenPalsView: View {
         PenPalRow(
             person: person, penPal: penPal, isPaused: person.isPausedPenPal(ownSyncOff: store.listsPenPalsAsPaused),
             policy: app.preferences.visualStylePolicy, open: { page = .penPal(person.id) },
-            rename: { dialogs.startRenamingPerson(person) }, remove: { dialogs.startEndingPenPal(person) }
+            remove: { dialogs.startEndingPenPal(person) }
         )
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)

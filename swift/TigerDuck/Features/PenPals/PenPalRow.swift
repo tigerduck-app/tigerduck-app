@@ -6,7 +6,6 @@ struct PenPalRow: View {
     let isPaused: Bool
     let policy: VisualStylePolicy
     let open: () -> Void
-    let rename: () -> Void
     let remove: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -20,7 +19,6 @@ struct PenPalRow: View {
                 .accessibilityLabel(Text(verbatim: spoken(shown)))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(.default, open)
-                .accessibilityAction(named: Text("class_table_rename_title"), rename)
                 // iOS 26 puts the row's swipe action on no accessibility element.
                 .accessibilityAction(named: Text("pen_pal_end"), remove)
         }
@@ -42,15 +40,11 @@ struct PenPalRow: View {
             PenPalAvatar(name: penPal.name, studentId: person.studentId ?? "", moodleUserId: penPal.moodleUserId, size: 48)
             VStack(alignment: .leading, spacing: 3) {
                 lines {
-                    Button(action: rename) {
-                        Text(verbatim: person.nickname)
-                            .font(.headline)
-                            .foregroundStyle(Color.textPrimary)
-                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: person.nickname)
+                        .font(.headline)
+                        .foregroundStyle(Color.textPrimary)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     if let shown {
                         Text(verbatim: shown.time).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
                             .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)

@@ -247,13 +247,13 @@ struct ClassTableListTests {
         let coordinator = try #require(list.delegate as? ClassTableListRows.Coordinator)
 
         #expect((1...2).map { Self.label(of: Self.cell(list, $0, 0)) } == ["Live", "Paused, \(String(localized: "a11y_pen_pal_paused"))"])
-        let live = try #require(Self.cell(list, 1, 0) as? ClassTableListCell)
+        let live = try #require(Self.cell(list, 1, 0))
         #expect(live.accessories.count == 2)
         #expect(live.accessories.last?.accessoryType == .reorder)
         #expect(Self.cell(list, 0, 2)?.accessories.map(\.accessoryType) == [.reorder])
         #expect(live.accessibilityTraits.contains(.button))
         #expect(live.accessibilityCustomActions?.map(\.name) == [
-            Self.rename, String(localized: "class_table_list_section_long_press"), String(localized: "class_table_list_section_other"),
+            String(localized: "class_table_list_section_long_press"), String(localized: "class_table_list_section_other"),
             String(localized: "pen_pal_end"),
         ])
         #expect(coordinator.deleteAction(at: IndexPath(item: 0, section: 0)) == nil)
@@ -271,24 +271,7 @@ struct ClassTableListTests {
         opened = []
         list.delegate?.collectionView?(list, didSelectItemAt: IndexPath(item: 1, section: 0))
         #expect(opened == [pals[0].id])
-        #expect(live.accessibilityActivate())
-        #expect(opened == [pals[0].id, pals[0].id])
-        let name = try #require((live.contentView as? UIListContentView)?.textLayoutGuide).layoutFrame
-        let onName = live.contentView.convert(CGPoint(x: name.minX + 4, y: name.midY), to: live)
-        #expect(live.isOnName(onName))
-        #expect(!live.isOnName(CGPoint(x: live.bounds.midX, y: live.bounds.midY)))
-        live.wasTouchedOnName = true
-        list.delegate?.collectionView?(list, didSelectItemAt: IndexPath(item: 1, section: 0))
-        #expect(opened.count == 2)
-        #expect(dialogs.isRenamingPerson)
-        #expect(dialogs.nicknameDraft == "Live")
-        #expect(!live.wasTouchedOnName)
-        let pausedRow = try #require(Self.cell(list, 2, 0) as? ClassTableListCell)
-        let line = try #require((pausedRow.contentView as? UIListContentView)?.textLayoutGuide).layoutFrame
-        let title = try #require((pausedRow.contentConfiguration as? UIListContentConfiguration)?.attributedText)
-        let onMark = pausedRow.contentView.convert(CGPoint(x: line.minX + title.size().width - 4, y: line.midY), to: pausedRow)
-        #expect(pausedRow.isOnName(pausedRow.contentView.convert(CGPoint(x: line.minX + 4, y: line.midY), to: pausedRow)))
-        #expect(!pausedRow.isOnName(onMark))
+        #expect(!dialogs.isRenamingPerson)
         list.delegate?.collectionView?(list, didSelectItemAt: IndexPath(item: 0, section: 0))
         #expect(ownRenames == 1)
         window.saveSnapshot(as: "class-table-list-pen-pals-\(UIDevice.current.systemVersion)")
