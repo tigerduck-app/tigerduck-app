@@ -60,6 +60,20 @@ extension DemoFixture.PenPal {
     }
 }
 
+extension DemoFixture.PenPalRequests {
+    private static let receivedId = UUID(uuidString: "DE300000-0000-4000-8000-00000000DE31") ?? UUID()
+
+    func requests(in language: DemoLanguage, now: Date) -> PenPalAPI.Requests {
+        PenPalAPI.Requests(
+            received: [.init(
+                id: Self.receivedId, student: .init(studentId: received.studentId, name: received.name.text(in: language)),
+                receivedAt: now.addingTimeInterval(-3600), withdrawn: false
+            )],
+            sent: [.init(student: .init(studentId: sentTo, name: nil), sentAt: now.addingTimeInterval(-86_400))]
+        )
+    }
+}
+
 extension DemoFixture.CalendarEntry {
     func event(index: Int) -> SDCalendarEvent? {
         guard let date = DemoTime.date(self.date) else { return nil }

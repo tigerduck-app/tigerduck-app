@@ -69,6 +69,39 @@ final class ScreenCheckTests: XCTestCase {
         shoot("inbox")
     }
 
+    // MARK: - Pen pals
+
+    @MainActor
+    func test151PenPals() {
+        driver.openFeature("feature_pen_pals")
+        XCTAssertTrue(app.buttons[driver.text("pen_pal_requests_title")].firstMatch.waitForExistence(timeout: 15))
+        shoot("pen-pals")
+    }
+
+    @MainActor
+    func test152PenPalRequests() {
+        driver.openFeature("feature_pen_pals")
+        driver.tap(app.buttons[driver.text("pen_pal_requests_title")].firstMatch)
+        XCTAssertTrue(app.buttons[driver.text("pen_pal_accept")].firstMatch.waitForExistence(timeout: 15))
+        shoot("pen-pal-requests")
+    }
+
+    @MainActor
+    func test153PenPalCode() {
+        driver.openFeature("feature_pen_pals")
+        driver.tap(app.buttons[driver.text("a11y_pen_pal_my_code")].firstMatch)
+        XCTAssertTrue(app.images[driver.text("a11y_pen_pal_code_qr")].firstMatch.waitForExistence(timeout: 15))
+        shoot("pen-pal-code")
+    }
+
+    @MainActor
+    func test154PenPal() {
+        driver.openFeature("feature_pen_pals")
+        driver.tap(app.buttons.matching(labelStartingWith: DemoFixture.shared.penPal.name.shown).firstMatch)
+        XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout: 15))
+        shoot("pen-pal")
+    }
+
     // MARK: - Class table
 
     @MainActor

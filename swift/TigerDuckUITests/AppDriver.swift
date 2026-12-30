@@ -103,7 +103,8 @@ final class AppDriver {
     }
 
     func openFeature(_ key: String) {
-        let shortKey = key + "_short"
+        // Some features have no shorter name for their tab.
+        let shortKey = hasText(key + "_short") ? key + "_short" : key
         if tabButton(shortKey).exists {
             openTab(shortKey)
         } else {
@@ -144,6 +145,10 @@ final class AppDriver {
         let value = Bundle(for: Self.self).localizedString(forKey: key, value: nil, table: nil)
         XCTAssertNotEqual(value, key, "no string for \(key)")
         return value
+    }
+
+    private func hasText(_ key: String) -> Bool {
+        Bundle(for: Self.self).localizedString(forKey: key, value: nil, table: nil) != key
     }
 
     /// The onboarding pages keep their neighbors' buttons in the tree.
