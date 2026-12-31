@@ -6,20 +6,11 @@ struct ClassTableSemesterBar: View {
     @Environment(AppEnvironment.self) private var app
     @Environment(\.isUpdatingImportedClassTable) private var isUpdatingImport
 
-    private var semester: Binding<String> {
-        Binding(get: { viewModel.currentSemester },
-                set: { viewModel.pickSemester($0, for: app.authService.session.currentSignIn) })
-    }
-
     var body: some View {
         HStack {
-            Picker(String(localized: "class_table_semester_picker_label"), selection: semester) {
-                ForEach(viewModel.availableSemesters, id: \.self) { code in
-                    Text(viewModel.displayLabel(for: code)).tag(code)
-                }
+            ClassTableTermPicker(viewModel: viewModel) {
+                viewModel.pickSemester($0, for: app.authService.session.currentSignIn)
             }
-            .pickerStyle(.menu)
-            .labelsHidden()
 
             Spacer()
 
@@ -62,9 +53,36 @@ struct ClassTableSemesterBar: View {
     private var ownerLabel: ClassTableOwnerLabel {
         ClassTableOwnerLabel(
             owner: PenPalPreferences.shared.tableName(of: viewModel.shownPerson, studentId: app.authService.storedStudentId),
-            credits: String(format: String(localized: "class_table_total_credits_value"), viewModel.grid.totalCredits.creditsText),
+            credits: viewModel.availableSemesters.isEmpty
+                ? nil : String(format: String(localized: "class_table_total_credits_value"), viewModel.grid.totalCredits.creditsText),
             isPaused: viewModel.shownPerson?.isPausedPenPal(ownSyncOff: false) == true
         )
+    }
+}
+
+struct ClassTableTermPicker: View {
+    let viewModel: ClassTableViewModel
+    let pick: (String) -> Void
+
+    var body: some View {
+        if viewModel.availableSemesters.isEmpty {
+            picker([viewModel.currentSemester]).hidden()
+        } else {
+            picker(viewModel.availableSemesters)
+        }
+    }
+
+    private func picker(_ codes: [String]) -> some View {
+        Picker(
+            String(localized: "class_table_semester_picker_label"),
+            selection: Binding(get: { viewModel.currentSemester }, set: pick)
+        ) {
+            ForEach(codes, id: \.self) { code in
+                Text(viewModel.displayLabel(for: code)).tag(code)
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
     }
 }
 
@@ -72,7 +90,7 @@ struct ClassTableSemesterBar: View {
 /// credits it would add up to.
 struct ClassTableOwnerLabel: View {
     let owner: String?
-    let credits: String
+    var credits: String?
     var isPaused = false
 
     private var name: String? { owner.flatMap { $0.isEmpty ? nil : $0 } }

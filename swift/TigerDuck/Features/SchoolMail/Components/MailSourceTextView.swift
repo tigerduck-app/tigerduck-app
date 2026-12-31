@@ -12,6 +12,8 @@ import UIKit
 /// lines, not words. Not editable but selectable, so Select and Copy still work.
 struct MailSourceTextView: UIViewRepresentable {
     let text: String
+    /// Of the view's end behind the bars, which the last line scrolls clear of.
+    let coveredHeight: CGFloat
     var textStyle: UIFont.TextStyle = .caption1
     var color: Color = .textPrimary
 
@@ -26,7 +28,7 @@ struct MailSourceTextView: UIViewRepresentable {
         view.dataDetectorTypes = []
         view.backgroundColor = .clear
         view.adjustsFontForContentSizeCategory = true
-        view.textContainerInset = .zero
+        view.textContainerInset = UIEdgeInsets(top: 0, left: 0, bottom: TigerDuckTheme.Spacing.lg, right: 0)
         view.textContainer.lineFragmentPadding = 0
         view.textContainer.lineBreakMode = .byCharWrapping
         view.contentInsetAdjustmentBehavior = .never
@@ -42,6 +44,8 @@ struct MailSourceTextView: UIViewRepresentable {
             context.coordinator.appliedText = text
             view.text = text
         }
+        view.contentInset.bottom = coveredHeight
+        view.verticalScrollIndicatorInsets.bottom = coveredHeight
         view.font = Self.monospacedFont(for: textStyle)
         view.textColor = UIColor(color)
     }

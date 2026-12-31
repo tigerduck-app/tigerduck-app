@@ -123,6 +123,16 @@ struct LateMoodleIdColorTests {
         #expect(folder.colors.lateMoodleColors.isEmpty)
     }
 
+    @Test("A reset of one term leaves another term's course waiting for its Moodle colour")
+    func aResetLeavesTheOtherTermsWaits() {
+        let folder = Folder()
+        folder.giveColours(["CS1", "CS2"])
+
+        folder.colors.reassignAll(courses: [Self.course("CS1")], ids: [:], palette: Self.palette, for: testSignIn)
+
+        #expect(folder.cache.colors.loadMoodleColorWaits().awaiting == ["CS2"])
+    }
+
     @Test("Picking the colour a course already has ends its wait, so its Moodle id moves it no more")
     func pickingTheSameColourEndsTheWait() throws {
         let folder = Folder()

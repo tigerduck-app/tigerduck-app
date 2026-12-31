@@ -163,6 +163,9 @@ final class MailListViewModel {
         case let .seenRefused(folder, uid, isSeen):
             markSeenLocally(folder: folder, uid: uid, seen: isSeen)
             status.actionError = MailAccountManager.LoginError.generic.message
+        case let .flagged(folder, uid, isFlagged, failure):
+            MailListFlags.mark(.flagged(isFlagged), folder: folder, uids: [uid], list: self)
+            if let failure { status.actionError = failure }
         case let .removed(folder, uid): removeLocally(folder: folder, uid: uid)
         case let .folderChanged(folder): Task { await recoverFromFolderChange(folder) }
         case let .folderRoles(roles): adoptFolderRoles(roles)

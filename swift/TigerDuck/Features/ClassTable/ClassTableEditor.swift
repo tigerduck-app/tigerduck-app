@@ -264,6 +264,6 @@ final class ClassTableEditor {
     func setColor(hex: UInt32, for course: CourseStore.Course) {
         guard isOwnTableShown else { return }
         let changed = TigerDuckTheme.setColor(hex: hex, for: course.courseNo, signIn: AccountSession.school.currentSignIn)
-        sync.colorPick?(hex, course, changed)
+        sync.colorPick?(TigerDuckTheme.assignedHex(for: course.courseNo), course, changed)
     }
 }

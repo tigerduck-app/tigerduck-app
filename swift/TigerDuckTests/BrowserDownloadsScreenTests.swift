@@ -128,6 +128,34 @@ struct BrowserDownloadsScreenTests {
         }
     }
 
+    @Test("the empty page keeps the ground the list has", arguments: [UIUserInterfaceStyle.light, .dark])
+    func emptyGround(style: UIUserInterfaceStyle) async throws {
+        try await withAccessibilityAutomation {
+            let (place, other) = (SavedDownloadsTests.Place(), SavedDownloadsTests.Place())
+            defer {
+                place.remove()
+                other.remove()
+            }
+            let empty = BrowserPage(downloads: BrowserDownloads(
+                store: other.store, folder: other.root.appending(path: "page", directoryHint: .isDirectory)
+            ))
+            var grounds: [CGFloat] = []
+            for (page, label) in [
+                (try await Self.page(in: place), String(localized: "browser_download_cancel")), (empty, String(localized: "browser_downloads_empty")),
+            ] {
+                let window = try ClubScreensTests.show(
+                    NavigationStack { BrowserDownloadsView(page: page) }, look: .init(style: style, textSize: .large), height: 812
+                )
+                defer { window.isHidden = true }
+                try await waitUntil { accessibilityElement(labeled: label, in: window) != nil }
+                try await Task.sleep(for: .milliseconds(300))
+                window.saveSnapshot(as: "browser-downloads-ground-\(style.rawValue)-\(grounds.count)")
+                grounds.append(try #require(window.picture().brightness(at: CGPoint(x: 6, y: 780))))
+            }
+            #expect(abs(grounds[0] - grounds[1]) < 0.01, "\(grounds)")
+        }
+    }
+
     @Test("a long press on a saved file offers open, share, open in Files and remove", arguments: screens)
     func longPressMenu(screen: Screen) async throws {
         try await withAccessibilityAutomation {

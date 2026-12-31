@@ -138,6 +138,7 @@ struct MoodleGradeItemDisplayTests {
 import UIKit
 
 @MainActor
+@Suite(.serialized)
 struct MoodleGradeRowTests {
     private static let longName = String(repeating: "期末專題書面報告與口頭簡報（含同儕互評）", count: 6)
 
@@ -181,6 +182,73 @@ struct MoodleGradeRowTests {
         let item = Self.item(name: "Lab 1", feedback: "Clear structure, **good** tests.")
 
         #expect(size(item, expanded: true).height > size(item).height + 10)
+    }
+
+    @MainActor
+    @Observable
+    final class Feedback { var isOpen = false }
+
+    /// Around the row, to follow it by: SwiftUI draws the row itself in views of its own.
+    private struct Marker: UIViewRepresentable {
+        final class View: UIView {}
+        func makeUIView(context: Context) -> View { View() }
+        func updateUIView(_ view: View, context: Context) {}
+    }
+
+    private struct Page: View {
+        @Bindable var feedback: Feedback
+
+        var body: some View {
+            List {
+                VStack(spacing: 0) {
+                    Marker().frame(height: 40)
+                    MoodleGradeRow(
+                        item: MoodleGradeRowTests.item(
+                            name: MoodleGradeRowTests.longName, feedback: String(repeating: "Clear structure, **good** tests. ", count: 4)
+                        ),
+                        accent: .blue, isExpanded: $feedback.isOpen
+                    )
+                    .background(Marker())
+                    Marker().frame(height: 40)
+                }
+                .growsFromItsTop()
+            }
+            .listStyle(.plain)
+        }
+    }
+
+    private static func drawnFrame(of view: UIView) -> CGRect {
+        sequence(first: view, next: \.superview).dropFirst().reduce(view.layer.presentation()?.frame ?? view.frame) { frame, holder in
+            let layer = holder.layer.presentation() ?? holder.layer
+            return frame.offsetBy(dx: layer.frame.minX - layer.bounds.minX, dy: layer.frame.minY - layer.bounds.minY)
+        }
+    }
+
+    @Test("opening and closing the feedback moves only what is under it, and squeezes nothing")
+    func feedbackOpensDownward() async throws {
+        let feedback = Feedback()
+        let window = try ClubScreensTests.show(Page(feedback: feedback), look: ClubScreensTests.looks[0])
+        defer { window.isHidden = true }
+        try await waitUntil { window.descendants(ofType: Marker.View.self).count == 3 }
+        try await Task.sleep(for: .milliseconds(500))
+        let markers = window.descendants(ofType: Marker.View.self).sorted { Self.drawnFrame(of: $0).minY < Self.drawnFrame(of: $1).minY }
+        let (closed, top) = (Self.drawnFrame(of: markers[1]).height, Self.drawnFrame(of: markers[0]).minY)
+
+        for isOpen in [true, false] {
+            withAnimation(.easeInOut(duration: 0.25)) { feedback.isOpen = isOpen }
+            var frames: [[CGRect]] = []
+            for _ in 0..<35 {
+                frames.append(markers.map(Self.drawnFrame))
+                try await Task.sleep(for: .milliseconds(16))
+            }
+            window.saveSnapshot(as: "grade-feedback-\(isOpen ? "open" : "closed")")
+            let trace = "\(frames.map { $0.map { "\($0.minY.rounded()) \($0.height.rounded())" } })"
+            #expect(frames.allSatisfy { abs($0[0].minY - top) < 0.5 && abs($0[1].minY - top - 40) < 0.5 }, "\(trace)")
+            #expect(frames.allSatisfy { $0[1].height > closed - 0.5 }, "\(trace)")
+            let heights = frames.map { $0[1].height }
+            #expect(zip(heights, heights.dropFirst()).allSatisfy { isOpen ? $1 >= $0 - 0.5 : $1 <= $0 + 0.5 }, "\(trace)")
+            #expect(isOpen ? heights.last! > closed + 40 : abs(heights.last! - closed) < 0.5, "\(trace)")
+        }
     }
 
     @Test("an item not graded yet keeps its feedback closed")

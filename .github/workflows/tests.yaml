@@ -100,6 +100,7 @@ env:
     TigerDuckTests/MoodleCourseMembersTests/onlyRowsOnScreenAskForTheirPictures()
     TigerDuckTests/MoodleCourseSearchPageTests
     TigerDuckTests/MoodleFileRowScreenTests
+    TigerDuckTests/MoodleGradeRowTests/feedbackOpensDownward()
     TigerDuckTests/MoodleMaterialsWeekPageTests
     TigerDuckTests/MoodleMemberCommonCoursesScreenTests
     TigerDuckTests/MoodleMembersPinMyselfScreenTests

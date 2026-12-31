@@ -18,6 +18,12 @@ func carouselScrollTarget(isOngoing: [Bool], firstOngoingIndex: Int) -> CGFloat 
 }
 
 struct TodayCourseCarousel: View {
+    private struct Today: Identifiable {
+        let course: CourseStore.Course
+        let meetings: [CourseTimeSlot]
+        var id: String { course.courseNo }
+    }
+
     let courses: [CourseStore.Course]
     let hasAssignment: (String) -> Bool
     var ongoing: [OngoingCourseInfo] = []
@@ -41,9 +47,13 @@ struct TodayCourseCarousel: View {
     }
 
     private var carousel: some View {
+        let today = todayCourses
+        let ongoingByCourseNo = ongoingByCourseNo
+        let isOngoing = today.map { ongoingByCourseNo[$0.id] != nil }
         let row = ScrollView(.horizontal, showsIndicators: false) {
             EqualHeightHStack(alignment: .top, spacing: TigerDuckTheme.Spacing.md) {
-                ForEach(sortedCourses, id: \.courseNo) { course in
+                ForEach(today) { entry in
+                    let course = entry.course
                     if let info = ongoingByCourseNo[course.courseNo] {
                         CurrentClassCard(
                             info: info,
@@ -60,14 +70,10 @@ struct TodayCourseCarousel: View {
                         Button {
                             onSelect?(course)
                         } label: {
-                            TodayCourseCard(
-                                course: course,
-                                meetings: CourseTimeSlot.buildSlots(from: [course], weekday: today, on: AppClock.now(), changes: changes),
-                                showBadge: hasAssignment(course.courseNo)
-                            )
+                            TodayCourseCard(course: course, meetings: entry.meetings, showBadge: hasAssignment(course.courseNo))
                         }
                         .buttonStyle(.plain)
-                        .opacity(contrast == .increased ? max(opacityForCourse(course), 0.8) : opacityForCourse(course))
+                        .opacity(max(entry.meetings.opacity(at: AppClock.now()), contrast == .increased ? 0.8 : 0))
                     }
                 }
             }
@@ -82,12 +88,11 @@ struct TodayCourseCarousel: View {
         #if os(iOS)
         return row
             .scrollPosition($scrollPosition)
-            .onChange(of: firstOngoingIndex, initial: true) { _, index in
+            .onChange(of: isOngoing.firstIndex(of: true) ?? -1, initial: true) { _, index in
                 guard index > 0 else { return }
-                let flags = sortedCourses.map { ongoingByCourseNo[$0.courseNo] != nil }
                 withAnimation(reduceMotion ? nil : .default) {
                     scrollPosition.scrollTo(
-                        x: carouselScrollTarget(isOngoing: flags, firstOngoingIndex: index)
+                        x: carouselScrollTarget(isOngoing: isOngoing, firstOngoingIndex: index)
                     )
                 }
             }
@@ -98,11 +103,6 @@ struct TodayCourseCarousel: View {
 
     private var ongoingByCourseNo: [String: OngoingCourseInfo] {
         Dictionary(ongoing.map { ($0.course.courseNo, $0) }, uniquingKeysWith: { _, last in last })
-    }
-
-    private var firstOngoingIndex: Int {
-        let byNo = ongoingByCourseNo
-        return sortedCourses.firstIndex { byNo[$0.courseNo] != nil } ?? -1
     }
 
     private var noCourseView: some View {
@@ -120,35 +120,28 @@ struct TodayCourseCarousel: View {
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
     }
 
-    private var today: Int { AppClock.now().scheduleWeekday }
-
-    private var sortedCourses: [CourseStore.Course] {
-        let t = today
-        return courses.sorted { a, b in
-            startTime(a, weekday: t) < startTime(b, weekday: t)
-        }
-    }
-
-    private func startTime(_ course: CourseStore.Course, weekday: Int) -> String {
-        guard let periods = course.schedule[weekday]?.timedPeriodsInOrder(),
-              let first = periods.first,
-              let times = AppConstants.PeriodTimes.mapping[first] else { return "" }
-        return times.start
-    }
-
-    private func opacityForCourse(_ course: CourseStore.Course) -> Double {
-        guard let progress = courseProgress(course) else { return 1.0 }
-        if progress >= 1.0 { return 0.35 }
-        if progress > 0 { return 1.0 - (progress * 0.6) }
-        return 1.0
-    }
-
-    private func courseProgress(_ course: CourseStore.Course) -> Double? {
-        guard let times = course.times(for: today), let start = ClassTimeline.minutes(of: times.start),
-              let end = ClassTimeline.minutes(of: times.end) else { return nil }
+    private var todayCourses: [Today] {
         let now = AppClock.now()
-        let minute = now.timeIntervalSince(now.startOfDay) / 60
-        return min(max((minute - Double(start)) / Double(end - start), 0), 1)
+        return courses
+            .map { course in
+                let meetings = CourseTimeSlot.buildSlots(from: [course], weekday: now.scheduleWeekday, on: now, changes: changes)
+                return Today(course: course, meetings: meetings.heldOrCancelled)
+            }
+            .sorted { ($0.meetings.first?.start ?? .distantPast) < ($1.meetings.first?.start ?? .distantPast) }
+    }
+}
+
+extension [CourseTimeSlot] {
+    var heldOrCancelled: [CourseTimeSlot] {
+        let held = filter { !$0.isCancelled }
+        return held.isEmpty ? self : held
+    }
+
+    var end: Date? { map(\.end).max() }
+
+    func opacity(at now: Date) -> Double {
+        guard let start = first?.start, let end, now > start else { return 1 }
+        return now >= end ? 0.35 : 1 - now.timeIntervalSince(start) / end.timeIntervalSince(start) * 0.6
     }
 }
 
@@ -156,37 +149,41 @@ struct TodayCourseCard: View {
     static let width: CGFloat = 140
 
     let course: CourseStore.Course
-    var meetings: [CourseTimeSlot] = []
+    /// Today's, as `heldOrCancelled` leaves them.
+    let meetings: [CourseTimeSlot]
     var showBadge: Bool = false
 
-    private var times: (start: String, end: String)? {
-        course.times(for: AppClock.now().scheduleWeekday)
-    }
+    private var isCancelled: Bool { meetings.contains(where: \.isCancelled) }
 
-    private var changedRooms: String? {
-        let held = meetings.filter { !$0.isCancelled }
-        guard held.contains(where: \.hasChangedRoom) else { return nil }
+    private var room: Text {
+        if isCancelled { return .cancelledClass.foregroundStyle(Color.textSecondary) }
+        guard meetings.contains(where: \.hasChangedRoom) else {
+            return Text(course.classroom(for: AppClock.now().scheduleWeekday)).foregroundStyle(Color.textSecondary)
+        }
         var seen = Set<String>()
-        return held.map(\.room).filter { seen.insert($0).inserted }.joined(separator: ", ")
+        return .changedRoom(meetings.map(\.room).filter { seen.insert($0).inserted }.joined(separator: ", "))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.sm) {
             CourseName(course.displayName, isAssessment: meetings.contains { $0.assessment != nil })
+                .strikethrough(isCancelled)
                 .font(TigerDuckTheme.Typography.headline)
                 .foregroundStyle(Color.textPrimary)
                 .lineLimit(1)
 
-            (changedRooms.map(Text.changedRoom)
-                ?? Text(course.classroom(for: AppClock.now().scheduleWeekday)).foregroundStyle(Color.textSecondary))
+            room
                 .font(TigerDuckTheme.Typography.caption)
 
             Spacer(minLength: 0)
 
-            Text(times.map { TimeRange.text($0.start, $0.end) } ?? "")
-                .accessibilityLabel(times.map { TimeRange.spoken($0.start, $0.end) } ?? "")
+            if let start = meetings.first?.start, let end = meetings.end {
+                ClassTime(
+                    start: start, end: end, isCancelled: isCancelled,
+                    isChanged: meetings.contains(where: \.hasChangedTime), ink: .textSecondary
+                )
                 .font(TigerDuckTheme.Typography.caption)
-                .foregroundStyle(Color.textSecondary)
+            }
         }
         .frame(width: Self.width, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .topLeading)

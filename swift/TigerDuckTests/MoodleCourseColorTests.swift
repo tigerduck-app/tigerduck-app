@@ -91,7 +91,7 @@ struct MoodleCourseColorTests {
         #expect(folder.store.map == ["CS1": Self.moodle[7], "CS2": Self.moodle[7], "CS9": Self.moodle[7]])
         folder.store.reassignAll(courses: courses, ids: Self.ids, palette: Self.palette, for: testSignIn)
 
-        #expect(folder.store.map == ["CS1": Self.moodle[7], "CS2": Self.moodle[7]])
+        #expect(folder.store.map == ["CS1": Self.moodle[7], "CS2": Self.moodle[7], "CS9": Self.moodle[7]])
         let pulled = Folder()
         pulled.store.applyColors([("CS1", Self.moodle[7]), ("CS2", Self.moodle[7])], palette: Self.palette, for: testSignIn)
         #expect(pulled.store.map == ["CS1": Self.moodle[7], "CS2": Self.moodle[7]])

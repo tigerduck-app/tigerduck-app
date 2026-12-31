@@ -180,8 +180,10 @@ struct MailMessageContentView: View {
                     Text(String(localized: "school_mail_copy_all")).contentShape(TouchArea())
                 }
                     .font(.caption.weight(.semibold))
-                MailSourceTextView(text: source)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                GeometryReader { proxy in
+                    MailSourceTextView(text: source, coveredHeight: proxy.safeAreaInsets.bottom)
+                        .ignoresSafeArea(.container, edges: .bottom)
+                }
             }
         } else if viewModel.sourceLoadFailed {
             WarningBanner(

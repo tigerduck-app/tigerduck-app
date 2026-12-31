@@ -34,8 +34,15 @@ struct UpcomingAssignmentRow: View {
                 ButtonDisclosureIndicator()
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            ([assignment.displayTitle, assignment.displayCourseName(matching: course)]
+                + assignment.listedTimeLines(now: now, spoken: true)
+                + [status.badgeLabel, pastDueLabel(assignment, status: status, now: now)].compactMap(\.self))
+                .filter { !$0.isEmpty }
+                .joined(separator: ", ")
+        )
     }
-
 
     private func title(status: AssignmentStatus, stacked: Bool) -> some View {
         Text(assignment.displayTitle)
@@ -76,26 +83,14 @@ struct UpcomingAssignmentRow: View {
                     .fixedSize()
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            [assignment.displayTitle, assignment.displayCourseName(matching: course), spokenStatus(status)]
-                .filter { !$0.isEmpty }
-                .joined(separator: ", ")
-        )
     }
 
     private func userMark(_ status: AssignmentStatus) -> String {
         status == .archived ? "*" : ""
     }
 
-    private func spokenStatus(_ status: AssignmentStatus) -> String {
-        (assignment.listedTimeLines(now: now, spoken: true) + [status.badgeLabel, pastDueLabel(assignment, status: status, now: now)].compactMap { $0 })
-            .joined(separator: ", ")
-    }
-
     private func trailingStatus(_ times: [String], status: AssignmentStatus, stacked: Bool) -> some View {
         let userMark = userMark(status)
-        let spoken = spokenStatus(status)
         return VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
             ForEach(times.isEmpty ? ["\u{2014}"] : times, id: \.self) { line in
                 Text(line + userMark)
@@ -105,9 +100,6 @@ struct UpcomingAssignmentRow: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
-        .accessibilityHidden(spoken.isEmpty)
     }
 
     /// An ignored row is drawn without the overdue color, so VoiceOver says it is overdue.

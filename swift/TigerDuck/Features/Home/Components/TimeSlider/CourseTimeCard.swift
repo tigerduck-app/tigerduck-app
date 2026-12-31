@@ -52,38 +52,32 @@ struct CourseTimeCard: View {
     }
 
     private func cardSurface(slot: CourseTimeSlot, opacity: Double) -> some View {
-        let showsChangedTime = slot.hasChangedTime && !slot.isCancelled
-        return cardSurface(
-            tint: slot.color, date: slot.date, timeColor: showsChangedTime ? Color.changeInk : timeRangeColor,
+        cardSurface(
+            tint: slot.color, date: slot.date,
             title: CourseName(slot.title, isAssessment: slot.assessment != nil).strikethrough(slot.isCancelled),
             subtitle: subtitle(for: slot), opacity: opacity
         ) {
-            HStack(spacing: 3) {
-                if showsChangedTime {
-                    Image(systemName: "clock.fill")
-                        .font(.caption2)
-                }
-                Text(TimeRange.text(slot.start.timeString, slot.end.timeString))
-                    .strikethrough(slot.isCancelled)
-                    .accessibilityLabel(TimeRange.spoken(slot.start.timeString, slot.end.timeString))
-            }
+            ClassTime(
+                start: slot.start, end: slot.end, isCancelled: slot.isCancelled, isChanged: slot.hasChangedTime, ink: timeRangeColor
+            )
         }
     }
 
     private func clubSurface(_ club: ClubOccurrence, on day: Date, opacity: Double) -> some View {
         let subtitle = [club.name.isEmpty ? "" : club.clubName, club.location].filter { !$0.isEmpty }
         return cardSurface(
-            tint: Color(hex: UInt(club.color)), date: day, timeColor: timeRangeColor,
+            tint: Color(hex: UInt(club.color)), date: day,
             title: Text(club.name.isEmpty ? club.clubName : club.name),
             subtitle: Text(subtitle.joined(separator: " · ")), opacity: opacity
         ) {
             Text(TimeRange.text(from: club.start, to: club.end))
+                .foregroundStyle(timeRangeColor)
                 .accessibilityLabel(TimeRange.spoken(from: club.start, to: club.end))
         }
     }
 
     private func cardSurface(
-        tint: Color, date: Date, timeColor: Color, title: some View, subtitle: Text, opacity: Double,
+        tint: Color, date: Date, title: some View, subtitle: Text, opacity: Double,
         @ViewBuilder time: () -> some View
     ) -> some View {
         HStack(alignment: .top, spacing: 10) {
@@ -98,7 +92,6 @@ struct CourseTimeCard: View {
                 HStack {
                     time()
                         .font(.caption.bold())
-                        .foregroundStyle(timeColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .layoutPriority(1)
@@ -127,7 +120,7 @@ struct CourseTimeCard: View {
 
     private func subtitle(for slot: CourseTimeSlot) -> Text {
         if slot.isCancelled {
-            return Text(String(localized: "course_card_cancelled")).fontWeight(.semibold)
+            return .cancelledClass
         }
         let classroom = slot.room.trimmingCharacters(in: .whitespaces)
         let instructor = slot.instructor.trimmingCharacters(in: .whitespaces)

@@ -163,7 +163,7 @@ struct EmptyClassroomContent: View {
         case .holiday(let name):
             dayOffCard(title: name)
         case .rooms:
-            rooms.revealsAfterLoading()
+            VStack(alignment: .leading, spacing: 0) { rooms }.revealsAfterLoading()
         }
     }
 

@@ -7,8 +7,8 @@ struct MailMessageView: View {
     static let sideInset = TigerDuckTheme.Spacing.lg
 
     @State private var viewModel: MailMessageViewModel
-    private let session: MailPageSession
-    private let otherFolders: [String]
+    private let list: MailListViewModel?
+    private let rowActions: MailRowActions?
     private let sendHold = MailSendHold.shared
 
     @Environment(\.openURL) private var openURL
@@ -30,23 +30,22 @@ struct MailMessageView: View {
         var id: String { part.section }
     }
 
-    init(
-        route: MailMessageRoute,
-        session: MailPageSession,
-        folderRoles: [MailFolderRole: String],
-        otherFolders: [String],
-        events: MailboxEvents
-    ) {
+    init(route: MailMessageRoute, list: MailListViewModel, rowActions: MailRowActions) {
         self.init(
-            viewModel: MailMessageViewModel(route: route, session: session, folderRoles: folderRoles, events: events),
-            otherFolders: otherFolders
+            viewModel: MailMessageViewModel(route: route, session: list.session, folderRoles: list.folderRoles, events: list.events),
+            list: list, rowActions: rowActions
         )
     }
 
-    init(viewModel: MailMessageViewModel, otherFolders: [String] = []) {
+    init(viewModel: MailMessageViewModel, list: MailListViewModel? = nil, rowActions: MailRowActions? = nil) {
         _viewModel = State(initialValue: viewModel)
-        session = viewModel.session
-        self.otherFolders = otherFolders
+        self.list = list
+        self.rowActions = rowActions
+    }
+
+    private var toggleFlag: (() -> Void)? {
+        guard let list, let rowActions, list.canFlag(viewModel.route.folder) else { return nil }
+        return { Task { await rowActions.toggleFlag(of: viewModel, in: list) } }
     }
 
     var body: some View {
@@ -56,7 +55,7 @@ struct MailMessageView: View {
         .onChange(of: colorScheme, initial: true) { _, scheme in viewModel.appearsLight = scheme == .light }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            MailMessageToolbar(viewModel: viewModel, onCompose: startCompose, onMove: { showMoveSheet = true },
+            MailMessageToolbar(viewModel: viewModel, onCompose: startCompose, onFlag: toggleFlag, onMove: { showMoveSheet = true },
                                onDelete: { if $0 == .permanent { asksToDeleteForever = true } else { delete() } })
         }
         .environment(\.openURL, OpenURLAction { url in
@@ -77,10 +76,10 @@ struct MailMessageView: View {
         .sheet(item: $shareItem) { item in ShareSheet(url: item.url).presentationDetents([.medium, .large]) }
         .filePreview($previewURL)
         .sheet(isPresented: $showMoveSheet) {
-            MailMoveSheet(viewModel: viewModel, otherFolders: otherFolders, onMove: move, onCancel: { showMoveSheet = false })
+            MailMoveSheet(viewModel: viewModel, otherFolders: list?.otherFolders ?? [], onMove: move, onCancel: { showMoveSheet = false })
         }
         .sheet(item: $compose) { context in
-            MailComposeView(context: context, session: session, folderRoles: viewModel.folderRoles,
+            MailComposeView(context: context, session: viewModel.session, folderRoles: viewModel.folderRoles,
                             onFolderRolesChanged: { viewModel.adoptFolderRoles($0) },
                             onSentCopyNotice: { viewModel.reportSentCopyNotice($0) })
         }
@@ -140,7 +139,7 @@ struct MailMessageView: View {
         }
         .padding(.horizontal, Self.sideInset)
         .padding(.top, TigerDuckTheme.Spacing.xl)
-        .padding(.bottom, showsSource ? TigerDuckTheme.Spacing.lg : TigerDuckTheme.Spacing.xxl)
+        .padding(.bottom, showsSource ? 0 : TigerDuckTheme.Spacing.xxl)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

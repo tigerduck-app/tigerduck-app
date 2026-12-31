@@ -36,9 +36,12 @@ struct PenPalRequestsView: View {
                 }
             }
         }
+        // SwiftUI reports no scroll phases for a list of the automatic style.
+        .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(Color(uiColor: .systemGroupedBackground))
         .pageHeading(String(localized: "pen_pal_requests_title"))
+        .toolbar { HeaderToolbarItem { SyncStatusDot(servers: [.backend], lastSynced: .hidden, pull: pull) } }
         .pullToRefresh(pull) { await store.load(for: signIn) }
         .task {
             await store.load(for: signIn)

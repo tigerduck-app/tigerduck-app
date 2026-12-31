@@ -34,6 +34,8 @@ struct BrowserDownloadsView: View {
                 EmptyStateView(icon: "arrow.down.circle", title: String(localized: "browser_downloads_empty"))
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(String(localized: "browser_downloads"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

@@ -88,6 +88,12 @@ final class MailRowActions {
                                     signIn: signIn)
     }
 
+    func toggleFlag(of model: MailMessageViewModel, in list: MailListViewModel) async {
+        guard let summary = model.detail?.summary, let uidValidity = model.pageUIDValidity else { return }
+        let row = MailListRow(folder: model.route.folder, uidValidity: uidValidity, summary: summary)
+        await toggle(.flagged, row, in: list, for: model.signIn)
+    }
+
     func toggle(_ flag: MailFlag, _ row: MailListRow, in list: MailListViewModel, for signIn: SignIn? = nil) async {
         let key = Work(row: row.id, flag: flag)
         let waitsForTheServer = flag != .seen

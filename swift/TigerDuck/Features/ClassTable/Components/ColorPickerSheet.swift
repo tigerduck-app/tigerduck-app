@@ -40,7 +40,7 @@ struct ColorPickerSheet: View {
     }
 
     private var activePresetIndex: Int? {
-        TigerDuckTheme.coursePaletteHexes.firstIndex(of: currentHex)
+        TigerDuckTheme.coursePaletteHexes.firstIndex { ColorState.looksLike($0, currentHex) }
     }
 
     private var currentHex: UInt32 {

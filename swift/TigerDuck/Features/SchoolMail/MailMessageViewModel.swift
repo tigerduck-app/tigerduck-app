@@ -128,14 +128,14 @@ final class MailMessageViewModel: Identifiable {
         let stored = await Task.detached { cache.loadDetail(folder: folder, uidValidity: validity, uid: uid) }.value
         guard var stored else { return }
         stored.summary.isSeen = (content.cachedSummary ?? stored.summary).isSeen
+        stored.summary.flagged = (content.cachedSummary ?? stored.summary).flagged
         await apply(session.seenQueue.applied(to: stored, folder: folder, uidValidity: validity))
         if marksRead, detail?.summary.isSeen == false { mark(isSeen: true, uidValidity: validity) }
     }
 
     func load(marksRead: Bool = true) async {
-        events.observeReadMarks(folder: route.folder, uid: route.uid) { [weak self] isSeen, isRefused in
-            self?.content.mark(isSeen: isSeen)
-            if isRefused { self?.activity.actionError = MailAccountManager.LoginError.generic.message }
+        events.observe { [weak self, route] event in
+            if let refusal = self?.content.take(event, of: route) { self?.activity.actionError = refusal }
         }
         let signIn = signIn
         let (cache, folder, uid) = (stores.cache, route.folder, route.uid)
@@ -143,6 +143,7 @@ final class MailMessageViewModel: Identifiable {
         await loadStored(marksRead: marksRead)
         let validity = pageUIDValidity
         content.markSinceServerRead = nil
+        content.flagSinceServerRead = nil
         do {
             let (answered, freshValidity) = try await session.use(for: signIn) { client in
                 let current = if let validity { validity } else { try await client.status(folder: folder).uidValidity }
@@ -253,6 +254,7 @@ final class MailMessageViewModel: Identifiable {
                                           allowImages: allowRemoteImages) else { return }
         content.detail = detail
         if let mark = content.markSinceServerRead { content.detail?.summary.isSeen = mark }
+        if let flag = content.flagSinceServerRead { content.detail?.summary.flagged = flag }
         content.sanitized = rendered.sanitized
         content.linkedDocument = rendered.linked
         content.pages = rendered.pages

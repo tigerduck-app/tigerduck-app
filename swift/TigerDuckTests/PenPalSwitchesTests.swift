@@ -34,6 +34,7 @@ struct PenPalSwitchesTests {
         let changes: PenPalChanges
         let model: PenPalSwitchesModel
         let reads: Reads
+        let demoBlocks: DemoPenPalBlocks
 
         @MainActor
         init(session: String? = "Bearer session", isConnected: Bool = true) {
@@ -42,6 +43,7 @@ struct PenPalSwitchesTests {
             let base = base
             let reads = Reads()
             self.reads = reads
+            demoBlocks = DemoPenPalBlocks()
             list = ImportedClassTableStore(
                 fileURL: folder.appendingPathComponent("imported_class_tables.json"), signedInStudentId: { "B11300000" }
             )
@@ -53,7 +55,7 @@ struct PenPalSwitchesTests {
             let copy = ImportedPerson(id: UUID(), studentId: "B11300010", nickname: "Copy", importedAt: Date(), sharedAt: nil, terms: [])
             list.update(for: testSignIn, penPalsETag: .some("\"v1\"")) { $0 = [penPal, copy] }
             let client = PenPalClient(baseURL: { base }, session: URLSession(configuration: config), auth: .signedIn { session })
-            changes = PenPalChanges(list: list, client: client) { [reads] _ in reads.count += 1 }
+            changes = PenPalChanges(list: list, client: client, demoBlocks: demoBlocks) { [reads] _ in reads.count += 1 }
             model = PenPalSwitchesModel(changes: changes) { isConnected }
         }
 
@@ -156,6 +158,31 @@ struct PenPalSwitchesTests {
         #expect(!world.model.showsFailed)
         #expect(world.list.people.map(\.nickname) == ["Copy"])
         #expect(SettingsAPIStub.requests(for: world.url).isEmpty)
+    }
+
+    @Test("the demo account's blocked pen pal is on its block list, newest first, until unblocked or the sign-in ends")
+    func theDemoAccountsBlock() async throws {
+        let world = World()
+        let signIns = SignInSeries()
+        signIns.startDemo()
+        let demo = signIns.currentSignIn
+        world.demoBlocks.add(.init(studentId: "B11300010", name: nil), for: demo)
+
+        await world.model.end(world.person, blocking: true, for: demo)?.value
+
+        #expect(world.list.people.map(\.nickname) == ["Copy"])
+        let page = PenPalBlocks(signIn: demo, demoBlocks: world.demoBlocks)
+        await page.load()
+        let blocks = try #require(page.blocks)
+        #expect(blocks == [.init(studentId: "B11300009", name: "王小明"), .init(studentId: "B11300010", name: nil)])
+        #expect(await page.unblock(blocks[0]) == nil)
+        #expect(page.blocks == [blocks[1]])
+        await page.load()
+        #expect(page.blocks == [blocks[1]])
+        #expect(SettingsAPIStub.requests(under: world.base).isEmpty)
+
+        signIns.end()
+        #expect(world.demoBlocks.blocks.isEmpty)
     }
 
     @Test("whether this device is the last that shares is the backend's answer, unknown when it gave none or could not be reached, and never asked for the demo account")

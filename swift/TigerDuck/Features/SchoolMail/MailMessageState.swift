@@ -53,6 +53,7 @@ struct MailMessageContent {
     var detail: MailMessageDetail?
     var cachedSummary: MailSummary?
     var markSinceServerRead: Bool?
+    var flagSinceServerRead: Bool?
     var sanitized: SanitizedHTML?
     var linkedDocument: LinkedHTML?
     var pages: MailFormattedPages?
@@ -61,7 +62,23 @@ struct MailMessageContent {
     var warnings: [MailWarning] = []
     var hasNothingRenderable = false
 
-    mutating func mark(isSeen: Bool) {
+    mutating func take(_ event: MailboxEvents.Event, of route: MailMessageRoute) -> String? {
+        switch event {
+        case .seen(route.folder, route.uid, let isSeen):
+            mark(isSeen: isSeen)
+        case .seenRefused(route.folder, route.uid, let isSeen):
+            mark(isSeen: isSeen)
+            return MailAccountManager.LoginError.generic.message
+        case .flagged(route.folder, route.uid, let isFlagged, let refusal):
+            flagSinceServerRead = isFlagged
+            detail?.summary.flagged = isFlagged
+            return refusal
+        default: break
+        }
+        return nil
+    }
+
+    private mutating func mark(isSeen: Bool) {
         markSinceServerRead = isSeen
         detail?.summary.isSeen = isSeen
     }
