@@ -20,6 +20,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
     case freeLunch
     case clubs
     case emptyClassroom
+    case penPals
     case scholarship
 
     case englishVocab
@@ -47,6 +48,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
         case .freeLunch: String(localized: "feature_free_lunch")
         case .clubs: String(localized: "feature_clubs")
         case .emptyClassroom: String(localized: "feature_empty_classroom")
+        case .penPals: String(localized: "feature_pen_pals")
         case .scholarship: String(localized: "feature_scholarship")
         case .englishVocab: String(localized: "feature_english_vocab")
         case .more: String(localized: "feature_more")
@@ -75,7 +77,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
         case .scholarship: String(localized: "feature_scholarship_short")
         case .englishVocab: String(localized: "feature_english_vocab_short")
         case .more: String(localized: "feature_more_short")
-        case .settings: displayName
+        case .penPals, .settings: displayName
         }
     }
 
@@ -97,6 +99,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
         case .freeLunch: "takeoutbag.and.cup.and.straw.fill"
         case .clubs: "person.3.fill"
         case .emptyClassroom: "building.2.fill"
+        case .penPals: "person.2.fill"
         case .scholarship: "banknote.fill"
         case .englishVocab: "textformat.abc"
         case .more: "ellipsis.circle.fill"
@@ -107,7 +110,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
     var isImplemented: Bool {
         switch self {
         case .home, .classTable, .calendar, .library, .announcements, .gpa, .courseEvaluation, .informationSystem,
-             .emptyClassroom:
+             .emptyClassroom, .penPals:
             return true
         case .schoolMail:
             return SchoolMailAvailability.isEnabled
@@ -121,7 +124,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
         case .home, .classTable, .calendar, .schoolMail: .page
         case .gpa, .courseEvaluation, .informationSystem, .courseSelection, .graduationRequirements: .academic
         case .library, .discussionRoom, .libraryLecture: .library
-        case .announcements, .freeLunch, .clubs, .emptyClassroom, .scholarship: .life
+        case .announcements, .freeLunch, .clubs, .emptyClassroom, .penPals, .scholarship: .life
         case .englishVocab: .language
         case .settings: .system
         default: nil
@@ -145,6 +148,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
         .freeLunch,
         .clubs,
         .emptyClassroom,
+        .penPals,
         .scholarship,
         .englishVocab,
     ].filter(\.isImplemented)
@@ -187,6 +191,7 @@ nonisolated enum AppFeature: String, CaseIterable, Identifiable, Codable {
         .freeLunch,
         .clubs,
         .emptyClassroom,
+        .penPals,
         .scholarship,
         .englishVocab,
     ].filter(\.isImplemented)

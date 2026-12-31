@@ -71,10 +71,7 @@ nonisolated struct PenPalsDocument: StampedDocument {
     }
 
     func ordered(_ ids: [String]) -> [String] {
-        let given = Set(ids)
-        var listed = Set<String>()
-        let first = (order?.value ?? []).filter { given.contains($0) && listed.insert($0).inserted }
-        return first + ids.filter { !listed.contains($0) }
+        order?.ordering(ids) ?? ids
     }
 }
 
@@ -96,9 +93,7 @@ nonisolated extension PenPalsDocument {
                 section: StampedValue.later(read.section, other?.section)
             )
         }
-        if let ids = wire.order?.ids, let at = wire.order?.at.flatMap(DocumentStamp.init) {
-            order = StampedValue(value: ids.map { $0.lowercased() }, at: at)
-        }
+        order = wire.order?.order
         if let value = wire.own?.nickname, let at = wire.own?.nicknameAt.flatMap(DocumentStamp.init) {
             ownNickname = StampedValue(value: value, at: at)
         }
@@ -112,7 +107,7 @@ nonisolated extension PenPalsDocument {
                     section: entry.section?.value, sectionAt: entry.section?.at.text
                 )
             },
-            order: order.map { WireOrder(ids: $0.value, at: $0.at.text) },
+            order: order.map(PenPalOrderWire.init),
             own: ownNickname.map { WireEntry(nickname: $0.value, nicknameAt: $0.at.text) }
         )
         let encoder = JSONEncoder()
@@ -122,14 +117,14 @@ nonisolated extension PenPalsDocument {
 
     private struct Wire: Codable {
         var penPals: [String: WireEntry]?
-        var order: WireOrder?
+        var order: PenPalOrderWire?
         var own: WireEntry?
 
         enum CodingKeys: String, CodingKey {
             case penPals = "pen_pals", order, own
         }
 
-        init(penPals: [String: WireEntry]? = nil, order: WireOrder? = nil, own: WireEntry? = nil) {
+        init(penPals: [String: WireEntry]? = nil, order: PenPalOrderWire? = nil, own: WireEntry? = nil) {
             self.penPals = penPals
             self.order = order
             self.own = own
@@ -138,7 +133,7 @@ nonisolated extension PenPalsDocument {
         init(from decoder: any Decoder) throws {
             let container = try? decoder.container(keyedBy: CodingKeys.self)
             penPals = try? container?.decodeIfPresent([String: WireEntry].self, forKey: .penPals)
-            order = try? container?.decodeIfPresent(WireOrder.self, forKey: .order)
+            order = try? container?.decodeIfPresent(PenPalOrderWire.self, forKey: .order)
             own = try? container?.decodeIfPresent(WireEntry.self, forKey: .own)
         }
     }
@@ -167,26 +162,6 @@ nonisolated extension PenPalsDocument {
             nicknameAt = try? container?.decodeIfPresent(String.self, forKey: .nicknameAt)
             section = try? container?.decodeIfPresent(String.self, forKey: .section)
             sectionAt = try? container?.decodeIfPresent(String.self, forKey: .sectionAt)
-        }
-    }
-
-    private struct WireOrder: Codable {
-        var ids: [String]?
-        var at: String?
-
-        init(ids: [String]?, at: String?) {
-            self.ids = ids
-            self.at = at
-        }
-
-        init(from decoder: any Decoder) throws {
-            let container = try? decoder.container(keyedBy: CodingKeys.self)
-            ids = try? container?.decodeIfPresent([String].self, forKey: .ids)
-            at = try? container?.decodeIfPresent(String.self, forKey: .at)
-        }
-
-        enum CodingKeys: String, CodingKey {
-            case ids, at
         }
     }
 }

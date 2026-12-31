@@ -48,7 +48,8 @@ account in simulators (about 45 minutes). It runs only on a developer Mac: GitHu
 finished it.
 
 Run a script in `tools/` with `tools/run_python.sh`, which uses uv where it is installed and `python3`
-otherwise. `tools/screen_check.py` needs Pillow: run it with `uv run`.
+otherwise. `tools/screen_check.py` and `tools/reduce_icon_layers.py` need packages: run them with
+`uv run`.
 
 Without `OS=`, xcodebuild picks the newest installed runtime, which may not have that device
 (`xcrun simctl list devices available`). Run one `xcodebuild` at a time; two at once compete for
@@ -68,9 +69,10 @@ the same build folder.
 - Label issues and pull requests as `docs/issue-triage.md` says.
 - Localized strings come from the `app-translation` submodule, which takes its own pull requests.
   Each Apple target's build generates its `.lproj` bundles, so `swift/` holds no `*.lproj` folder
-  or `.strings` file. What's New feature pages are the exception: their zh-Hant and English copy
-  is written in Swift, in `swift/TigerDuck/Features/Updates/` (`WhatsNewCatalog.swift` and its
-  page files).
+  or `.strings` file. Two exceptions hold zh-Hant and English only: What's New feature pages,
+  whose copy is written in Swift in `swift/TigerDuck/Features/Updates/` (`WhatsNewCatalog.swift`
+  and its page files), and Siri's phrases, which Apple's build tools read from
+  `swift/TigerDuck/AppShortcuts.xcstrings`.
 - A function, property or table that hands out a localization key returns or holds a
   `LocalizedStringResource`; `tools/localization/check_keys.py` does not read a key held in a
   plain `String`.
@@ -82,7 +84,8 @@ the same build folder.
   alternate. A document's PascalCase name is its asset name and the alternate icon name devices
   store, so a released one is never renamed; its layer images are snake_case with a two-digit
   back-to-front index (`00_background.png`). A new one also takes an `AppIcon` case, an
-  `app_icon_name_*` key and `tools/run_python.sh tools/generate_app_icon_previews.py`.
+  `app_icon_name_*` key, `uv run tools/reduce_icon_layers.py` and then
+  `tools/run_python.sh tools/generate_app_icon_previews.py`.
 - The primary icon, the one the App Store shows, is the icon the portal's iOS icon order makes
   Default: its first one the build ships. A release bump runs
   `tools/run_python.sh tools/check_app_icon.py --write`, which sets

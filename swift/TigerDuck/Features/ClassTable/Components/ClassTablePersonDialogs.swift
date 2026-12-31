@@ -36,6 +36,9 @@ struct ClassTablePersonDialogs: ViewModifier {
                 Button(String(localized: "action_remove"), role: .destructive) {
                     people.endPenPalInAlert()
                 }
+                Button(String(localized: "pen_pal_end_and_block"), role: .destructive) {
+                    people.endPenPalInAlert(blocking: true)
+                }
                 Button(String(localized: "action_cancel"), role: .cancel) {}
             } message: {
                 Text(String(localized: "pen_pal_end_message"))

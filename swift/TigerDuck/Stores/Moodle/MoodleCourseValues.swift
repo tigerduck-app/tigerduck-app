@@ -1,6 +1,8 @@
 import Foundation
 
 nonisolated struct MoodleTermForums: Codable, Sendable, Equatable {
+    static let cacheName = "forums"
+
     let courseIds: [Int]
     var forums: [MoodleForum]
 }
@@ -33,6 +35,8 @@ nonisolated struct MoodleMemberList: Codable, Sendable, Equatable {
     let ownId: Int?
     var members: [MoodleMember]
 
+    static func cacheName(courseId: Int) -> String { "courses/\(courseId)/members" }
+
     /// Whether anyone but the account is there to show, which a course split into groups the
     /// account sees alone of may not have.
     var showsOthers: Bool {
@@ -47,6 +51,8 @@ nonisolated struct MoodleDiscussionThread: Codable, Sendable, Equatable {
 
 nonisolated struct MoodleCourseGrades: Codable, Sendable, Equatable {
     var items: [MoodleGradeItem]
+
+    static func cacheName(courseId: Int) -> String { "courses/\(courseId)/grades" }
 
     var total: MoodleGradeItem? {
         items.first { $0.isCourseTotal && $0.isShown }

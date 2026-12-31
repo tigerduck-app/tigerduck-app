@@ -114,7 +114,7 @@ nonisolated enum MoodleWebserviceClient {
         let response: URLResponse
         if let signIn, !signIn.isCurrent { throw CancellationError() }
         do {
-            (data, response) = try await session.data(for: request, delegate: CredentialPostDelegate())
+            (data, response) = try await MoodleTraffic.shared.track { try await session.data(for: request, delegate: CredentialPostDelegate()) }
         } catch let urlError as URLError {
             throw MoodleWebserviceError.network(urlError)
         }

@@ -55,7 +55,8 @@ nonisolated extension Defaults.Keys {
     static let textFileWrapsLines = Key<Bool>(AppConstants.UserDefaultsKeys.textFileWrapsLines, default: true)
     static let textFileShowsLineNumbers = Key<Bool>(AppConstants.UserDefaultsKeys.textFileShowsLineNumbers, default: true)
     static let textFileDarkTheme = Key<Bool>(AppConstants.UserDefaultsKeys.textFileDarkTheme, default: true)
-    static let textFileTextZoom = Key<Int>(AppConstants.UserDefaultsKeys.textFileTextZoom, default: PageZoom.standard)
+    static let textFileShowsWhitespace = Key<Bool>(AppConstants.UserDefaultsKeys.textFileShowsWhitespace, default: false)
+    static let textFileFontSize = Key<Int?>(AppConstants.UserDefaultsKeys.textFileFontSize)
     static let moodleOpenTarget = Key<MoodleOpenTarget>(
         AppConstants.UserDefaultsKeys.moodleOpenTarget,
         default: .platformDefault
@@ -68,6 +69,7 @@ nonisolated extension Defaults.Keys {
         AppConstants.UserDefaultsKeys.guessDepartmentsInCourseMembers,
         default: false
     )
+    static let inboxNotifications = Key<Bool>(AppConstants.UserDefaultsKeys.inboxNotifications, default: true)
     static let configuredTabsData = Key<Data?>(
         AppConstants.UserDefaultsKeys.configuredTabs
     )
@@ -95,6 +97,7 @@ nonisolated extension Defaults.Keys {
     static let courseEvaluationRules = Key<CourseEvaluationRulesStore.Copy?>("courseEvaluationRules")
     /// SHA-256 of each evaluation page `CourseEvaluationReports` sent, the latest 200.
     static let courseEvaluationReportedPages = Key<[String]>("courseEvaluationReportedPages", default: [])
+    static let moodleReportCheckedAt = Key<Date?>("moodleReportCheckedAt")
     static let assignmentReminderOffsetsData = Key<Data?>(
         AppConstants.UserDefaultsKeys.assignmentReminderOffsets
     )
@@ -151,6 +154,7 @@ nonisolated extension Defaults.Keys {
         AppConstants.UserDefaultsKeys.bulletinPushEnabled,
         default: true
     )
+    static let penPalPushEnabled = Key<Bool>("penPalPushEnabled", default: true)
     static let pushServerURLOverride = Key<String?>(
         AppConstants.UserDefaultsKeys.pushServerURLOverride
     )
@@ -275,6 +279,12 @@ nonisolated extension AccountKeys {
     /// The account's `pen_pals` document as this device holds it (`PenPalsDocument`).
     static let penPalsDocument = AccountKey<Data?>("penPalsDocument")
     static let penPalsDocumentPushPending = AccountKey<Bool>("penPalsDocumentPushPending", default: false)
+    /// The student's own pairing link as last read (`PenPalAPI.OwnLink`), shown while offline.
+    static let penPalLink = AccountKey<Data?>("penPalLink")
+    /// The ids of the pen pal requests the backend last said wait for an answer.
+    static let penPalRequestsWaiting = AccountKey<[String]>("penPalRequestsWaiting", default: [])
+    static let penPalsPageDocument = AccountKey<Data?>("penPalsPageDocument")
+    static let penPalsPagePushPending = AccountKey<Bool>("penPalsPagePushPending", default: false)
     /// The account's `schedule_display` document as this device holds it (`ScheduleDisplayDocument`).
     static let scheduleDisplayDocument = AccountKey<Data?>("scheduleDisplayDocument")
     static let scheduleDisplayPushPending = AccountKey<Bool>("scheduleDisplayPushPending", default: false)

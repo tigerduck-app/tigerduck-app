@@ -31,6 +31,9 @@ struct MoodleAnnouncementView: View {
             guard !didOpen else { return }
             didOpen = true
             store.open(discussion)
+            InboxStore.shared.setRead(true, for: app.authService.session.currentSignIn) {
+                $0.content == .announcement(discussionId: discussion.id)
+            }
         }
         .moodleFilePresentation(files)
     }
@@ -39,7 +42,10 @@ struct MoodleAnnouncementView: View {
         HStack(spacing: TigerDuckTheme.Spacing.sm) {
             if let name = discussion.authorName.map(MoodlePersonName.displayName), !name.isEmpty {
                 let member = store.member(discussion.authorId)
-                MoodleAvatar(name: name, size: 24, picture: member?.pictureURL.flatMap { store.pictures[$0] })
+                PersonAvatar(
+                    name: name, studentId: discussion.authorName.flatMap(MoodlePersonName.studentId), size: 24,
+                    picture: member?.pictureURL.flatMap { store.pictures[$0] }
+                )
                     .task(id: member?.pictureURL) {
                         if let member { await store.loadPicture(of: member) }
                     }
@@ -54,7 +60,8 @@ struct MoodleAnnouncementView: View {
                 }
             }
             Spacer(minLength: 0)
-            Text(discussion.created.moodleDateTimeString)
+            Text(discussion.created.fullDateTimeString)
+                .accessibilityLabel(discussion.created.spokenDateTime)
                 .font(TigerDuckTheme.Typography.caption)
                 .monospacedDigit()
                 .foregroundStyle(Color.textSecondary)

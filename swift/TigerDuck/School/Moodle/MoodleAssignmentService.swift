@@ -145,6 +145,7 @@ nonisolated private struct RawAssignmentsResponse: Decodable, Sendable {
             let introattachments: [MoodleRawFile]?
             let nosubmissions: Int
             let teamsubmission: Int?
+            let timemodified: Int?
         }
     }
 
@@ -171,7 +172,8 @@ nonisolated private struct RawAssignmentsResponse: Decodable, Sendable {
                     intro: assignment.intro ?? "",
                     noSubmissions: assignment.nosubmissions != 0,
                     introAttachments: (assignment.introattachments ?? []).compactMap(\.model),
-                    teamSubmission: (assignment.teamsubmission ?? 0) != 0
+                    teamSubmission: (assignment.teamsubmission ?? 0) != 0,
+                    modified: assignment.timemodified.flatMap { $0 > 0 ? Date(timeIntervalSince1970: TimeInterval($0)) : nil }
                 )
             }
         }

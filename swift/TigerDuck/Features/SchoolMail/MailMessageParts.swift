@@ -18,7 +18,8 @@ struct MailMessageHeader: View {
                 }
                 Spacer(minLength: 0)
                 if let date = summary.date {
-                    Text(MailDateFormatter.detailString(for: date))
+                    Text(date.fullDateTimeString)
+                        .accessibilityLabel(date.spokenDateTime)
                         .font(TigerDuckTheme.Typography.caption)
                         .foregroundStyle(Color.textSecondary)
                 }

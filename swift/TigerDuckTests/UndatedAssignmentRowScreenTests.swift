@@ -69,7 +69,7 @@ struct UndatedAssignmentRowScreenTests {
             #expect(undated.accessibilityLabel?.contains("Data Structures") == true)
             #expect(undated.accessibilityLabel?.contains("\u{2014}") == false, "\(undated.accessibilityLabel ?? "")")
             #expect(
-                shownDated.accessibilityLabel?.contains(dated.listedTimeLines(now: Self.now).joined(separator: ", ")) == true,
+                shownDated.accessibilityLabel?.contains(dated.listedTimeLines(now: Self.now, spoken: true).joined(separator: ", ")) == true,
                 "\(shownDated.accessibilityLabel ?? "")"
             )
         }

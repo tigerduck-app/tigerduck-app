@@ -6,7 +6,7 @@ struct CornerView: View {
     let entry: NextClassEntry
 
     var body: some View {
-        Text(label)
+        room
             .minimumScaleFactor(0.5)
             .widgetAccentable()
             .widgetCurvesContent()
@@ -28,12 +28,17 @@ struct CornerView: View {
             .accessibilityLabel(entry.spokenSummary)
     }
 
-    var label: String {
-        (entry.current ?? entry.next)?.roomOrName ?? "—"
+    @ViewBuilder
+    private var room: some View {
+        if let course = entry.current ?? entry.next {
+            Text(course.roomOrName)
+        } else {
+            Image(systemName: entry.noClassReason.symbol)
+        }
     }
     var timeText: String {
         if let c = entry.current { return c.endHHmm }
         if let n = entry.next { return entry.nextDay.inlineCaption(n.startHHmm, in: entry.language) }
-        return ""
+        return entry.noClassReason.label(in: entry.language)
     }
 }

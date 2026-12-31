@@ -5,6 +5,8 @@ final class MoodleFiles: AccountScoped {
 
     private let folders: CacheFolders
     var placedPictureRevisions = SignInBound<[URL: Int]>(empty: [:])
+    var moodleDataEdits: [String: EditToken] = [:]
+    var moodleDataAskedAt: [String: ContinuousClock.Instant] = [:]
 
     init(folders: CacheFolders = .app) {
         self.folders = folders
@@ -55,6 +57,16 @@ final class MoodleFiles: AccountScoped {
         let url = moodleFileURL(name: name, account: account)
         let entry: MoodleCacheEntry<Value>? = JSONFiles(directory: url.deletingLastPathComponent()).load(url.lastPathComponent)
         return entry.map { ($0.value, $0.fetchedAt) }
+    }
+
+    func moodleDataFetchedAt(name: String, account: String) -> Date? {
+        let url = moodleFileURL(name: name, account: account)
+        let stamp: Stamp? = JSONFiles(directory: url.deletingLastPathComponent()).load(url.lastPathComponent)
+        return stamp?.fetchedAt
+    }
+
+    private struct Stamp: Decodable {
+        let fetchedAt: Date
     }
 
     private struct MoodleCacheEntry<Value: Codable>: Codable {

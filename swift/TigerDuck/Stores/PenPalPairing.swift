@@ -36,15 +36,9 @@ nonisolated struct PenPalStudent: Equatable, Sendable {
     }
 }
 
-nonisolated struct PairedPenPal: Equatable, Identifiable, Sendable {
-    let id: UUID
-    let student: PenPalStudent
-}
-
 nonisolated enum PenPalPairingFailure: Equatable, Sendable {
     case refused, codeGone, needsSync, otherSyncOff, already, limit, demo, ownCode, tooManyTries, unreachable
-
-    var mayPassByItself: Bool { self == .tooManyTries || self == .unreachable }
+    case suspended, blockedByMe, requestLimit, requestUnavailable
 
     /// `sync_off` is about the caller, `pen_pal_unavailable` about the other student.
     init(_ error: any Error) {
@@ -55,7 +49,11 @@ nonisolated enum PenPalPairingFailure: Equatable, Sendable {
         case .alreadyPenPals: .already
         case .penPalLimit: .limit
         case .ownCode: .ownCode
-        case .tooManyCodes: .tooManyTries
+        case .tooManyCodes, .tooManyRequests, .tooManyReports: .tooManyTries
+        case .suspended: .suspended
+        case .blockedByMe: .blockedByMe
+        case .requestLimit: .requestLimit
+        case .requestUnavailable: .requestUnavailable
         default: .unreachable
         }
     }
@@ -65,168 +63,19 @@ nonisolated enum PenPalPairingFailure: Equatable, Sendable {
 struct PenPalPairingWorld {
     var client = PenPalClient()
     var refresh: @MainActor (SignIn) async -> Void = { await PenPalRefresh.shared.refresh(for: $0) }
-    var name: @MainActor (PairedPenPal, String, SignIn) async -> Void = { await PenPalRefresh.shared.name($0.id, $1, for: $2) }
-    var blocked: @MainActor (SignIn) -> PenPalPairingFailure? = { signIn in
+    var blocked: @MainActor (SignIn) -> PenPalPairingFailure? = Self.whyNoPairing
+    var resets = PenPalLinkResets.shared
+
+    /// Why this device may not pair for `signIn` now, or nil when it may.
+    static func whyNoPairing(for signIn: SignIn) -> PenPalPairingFailure? {
         if signIn.isDemo { return .demo }
         return Defaults[.cloudSyncEnabled] && Defaults[.syncCourses] ? nil : .needsSync
     }
 }
 
-private extension PenPalStudent {
+extension PenPalStudent {
     init(_ student: PenPalAPI.Student) {
         self.init(name: student.name, studentId: student.studentId)
-    }
-}
-
-private extension PairedPenPal {
-    init(_ penPal: PenPalAPI.PenPal) {
-        self.init(id: penPal.id, student: PenPalStudent(name: penPal.name, studentId: penPal.studentId))
-    }
-}
-
-/// The student showing a pairing code.
-@MainActor
-@Observable
-final class PenPalCodeModel: Identifiable {
-    struct Code: Equatable {
-        let id: UUID
-        let link: String
-        let expiresAt: Date
-
-        var linkToPaste: String { ClassTableShareCode.linkToPaste(link) }
-    }
-
-    private(set) var code: Code?
-    private(set) var owner: PenPalStudent?
-    private(set) var asker: PenPalStudent?
-    private(set) var paired: PairedPenPal?
-    var failure: PenPalPairingFailure?
-    private(set) var isAnswering = false
-    let signIn: SignIn
-    @ObservationIgnored private let world: PenPalPairingWorld
-    @ObservationIgnored private var isClosed = false
-    @ObservationIgnored private var unissued = 0
-
-    var delayBeforeNextPoll: Duration { .seconds(2 << min(unissued, 4)) }
-
-    init(signIn: SignIn, studentId: String?, world: PenPalPairingWorld? = nil) {
-        self.signIn = signIn
-        self.world = world ?? PenPalPairingWorld()
-        owner = studentId.map { PenPalStudent(name: nil, studentId: $0) }
-    }
-
-    /// False while this device itself may not pair, as after a visit to the settings that left
-    /// TigerSync off.
-    var mayPairNow: Bool { world.blocked(signIn) == nil }
-
-    func poll() async {
-        guard !isClosed, paired == nil, !isAnswering, failure?.mayPassByItself ?? true else { return }
-        if signIn.isDemo {
-            if (code?.expiresAt ?? .distantPast) <= AppClock.now() {
-                code = Code(id: UUID(), link: PenPalLink.demo, expiresAt: AppClock.now().addingTimeInterval(600))
-            }
-            return
-        }
-        // The backend says when a code has run out; the device's clock may be wrong.
-        guard let code else { return await issue() }
-        do {
-            let state = try await world.client.code(code.id, for: signIn)
-            guard self.code == code, !isClosed, !isAnswering else { return }
-            if state.status != .asked { failure = nil }
-            switch state.status {
-            case .waiting: asker = nil
-            case .asked: asker = state.student.map(PenPalStudent.init)
-            case .paired: finish(state.penPal)
-            case .gone, .refused: forgetCode()
-            }
-        } catch PenPalAPI.Refusal.codeNotFound {
-            forgetCode()
-        } catch {
-            // The next turn reads again, and nobody is paired without this student's answer.
-            AppLogger.breadcrumb("pairing code read failed: \(error)", category: "penPals")
-        }
-    }
-
-    func accept() async {
-        guard let code, asker != nil, !isAnswering else { return }
-        isAnswering = true
-        defer { isAnswering = false }
-        do {
-            let penPal = try await world.client.accept(code.id, for: signIn)
-            guard signIn.isCurrent else { return }
-            finish(penPal)
-        } catch {
-            let failure = PenPalPairingFailure(error)
-            if !failure.mayPassByItself { asker = nil }
-            if isClosed { return await takeBack(code.id) }
-            // A request that left spent the code, and the screen shows the next one without a word.
-            if failure == .codeGone { self.code = nil } else { self.failure = failure }
-        }
-    }
-
-    /// The backend refuses a request by ending its code.
-    func refuse() async {
-        guard let code, !isAnswering else { return }
-        forgetCode()
-        await takeBack(code.id)
-    }
-
-    /// An accept under way still pairs, or takes the code back itself.
-    @discardableResult
-    func close() -> Task<Void, Never>? {
-        isClosed = true
-        guard let code, paired == nil, !isAnswering, !signIn.isDemo else { return nil }
-        return Task { await takeBack(code.id) }
-    }
-
-    private func issue() async {
-        forgetCode()
-        if let blocked = world.blocked(signIn) {
-            failure = blocked
-            return
-        }
-        do {
-            let issued = try await world.client.issueCode(for: signIn)
-            guard signIn.isCurrent, !isClosed else { return await takeBack(issued.id) }
-            code = Code(id: issued.id, link: issued.link, expiresAt: issued.expiresAt)
-            failure = nil
-            unissued = 0
-            guard owner?.name == nil else { return }
-            do {
-                owner = PenPalStudent(try await world.client.owner(of: issued.code, for: signIn))
-            } catch {
-                AppLogger.breadcrumb("own name not read: \(error)", category: "penPals")
-            }
-        } catch {
-            failure = PenPalPairingFailure(error)
-            unissued += 1
-        }
-    }
-
-    private func finish(_ penPal: PenPalAPI.PenPal?) {
-        asker = nil
-        guard let penPal else { return forgetCode() }
-        paired = PairedPenPal(penPal)
-        Task { await world.refresh(signIn) }
-    }
-
-    private func forgetCode() {
-        code = nil
-        asker = nil
-    }
-
-    private func takeBack(_ id: UUID) async {
-        do {
-            try await world.client.takeBack(id, for: signIn)
-        } catch {
-            // A code that could not be taken back pairs nobody without an accept and ends in 10 minutes.
-            AppLogger.breadcrumb("pairing code not taken back: \(error)", category: "penPals")
-        }
-    }
-
-    func name(_ nickname: String) async {
-        guard let paired else { return }
-        await world.name(paired, nickname, signIn)
     }
 }
 
@@ -236,8 +85,11 @@ final class PenPalCodeModel: Identifiable {
 final class PenPalRequest {
     enum Step: Equatable {
         case confirm(PenPalStudent)
+        /// For a one-time code, whose other student answers at once.
         case waiting(PenPalStudent)
-        case paired(PairedPenPal)
+        /// For a link: the request stands and needs no wait.
+        case sent
+        case paired
         case failed(PenPalPairingFailure)
     }
 
@@ -265,12 +117,18 @@ final class PenPalRequest {
             step = .failed(blocked)
             return
         }
-        await send { try await self.world.client.look(code, for: signIn) } then: { self.show($0, owner: nil) }
+        await send { try await self.world.client.look(code, for: signIn) } then: { self.showLooked($0) }
     }
 
     func invite() async {
         guard case .confirm(let owner) = step, let asked, !isBusy else { return }
-        await send { try await self.world.client.ask(asked.code, for: asked.signIn) } then: { self.show($0, owner: owner) }
+        await send {
+            let answer = try await self.world.client.ask(asked.code, for: asked.signIn)
+            guard answer.persistent == true else { return answer }
+            // Asking by a link answers the same whether it paired the two or not. The request is sent
+            // either way, so a look that fails takes nothing back.
+            return (try? await self.world.client.look(asked.code, for: asked.signIn)) ?? answer
+        } then: { self.show($0, owner: owner) }
     }
 
     private func send<Answer>(_ request: () async throws -> Answer, then: (Answer) -> Void) async {
@@ -324,25 +182,48 @@ final class PenPalRequest {
         asked = nil
     }
 
-    func name(_ nickname: String) async {
-        guard case .paired(let paired) = step, let asked else { return }
-        step = nil
-        self.asked = nil
-        await world.name(paired, nickname, asked.signIn)
+    /// A link's owner is shown each time, also over a request that stands: asking again tells them again.
+    private func showLooked(_ state: PenPalAPI.CodeState) {
+        guard state.persistent == true else { return show(state, owner: nil) }
+        switch state.status {
+        case .waiting, .asked: step = state.student.map { .confirm(PenPalStudent($0)) } ?? .failed(.codeGone)
+        case .paired: step = .failed(.already)
+        case .gone, .refused: step = .failed(.codeGone)
+        }
     }
 
     private func show(_ state: PenPalAPI.CodeState, owner: PenPalStudent?) {
         switch state.status {
         case .waiting:
             step = state.student.map { .confirm(PenPalStudent($0)) } ?? .failed(.codeGone)
+        case .asked where state.persistent == true: step = .sent
         case .asked:
             step = (owner ?? state.student.map(PenPalStudent.init)).map { .waiting($0) } ?? .failed(.codeGone)
         case .paired:
-            guard let penPal = state.penPal, let asked else { return step = .failed(.codeGone) }
-            step = .paired(PairedPenPal(penPal))
+            guard state.penPal != nil, let asked else { return step = .failed(.codeGone) }
+            step = .paired
             Task { await world.refresh(asked.signIn) }
         case .refused: step = .failed(.refused)
         case .gone: step = .failed(.codeGone)
         }
+    }
+}
+
+/// The resets by every model of the link, as a menu can reset it while a page reads it.
+@MainActor
+final class PenPalLinkResets {
+    static let shared = PenPalLinkResets()
+
+    private(set) var count = 0
+    private var running = SignInBound<Task<PenPalPairingFailure?, Never>?>(empty: nil)
+
+    var underWay: Task<PenPalPairingFailure?, Never>? { running.value }
+
+    func run(for signIn: SignIn, _ reset: @escaping @MainActor () async -> PenPalPairingFailure?) async -> PenPalPairingFailure? {
+        count += 1
+        let task = Task { await reset() }
+        running.set(task, for: signIn)
+        defer { if running.value == task { running = SignInBound(empty: nil) } }
+        return await task.value
     }
 }

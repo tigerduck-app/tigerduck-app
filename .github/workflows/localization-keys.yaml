@@ -20,3 +20,8 @@ jobs:
 
       - name: Check every referenced localization key is translated
         run: python3 tools/localization/check_keys.py
+
+      - name: Check each extension's list of keys is current
+        run: |
+          python3 tools/localization/extension_keys.py
+          python3 -m unittest discover -s tools/localization -p 'test_extension_keys.py'

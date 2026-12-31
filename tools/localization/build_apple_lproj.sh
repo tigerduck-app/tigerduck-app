@@ -1,7 +1,8 @@
 #!/bin/sh
 # Generates the Apple localizations from the app-translation submodule and copies each
 # <lang>.lproj into the bundle being built. The "Generate Localizations" Run Script phase of every
-# Apple target runs it; it writes nothing into the checkout.
+# Apple target runs it; it writes nothing into the checkout. A target with a list in extension-keys/
+# gets only the keys it names.
 #
 #   tools/localization/build_apple_lproj.sh --list > tools/localization/apple-lproj.xcfilelist
 #
@@ -57,6 +58,17 @@ fi
 
 [ "$(outputs)" = "$(cat "$OUTPUT_LIST")" ] \
     || fail "$OUTPUT_LIST does not list the generator's $count locales; run $0 --list > $OUTPUT_LIST"
+
+keys="$ROOT/tools/localization/extension-keys/$TARGET_NAME.txt"
+if [ -f "$keys" ]; then
+    wanted=$(grep -c . "$keys")
+    for locale in $locales; do
+        strings="$work/$locale.lproj/Localizable.strings"
+        awk -F'"' 'NR == FNR { keep[$0]; next } $2 in keep' "$keys" "$strings" > "$strings.kept"
+        [ "$(grep -c . "$strings.kept")" -eq "$wanted" ] || fail "$locale lacks some of the $wanted keys in $keys"
+        mv "$strings.kept" "$strings"
+    done
+fi
 
 dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
 for locale in $locales; do

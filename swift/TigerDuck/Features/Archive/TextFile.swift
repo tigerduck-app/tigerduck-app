@@ -7,8 +7,9 @@ nonisolated enum TextFile {
     static let shownBytes = 1_000_000
     /// highlight.js output is imported on the main actor, which grows slow past this.
     static let highlightedBytes = 100_000
-    /// A row of the viewer holds at most this many characters, so a minified line stays drawable.
-    static let rowCharacters = 2_000
+    /// A paragraph of the viewer holds at most this many characters, so a minified line stays drawable.
+    static let paragraphCharacters = 2_000
+    static let fontSizes = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24]
 
     enum Route: Equatable {
         case quickLook
@@ -20,6 +21,11 @@ nonisolated enum TextFile {
         let text: String
         let language: String?
         let isTruncated: Bool
+    }
+
+    static func fontSize(nearest size: CGFloat) -> Int {
+        guard let largest = fontSizes.last, size <= CGFloat(largest) else { return Int(size.rounded()) }
+        return fontSizes.min { abs(CGFloat($0) - size) < abs(CGFloat($1) - size) } ?? largest
     }
 
     static func route(for url: URL) -> Route {
@@ -40,7 +46,7 @@ nonisolated enum TextFile {
         guard let data = try? handle.read(upToCount: limit + 1) else { return nil }
         let isTruncated = data.count > limit
         guard let raw = decoded(isTruncated ? data.prefix(limit) : data, mayEndMidCharacter: isTruncated) else { return nil }
-        // Swift reads CR LF as one character, which would hide the line break from `TextFileRow`.
+        // Swift reads CR LF as one character, which would hide the line break from `TextFileLines`.
         let text = raw.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         return Loaded(text: text, language: language.flatMap { $0 == "matlab" ? matlabOrObjectiveC(text) : $0 }, isTruncated: isTruncated)
     }

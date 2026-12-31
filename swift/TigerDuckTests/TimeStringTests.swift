@@ -15,7 +15,7 @@ struct TimeStringTests {
 
     @Test("a 12-hour locale reads an evening time on a 24-hour clock")
     func twelveHourLocale() {
-        var style = Date.timeStyle
+        var style = DateText.time
         style.locale = Locale(identifier: "en_US")
         #expect(Self.taipei(20, 3).formatted(style) == "20:03")
         #expect(Self.taipei(0, 5).formatted(style) == "00:05")
@@ -27,7 +27,7 @@ struct TimeStringTests {
     @Test("a locale with digits of its own still reads 20:03")
     func westernDigits() {
         #expect(Self.taipei(20, 3).timeString == "20:03")
-        #expect(Self.taipei(20, 3).moodleListDateString(now: Self.taipei(9, 0)) == "20:03")
+        #expect(Self.taipei(20, 3).listDateString(now: Self.taipei(9, 0)) == "20:03")
     }
 
     @Test("the time is Taipei's, zero-padded, on a 24-hour clock")
@@ -35,5 +35,23 @@ struct TimeStringTests {
         #expect(Self.taipei(20, 3).timeString == "20:03")
         #expect(Self.taipei(8, 10).timeString == "08:10")
         #expect(Self.taipei(0, 5).timeString == "00:05")
+    }
+
+    @Test("VoiceOver gets a full date with its year and no slashes")
+    func spokenDate() {
+        let spoken = Self.taipei(20, 3).spokenDateTime
+        #expect(!spoken.contains("/"))
+        #expect(spoken.contains(Self.taipei(20, 3).formatted(Date.FormatStyle(timeZone: TaipeiTime.timeZone).year())))
+        #expect(spoken.hasSuffix(" 20:03"))
+    }
+
+    @Test("a spoken list date is the time today, a day in words this year, and has its year in another")
+    func spokenListDates() {
+        let evening = Self.taipei(20, 3)
+        let (nextDay, nextYear) = (evening + 86_400, evening + 400 * 86_400)
+        #expect(evening.listDateString(now: evening, spoken: true) == "20:03")
+        #expect(!evening.listDateString(now: nextDay, spoken: true).contains(evening.fullDateString.prefix(4)))
+        #expect(!evening.dateTimeString(now: nextDay, spoken: true).contains("/"))
+        #expect(evening.listDateString(now: nextYear, spoken: true) == evening.spokenDate)
     }
 }

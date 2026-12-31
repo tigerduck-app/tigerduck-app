@@ -40,10 +40,47 @@ nonisolated enum MoodleCourseMembersService {
     /// The 512 px size of a member's own picture: Moodle names it `f3` where `profileimageurl`
     /// names the 100 px `f1`, and sends `f1` for a picture uploaded before Moodle kept `f3`.
     static func largePicture(_ url: URL) -> URL? {
-        guard url.lastPathComponent == "f1",
+        let name = url.lastPathComponent
+        guard ["f1", "f1.jpg"].contains(name),
               var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
-        components.percentEncodedPath = String(components.percentEncodedPath.dropLast(2)) + "f3"
+        components.percentEncodedPath = String(components.percentEncodedPath.dropLast(name.count)) + "f3" + name.dropFirst(2)
         return components.url
+    }
+
+    /// The picture of any student, which Moodle sends without a sign-in.
+    static func publicPicture(of userId: Int, siteURL: URL = AppConstants.moodleBaseURL) -> URL {
+        siteURL.appending(path: "user/pix.php/\(userId)/f1.jpg")
+    }
+
+    static func isPublicPicture(_ url: URL, siteURL: URL = AppConstants.moodleBaseURL) -> Bool {
+        MoodleFileTransfer.isSiteOrigin(url, siteURL: siteURL) && url.path.hasPrefix("/user/pix.php/")
+    }
+
+    /// Asked for without the student's token. Only a redirect to a student's picture is followed;
+    /// any other throws `NoOwnPicture`.
+    static func publicPicture(
+        _ url: URL, for signIn: SignIn, session: URLSession = MoodleWebserviceClient.session, siteURL: URL = AppConstants.moodleBaseURL
+    ) async throws -> Data {
+        guard isPublicPicture(url, siteURL: siteURL) else {
+            throw MoodleWebserviceError.malformedResponse(detail: "not a student's picture")
+        }
+        func answer(_ url: URL) async throws -> (data: Data, source: URL?) {
+            try await image(URLRequest(url: url), for: signIn, session: session, siteURL: siteURL, onlyOwn: true)
+        }
+        guard url.lastPathComponent == "f3.jpg" else { return try await answer(url).data }
+        // Moodle's public address knows only the two small sizes and sends the smallest for any
+        // other name. The large one is beside the picture the address leads to.
+        let small = try await answer(url.deletingLastPathComponent().appending(path: "f1.jpg"))
+        guard let large = small.source.flatMap(largePicture), isOwnPicture(large, siteURL: siteURL) else { return small.data }
+        return try await answer(large).data
+    }
+
+    struct NoOwnPicture: Error {}
+
+    /// Moodle answers the picture address of a student who uploaded none with the theme's default,
+    /// which it lets be kept for 14 days, and an uploaded picture for a year.
+    private static func isThemeDefault(_ response: HTTPURLResponse) -> Bool {
+        response.value(forHTTPHeaderField: "Cache-Control")?.contains("max-age=1209600") == true
     }
 
     static func picture(
@@ -58,20 +95,31 @@ nonisolated enum MoodleCourseMembersService {
               let download = MoodleFileTransfer.downloadRequest(for: url, accessKey: accessKey, token: token, siteURL: siteURL) else {
             throw MoodleWebserviceError.malformedResponse(detail: "not a member's picture")
         }
+        return try await image(download, for: signIn, session: session, siteURL: siteURL).data
+    }
+
+    private static func image(
+        _ request: URLRequest, for signIn: SignIn, session: URLSession, siteURL: URL, onlyOwn: Bool = false
+    ) async throws -> (data: Data, source: URL?) {
         guard signIn.isCurrent else { throw CancellationError() }
+        var mayFollow: (@Sendable (URL) -> Bool)?
+        if onlyOwn { mayFollow = { isOwnPicture($0, siteURL: siteURL) } }
+        let redirects = MoodleFileRedirects(
+            request: request, siteURL: siteURL, staysOnFiles: false, mayFollow: mayFollow, isCurrent: { signIn.isCurrent }
+        )
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: download, delegate: MoodleFileRedirects(
-                request: download, siteURL: siteURL, staysOnFiles: false, isCurrent: { signIn.isCurrent }
-            ))
+            (data, response) = try await session.data(for: request, delegate: redirects)
         } catch let urlError as URLError {
             throw MoodleWebserviceError.network(urlError)
         }
+        if onlyOwn, let status = (response as? HTTPURLResponse)?.statusCode, (300..<400).contains(status) { throw NoOwnPicture() }
         guard let http = response as? HTTPURLResponse, http.statusCode == 200, http.mimeType?.hasPrefix("image/") == true else {
             throw MoodleWebserviceError.malformedResponse(detail: "not a picture")
         }
-        return data
+        guard !isThemeDefault(http) else { throw NoOwnPicture() }
+        return (data, http.url)
     }
 }
 

@@ -158,10 +158,10 @@ actor PushRegistrationService {
         try await task.value
     }
 
-    func updateBulletinPushEnabled(_ enabled: Bool) async throws {
+    func update(_ push: DevicePushSwitch, _ enabled: Bool) async throws {
         let requests = self.requests, signIn = requests.signIns.currentSignIn
-        let task = chains.bulletin.append { try await requests.sendBulletinPushEnabled(enabled, for: signIn) }
-        defer { chains.bulletin.finished(task) }
+        let task = chains.pushes[push, default: RequestChain()].append { try await requests.send(push, enabled, for: signIn) }
+        defer { chains.pushes[push]?.finished(task) }
         try await task.value
     }
 

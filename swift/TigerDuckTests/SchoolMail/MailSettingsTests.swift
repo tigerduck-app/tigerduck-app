@@ -25,10 +25,10 @@ struct MailSettingsTests {
         for isLoggedIn in [true, false] {
             for authFailed in [true, false] {
                 let offered = MailNotificationSettingsView.notificationsToggleIsEnabled(isLoggedIn: isLoggedIn, authFailed: authFailed)
-                let wouldReschedule = MailBackgroundRefresh.shouldRescheduleAfterHandling(
-                    featureEnabled: true, signedIn: isLoggedIn, notificationsEnabled: true, authFailed: authFailed,
-                    notificationsDenied: false)
-                #expect(offered == wouldReschedule)
+                let prefs = InMemoryMailPreferences()
+                prefs.studentID = isLoggedIn ? "B10000000" : nil
+                prefs.authFailed = authFailed
+                #expect(offered == MailChecker.wantsBackgroundCheck(of: prefs))
             }
         }
     }

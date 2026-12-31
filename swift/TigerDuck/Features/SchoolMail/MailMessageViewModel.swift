@@ -119,7 +119,6 @@ final class MailMessageViewModel: Identifiable {
                            attachments: mode == .forward ? detail?.attachments ?? [] : [])
     }
 
-    /// Shows the message as this device stored it, if it has.
     func loadStored(marksRead: Bool = true) async {
         let (cache, folder, uid) = (stores.cache, route.folder, route.uid)
         let page = await Task.detached { cache.loadPage(folder: folder) }.value

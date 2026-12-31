@@ -23,7 +23,7 @@ struct SharedAssignmentView: View {
                     .accessibilityAddTraits(.isHeader)
                 if let due = assignment.due {
                     LabeledContent(String(localized: "assignment_detail_due")) {
-                        Text(verbatim: due.absoluteTimeString).monospacedDigit()
+                        Text(verbatim: due.fullDateTimeString).monospacedDigit().accessibilityLabel(due.spokenDateTime)
                     }
                 }
                 if !assignment.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

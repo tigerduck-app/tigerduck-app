@@ -24,7 +24,9 @@ Rules for `swift/TigerDuck/`, the iOS app and its native macOS build.
   counts, booleans and status codes stay `.public`.
 - A rule with no screen and no I/O that the Watch app or an extension also needs goes in
   `swift/Packages/TigerDuckCore/`, which every target links. Other code the Watch app also needs
-  goes in `swift/Shared/`, which the widget and Live Activity extensions do not compile.
+  goes in `swift/Shared/`, which the widget and Live Activity extensions do not compile. What the
+  Watch app and one of those extensions both need goes in `swift/TigerDuck/Shared/`, in the
+  membership exceptions of each target that compiles it, as `CourseBlockRoom.swift` is.
 
 ## Shared homes
 
@@ -40,6 +42,13 @@ Each rule below has one home; call it instead of writing the rule again.
   `Stores/AssignmentStore.swift`.
 - Course colors: `Stores/CourseColorStore.swift`.
 - The cached Moodle assignments: `AssignmentFetch` in `School/Moodle/`.
+- The notifications page Home's bell opens: `Stores/Inbox/`. A new kind of notification is a case
+  of `InboxItem.Content`, and its source, a case of `InboxSource`, hands all it found to
+  `InboxDocument.take`, which tells what is new. Devices keep the list: never rename
+  a stored case or its labels, and make a new field of `InboxItem` optional.
+- Dates and times a page shows: `Support/Extensions/Date+Formatting.swift`, from the styles in
+  TigerDuckCore's `DateText`, in every language alike. Pages about one item and lasting facts
+  show the year; lists leave out this year's. VoiceOver gets the `spoken…` form.
 - Settings: a `Defaults` key in `App/AppDefaults.swift`; a raw `UserDefaults` key goes through
   `Persistence/AppUserDefaults.swift`, which also names the App Group the extensions share.
 - Term codes: `AcademicTerm` in TigerDuckCore.
@@ -56,6 +65,10 @@ Each rule below has one home; call it instead of writing the rule again.
 - A cached answer revalidated with its ETag: `ConditionalGet` in `Backend/Client/ConditionalGet.swift`.
 - A full sync's categories: one `CategoryReconciler` each, in `Backend/Sync/Reconcilers/`.
 - Freshness of a cached answer: `Persistence/FreshnessPolicy.swift`.
+- Data a page keeps on the device, loaded before the page is first opened: one more `CacheListEntry`,
+  with its own name and lifetime, that loads and stores it as the page does. `CacheList` in
+  `Stores/Moodle/` runs them one at a time. Devices keep the names: never rename one, and raise
+  its `version` when the page needs more than the stored copies hold.
 - The demo account's data: `Account/Demo/demo.json`, shared with the Android app's
   `app/src/main/assets/demo.json`; a change here comes with an Android issue to copy it.
 - Waiting for a state: `StateSignal` in `Support/Concurrency/`; for a time: `AppClock.sleep(until:)`
@@ -97,8 +110,8 @@ Each rule below has one home; call it instead of writing the rule again.
   after it calls `refreshTokenIfNeeded` or `ensureBackendSignedIn`, which join the sign-in under way.
 - `TigerDuckApp.init` reads `UserDefaults`, the Keychain and the app's files only in the closure
   `TigerDuckApp.makeLaunch` hands `AfterFirstUnlock`, since before the first unlock after a
-  restart they read as empty. A background entry point that can run earlier, as School Mail's
-  background refresh does, asks `FirstUnlock.storedDataReadsBack()` first
+  restart they read as empty. A background entry point that can run earlier, as
+  `BackgroundRefresh` does, asks `FirstUnlock.storedDataReadsBack()` first
   (docs/decisions/0024-launch-before-first-unlock.md).
 - Do not trigger a Live Activity refresh for presentation-only changes such as `visualPreset`.
 - Do not put a plain `.onTapGesture` on content in a ScrollView or lazy grid, or a plain tap or

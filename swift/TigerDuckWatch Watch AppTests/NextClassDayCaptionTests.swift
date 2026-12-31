@@ -47,10 +47,10 @@ struct NextClassDayCaptionTests {
         #expect(NextClassResolver.Day.tomorrow.inlineCaption("08:10", in: system) == tomorrow("08:10"))
     }
 
-    @Test func rectangular_captionsTheTimeRange() {
-        #expect(RectangularView(entry: entry(next: tuesday, day: .tomorrow)).subhead == tomorrow("08:10–09:00"))
-        #expect(RectangularView(entry: entry(next: tuesday, day: .later(weekday: 2))).subhead == "\(tue) 08:10–09:00")
-        #expect(RectangularView(entry: entry(next: tuesday, day: .today)).subhead == "08:10–09:00")
+    @Test func rectangular_captionsTheStartTime() {
+        #expect(entry(next: tuesday, day: .tomorrow).captioned("08:10") == tomorrow("08:10"))
+        #expect(entry(next: tuesday, day: .later(weekday: 2)).captioned("08:10") == "\(tue) 08:10")
+        #expect(entry(next: tuesday, day: .today).captioned("08:10") == "08:10")
     }
 
     @Test func inline_captionsTheStartTime() {
@@ -82,23 +82,23 @@ struct NextClassDayCaptionTests {
         let tue = try localizedValue("weekday_tue_caption", in: "zh-Hant")
         let tomorrow = String(format: try localizedValue("widget_tomorrow_time", in: "zh-Hant"), "08:10")
         let later = entry(next: tuesday, day: .later(weekday: 2), languageTag: "zh-Hant")
-        #expect(RectangularView(entry: later).subhead == "\(tue) 08:10–09:00")
+        #expect(later.captioned("08:10") == "\(tue) 08:10")
         #expect(InlineView(entry: later).text == "TR-313 · \(tue) 08:10")
         #expect(CornerView(entry: entry(next: tuesday, day: .tomorrow, languageTag: "zh-Hant")).timeText == tomorrow)
         let none = entry(next: nil, day: .today, languageTag: "zh-Hant")
-        #expect(InlineView(entry: none).text == (try localizedValue("watch_no_upcoming_classes", in: "zh-Hant")))
+        #expect(InlineView(entry: none).text == (try localizedValue("watch_no_classes", in: "zh-Hant")))
     }
 
     @Test func captionKeysResolveInTheWatchAppAndTheComplication() throws {
         let keys = [
-            "watch_next", "widget_tomorrow", "widget_tomorrow_time", "a11y_time_range",
+            "widget_tomorrow", "widget_tomorrow_time", "a11y_time_range",
             "weekday_mon_caption", "weekday_tue_caption", "weekday_wed_caption", "weekday_thu_caption",
             "weekday_fri_caption", "weekday_sat_caption", "weekday_sun_caption",
         ]
         let appex = try #require(Bundle.main.builtInPlugInsURL?.appendingPathComponent("TigerDuckWatchWidgetExtension.appex"))
         let complication = try #require(Bundle(url: appex))
         let missing = "\u{0}"
-        for bundle in [Bundle.main, complication] {
+        for (bundle, keys) in [(Bundle.main, keys + ["watch_next"]), (complication, keys)] {
             #expect(bundle.localizations.contains("zh-Hant"))
             #expect(bundle.localizations.contains("en"))
             for localization in bundle.localizations {

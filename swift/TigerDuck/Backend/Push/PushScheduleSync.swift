@@ -124,8 +124,8 @@ final class PushScheduleSync {
         try await app.pushCoordinator.registration.confirmOff(which, for: signIn)
     }
 
-    func updateBulletinPushEnabled(_ enabled: Bool) async throws {
-        try await app.pushCoordinator.registration.updateBulletinPushEnabled(enabled)
+    func update(_ push: DevicePushSwitch, _ enabled: Bool) async throws {
+        try await app.pushCoordinator.registration.update(push, enabled)
     }
 
     @discardableResult

@@ -19,13 +19,14 @@ struct ScoreReports {
     }
 
     func fetch(
-        studentId: String, password: String, force: Bool, for signIn: SignIn
+        studentId: String, password: String, force: Bool, postsPassword: Bool = true, for signIn: SignIn
     ) async throws -> (report: ScoreReport, cachedAt: Date) {
         try await NTUSTScoreService.fetchScoreReport(
             session: NTUSTSessionManager.shared.session,
             studentId: studentId,
             password: password,
             forceRefresh: force,
+            postsPassword: postsPassword,
             for: signIn
         )
     }

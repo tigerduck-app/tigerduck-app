@@ -3,7 +3,7 @@ import SwiftUI
 struct RoomDaySheet: View {
     let room: RoomUsage
     let place: String
-    let day: String
+    let day: Date
     let period: Int
     let ended: Int
     let nowPeriod: Int?
@@ -44,7 +44,8 @@ struct RoomDaySheet: View {
                     .foregroundStyle(policy.primaryTextColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Label([place, day].joined(separator: " · "), systemImage: "building.2")
+                Label([place, day.dayWeekdayString].joined(separator: " · "), systemImage: "building.2")
+                    .accessibilityLabel([place, day.spokenDay].joined(separator: ", "))
                     .font(.subheadline)
                     .foregroundStyle(policy.secondaryTextColor)
             }

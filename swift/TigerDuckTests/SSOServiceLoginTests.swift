@@ -54,6 +54,7 @@ struct SSOServiceLoginTests {
     func signIn(
         _ serviceURL: URL,
         interactive: Bool = false,
+        postsPassword: Bool = true,
         refusals: Int = 0,
         lastRefusal: Date = SSOServiceLoginTests.now,
         wrongPassword: Bool = false,
@@ -69,7 +70,7 @@ struct SSOServiceLoginTests {
                     serviceURL: serviceURL,
                     studentId: "B00000000",
                     password: "unused", for: testSignIn,
-                    interactive: interactive,
+                    interactive: interactive, postsPassword: postsPassword,
                     now: { Self.now }
                 ))
             } catch {
@@ -184,6 +185,22 @@ struct SSOServiceLoginTests {
             return
         }
         #expect(posts.isEmpty)
+    }
+
+    @Test("a sign-in that may not post the password goes no further than a service page that is signed out")
+    func neverPosts() async {
+        let service = Self.serviceURL()
+        let outcome = await signIn(service, postsPassword: false) {
+            Self.enqueueSignInForm(for: service)
+            Self.enqueueSignInForm(for: service)
+            SSOServerStub.enqueue(.page(Self.servicePage), for: Self.postURL)
+        }
+        guard case .failure(SSOLoginError.interactiveLoginRequired) = outcome.result else {
+            Issue.record("expected no sign-in, got \(outcome.result)")
+            return
+        }
+        #expect(posts.isEmpty)
+        #expect(outcome.refusals.count == 0)
     }
 
     /// The session may be the stored account's, but the password is the one just typed, which the
@@ -672,25 +689,28 @@ struct SSOServiceLoginTests {
         var errors: [any Error] = []
     }
 
-    @Test("a sign-in a cancelled request ends leaves nothing in the log, and a failed one is logged")
+    @Test("a sign-in that was cancelled or may not post leaves nothing in the log, and a failed one is logged")
     func cancelledSignInIsNotLogged() async {
         let cancelled = Self.serviceURL()
         let failed = Self.serviceURL()
+        let signedOut = Self.serviceURL()
         SSOServerStub.reset()
         SSOServerStub.enqueue(.failure(.cancelled), for: cancelled)
+        Self.enqueueSignInForm(for: signedOut)
         SSOServerStub.enqueue(.failure(.timedOut), for: failed)
         let log = FailureLog()
-        func loggedSignIn(_ service: URL) async -> Result<Bool, Error> {
+        func loggedSignIn(_ service: URL, postsPassword: Bool = true) async -> Result<Bool, Error> {
             await Self.result {
                 try await SSOLoginService.ensureServiceLogin(
                     session: SSOServerStub.session(), serviceURL: service, studentId: "B00000000",
-                    password: "unused", for: testSignIn,
+                    password: "unused", for: testSignIn, postsPassword: postsPassword,
                     logFailure: { log.errors.append($0) }
                 )
             }
         }
 
         let ended = await withRefusals(0) { await loggedSignIn(cancelled) }
+        _ = await withRefusals(0) { await loggedSignIn(signedOut, postsPassword: false) }
         #expect(log.errors.isEmpty)
         let timedOut = await withRefusals(0) { await loggedSignIn(failed) }
 

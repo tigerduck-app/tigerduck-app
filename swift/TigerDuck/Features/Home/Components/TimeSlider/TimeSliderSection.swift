@@ -100,7 +100,8 @@ struct TimeSliderSection: View {
 
     private var timeLabel: some View {
         HStack {
-            Text(timeLabelString)
+            Text(timeLabel(day: \.dayWeekdayString))
+                .accessibilityLabel(timeLabel(day: \.spokenDay))
                 .font(.caption.bold())
                 .foregroundStyle(Color.textPrimary.opacity(0.9))
                 .contentTransition(.numericText())
@@ -108,31 +109,12 @@ struct TimeSliderSection: View {
         }
     }
 
-    private var timeLabelString: String {
-        let isToday = viewModel.selectedTime.isToday
-        if isToday {
-            return Self.timeFormatter.string(from: viewModel.selectedTime)
-        } else {
-            return Self.dateTimeFormatter.string(from: viewModel.selectedTime)
-        }
+    private func timeLabel(day: KeyPath<Date, String>) -> String {
+        let time = viewModel.selectedTime
+        return time.isToday ? time.timeString : "\(time[keyPath: day]) \(time.timeString)"
     }
 
     private var emptyState: some View {
         EmptyStateView(icon: "book.closed", title: String(localized: "home_time_slider_no_courses"), isCompact: true)
     }
-
-    private static let timeFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "HH:mm"
-        f.timeZone = TaipeiTime.timeZone
-        return f
-    }()
-
-    private static let dateTimeFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = .autoupdatingCurrent
-        f.dateFormat = "M/d (EEEEE) HH:mm"
-        f.timeZone = TaipeiTime.timeZone
-        return f
-    }()
 }

@@ -160,6 +160,7 @@ enum AssignmentFetch {
             }
             let relevantMoodleCourseIds = relevantCourses.map(\.id)
             guard !relevantMoodleCourseIds.isEmpty else {
+                if !moodleEnrolled.isEmpty { InboxStore.shared.note(courses: [], for: signIn) }
                 if !moodleEnrolled.isEmpty { SchoolAccountKeys.noteSchoolDataSynced(for: signIn) }
                 return AssignmentStore.shared.loadAssignments()
             }
@@ -228,6 +229,8 @@ enum AssignmentFetch {
                 for: signIn
             )
             if persisted {
+                InboxStore.shared.note(assignmentsToPersist, records: records, for: signIn)
+                InboxStore.shared.note(courses: relevantCourses, for: signIn)
                 if statuses.count == recordsToAsk.count { SchoolAccountKeys.noteSchoolDataSynced(for: signIn) }
                 AssignmentAnswers.uploadForReminders(assignmentsToPersist, for: signIn)
             }

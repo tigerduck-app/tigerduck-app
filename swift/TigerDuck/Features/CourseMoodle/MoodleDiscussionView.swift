@@ -229,7 +229,7 @@ private struct MoodlePostCard: View {
     private var header: some View {
         HStack(spacing: TigerDuckTheme.Spacing.sm) {
             if let authorName {
-                MoodleAvatar(name: authorName, size: 32)
+                PersonAvatar(name: authorName, studentId: post.authorName.flatMap(MoodlePersonName.studentId), size: 32)
                 Text(authorName)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.textPrimary)
@@ -240,7 +240,7 @@ private struct MoodlePostCard: View {
             }
             Spacer(minLength: TigerDuckTheme.Spacing.sm)
             if let created = post.created {
-                Text(created.moodlePostDateString(now: now))
+                Text(created.dateTimeString(now: now))
                     .font(TigerDuckTheme.Typography.caption)
                     .monospacedDigit()
                     .foregroundStyle(Color.textSecondary)

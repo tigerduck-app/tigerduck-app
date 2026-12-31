@@ -15,6 +15,12 @@ struct DemoScreensTests {
         "demo-\(screen)-\(look.testDescription)"
     }
 
+    private static func course(changed kind: String) throws -> String {
+        let fixture = try #require(DemoFixture.bundled)
+        let change = try #require(fixture.courseChanges?.first { $0.kind == kind })
+        return try #require(fixture.courses?.first { $0.courseNo == change.courseNo }).name.text(in: .en)
+    }
+
     /// Run inside `withExclusiveRealDefaults`.
     @MainActor
     struct Clubs {
@@ -47,7 +53,7 @@ struct DemoScreensTests {
         }
     }
 
-    @Test("the demo's class table underlines the coming midterm and shows the online class and the clubs", arguments: looks)
+    @Test("the demo's class table underlines the coming quiz and shows the online class and the clubs", arguments: looks)
     func classTable(look: ClubScreensTests.Look) async throws {
         try await withExclusiveRealDefaults {
             try await withAccessibilityAutomation {
@@ -74,29 +80,30 @@ struct DemoScreensTests {
                 model.reloadFromCache()
                 model.grid.showClubs(on: (1...7).map { ClassTableViewModel.nextDate(onWeekday: $0, from: AppClock.now()) })
                 #expect(model.showsThisWeek)
-                #expect(model.grid.clubs.values.joined().count == 2)
+                #expect(Set(model.grid.clubs.values.joined().map(\.clubID)) == Set(DemoAccountTests.subscribedClubs))
 
                 let table = VStack { TimetableGridView(viewModel: model); Spacer(minLength: 0) }
                     .padding(.top, 60)
                     .environment(AppPreferences())
                 let window = try ClubScreensTests.show(table, look: look, height: 1100)
                 defer { window.isHidden = true }
-                let assessment = String(localized: "course_change_assessment")
+                let quiz = "\(try Self.course(changed: "assessment")), \(String(localized: "course_change_assessment"))"
                 let kali = try #require(model.grid.clubs.values.joined().first { $0.clubID == 93 })
                 try await waitUntil {
-                    exposedAccessibilityLabels(in: window).contains { $0.contains("Data Structures, \(assessment)") }
+                    exposedAccessibilityLabels(in: window).contains { $0.contains(quiz) }
                         && accessibilityElement(labeled: TimetableClubBlock.spoken(kali), in: window) != nil
                 }
                 try await Task.sleep(for: .milliseconds(400))
                 window.saveSnapshot(as: Self.name("class-table", look))
 
                 let labels = exposedAccessibilityLabels(in: window)
-                #expect(labels.contains { $0.contains("Operating Systems, \(String(localized: "course_change_online"))") })
+                let online = "\(try Self.course(changed: "online")), \(String(localized: "course_change_online"))"
+                #expect(labels.contains { $0.contains(online) })
             }
         }
     }
 
-    @Test("the demo's clubs fill the subscribe sheet, its own two first", arguments: looks)
+    @Test("the demo's clubs fill the subscribe sheet, its own first", arguments: looks)
     func clubs(look: ClubScreensTests.Look) async throws {
         try await withExclusiveRealDefaults {
             try await withAccessibilityAutomation {
@@ -111,7 +118,7 @@ struct DemoScreensTests {
                 try await Task.sleep(for: .milliseconds(400))
                 window.saveSnapshot(as: Self.name("clubs", look))
 
-                #expect(clubs.subscriptions.subscribedIDs == [93, 139])
+                #expect(clubs.subscriptions.subscribedIDs == DemoAccountTests.subscribedClubs)
             }
         }
     }
@@ -121,7 +128,8 @@ struct DemoScreensTests {
         try await withAccessibilityAutomation {
             let folder = DemoAccountTests.Folder()
             let account = DemoAccountTests.account(folder)
-            account.write(try #require(account.fixture), for: DemoAccountTests.demoSignIn())
+            let fixture = try #require(account.fixture)
+            account.write(fixture, for: DemoAccountTests.demoSignIn())
             let files = ScoreReportFiles(folders: folder.cache.folders)
             let shown = ScoreViewModel(
                 reports: ScoreReports(stored: { NTUSTScoreService.cachedScoreReport(studentId: $0, files: files) })
@@ -137,17 +145,25 @@ struct DemoScreensTests {
             .background(Color.backgroundPrimary)
             let window = try ClubScreensTests.show(screen, look: look, height: 1400)
             defer { window.isHidden = true }
-            try await waitUntil { exposedAccessibilityTexts(in: window).contains { $0.contains("Algorithms") } }
+            let newest = try #require(fixture.scores?.terms?.first { $0.termsAgo == 0 }?.courses?.first).name.text(in: .en)
+            try await waitUntil { exposedAccessibilityTexts(in: window).contains { $0.contains(newest) } }
             try await Task.sleep(for: .milliseconds(400))
             window.saveSnapshot(as: Self.name("scores", look))
 
-            #expect(!ClubScreensTests.shows("Demo Student", in: window))
+            #expect(!ClubScreensTests.shows(try #require(fixture.scores?.student).text(in: .en), in: window))
         }
     }
 
     /// 09:00 in Taipei on the day the run starts, read once, so that the dates written and the day the
     /// screen shows agree across a midnight while the pictures still show the run's week.
     private static let day = TaipeiTime.calendar.startOfDay(for: AppClock.now()).addingTimeInterval(9 * 3600)
+
+    private static func unfinished(dueOn day: Date? = nil) throws -> [DemoFixture.Assignment] {
+        let fixture = try #require(DemoFixture.load(from: .main, today: Self.day))
+        return (fixture.assignments ?? [])
+            .filter { $0.completed != true && (day == nil || $0.due.hasPrefix(TaipeiTime.dayKey(for: Self.day))) }
+            .sorted { $0.due < $1.due }
+    }
 
     private static func written(_ folder: DemoAccountTests.Folder, for signIn: SignIn) throws -> DemoAccount {
         var account = DemoAccountTests.account(folder)
@@ -163,7 +179,8 @@ struct DemoScreensTests {
             _ = try Self.written(folder, for: DemoAccountTests.demoSignIn())
             let courses = CanonicalCourseProvider(courses: folder.cache.courses).currentCourses()
             let due = folder.cache.assignments.loadAssignments().ofTimetable(courses).upcomingSorted()
-            #expect(due.map(\.title) == ["Homework 3: Balanced Binary Trees", "Lab 2: Process Scheduling"])
+            let unfinished = try Self.unfinished()
+            #expect(due.map(\.dueDate) == unfinished.map { DemoTime.date($0.due) })
 
             let screen = ScrollView {
                 VStack(spacing: TigerDuckTheme.Spacing.lg) {
@@ -178,7 +195,8 @@ struct DemoScreensTests {
             .environment(AppPreferences())
             let window = try ClubScreensTests.show(screen, look: look, height: 1000)
             defer { window.isHidden = true }
-            try await waitUntil { exposedAccessibilityTexts(in: window).contains { $0.contains("Lab 2: Process Scheduling") } }
+            let title = try #require(due.first).title
+            try await waitUntil { exposedAccessibilityTexts(in: window).contains { $0.contains(title) } }
             try await Task.sleep(for: .milliseconds(400))
             window.saveSnapshot(as: Self.name("home", look))
         }
@@ -195,7 +213,8 @@ struct DemoScreensTests {
             model.selectedDate = Self.day
             model.displayedMonth = Self.day
             let today = model.eventsForSelectedDate
-            #expect(today.map(\.title) == ["Homework 3: Balanced Binary Trees"])
+            let due = try Self.unfinished(dueOn: Self.day).map { $0.title.text(in: .en) }
+            #expect(!due.isEmpty && today.map(\.title) == due)
 
             let screen = ScrollView {
                 VStack(spacing: TigerDuckTheme.Spacing.lg) {
@@ -208,37 +227,38 @@ struct DemoScreensTests {
             .environment(AppPreferences())
             let window = try ClubScreensTests.show(screen, look: look, height: 1000)
             defer { window.isHidden = true }
-            try await waitUntil { ClubScreensTests.shows(MonthCalendarView.title(of: model.displayedMonth), in: window) }
+            try await waitUntil { ClubScreensTests.shows(model.displayedMonth.spokenMonth, in: window) }
             try await Task.sleep(for: .milliseconds(400))
             window.saveSnapshot(as: Self.name("calendar", look))
         }
     }
 
-    @Test("Data Structures lists its staff, auditor and students", arguments: looks)
+    @Test("a demo course lists its staff, auditor and students", arguments: looks)
     func members(look: ClubScreensTests.Look) async throws {
         try await withAccessibilityAutomation {
             let folder = DemoAccountTests.Folder()
-            let moodle = try #require(DemoFixture.bundled?.moodle?.courses(in: .en))
+            let fixture = try #require(DemoFixture.bundled?.moodle)
+            let moodle = fixture.courses(in: .en)
+            let course = try #require(moodle.courses.first { $0.members.contains { $0.roles.contains { $0.shortName == "auditor_student" } } })
+            let staff = course.members.filter { $0.roles.contains { $0.shortName.hasSuffix("teacher") || $0.shortName == "auditor_student" } }
             let store = MoodleCourseStore(
-                courseId: 90501, termCourseIds: [90501],
+                courseId: course.moodleId, termCourseIds: [course.moodleId],
                 context: MoodleCacheContext(
                     account: DemoAccountTests.studentId, cache: folder.cache.moodle, signIn: DemoAccountTests.demoSignIn()
                 ),
                 api: moodle.api()
             )
             await store.refreshMembers()
-            #expect(store.members.value?.members.count == 20)
+            #expect(store.members.value?.members.count == course.members.count)
 
             let list = NavigationStack {
                 MoodleMembersView(store: store, policy: VisualStylePolicy(preset: .default)) { _ in }
             }
             let window = try ClubScreensTests.show(list, look: look, height: 1600)
             defer { window.isHidden = true }
-            try await waitUntil { ClubScreensTests.shows("Tseng Kuan-Lin", in: window) }
+            try await waitUntil { staff.allSatisfy { ClubScreensTests.shows($0.name, in: window) } }
             try await Task.sleep(for: .milliseconds(400))
             window.saveSnapshot(as: Self.name("members", look))
-
-            #expect(ClubScreensTests.shows("Wang Hsiao-Ming", in: window))
         }
     }
 }

@@ -11,6 +11,7 @@ struct HomeBrowsePage: View {
 
     @Environment(AppEnvironment.self) private var app
     @State private var pull = PullRefresh()
+    @State private var inbox: InboxLink?
 
     var body: some View {
         List {
@@ -45,13 +46,25 @@ struct HomeBrowsePage: View {
             UpcomingAssignmentsView.listChangeAnimation,
             value: viewModel.assignments.upcoming.map(\.assignmentId)
         )
-        .toolbar { HomeToolbar(reminders: app.liveActivity.preferences, pull: pull, onEdit: onEdit) }
+        .toolbar {
+            HomeToolbar(
+                reminders: app.liveActivity.preferences, pull: pull,
+                openInbox: app.authService.hasStoredCredentials ? { inbox = InboxLink() } : nil, onEdit: onEdit
+            )
+        }
+        .inboxDestination($inbox, router: app.router, isSignedIn: app.authService.hasStoredCredentials) {
+            InboxView(opening: $0.item)
+        }
+        .onChange(of: app.authService.session.currentSignIn) { inbox = nil }
         .pullToRefresh(pull) {
+            InboxStore.shared.holdNews()
+            defer { InboxStore.shared.releaseNews() }
             let refresh = viewModel.triggerRefresh(authService: app.authService)
             let signIn = app.authService.session.currentSignIn
             Task { await SchoolRefresh.courseChanges(for: signIn) }
             SchoolRefresh.penPals(for: signIn)
             CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: true)
+            InboxRefresh.start(auth: app.authService, for: signIn, force: true)
             if Defaults[.cloudSyncEnabled] {
                 Task { await app.fullSync.sync() }
             }

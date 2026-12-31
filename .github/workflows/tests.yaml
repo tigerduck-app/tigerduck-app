@@ -87,6 +87,7 @@ env:
     TigerDuckTests/HomeScrollAnchorTests
     TigerDuckTests/InformationSystemPageTests
     TigerDuckTests/LibraryWaitLayoutTests
+    TigerDuckTests/InboxDestinationTests
     TigerDuckTests/LoadingRevealScreenTests
     TigerDuckTests/ModalClosingTests
     TigerDuckTests/MoodleAssignmentPageStateTests
@@ -112,7 +113,8 @@ env:
     TigerDuckTests/PageMenuScreenTests
     TigerDuckTests/PagerTests
     TigerDuckTests/PasswordFieldAutoFillTests
-    TigerDuckTests/PenPalCodeSheetTests
+    TigerDuckTests/PenPalCodePageTests
+    TigerDuckTests/PenPalReportViewTests
     TigerDuckTests/PullToRevealSearchTests
     TigerDuckTests/ScrollPositionOriginTests
     TigerDuckTests/SearchDrawerFirstOpenTests

@@ -125,7 +125,7 @@ struct BulletinNotificationSettingsView: View {
         await refreshAuthStatus()
         guard granted || authStatus == .provisional else { return }
         do {
-            try await app.pushSchedule.updateBulletinPushEnabled(true)
+            try await app.pushSchedule.update(.bulletin, true)
             pushUpdateFailed = false
         } catch {
             pushUpdateFailed = true
@@ -141,7 +141,7 @@ struct BulletinNotificationSettingsView: View {
         isDisablingPush = true
         defer { isDisablingPush = false }
         do {
-            try await app.pushSchedule.updateBulletinPushEnabled(false)
+            try await app.pushSchedule.update(.bulletin, false)
             pushUpdateFailed = false
         } catch {
             pushUpdateFailed = true

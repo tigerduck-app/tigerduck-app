@@ -27,7 +27,7 @@ private struct ClassTableImportHost: ViewModifier {
     /// A link's import, apart from the scanner's, so opening a link never starts the camera or asks
     /// for its permission.
     @State private var linkModel: ClassTableImportModel?
-    @State private var codeModel: PenPalCodeModel?
+    @State private var codeModel: PenPalLinkModel?
     @State private var showsCodeAfterScanner = false
     @State private var pairingAfterScanner: ClassTableImportModel?
     /// The sheets shown here sit outside MainTabView's window reader.
@@ -39,7 +39,7 @@ private struct ClassTableImportHost: ViewModifier {
             .fullScreenCover(item: $importModel, onDismiss: {
                 let auth = app.authService
                 if showsCodeAfterScanner, let studentId = auth.storedStudentId {
-                    codeModel = PenPalCodeModel(signIn: auth.session.currentSignIn, studentId: studentId)
+                    codeModel = PenPalLinkModel(signIn: auth.session.currentSignIn, studentId: studentId)
                 }
                 showsCodeAfterScanner = false
                 if let pairing = pairingAfterScanner {
@@ -55,9 +55,9 @@ private struct ClassTableImportHost: ViewModifier {
                 pairingAfterScanner = importModel
                 self.importModel = nil
             }
-            .penPalCodeSheet(model: $codeModel, signIn: app.authService.session.currentSignIn)
+            .penPalCode(model: $codeModel, signIn: app.authService.session.currentSignIn)
             .classTableImportPrompts(linkModel, onConfirmScreen: false)
-            .penPalRequestPrompts(linkModel)
+            .penPalRequestPrompts(linkModel) { app.router.pendingDeepLink = .penPals($0) }
             .sheet(item: Binding(get: { linkModel?.pending }, set: { if $0 == nil { linkModel?.cancel() } })) { pending in
                 if let linkModel {
                     ClassTableImportConfirmView(model: linkModel, code: pending.code)
@@ -84,7 +84,7 @@ private struct ClassTableImportHost: ViewModifier {
                 importModel = .live(authService: app.authService)
             }
             .environment(\.requestClassTableShare, app.authService.storedStudentId.map { studentId in
-                { codeModel = PenPalCodeModel(signIn: app.authService.session.currentSignIn, studentId: studentId) }
+                { codeModel = PenPalLinkModel(signIn: app.authService.session.currentSignIn, studentId: studentId) }
             })
             .environment(\.isUpdatingImportedClassTable, linkModel?.isUpdating == true)
             .readsHostWindow(into: hostWindow)
@@ -306,7 +306,8 @@ struct MainTabView: View {
         switch link {
         case .bulletin: host.closePresentations { _ in open(.announcements) }
         case .schoolMail where SchoolMailAvailability.isEnabled: host.closePresentations { _ in open(.schoolMail) }
-        case .assignment: open(.home)
+        case .penPals: host.closePresentations { _ in open(.penPals) }
+        case .assignment, .inbox: open(.home)
         case .schoolMail, nil: break
         }
     }
@@ -354,6 +355,7 @@ struct MainTabView: View {
         case .englishVocab: PlaceholderFeatureView(feature: feature)
         #if os(iOS)
         case .schoolMail: SchoolMailView()
+        case .penPals: PenPalsView()
         #endif
         default: PlaceholderFeatureView(feature: feature)
         }

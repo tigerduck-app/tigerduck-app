@@ -109,8 +109,8 @@ final class LiveActivityCoordinator {
         }
     }
 
-    /// An activity draws only when its content arrives, so after a language or locale change, which
-    /// leaves every snapshot as it was, each running one is sent its own content again.
+    /// An activity draws only when its content arrives, so after a change of the language, the locale
+    /// or the app icon, which leaves every snapshot as it was, each running one is sent its own again.
     func redrawRunningActivities() async {
         for activity in liveCopies() {
             await activity.update(activity.content)

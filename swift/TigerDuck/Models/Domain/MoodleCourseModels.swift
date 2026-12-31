@@ -167,6 +167,8 @@ nonisolated struct MoodleCourseSummary: Codable, Sendable, Equatable {
 
     static let empty = MoodleCourseSummary(html: "", text: "", names: [])
 
+    static func cacheName(courseId: Int) -> String { "courses/\(courseId)/summary" }
+
     func isWorthShowing(besides codes: [String]) -> Bool {
         guard text.contains(where: \.isLetter) else { return false }
         let summary = Self.comparable(text)

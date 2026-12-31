@@ -88,7 +88,7 @@ struct MoodleCourseMembersTests {
                 picture: { url in
                     self.lock.withLock { self._pictureCalls.append(url) }
                     try await before()
-                    let answer = self.lock.withLock { url.lastPathComponent == "f3" ? self._largePicture : self._picture }
+                    let answer = self.lock.withLock { url.lastPathComponent.hasPrefix("f3") ? self._largePicture : self._picture }
                     guard let answer else { throw MoodleWebserviceError.transientNetwork(underlying: "offline") }
                     return answer
                 }
@@ -337,6 +337,53 @@ struct MoodleCourseMembersTests {
         await reopened.loadPicture(of: member)
         #expect(reopened.pictures[try #require(member.pictureURL)] != nil)
         #expect(site.pictureCalls.count == 2)
+    }
+
+    @Test("a pen pal's picture is that of the user the backend knows, else of the course member with their student ID")
+    func penPalPicture() async throws {
+        let folder = Folder(), site = Site(), signIn = TestSignIn().signIn
+        await Self.store(folder, site: site).refreshMembers()
+        folder.cache.moodle.replaceMoodleCourseIdMap([:], enrolled: [Self.courseId], for: signIn)
+        let pictures = PenPalPictures()
+        #expect(pictures.userId(42, studentId: "B11399002") == nil)
+
+        await pictures.connect(api: site.api(), context: MoodleCacheContext(account: "B11399001", cache: folder.cache.moodle, signIn: signIn))
+        #expect(pictures.userId(42, studentId: "B11399002") == 42)
+        #expect(pictures.userId(nil, studentId: "B11399009") == nil)
+        let found = try #require(pictures.userId(nil, studentId: "B11399002"))
+        #expect(found == Self.classmate.id)
+
+        await pictures.load(found, studentId: "B11399002")
+        #expect(pictures.picture(of: found) != nil)
+        #expect(site.pictureCalls == [MoodleCourseMembersService.publicPicture(of: found)])
+        #expect(self.pictures(folder) == ["B11399002"])
+
+        let preview = try #require(await pictures.preview(of: found, studentId: "B11399002", name: "Duck Tiger"))
+        #expect(preview.lastPathComponent == "Duck Tiger.png")
+        #expect(try Data(contentsOf: preview) == Self.largePNG)
+        #expect(site.pictureCalls.last?.lastPathComponent == "f3.jpg")
+
+        // A new picture takes the kept large one of the old picture with it.
+        site.set(picture: Self.largePNG)
+        site.setLargePicture(Self.png)
+        let reopened = PenPalPictures()
+        await reopened.connect(api: site.api(), context: MoodleCacheContext(account: "B11399001", cache: folder.cache.moodle, signIn: signIn))
+        await reopened.load(found, studentId: "B11399002")
+        let newer = try #require(await reopened.preview(of: found, studentId: "B11399002", name: "Duck Tiger"))
+        #expect(try Data(contentsOf: newer) == Self.png)
+    }
+
+    @Test("a kept picture goes when Moodle has none of the student's own any more")
+    func pictureRemoved() async throws {
+        let folder = Folder(), site = Site()
+        let member = Self.withPicture(Self.classmate, rev: 5)
+        await Self.store(folder, site: site).loadPicture(of: member)
+        #expect(pictures(folder) == ["B11399002"])
+
+        let reopened = Self.store(folder, site: site) { throw MoodleCourseMembersService.NoOwnPicture() }
+        await reopened.loadPicture(of: member)
+        #expect(reopened.pictures.isEmpty)
+        #expect(pictures(folder).isEmpty)
     }
 
     @Test("a kept picture shows while Moodle's is asked for, and Moodle's replaces it when it differs")
@@ -914,12 +961,15 @@ struct MoodleCourseMembersTests {
         #expect(query == "nobody")
     }
 
-    @Test("the detail lists the student ID, the department shown for it, email, groups and custom fields, each only when there is one")
+    @Test("the detail lists the student ID, the department shown for it, email, groups and custom fields, each only when there is one, and the student ID once")
     func detailRows() {
         let full = Self.member(
             1, "B19915001 @ Tiger Duck", idNumber: "B19915001",
             email: "b19915001@example.edu.tw", groups: ["Group 3", "Group 4"],
-            fields: [MoodleMember.Field(name: "Office", value: "TR-412")]
+            fields: [
+                MoodleMember.Field(name: "Student number", value: "b19915001"),
+                MoodleMember.Field(name: "Office", value: "TR-412"),
+            ]
         )
 
         #expect(MoodleMemberProfile.rows(of: full, department: NTUSTDepartment.cs.name) == [
@@ -1071,7 +1121,7 @@ extension MoodleCourseMembersTests {
                 var opened = 0
                 let window = try show(MoodleMemberProfile(
                     member: Self.classmate, picture: picture, policy: VisualStylePolicy(preset: .default),
-                    writeTo: { _ in }, openPicture: { opened += 1 }
+                    writeTo: { _ in }, largePicture: { opened += 1; return nil }
                 ))
                 defer { window.isHidden = true }
                 let root = try #require(window.rootViewController?.view)
@@ -1089,17 +1139,50 @@ extension MoodleCourseMembersTests {
                 try await waitUntil { opened == 1 }
             }
 
-            var opened = 0
+            let download = ManualSleeper()
             let window = try show(MoodleMemberProfile(
                 member: Self.classmate, picture: image, policy: VisualStylePolicy(preset: .default),
-                writeTo: { _ in }, isOpeningPicture: true, openPicture: { opened += 1 }
+                writeTo: { _ in }, largePicture: { await download.sleep(for: .zero); return nil }
             ))
             defer { window.isHidden = true }
             let root = try #require(window.rootViewController?.view)
             try await waitUntil { accessibilityElement(labeled: label, in: root) != nil }
             _ = accessibilityElement(labeled: label, in: root)?.accessibilityActivate()
-            #expect(accessibilityElement(labeled: label, in: root)?.accessibilityTraits.contains(.notEnabled) == true)
-            #expect(opened == 0)
+            try await download.waitUntilArmed()
+            @MainActor func isDisabled() -> Bool {
+                accessibilityElement(labeled: label, in: root)?.accessibilityTraits.contains(.notEnabled) == true
+            }
+            try await waitUntil { isDisabled() }
+            #expect(isDisabled())
+            _ = accessibilityElement(labeled: label, in: root)?.accessibilityActivate()
+            #expect(await download.armedCount == 1)
+            await download.fire()
+            try await waitUntil { !isDisabled() }
+            #expect(!isDisabled())
+        }
+    }
+
+    @Test("a pen pal's own picture on their page is a button that opens it")
+    func aPenPalsPictureIsAButton() async throws {
+        let folder = Folder(), signIn = TestSignIn().signIn
+        let pictures = PenPalPictures()
+        await pictures.connect(
+            api: Site().api(), context: MoodleCacheContext(account: "B11399001", cache: folder.cache.moodle, signIn: signIn)
+        )
+        try await withAccessibilityAutomation {
+            for opens in [true, false] {
+                let window = try show(
+                    PenPalAvatar(name: "王小明", studentId: "B11399002", moodleUserId: 43, opensPicture: opens).environment(pictures)
+                )
+                defer { window.isHidden = true }
+                let root = try #require(window.rootViewController?.view)
+                try await waitUntil { pictures.picture(of: 43) != nil }
+                @MainActor func button() -> NSObject? {
+                    accessibilityElement(labeled: String(localized: "course_member_profile_picture"), in: root)
+                }
+                if opens { try await waitUntil { button() != nil } }
+                #expect((button() != nil) == opens)
+            }
         }
     }
 }

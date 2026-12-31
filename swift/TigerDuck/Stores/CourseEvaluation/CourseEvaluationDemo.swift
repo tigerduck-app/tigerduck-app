@@ -9,7 +9,7 @@ enum CourseEvaluationDemo {
             return CourseEvaluationCourse(
                 courseNo: course.courseNo, name: course.name.text(in: .shown), teacher: course.teacher.text(in: .shown),
                 section: .general, isDone: isDone,
-                opening: isDone ? nil : .init(subKind: "0", givelessonteach: "T00\(index)")
+                opening: isDone || course.withdrawn == true ? nil : .init(subKind: "0", givelessonteach: "T00\(index)")
             )
         }
         return CourseEvaluationList(term: .final, courses: rows, token: "demo")

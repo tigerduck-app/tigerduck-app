@@ -17,7 +17,7 @@ struct MoodleAssignmentGradeSection: View {
                     scoreRow(MoodleAssignmentDetails.score(of: shown))
                 }
                 if let gradedAt = grade.gradedAt {
-                    MoodleAssignmentTimeRow(label: String(localized: "assignment_detail_graded_at"), time: MoodleAssignmentDetails.timeText(gradedAt))
+                    MoodleAssignmentTimeRow(label: String(localized: "assignment_detail_graded_at"), time: gradedAt)
                 }
                 if let feedback = grade.feedback {
                     if grade.score != nil || grade.gradedAt != nil { Divider() }

@@ -130,7 +130,7 @@ final class AppStoreScreenshotTests: XCTestCase {
 
     /// The Lock Screen's activity names its course; the Dynamic Island's compact one, only the room.
     private var liveActivity: XCUIElement {
-        let texts = DemoFixture.shared.courses.flatMap { [$0.name.shown, $0.classroom].compactMap(\.self) }
+        let texts = DemoFixture.shared.courses.flatMap { [$0.shownName, $0.classroom].compactMap(\.self) }
         let labels = texts.map { NSPredicate(format: "label CONTAINS %@", $0) }
         return springboard.descendants(matching: .any)
             .matching(NSCompoundPredicate(orPredicateWithSubpredicates: labels)).firstMatch

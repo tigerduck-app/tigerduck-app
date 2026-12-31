@@ -62,6 +62,47 @@ final class ScreenCheckTests: XCTestCase {
         shoot("assignment-course")
     }
 
+    @MainActor
+    func test104Inbox() {
+        driver.tap(app.buttons[driver.text("inbox_title")].firstMatch)
+        XCTAssertTrue(app.buttons[driver.text("inbox_show_unread_only_action")].firstMatch.waitForExistence(timeout: 15))
+        shoot("inbox")
+    }
+
+    // MARK: - Pen pals
+
+    @MainActor
+    func test151PenPals() {
+        driver.openFeature("feature_pen_pals")
+        XCTAssertTrue(app.buttons[driver.text("pen_pal_requests_title")].firstMatch.waitForExistence(timeout: 15))
+        shoot("pen-pals")
+    }
+
+    @MainActor
+    func test152PenPalRequests() {
+        driver.openFeature("feature_pen_pals")
+        driver.tap(app.buttons[driver.text("pen_pal_requests_title")].firstMatch)
+        XCTAssertTrue(app.buttons[driver.text("pen_pal_accept")].firstMatch.waitForExistence(timeout: 15))
+        shoot("pen-pal-requests")
+    }
+
+    @MainActor
+    func test153PenPalCode() {
+        driver.openFeature("feature_pen_pals")
+        driver.tap(app.buttons[driver.text("pen_pal_add_title")].firstMatch)
+        driver.tapButton("pen_pal_my_code")
+        XCTAssertTrue(app.images[driver.text("a11y_pen_pal_code_qr")].firstMatch.waitForExistence(timeout: 15))
+        shoot("pen-pal-code")
+    }
+
+    @MainActor
+    func test154PenPal() {
+        driver.openFeature("feature_pen_pals")
+        driver.tap(app.buttons.matching(labelStartingWith: DemoFixture.shared.penPals[0].shownName).firstMatch)
+        XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout: 15))
+        shoot("pen-pal")
+    }
+
     // MARK: - Class table
 
     @MainActor
@@ -153,8 +194,9 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     func test218CourseLabel() {
         driver.openMoodleCourseRow("course_detail_files_label")
-        driver.tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "9/25 23:59")).firstMatch)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "9/25 23:59")).firstMatch
+        let label = NSPredicate(format: "label CONTAINS %@", DemoFixture.shared.moodleLabelText)
+        driver.tap(app.buttons.matching(label).firstMatch)
+        XCTAssertTrue(app.staticTexts.matching(label).firstMatch
             .waitForExistence(timeout: 15))
         shoot("course-label")
     }
@@ -338,12 +380,13 @@ final class ScreenCheckTests: XCTestCase {
     @MainActor
     private func openCodeFile() {
         driver.openMoodleCourseRow("course_detail_files_label")
-        let row = app.buttons.matching(labelStartingWith: "linked_list.cpp").firstMatch
+        let name = DemoFixture.shared.moodleCodeFileName
+        let row = app.buttons.matching(labelStartingWith: name).firstMatch
         let list = app.scrollViews.firstMatch
         for _ in 0..<10 where !(row.exists && row.isHittable) { list.swipeDown(velocity: .slow) }
         for _ in 0..<20 where !(row.exists && row.isHittable) { list.swipeUp(velocity: .slow) }
         driver.tap(row)
-        XCTAssertTrue(app.navigationBars["linked_list.cpp"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 15))
     }
 
     @MainActor

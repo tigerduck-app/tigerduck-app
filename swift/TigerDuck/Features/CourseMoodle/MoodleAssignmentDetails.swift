@@ -168,31 +168,12 @@ enum MoodleAssignmentDetails {
         )
     }
 
-    static func timeText(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
-        formatted(date, template: "MMMdEEEHHmm", locale: locale)
-    }
-
-    static func weekdayTimeText(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
-        let time = formatted(date, template: "HHmm", locale: locale)
-        return ClassDay.later(weekday: date.scheduleWeekday).inlineCaption(time, in: AppLanguage(tag: nil))
+    static func weekdayTimeText(_ date: Date) -> String {
+        ClassDay.later(weekday: date.scheduleWeekday).inlineCaption(date.timeString, in: AppLanguage(tag: nil))
     }
 
     static func monthText(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
-        formatted(date, template: "MMM", locale: locale)
-    }
-
-    private static var formatters: [String: DateFormatter] = [:]
-
-    private static func formatted(_ date: Date, template: String, locale: Locale) -> String {
-        let key = "\(template) \(locale.identifier)"
-        if let formatter = formatters[key] { return formatter.string(from: date) }
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.calendar = TaipeiTime.calendar
-        formatter.timeZone = TaipeiTime.timeZone
-        formatter.setLocalizedDateFormatFromTemplate(template)
-        formatters[key] = formatter
-        return formatter.string(from: date)
+        date.formatted(Date.FormatStyle(locale: locale, calendar: TaipeiTime.calendar, timeZone: TaipeiTime.timeZone).month(.abbreviated))
     }
 }
 #endif

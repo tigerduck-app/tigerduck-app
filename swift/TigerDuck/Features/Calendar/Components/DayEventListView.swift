@@ -1,5 +1,4 @@
 import SwiftUI
-import TigerDuckCore
 
 struct DayEventListView: View {
     let date: Date
@@ -9,7 +8,8 @@ struct DayEventListView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.md) {
-            Text(dateTitle)
+            Text(date.dayLabel())
+                .accessibilityLabel(date.dayLabel(spoken: true))
                 .font(TigerDuckTheme.Typography.headline)
                 .foregroundStyle(Color.textPrimary)
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
@@ -32,19 +32,5 @@ struct DayEventListView: View {
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             }
         }
-    }
-
-    private static let dateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.setLocalizedDateFormatFromTemplate("MMMd")
-        f.timeZone = TaipeiTime.timeZone
-        return f
-    }()
-
-    private var dateTitle: String {
-        let dateStr = Self.dateFormatter.string(from: date)
-        return date.isToday
-            ? dateStr + String(localized: "calendar_date_today_suffix")
-            : dateStr
     }
 }

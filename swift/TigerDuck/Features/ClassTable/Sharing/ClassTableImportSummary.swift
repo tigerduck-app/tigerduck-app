@@ -5,6 +5,7 @@ enum ClassTableImportSummary {
     struct Row: Equatable {
         let title: String
         let value: String
+        var spokenValue: String? = nil
     }
 
     static func rows(for code: ClassTableShareCode) -> [Row] {
@@ -23,7 +24,8 @@ enum ClassTableImportSummary {
         if let sharedAt = code.sharedAt {
             rows.append(Row(
                 title: String(localized: "class_table_import_shared_at"),
-                value: sharedAt.formatted(date: .numeric, time: .shortened)
+                value: sharedAt.fullDateTimeString,
+                spokenValue: sharedAt.spokenDateTime
             ))
         }
         return rows

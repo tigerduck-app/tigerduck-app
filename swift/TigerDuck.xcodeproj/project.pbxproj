@@ -174,8 +174,10 @@
 				Devices/LiveActivity/Runtime/TigerDuckActivityAttributes.swift,
 				Persistence/AppLanguageStore.swift,
 				Persistence/AppUserDefaults.swift,
+				Persistence/ShownAppIcon.swift,
 				Shared/AppLanguageEnvironment.swift,
 				Shared/AssessmentMark.swift,
+				Shared/FittedRoom.swift,
 				Support/Clock/AppClock.swift,
 				Support/Clock/ClockOverride.swift,
 				"UI/Theme/AccentGradient+ShapeStyle.swift",
@@ -185,6 +187,7 @@
 		7A9E1A5E30BB000100000001 /* Exceptions for "TigerDuckLiveActivity" folder in "TigerDuck" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				SmallActivityView.swift,
 				TigerDuckLiveActivityLiveActivity.swift,
 			);
 			target = 424C46552F6E763C009D1DDA /* TigerDuck */;
@@ -193,6 +196,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Persistence/AppUserDefaults.swift,
+				Shared/CourseBlockRoom.swift,
+				Shared/FittedRoom.swift,
 				Support/Clock/AppClock.swift,
 				Support/Clock/ClockOverride.swift,
 				Support/Concurrency/StateSignal.swift,
@@ -275,6 +280,7 @@
 				Services/SharedAppGroup.swift,
 				Services/WatchAppLogger.swift,
 				UI/ClassCountdown.swift,
+				UI/WatchRoom.swift,
 				UI/WatchTheme.swift,
 			);
 			target = C3D0F1102FC0A00000AE2430 /* TigerDuckWatchWidgetExtension */;
@@ -283,6 +289,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Persistence/AppUserDefaults.swift,
+				Shared/CourseBlockRoom.swift,
+				Shared/FittedRoom.swift,
 				Support/Clock/AppClock.swift,
 				Support/Clock/ClockOverride.swift,
 			);
@@ -980,6 +988,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../tools/localization/build_apple_lproj.sh",
+				"$(SRCROOT)/../tools/localization/extension-keys",
 				"$(SRCROOT)/../app-translation/tools/localization/generate_localizations.py",
 				"$(SRCROOT)/../app-translation/config",
 				"$(SRCROOT)/../app-translation/source",
@@ -1003,6 +1012,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../tools/localization/build_apple_lproj.sh",
+				"$(SRCROOT)/../tools/localization/extension-keys",
 				"$(SRCROOT)/../app-translation/tools/localization/generate_localizations.py",
 				"$(SRCROOT)/../app-translation/config",
 				"$(SRCROOT)/../app-translation/source",
@@ -1026,6 +1036,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../tools/localization/build_apple_lproj.sh",
+				"$(SRCROOT)/../tools/localization/extension-keys",
 				"$(SRCROOT)/../app-translation/tools/localization/generate_localizations.py",
 				"$(SRCROOT)/../app-translation/config",
 				"$(SRCROOT)/../app-translation/source",
@@ -1049,6 +1060,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../tools/localization/build_apple_lproj.sh",
+				"$(SRCROOT)/../tools/localization/extension-keys",
 				"$(SRCROOT)/../app-translation/tools/localization/generate_localizations.py",
 				"$(SRCROOT)/../app-translation/config",
 				"$(SRCROOT)/../app-translation/source",
@@ -1072,6 +1084,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../tools/localization/build_apple_lproj.sh",
+				"$(SRCROOT)/../tools/localization/extension-keys",
 				"$(SRCROOT)/../app-translation/tools/localization/generate_localizations.py",
 				"$(SRCROOT)/../app-translation/config",
 				"$(SRCROOT)/../app-translation/source",
@@ -1095,6 +1108,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../tools/localization/build_apple_lproj.sh",
+				"$(SRCROOT)/../tools/localization/extension-keys",
 				"$(SRCROOT)/../app-translation/tools/localization/generate_localizations.py",
 				"$(SRCROOT)/../app-translation/config",
 				"$(SRCROOT)/../app-translation/source",
@@ -1228,6 +1242,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				ASSETCATALOG_COMPILER_OPTIMIZATION = space;
 				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
@@ -1296,6 +1311,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				ASSETCATALOG_COMPILER_OPTIMIZATION = space;
 				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
@@ -1361,7 +1377,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = TigerDuck/TigerDuck_Mac.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_PREVIEWS = YES;
@@ -1451,6 +1467,8 @@
 					ButtonDisclosureIndicator.swift,
 					CachedCourse.swift,
 					CacheFolders.swift,
+					CacheList.swift,
+					CacheListEntry.swift,
 					CalendarEventFiles.swift,
 					CalendarService.swift,
 					CalendarViewModel.swift,
@@ -1597,6 +1615,7 @@
 					DepartingSessionKeeper.swift,
 					DepartingSessionList.swift,
 					DepartingSessionListMigration.swift,
+					DevicePushSwitch.swift,
 					DeviceRegistration.swift,
 					DeviceSurfaceSyncer.swift,
 					DisplayChoicesOwner.swift,
@@ -1608,10 +1627,12 @@
 					EqualHeightCards.swift,
 					ExpandableCard.swift,
 					ExpandedStatus.swift,
+					FeatureFlag.swift,
 					"FileManager+Bytes.swift",
 					FilePreview.swift,
 					FilterChipBar.swift,
 					FirstPullGate.swift,
+					FittedRoom.swift,
 					FloatingButton.swift,
 					FlowLayout.swift,
 					FreshInstallKeychainPurge.swift,
@@ -1636,6 +1657,9 @@
 					ICSFormat.swift,
 					ImportedClassTableFile.swift,
 					ImportedClassTableStore.swift,
+					InboxFiles.swift,
+					InboxItem.swift,
+					InboxStore.swift,
 					InformationSystemView.swift,
 					InformationSystemViewModel.swift,
 					"JSONDecoder+ISO8601.swift",
@@ -1747,6 +1771,7 @@
 					MoodleAssignmentService.swift,
 					MoodleAssignmentsView.swift,
 					MoodleAutologinService.swift,
+					MoodleCacheEntries.swift,
 					MoodleCourseAPI.swift,
 					MoodleCourseAssignments.swift,
 					MoodleCourseContentsService.swift,
@@ -1785,6 +1810,7 @@
 					MoodleMemberPictures.swift,
 					MoodleMembersView.swift,
 					MoodleMemberView.swift,
+					MoodleNotificationListService.swift,
 					MoodleNotificationMatrix.swift,
 					MoodleNotificationPreferencesService.swift,
 					MoodleNotificationSettings.swift,
@@ -1795,6 +1821,7 @@
 					MoodleRefreshFailureNote.swift,
 					MoodleRefreshSchedule.swift,
 					MoodleRefreshTimer.swift,
+					MoodleReports.swift,
 					MoodleScreenChrome.swift,
 					MoodleScreenParts.swift,
 					MoodleSiteInfoService.swift,
@@ -1802,6 +1829,7 @@
 					MoodleText.swift,
 					MoodleTokenHarvest.swift,
 					MoodleTokenService.swift,
+					MoodleTraffic.swift,
 					MoodleUncheckedCopiesPurgeMigration.swift,
 					MoodleUserData.swift,
 					MoodleWebserviceError.swift,
@@ -1844,11 +1872,15 @@
 					PenPalChanges.swift,
 					PenPalClient.swift,
 					PenPalCourseLookups.swift,
+					PenPalOrder.swift,
 					PenPalPairing.swift,
 					PenPalPreferences.swift,
 					PenPalRecord.swift,
 					PenPalRefresh.swift,
 					PenPalsDocument.swift,
+					PenPalsPageDocument.swift,
+					PersonAvatar.swift,
+					PersonPictureButton.swift,
 					PortalLink.swift,
 					PortalLinkFiles.swift,
 					PortalLinks.swift,
@@ -1877,6 +1909,7 @@
 					RevisionPoller.swift,
 					RoomUsage.swift,
 					RosterRequestLog.swift,
+					RoundedQRCode.swift,
 					SceneActivation.swift,
 					ScheduleDisplay.swift,
 					ScheduleDisplayDocument.swift,
@@ -1966,6 +1999,8 @@
 					Sysctl.swift,
 					TermRoster.swift,
 					TextFile.swift,
+					TextFileLines.swift,
+					TextFileTextView.swift,
 					TextFileViewer.swift,
 					TextSizeControl.swift,
 					TigerDuckApp.swift,
@@ -2027,7 +2062,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_NSCameraUsageDescription = "掃描課表 QR Code，以及在郵件中加入照片與掃描的文件。";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "將匯出的課表圖片儲存到「照片」。";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "將課表圖片與筆友 QR Code 儲存到「照片」。";
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -2044,7 +2079,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 4.2.18;
+				MARKETING_VERSION = 4.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -2073,7 +2108,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = TigerDuck/TigerDuck_Mac.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_PREVIEWS = YES;
@@ -2166,6 +2201,8 @@
 					ButtonDisclosureIndicator.swift,
 					CachedCourse.swift,
 					CacheFolders.swift,
+					CacheList.swift,
+					CacheListEntry.swift,
 					CalendarEventFiles.swift,
 					CalendarService.swift,
 					CalendarViewModel.swift,
@@ -2312,6 +2349,7 @@
 					DepartingSessionKeeper.swift,
 					DepartingSessionList.swift,
 					DepartingSessionListMigration.swift,
+					DevicePushSwitch.swift,
 					DeviceRegistration.swift,
 					DeviceSurfaceSyncer.swift,
 					DisplayChoicesOwner.swift,
@@ -2323,10 +2361,12 @@
 					EqualHeightCards.swift,
 					ExpandableCard.swift,
 					ExpandedStatus.swift,
+					FeatureFlag.swift,
 					"FileManager+Bytes.swift",
 					FilePreview.swift,
 					FilterChipBar.swift,
 					FirstPullGate.swift,
+					FittedRoom.swift,
 					FloatingButton.swift,
 					FlowLayout.swift,
 					FreshInstallKeychainPurge.swift,
@@ -2351,6 +2391,9 @@
 					ICSFormat.swift,
 					ImportedClassTableFile.swift,
 					ImportedClassTableStore.swift,
+					InboxFiles.swift,
+					InboxItem.swift,
+					InboxStore.swift,
 					InformationSystemView.swift,
 					InformationSystemViewModel.swift,
 					"JSONDecoder+ISO8601.swift",
@@ -2462,6 +2505,7 @@
 					MoodleAssignmentService.swift,
 					MoodleAssignmentsView.swift,
 					MoodleAutologinService.swift,
+					MoodleCacheEntries.swift,
 					MoodleCourseAPI.swift,
 					MoodleCourseAssignments.swift,
 					MoodleCourseContentsService.swift,
@@ -2500,6 +2544,7 @@
 					MoodleMemberPictures.swift,
 					MoodleMembersView.swift,
 					MoodleMemberView.swift,
+					MoodleNotificationListService.swift,
 					MoodleNotificationMatrix.swift,
 					MoodleNotificationPreferencesService.swift,
 					MoodleNotificationSettings.swift,
@@ -2510,6 +2555,7 @@
 					MoodleRefreshFailureNote.swift,
 					MoodleRefreshSchedule.swift,
 					MoodleRefreshTimer.swift,
+					MoodleReports.swift,
 					MoodleScreenChrome.swift,
 					MoodleScreenParts.swift,
 					MoodleSiteInfoService.swift,
@@ -2517,6 +2563,7 @@
 					MoodleText.swift,
 					MoodleTokenHarvest.swift,
 					MoodleTokenService.swift,
+					MoodleTraffic.swift,
 					MoodleUncheckedCopiesPurgeMigration.swift,
 					MoodleUserData.swift,
 					MoodleWebserviceError.swift,
@@ -2559,11 +2606,15 @@
 					PenPalChanges.swift,
 					PenPalClient.swift,
 					PenPalCourseLookups.swift,
+					PenPalOrder.swift,
 					PenPalPairing.swift,
 					PenPalPreferences.swift,
 					PenPalRecord.swift,
 					PenPalRefresh.swift,
 					PenPalsDocument.swift,
+					PenPalsPageDocument.swift,
+					PersonAvatar.swift,
+					PersonPictureButton.swift,
 					PortalLink.swift,
 					PortalLinkFiles.swift,
 					PortalLinks.swift,
@@ -2592,6 +2643,7 @@
 					RevisionPoller.swift,
 					RoomUsage.swift,
 					RosterRequestLog.swift,
+					RoundedQRCode.swift,
 					SceneActivation.swift,
 					ScheduleDisplay.swift,
 					ScheduleDisplayDocument.swift,
@@ -2681,6 +2733,8 @@
 					Sysctl.swift,
 					TermRoster.swift,
 					TextFile.swift,
+					TextFileLines.swift,
+					TextFileTextView.swift,
 					TextFileViewer.swift,
 					TextSizeControl.swift,
 					TigerDuckApp.swift,
@@ -2742,7 +2796,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_NSCameraUsageDescription = "掃描課表 QR Code，以及在郵件中加入照片與掃描的文件。";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "將匯出的課表圖片儲存到「照片」。";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "將課表圖片與筆友 QR Code 儲存到「照片」。";
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_NSSupportsLiveActivities[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -2759,7 +2813,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 4.2.18;
+				MARKETING_VERSION = 4.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -2783,7 +2837,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				DEAD_CODE_STRIPPING = YES;
 				"EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = (
 					WatchSyncCoordinatorTests.swift,
@@ -2816,7 +2870,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				DEAD_CODE_STRIPPING = YES;
 				"EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*]" = (
 					WatchSyncCoordinatorTests.swift,
@@ -2848,7 +2902,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				DEAD_CODE_STRIPPING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
@@ -2874,7 +2928,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				DEAD_CODE_STRIPPING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
@@ -2903,7 +2957,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = TigerDuckLiveActivityExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				EXCLUDED_SOURCE_FILE_NAMES = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TigerDuckLiveActivity/Info.plist;
@@ -2915,7 +2969,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 4.2.18;
+				MARKETING_VERSION = 4.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.TigerDuckLiveActivity;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -2940,7 +2994,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = TigerDuckLiveActivityExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				EXCLUDED_SOURCE_FILE_NAMES = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TigerDuckLiveActivity/Info.plist;
@@ -2952,7 +3006,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 4.2.18;
+				MARKETING_VERSION = 4.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.TigerDuckLiveActivity;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -2978,7 +3032,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "TigerDuckWatch Watch App/TigerDuckWatch Watch App.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = TigerDuck;
@@ -2990,7 +3044,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 4.2.18;
+				MARKETING_VERSION = 4.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -3015,7 +3069,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "TigerDuckWatch Watch App/TigerDuckWatch Watch App.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = TigerDuck;
@@ -3027,7 +3081,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 4.2.18;
+				MARKETING_VERSION = 4.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -3051,7 +3105,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSPrincipalClass = TigerDuckTestsSetup;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
@@ -3077,7 +3131,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSPrincipalClass = TigerDuckTestsSetup;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
@@ -3103,7 +3157,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 1.0;
@@ -3127,7 +3181,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MARKETING_VERSION = 1.0;
@@ -3156,7 +3210,7 @@
 				CODE_SIGN_ENTITLEMENTS = TigerDuckWidgets/TigerDuckWidgets.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = TigerDuckWidgets/TigerDuckWidgets_Mac.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -3176,7 +3230,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 4.2.18;
+				MARKETING_VERSION = 4.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -3202,7 +3256,7 @@
 				CODE_SIGN_ENTITLEMENTS = TigerDuckWidgets/TigerDuckWidgets.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = TigerDuckWidgets/TigerDuckWidgets_Mac.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				DEAD_CODE_STRIPPING = YES;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -3222,7 +3276,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 4.2.18;
+				MARKETING_VERSION = 4.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -3245,7 +3299,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TigerDuckWatchWidget/TigerDuckWatchWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TigerDuckWatchWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = TigerDuckWatchWidget;
@@ -3255,7 +3309,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 4.2.18;
+				MARKETING_VERSION = 4.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.watchkitapp.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -3277,7 +3331,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TigerDuckWatchWidget/TigerDuckWatchWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 155;
+				CURRENT_PROJECT_VERSION = 156;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TigerDuckWatchWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = TigerDuckWatchWidget;
@@ -3287,7 +3341,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 4.2.18;
+				MARKETING_VERSION = 4.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.ntust.app.TigerDuck.watchkitapp.Widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;

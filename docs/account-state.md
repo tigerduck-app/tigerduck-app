@@ -35,7 +35,7 @@ public school data. Every `AccountScoped` type must be in one account's list in 
 | Courses deleted in the last two minutes, which a full sync keeps hidden | `LocalEdits.recentCourseDeletions` holds them for one sign-in of the school `AccountSession` (`SignInBound`) |
 | Uploads, outbox and pending document pushes | `PushCoordinator.forgetUploads()`, `CloudSyncCoordinator.settleForSignOut()` |
 | Feature view models (scores, class table, empty classroom, calendar, information system, Moodle course pages) | they reload when the school `AccountSession`'s ticket changes and when `CourseStore` or `AssignmentStore` changes, which the sign-out notes |
-| Widgets and the Watch | `DeviceSurfaceSyncer` rebuilds them from the cleared caches when the stores and the sign-in state change; the widgets' App Group keys are `Widget-snapshot-v1` and `Widget-people-v1`, the added class tables, which an empty list removes; `appLanguageTag`, the language chosen in the app, is the device's and stays |
+| Widgets and the Watch | `DeviceSurfaceSyncer` rebuilds them from the cleared caches when the stores and the sign-in state change; the widgets' App Group keys are `Widget-snapshot-v1` and `Widget-people-v1`, the added class tables, which an empty list removes; `appLanguageTag`, the language chosen in the app, and `shownAppIcon`, the icon on the Home Screen, are the device's and stay |
 | Live Activities | `LiveActivityCoordinator.endAll()` in the sign-out calls |
 | The backend's device registration | the unregister in the sign-out calls, sent with the kept session until it lands |
 | SwiftData | holds nothing: the models are value types the caches persist |
@@ -114,6 +114,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `manualGrades` | school | `swift/TigerDuck/Account/SchoolAccountKeys.swift` `forgetAccount` |
 | defaults | `flipToLibraryEnabled` | device |  |
 | defaults | `guessDepartmentsInCourseMembers` | device |  |
+| defaults | `inboxNotifications` | device |  |
 | defaults | `hasCompletedOnboarding` | device |  |
 | defaults | `holidayNotifyOverrides` | school | `swift/TigerDuck/School/Calendar/AcademicCalendarStore.swift` `forgetHolidayOverrides` |
 | defaults | `holidayOverrideEditClocks` | school | `swift/TigerDuck/School/Calendar/AcademicCalendarStore.swift` `forgetHolidayOverrides` |
@@ -136,6 +137,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `macConfiguredTabsData` | device |  |
 | defaults | `mailTextZoom` | device |  |
 | defaults | `moodleOpenTarget` | device |  |
+| defaults | `moodleReportCheckedAt` | device |  |
 | defaults | `notificationPermissionReported` | device |  |
 | defaults | `notificationSettingsPushPending` | school | `swift/TigerDuck/Backend/Sync/NotificationSettingsSyncer.swift` `cancelPushes` |
 | defaults | `notificationSettingsPushSendsEveryField` | school | `swift/TigerDuck/Backend/Sync/NotificationSettingsSync.swift` `forget` |
@@ -144,8 +146,13 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `ntustStoredPasswordRefusals` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
 | defaults | `ntustStoredPasswordRefusedAt` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
 | defaults | `ntustStoredPasswordWrong` | school | `swift/TigerDuck/School/NTUST/SchoolPasswordPosts.swift` `setStoredPasswordRefusals` |
+| defaults | `penPalLink` | school | `swift/TigerDuck/Stores/PenPalLinkModel.swift` `forgetAccount` |
+| defaults | `penPalPushEnabled` | device |  |
+| defaults | `penPalRequestsWaiting` | school | `swift/TigerDuck/Stores/PenPalRequestStore.swift` `forget` |
 | defaults | `penPalsDocument` | school | `swift/TigerDuck/Stores/PenPalPreferences.swift` `forget` |
 | defaults | `penPalsDocumentPushPending` | school | `swift/TigerDuck/Stores/PenPalPreferences.swift` `forget` |
+| defaults | `penPalsPageDocument` | school | `swift/TigerDuck/Stores/PenPalsPageOrder.swift` `forget` |
+| defaults | `penPalsPagePushPending` | school | `swift/TigerDuck/Stores/PenPalsPageOrder.swift` `forget` |
 | defaults | `pendingConflictCategories` | school | `swift/TigerDuck/Backend/Sync/SyncProgress.swift` `forget` |
 | defaults | `pendingCrashReports` | device |  |
 | defaults | `pinMyselfInCourseMembers` | device |  |
@@ -169,8 +176,9 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `syncCourses` | device |  |
 | defaults | `syncPreferencesPushPending` | device |  |
 | defaults | `textFileDarkTheme` | device |  |
+| defaults | `textFileFontSize` | device |  |
 | defaults | `textFileShowsLineNumbers` | device |  |
-| defaults | `textFileTextZoom` | device |  |
+| defaults | `textFileShowsWhitespace` | device |  |
 | defaults | `textFileWrapsLines` | device |  |
 | defaults | `useEnglishClassroomAbbreviation` | device |  |
 | defaults | `useEnglishCourseAbbreviation` | device |  |
@@ -190,6 +198,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | cache | `courses_*` | school | `swift/TigerDuck/Persistence/CourseFiles.swift` `forgetAccount` |
 | cache | `deleted_courses.json` | school | `swift/TigerDuck/Persistence/CourseFiles.swift` `forgetAccount` |
 | cache | `ignored_courses.json` | school | `swift/TigerDuck/Persistence/AssignmentFiles.swift` `forgetAccount` |
+| cache | `inbox.json` | school | `swift/TigerDuck/Persistence/InboxFiles.swift` `forgetAccount` |
 | cache | `locally_completed_assignments.json` | school | `swift/TigerDuck/Persistence/AssignmentFiles.swift` `forgetAccount` |
 | cache | `moodleDir` | school | `swift/TigerDuck/Persistence/MoodleFiles.swift` `forgetAccount` |
 | cache | `moodleFilesDir` | school | `swift/TigerDuck/Persistence/MoodleFiles.swift` `forgetAccount` |

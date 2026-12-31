@@ -5,9 +5,9 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
     case accentColor, accentGradientOnWidgets, accentGradientOnWatch, accentGradientOnLiveActivities
     case visualPreset, colorTheme, tabBar
     case notificationPermissions, liveActivity, assignmentReminders, bulletinPush
-    case mailNotifications, moodleNotifications
+    case mailNotifications, moodleNotifications, inboxNotifications, penPalNotifications
     case invertSlider
-    case classTableList, penPalList, classTableExport, pinTodayCourses, showClassroom, outlineRequiredCourses, showAllPeriods, showWithdrawnCourses
+    case classTableList, classTableExport, pinTodayCourses, showClassroom, outlineRequiredCourses, showAllPeriods, showWithdrawnCourses
     case courseNameSize
     case englishCourseNames, englishClassroomNames, mandarinClassroomNames, reassignCourseColors
     case mailDisplayName, mailStorage
@@ -57,7 +57,6 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
         case .assignmentReminders: "settings_assignment_due_reminder"
         case .liveActivity: "live_activity_settings_nav_title"
         case .classTableList: "class_table_list_title"
-        case .penPalList: "pen_pal_list_title"
         case .classTableExport: "class_table_export"
         case .pinTodayCourses: "settings_class_table_pin_today"
         case .showClassroom: "settings_class_table_show_classroom"
@@ -75,6 +74,8 @@ nonisolated enum SettingsRow: String, CaseIterable, Identifiable {
         case .flipToLibrary: "settings_library_flip_to_show_qr"
         case .addressBar: "browser_address_bar"
         case .moodleNotifications: "moodle_notification_settings_title"
+        case .inboxNotifications: "inbox_notifications_title"
+        case .penPalNotifications: "settings_pen_pal_notifications"
         case .moodleOpenIn: "settings_moodle_open_in"
         case .pinMyself: "course_members_pin_myself"
         case .guessDepartments: "course_members_show_guessed_departments"

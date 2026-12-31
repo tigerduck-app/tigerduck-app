@@ -84,7 +84,6 @@ struct LibraryQRCodeView: View {
         #if os(iOS)
         ZStack {
             Image(uiImage: image)
-                .interpolation(.none)
                 .resizable()
                 .scaledToFit()
             HDRQRCodeImage(image: image)

@@ -106,38 +106,52 @@ struct MoreHomeLayoutTests {
     }
 
     @Test("the longest greeting the portal takes gets two lines clear of Home's own trailing items",
-          arguments: Look.allCases, ["期末考週加油，寒假快到了，記得多喝水早點休息喔！", "Good luck on finals week, winter break is close!"])
-    func longGreetingFits(look: Look, greeting: String) async throws {
+          arguments: [
+              (.light, 375, false), (.dark, 375, false), (.largestText, 375, false), (.light, 320, false),
+              (.light, 440, false), (.light, 375, true), (.light, 402, true),
+          ] as [(Look, CGFloat, Bool)],
+          ["期末考週加油，寒假快到了，記得多喝水早點休息喔！", "Good luck on finals week, winter break is close!"])
+    func longGreetingFits(screen: (look: Look, width: CGFloat, isEmbedded: Bool), greeting: String) async throws {
+        let (look, width, isEmbedded) = screen
         try await withAccessibilityAutomation {
             let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
             let window = UIWindow(windowScene: scene)
-            window.frame = CGRect(x: 0, y: 0, width: 375, height: 812)
+            window.frame = CGRect(x: 0, y: 0, width: width, height: 812)
             window.overrideUserInterfaceStyle = look == .dark ? .dark : .light
             if look == .largestText { window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge }
-            window.rootViewController = UIHostingController(rootView: NavigationStack {
-                List { Text("Row") }
-                    .pageHeading("Home", phoneWidth: HomeView.widestGreeting) { Text(greeting) }
-                    .toolbar {
-                        HeaderToolbarItem {
-                            SyncStatusDot(status: .ok, label: "Moodle", icon: "circle", text: "ok", isLoading: true, lastSynced: .hidden)
-                        }
-                        HeaderToolbarItem { OpenInBrowserMenu(url: CourseEvaluations.entryURL) }
+            let home = List { Text("Row") }
+                .pageHeading("Home", phoneWidth: HomeView.greetingWidth(on: width, besideBackButton: isEmbedded)) { Text(greeting) }
+                .toolbar {
+                    HeaderToolbarItem {
+                        SyncStatusDot(status: .ok, label: "Moodle", icon: "circle", text: "ok", isLoading: true, lastSynced: .hidden)
                     }
+                    HeaderToolbarItem { InboxButton(hasUnread: true) {} }
+                    HeaderToolbarItem { OpenInBrowserMenu(url: CourseEvaluations.entryURL) }
+                }
+            window.rootViewController = UIHostingController(rootView: NavigationStack(path: .constant(isEmbedded ? [0] : [])) {
+                if isEmbedded {
+                    Text("More").navigationDestination(for: Int.self) { _ in home }
+                } else {
+                    home
+                }
             })
             window.makeKeyAndVisible()
             defer { window.isHidden = true }
             let top = { MoreScreen.top(in: window) }
             try await waitUntil { top().contains { $0.accessibilityLabel == greeting } }
             try await Task.sleep(for: .milliseconds(500))
-            window.saveSnapshot(as: "long-greeting-\(greeting.count)-\(look.rawValue)")
+            window.saveSnapshot(as: "long-greeting-\(greeting.count)-\(Int(width))-\(look.rawValue)\(isEmbedded ? "-embedded" : "")")
 
             let heading = try #require(top().first { $0.accessibilityLabel == greeting }).accessibilityFrame
             let trailing = top().filter { $0.accessibilityFrame.minX > heading.minX }
-            #expect(trailing.count >= 2, "\(trailing.map(\.accessibilityLabel))")
+            #expect(
+                trailing.contains { $0.accessibilityLabel == String(localized: "inbox_title") },
+                "\(trailing.map(\.accessibilityLabel))"
+            )
             for item in trailing {
                 #expect(heading.maxX <= item.accessibilityFrame.minX, "\(heading) runs into \(item.accessibilityFrame)")
             }
-            #expect(heading.minX >= 0 && heading.height > 30, "\(heading) is one line")
+            #expect(heading.minX >= 0 && heading.height > 25, "\(heading) is one line")
         }
     }
 

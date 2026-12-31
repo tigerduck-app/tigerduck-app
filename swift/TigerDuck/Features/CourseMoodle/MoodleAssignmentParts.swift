@@ -15,7 +15,7 @@ struct MoodleAssignmentSectionTitle: View {
 
 struct MoodleAssignmentTimeRow: View {
     let label: String
-    let time: String?
+    let time: Date?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -27,7 +27,8 @@ struct MoodleAssignmentTimeRow: View {
             Text(label)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let time {
-                Text(time)
+                Text(time.fullDateTimeString)
+                    .accessibilityLabel(time.spokenDateTime)
                     .monospacedDigit()
                     .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
             }

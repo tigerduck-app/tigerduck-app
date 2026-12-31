@@ -41,7 +41,7 @@ struct WidgetSnapshotWriterTests {
         defer { UserDefaults().removePersistentDomain(forName: suite) }
         let store = WidgetSnapshotStore(appGroupIdentifier: suite)
         let term = CourseSelectionService.currentSemesterCode()
-        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+        let allows = PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false)
         var record = ImportedPerson.PenPal(name: "王小明", pairedAt: Date(), allowsMe: allows, iAllow: allows)
         record.colors = [term: ["CS1010001": "#D35400"]]
         let courses = [
@@ -163,7 +163,7 @@ struct WidgetSnapshotWriterTests {
         )
 
         let keys = WidgetSnapshotWriter.quietDayKeys(
-            calendar: calendar, optedIn: [], now: Self.day(2026, 9, 1).addingTimeInterval(9 * 3600)
+            calendar: calendar, semester: "1151", optedIn: [], now: Self.day(2026, 9, 1).addingTimeInterval(9 * 3600)
         )
 
         #expect(keys.contains("2026-09-01"), "today, before the term begins")
@@ -173,8 +173,13 @@ struct WidgetSnapshotWriterTests {
         #expect(!keys.contains("2027-01-08"), "the term's last day")
         #expect(keys.contains("2027-01-09"), "between terms")
         #expect(keys.contains("2027-02-21"), "the day before the next term")
-        #expect(!keys.contains("2027-02-22"), "the next term's first day")
+        #expect(keys.contains("2027-02-22"), "the next term's first day, which has other classes")
         #expect(keys.contains("2027-06-19"), "after the last published term")
+
+        let unpublished = WidgetSnapshotWriter.quietDayKeys(
+            calendar: calendar, semester: "115H", optedIn: [], now: Self.day(2026, 9, 1)
+        )
+        #expect(!unpublished.contains("2026-09-14") && !unpublished.contains("2027-02-22"))
     }
 
     @Test func daysOutsideTheTermStopAYearAndAWeekOut() {
@@ -185,12 +190,12 @@ struct WidgetSnapshotWriterTests {
         )
         let now = Self.day(2026, 10, 13).addingTimeInterval(9 * 3600)
 
-        let keys = WidgetSnapshotWriter.quietDayKeys(calendar: ended, optedIn: [], now: now)
+        let keys = WidgetSnapshotWriter.quietDayKeys(calendar: ended, semester: "1142", optedIn: [], now: now)
 
         #expect(keys.count == 373)
         #expect(keys.min() == "2026-10-13")
         #expect(keys.max() == "2027-10-20")
-        #expect(WidgetSnapshotWriter.quietDayKeys(calendar: .empty, optedIn: [], now: now).isEmpty)
+        #expect(WidgetSnapshotWriter.quietDayKeys(calendar: .empty, semester: "1142", optedIn: [], now: now).isEmpty)
     }
 
     @Test func aYearOldSnapshotOffersNoClassAfterTheTerm() throws {
@@ -217,14 +222,14 @@ struct WidgetSnapshotWriterTests {
             isLoggedIn: true,
             accentColorHex: 0x007AFF,
             now: written,
-            quietDayKeys: WidgetSnapshotWriter.quietDayKeys(calendar: calendar, optedIn: [], now: written)
+            quietDayKeys: WidgetSnapshotWriter.quietDayKeys(calendar: calendar, semester: "1161", optedIn: [], now: written)
         ))
 
         let evening = lastDay.addingTimeInterval(11 * 3600)
         #expect(WidgetTimelineDerivation.derive(snapshot: snapshot, at: evening) == .noMoreClasses)
     }
 
-    @Test func betweenTermsTheNextTermsFirstClassShows() {
+    @Test func betweenTermsOnlyTheNextTermsClassTableOffersAClass() {
         let calendar = AcademicCalendar(
             revision: 1,
             terms: [
@@ -234,20 +239,24 @@ struct WidgetSnapshotWriterTests {
             holidays: []
         )
         let now = Self.day(2027, 2, 18).addingTimeInterval(10 * 3600 + 40 * 60)
-        let snapshot = WidgetSnapshotBuilder.build(.init(
-            courses: [
-                SDCourse(courseNo: "THU100", courseName: "Thursday", schedule: [4: ["3", "4"]]),
-                SDCourse(courseNo: "MON100", courseName: "Monday", schedule: [1: ["3", "4"]]),
-            ],
-            customNames: [:],
-            colorMap: [:],
-            isLoggedIn: true,
-            accentColorHex: 0x007AFF,
-            now: now,
-            quietDayKeys: WidgetSnapshotWriter.quietDayKeys(calendar: calendar, optedIn: [], now: now)
-        ))
+        func derived(from semester: String) -> WidgetDerivedState {
+            let snapshot = WidgetSnapshotBuilder.build(.init(
+                courses: [
+                    SDCourse(courseNo: "THU100", courseName: "Thursday", schedule: [4: ["3", "4"]]),
+                    SDCourse(courseNo: "MON100", courseName: "Monday", schedule: [1: ["3", "4"]]),
+                ],
+                customNames: [:],
+                colorMap: [:],
+                isLoggedIn: true,
+                accentColorHex: 0x007AFF,
+                now: now,
+                quietDayKeys: WidgetSnapshotWriter.quietDayKeys(calendar: calendar, semester: semester, optedIn: [], now: now)
+            ))
+            return WidgetTimelineDerivation.derive(snapshot: snapshot, at: now)
+        }
 
-        let derived = WidgetTimelineDerivation.derive(snapshot: snapshot, at: now)
+        #expect(derived(from: "1151") == .noMoreClasses)
+        let derived = derived(from: "1152")
         if case .tomorrowFirst(let info) = derived {
             #expect(info.course.courseNo == "MON100")
             #expect(info.startTime == "10:20")
@@ -277,7 +286,7 @@ struct WidgetSnapshotWriterTests {
         let payload = WatchPayloadEncoder.encode(
             courses: [everyDay], customNames: [:], accentHex: "#FF8800", syncedAt: written,
             loggedIn: true, languageTag: nil, visualPreset: .default,
-            quietDays: WidgetSnapshotWriter.quietDayKeys(calendar: calendar, optedIn: [], now: written)
+            quietDays: WidgetSnapshotWriter.quietDayKeys(calendar: calendar, semester: "1161", optedIn: [], now: written)
         )
 
         let evening = lastDay.addingTimeInterval(11 * 3600)

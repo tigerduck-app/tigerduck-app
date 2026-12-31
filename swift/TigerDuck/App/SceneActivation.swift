@@ -86,7 +86,18 @@ final class SceneActivation {
         offlineRetry.isInFront = false
         launchRefresh = LaunchRefresh()
         app.feed.stopPolling()
+        CacheList.shared.stop()
+        #if os(iOS)
+        InboxStore.shared.keepChoices(for: app.authService.session.currentSignIn)
+        BackgroundRefresh.update()
+        #endif
     }
+
+    #if os(iOS)
+    func checkInboxInBackground() async {
+        await InboxRefresh.runInBackground(auth: app.authService, for: app.authService.session.currentSignIn)
+    }
+    #endif
 
     func startCloudSyncIfEnabled() {
         if app.cloudSyncCoordinator.state == .active {
@@ -136,20 +147,27 @@ final class SceneActivation {
             // Behind a captive Wi-Fi login page the link is "satisfied" but egress is blocked, and
             // the pinned NTUST hosts would fail with an ATS error; say "no internet" instead.
             guard await SchoolRefresh.begin(for: signIn) else { return }
-            if recheckSubmissions { MoodleEnrolledCoursesService.dropSharedAnswer() }
-            await RefreshOrder.run(
-                pull: { await app.fullSync.sync(followUpIfBusy: true) },
-                pushOutbox: { await app.cloudSyncCoordinator.syncTick() },
-                fetchSchool: {
-                    await Self.fetchSchoolData(app.authService, recheckSubmissions, afterBackendPull: $0, for: signIn)
-                }
-            )
-            guard !Task.isCancelled else { return }
-            NTUSTSessionManager.shared.loadingState = .loaded
-            #if os(iOS)
-            CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
-            #endif
+            do {
+                InboxStore.shared.holdNews()
+                defer { InboxStore.shared.releaseNews() }
+                if recheckSubmissions { MoodleEnrolledCoursesService.dropSharedAnswer() }
+                await RefreshOrder.run(
+                    pull: { await app.fullSync.sync(followUpIfBusy: true) },
+                    pushOutbox: { await app.cloudSyncCoordinator.syncTick() },
+                    fetchSchool: {
+                        await Self.fetchSchoolData(app.authService, recheckSubmissions, afterBackendPull: $0, for: signIn)
+                    }
+                )
+                guard !Task.isCancelled else { return }
+                NTUSTSessionManager.shared.loadingState = .loaded
+                #if os(iOS)
+                CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
+                InboxRefresh.start(auth: app.authService, for: signIn)
+                #endif
+            }
+            app.uploads.reportMoodleNotifications(for: signIn)
             await self.refreshDepartment(for: signIn)
+            await self.loadCacheList(for: signIn)
         }
     }
 
@@ -176,6 +194,8 @@ final class SceneActivation {
         }
         let signIn = app.authService.session.currentSignIn
         Task { [app] in
+            InboxStore.shared.holdNews()
+            defer { InboxStore.shared.releaseNews() }
             await RefreshOrder.run(
                 pull: { await app.feed.pollOnReturn() },
                 pushOutbox: { await app.cloudSyncCoordinator.syncTick() },
@@ -185,9 +205,19 @@ final class SceneActivation {
             )
             #if os(iOS)
             CourseEvaluationReminder.check(auth: app.authService, for: signIn, manual: false)
+            InboxRefresh.start(auth: app.authService, for: signIn)
             #endif
             app.uploads.uploadDepartment(for: signIn)
+            app.uploads.reportMoodleNotifications(for: signIn)
+            await loadCacheList(for: signIn)
         }
+    }
+
+    /// Not without a backend session: asking for the rollout would sign in for one.
+    private func loadCacheList(for signIn: SignIn) async {
+        guard await app.authTokenManager.isLoggedIn, await MoodleTokenService.shared.currentToken(for: signIn) != nil,
+              offlineRetry.isInFront, signIn.isCurrent, let context = MoodleCacheContext.signedIn(app.authService, for: signIn) else { return }
+        CacheList.shared.start(CacheListEntry.moodle(in: context), in: context)
     }
 
     private static func fetchSchoolData(

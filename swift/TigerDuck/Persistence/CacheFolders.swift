@@ -47,7 +47,8 @@ nonisolated struct CacheFolders: Sendable {
 
 /// One folder's JSON files, written with `.completeFileProtectionUnlessOpen`: academic data at
 /// rest stays unreadable from a backup or a jailbroken device, and "UnlessOpen" still lets a
-/// background refresh rewrite a file while the device is locked.
+/// background refresh rewrite a file while the device is locked. A file such a refresh also reads is
+/// saved `readableWhileLocked`, which opens it from the first unlock after a restart on.
 nonisolated struct JSONFiles: Sendable {
     let directory: URL
 
@@ -55,10 +56,12 @@ nonisolated struct JSONFiles: Sendable {
         directory.appendingPathComponent(filename)
     }
 
-    func save<T: Encodable>(_ value: T, to filename: String) {
+    func save<T: Encodable>(_ value: T, to filename: String, readableWhileLocked: Bool = false) {
         do {
             let data = try JSONEncoder().encode(value)
-            try data.write(to: url(filename), options: [.atomic, .completeFileProtectionUnlessOpen])
+            try data.write(to: url(filename), options: [
+                .atomic, readableWhileLocked ? .completeFileProtectionUntilFirstUserAuthentication : .completeFileProtectionUnlessOpen,
+            ])
         } catch {
             AppLogger.captureError(error, context: ["phase": "dataCache.save", "filename": filename])
         }

@@ -31,11 +31,14 @@ struct DemoDatesTests {
     func datesFollowToday() throws {
         let measured = try Self.days.map { try Self.offsets(on: try Self.day($0)) }
 
-        #expect(measured[0].count == 16)
+        let fixture = try #require(DemoFixture.bundled)
+        let mails = try #require(MailDemoFixture.shared).folders.values.map(\.count).reduce(0, +)
+        let written = (fixture.assignments ?? []).count + (fixture.calendar ?? []).count + (fixture.bulletins ?? []).count + mails
+        #expect(measured[0].count == written, "every date reads")
         #expect(measured[0] == measured[1])
     }
 
-    @Test("the assignments are due in the coming days, with three done and none overdue, and the mail is recent")
+    @Test("the assignments are due in the coming days, with some done and one overdue, and the mail is recent")
     func theDataLooksCurrent() throws {
         let today = try Self.day(Self.days[0])
         let fixture = try #require(DemoFixture.load(from: .main, today: today))
@@ -43,8 +46,10 @@ struct DemoDatesTests {
         let mail = try #require(MailDemoFixture.load(from: .main, in: .en, today: today))
         let newest = try #require(mail.folders.values.flatMap { $0.map(\.date) }.max())
 
-        #expect(assignments.filter { !$0.isCompleted }.allSatisfy { ($0.dueDate ?? .distantPast) > today })
-        #expect(assignments.filter(\.isCompleted).count == 3)
+        let due = assignments.filter { !$0.isCompleted }.compactMap(\.dueDate)
+        #expect(due.filter { $0 < today }.count == 1)
+        #expect(due.filter { $0 > today && $0.timeIntervalSince(today) < 7 * 86_400 }.count >= 3)
+        #expect(!assignments.filter(\.isCompleted).isEmpty)
         #expect(newest < today)
         #expect(today.timeIntervalSince(newest) < 3 * 86_400)
     }

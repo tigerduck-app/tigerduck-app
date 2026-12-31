@@ -15,6 +15,10 @@ private nonisolated final class DemoSeriesRefusal: DemoRequestRefusal {
 struct DemoFeatureDataTests {
     private static func day(_ text: String) throws -> Date { try #require(DemoTime.date(text)) }
 
+    private static func activities(of fixture: DemoFixture) -> [DemoFixture.Club.Activity] {
+        (fixture.clubs ?? []).flatMap { $0.activities ?? [] }
+    }
+
     private static func writtenChanges(today: Date) throws -> (changes: CourseChanges, courses: [SDCourse]) {
         let folder = DemoAccountTests.Folder()
         let calls = DemoAccountTests.Calls()
@@ -25,58 +29,94 @@ struct DemoFeatureDataTests {
         return (try CourseChanges(json: try #require(calls.courseChanges.last)), courses)
     }
 
-    @Test("from a Tuesday, the midterm in another room falls on Wednesday and the class table underlines it")
+    @Test("from a Tuesday, a course change of every kind falls in the coming week, on a class of its course")
     func courseChangesFillTheComingWeek() throws {
-        let (changes, courses) = try Self.writtenChanges(today: try Self.day("2026-11-24T09:00"))
-        let wednesday = try Self.day("2026-11-25")
-        let thursday = try Self.day("2026-11-26")
-        let dataStructures = try #require(courses.first { $0.courseNo == "CS3005301" })
+        let tuesday = try Self.day("2026-11-24T09:00")
+        let (changes, courses) = try Self.writtenChanges(today: tuesday)
+        let listed = try #require(DemoFixture.bundled?.courseChanges)
+        let week = (0..<7).map { tuesday.addingTimeInterval(Double($0) * 86_400) }
 
         #expect(changes.hasAnswered)
-        let midterm = try #require(CourseTimeSlot.changedMeetings(of: dataStructures, on: wednesday, changes: changes).first)
-        #expect(midterm.assessment?.noteZh == "期中考")
-        #expect(midterm.assessment?.noteEn == "Midterm exam")
-        #expect(midterm.changes.compactMap(\.changedRoom) == ["TR-313"])
-        #expect(changes.changes(courseNo: "CS3204301", on: thursday).map(\.kind) == [.online])
-        #expect(changes.changes(courseNo: "EE2004301", on: thursday).compactMap(\.noteEn) == ["Make-up class"])
+        #expect(Set(listed.map(\.kind)) == ["cancelled", "room", "start", "end", "note", "assessment", "online"])
+        for change in listed {
+            let course = try #require(courses.first { $0.courseNo == change.courseNo })
+            let shown = week.flatMap { CourseTimeSlot.changedMeetings(of: course, on: $0, changes: changes) }.flatMap(\.changes)
+            let row = try #require(shown.first { $0.id == change.id }, "change \(change.id) is on no class")
+            #expect(row.kind.rawValue == change.kind)
+            #expect((row.noteZh, row.noteEn) == (change.note?.text(in: .zh), change.note?.text(in: .en)))
+        }
     }
 
     @Test("from a Thursday, the changes of Thursday are today's and Wednesday's are next week's")
     func courseChangesRollWithTheWeek() throws {
         let (changes, _) = try Self.writtenChanges(today: try Self.day("2026-11-26T20:00"))
 
-        #expect(changes.days(courseNo: "CS3005301") == [try Self.day("2026-12-02")])
-        #expect(changes.days(courseNo: "CS3204301") == [try Self.day("2026-11-26")])
+        #expect(changes.days(courseNo: "BA3208301") == [try Self.day("2026-12-02")])
+        #expect(changes.days(courseNo: "BA4407701") == [try Self.day("2026-11-26")])
     }
 
-    @Test("the demo's transcript fills the score cache with the four regular terms before the current one")
+    @Test("the demo's transcript fills the score cache with this term and the four regular ones before it")
     func transcriptFillsTheScoreCache() throws {
         let folder = DemoAccountTests.Folder()
         let account = DemoAccountTests.account(folder)
+        let fixture = try #require(account.fixture)
+        let scores = try #require(fixture.scores)
         let current = CourseSelectionService.currentSemesterCode()
         let earlier = (1...4).reduce(into: [try #require(AcademicTerm(code: current))]) { terms, _ in
             terms.append(terms[terms.count - 1].previousRegular)
         }.dropFirst().map(\.code).reversed()
 
-        account.write(try #require(account.fixture), for: DemoAccountTests.demoSignIn())
+        account.write(fixture, for: DemoAccountTests.demoSignIn())
         let files = ScoreReportFiles(folders: folder.cache.folders)
         let report = try #require(files.loadScoreReport(studentId: DemoAccountTests.studentId)).report
 
-        #expect(report.student == "Demo Student")
+        #expect(report.student == scores.student?.text(in: .en))
         #expect(report.currentTerm == current)
         #expect(report.rankings.map(\.term) == Array(earlier))
-        #expect(Set(report.courses.map(\.term)) == Set(earlier))
-        #expect(report.courses.count == 24)
-        #expect(report.creditSummary.earned.total == 58)
-        #expect(report.creditSummary.enrolled.total == 12)
-        #expect(GPATrendPoint.trend(for: report).map(\.semester.gpa) == [3.85, 3.59, 3.89, 3.57])
+        #expect(Set(report.courses.map(\.term)) == Set(earlier + [current]))
+        #expect(report.courses.count == (scores.terms ?? []).flatMap { $0.courses ?? [] }.count)
+        #expect((report.creditSummary.earned.total, report.creditSummary.enrolled.total) == (74, 20))
+        #expect((report.currentCredits.earned.total, report.currentCredits.enrolled.total) == (74, 20))
+        #expect(report.creditSummary.earned.distance == 2)
+        let trend = GPATrendPoint.trend(for: report)
+        #expect(trend.map(\.term) == earlier + [current])
+        for ranking in report.rankings {
+            let semester = try #require(NTUSTGradePoints.gpa(of: report.courses.filter { $0.term == ranking.term }))
+            let soFar = report.courses.filter { !AcademicTerm.precedes(ranking.term, $0.term) }
+            let cumulative = try #require(NTUSTGradePoints.gpa(of: soFar))
+            #expect(abs(try #require(ranking.semester.gpa) - semester) < 0.006, "\(ranking.term)'s GPA is not its grades'")
+            #expect(abs(try #require(ranking.cumulative.gpa) - cumulative) < 0.006, "\(ranking.term)'s cumulative GPA is not its grades'")
+        }
 
         let shown = ScoreViewModel(
             reports: ScoreReports(stored: { NTUSTScoreService.cachedScoreReport(studentId: $0, files: files) })
         )
         shown.showCachedReport(for: DemoAccountTests.studentId)
         #expect(shown.hasContent)
-        #expect(shown.groupedCourses.map(\.term) == Array(earlier.reversed()))
+        #expect(shown.groupedCourses.map(\.term) == [current] + earlier.reversed())
+    }
+
+    @Test("only a past course passed, exempted or graded above failing earns its credits")
+    func creditsEarned() throws {
+        let json = Data("""
+        {"terms": [
+            {"termsAgo": 1, "courses": [
+                {"code": "BA0000001", "name": "graded", "credits": 1, "grade": "C-"},
+                {"code": "BA0000002", "name": "passed", "credits": 2, "grade": "通過", "status": "passed"},
+                {"code": "BA0000003", "name": "exempted", "credits": 4, "grade": "抵免", "status": "exempted"},
+                {"code": "BA0000004", "name": "failed", "credits": 8, "grade": "D"},
+                {"code": "BA0000005", "name": "withdrawn", "credits": 16, "grade": "二次退選", "status": "withdrew"},
+                {"code": "BA0000006", "name": "pending", "credits": 32, "grade": "成績未到", "status": "pending"},
+                {"code": "BA0000007", "name": "not counted", "credits": 64, "grade": "A", "creditType": "not_counted"}
+            ]},
+            {"termsAgo": 0, "courses": [{"code": "BA0000008", "name": "this term", "credits": 128, "grade": "A"}]}
+        ]}
+        """.utf8)
+        let scores = try JSONDecoder().decode(DemoFixture.Scores.self, from: json)
+
+        let report = try #require(scores.report(in: .en, currentTerm: "1151", enrolledCredits: 128))
+
+        #expect((report.creditSummary.earned.total, report.creditSummary.enrolled.total) == (7, 128))
     }
 
     @Test("a transcript written for a demo sign-in that has ended is not kept")
@@ -109,10 +149,11 @@ struct DemoFeatureDataTests {
             clubs: subscribed.map { (id: $0, color: UInt32(0)) }, names: names
         )
 
-        #expect(subscribed == [93, 139])
-        #expect(shown.map(\.day) == ["2026-11-25", "2026-11-30"])
-        #expect(shown.map(\.clubName) == ["Open Source Technology Development Research Club", "Cyber Security Research Club"])
-        #expect(calls.clubActivities.map(\.location) == ["TR-211", "TR-214"])
+        let days = Dictionary(uniqueKeysWithValues: shown.map { ($0.id, $0.day) })
+        #expect((days[991001], days[991002]) == ("2026-11-25", "2026-11-30"))
+        #expect(Set(shown.map(\.clubID)) == Set(subscribed))
+        #expect(shown.allSatisfy { !$0.clubName.isEmpty })
+        #expect(calls.clubActivities.map(\.location) == Self.activities(of: fixture).map { $0.location?.text(in: .en) ?? "" })
     }
 
     @Test("the demo's clubs stay through a refresh, which sends nothing, and leaving the demo shows the stored ones")
@@ -147,7 +188,7 @@ struct DemoFeatureDataTests {
 
         #expect(directory.clubs.count == account.fixture?.clubs?.count)
         #expect(directory.failure == nil)
-        #expect(feed.activities.count == 2)
+        #expect(feed.activities.count == Self.activities(of: try #require(account.fixture)).count)
         #expect(SettingsAPIStub.requests(under: base).isEmpty)
 
         SecureStore.$sharedForTesting.withValue(MemoryKeychain.locked()) { account.leave(for: testSignIn, afterCurrentDemo: true) }
@@ -205,7 +246,7 @@ struct DemoFeatureDataTests {
 
         #expect(Set(directory.clubs.map(\.id)) == Set((account.fixture?.clubs ?? []).map(\.id)))
         #expect(directory.failure == nil)
-        #expect(feed.activities.map(\.id) == [991002, 991001])
+        #expect(Set(feed.activities.map(\.id)) == Set(Self.activities(of: try #require(account.fixture)).map(\.id)))
         #expect(files.loadActivities() == nil)
     }
 
@@ -257,7 +298,7 @@ struct DemoFeatureDataTests {
 
             #expect(store.revision != revision)
             #expect(Defaults[.courseChanges] == written)
-            #expect(!CourseChanges.cached.days(courseNo: "CS3005301").isEmpty)
+            #expect(!CourseChanges.cached.days(courseNo: try #require(account.fixture?.courseChanges?.first?.courseNo)).isEmpty)
             #expect(SettingsAPIStub.requests(under: base).isEmpty)
 
             SecureStore.$sharedForTesting.withValue(MemoryKeychain.locked()) { account.leave(for: testSignIn, afterCurrentDemo: true) }

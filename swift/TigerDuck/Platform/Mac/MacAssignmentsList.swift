@@ -72,6 +72,7 @@ struct MacAssignmentsList: View {
                             .foregroundStyle(status.textColor)
                     }
                     Text(assignment.dueLabel(now: now))
+                        .accessibilityLabel(assignment.dueLabel(now: now, spoken: true))
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(timeColor(status: status))
                         .accessibilityHidden(assignment.dueDate == nil)

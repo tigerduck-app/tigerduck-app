@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The ⋯ menu at the top right of a page header, beside its `SyncStatusDot`.
+/// A menu at the top right of a page header, such as the ⋯ beside its `SyncStatusDot`.
 ///
 /// Below iOS 26 it matches the Calendar "Today" button (40.33pt, a padded `.bordered`), so
 /// header controls are one size across pages. On 26 Today's `.buttonStyle(.glass)` is 28.33pt, and glass
@@ -12,12 +12,13 @@ struct HeaderMenuButton<Items: View>: View {
         if #available(iOS 26, *) { 36 } else { 40 }
     }
 
+    var symbol = "ellipsis"
     var accessibilityLabel = String(localized: "action_more_actions")
     @ViewBuilder let items: () -> Items
 
     var body: some View {
         Menu(content: items) {
-            Image(systemName: "ellipsis")
+            Image(systemName: symbol)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.primary)
                 .headerControlLabel()
@@ -46,5 +47,28 @@ extension View {
             // Today's filled pill. `.secondarySystemFill` is what `.bordered` fills with.
             control.background(Circle().fill(tint ?? Color(uiColor: .secondarySystemFill)))
         }
+    }
+}
+
+struct HeaderIconButton: View {
+    let symbol: String
+    let labelKey: LocalizedStringResource
+    /// A red dot for what the student has not seen.
+    var hasDot = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .overlay(alignment: .topTrailing) {
+                    if hasDot { UnreadDot(size: 8, style: AnyShapeStyle(Color.badgeRed)).offset(x: 2, y: -2) }
+                }
+                .headerControlLabel()
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text(labelKey))
+        .headerCircle()
     }
 }

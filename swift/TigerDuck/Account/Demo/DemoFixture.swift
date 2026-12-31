@@ -9,8 +9,12 @@ nonisolated struct DemoFixture: Decodable, Sendable {
     let libraryPassword: String
     let libraryQr: LibraryQR?
     let courses: [Course]?
+    /// Of the current term. `courses` does not list them.
+    let withdrawnCourses: [Course]?
+    let pastTerms: [PastTerm]?
     let classmates: [Classmate]?
-    let penPal: PenPal?
+    let penPals: [PenPal]?
+    let penPalRequests: PenPalRequests?
     let assignments: [Assignment]?
     let bulletins: [Bulletin]?
     let calendar: [CalendarEntry]?
@@ -23,8 +27,8 @@ nonisolated struct DemoFixture: Decodable, Sendable {
     let courseEvaluations: CourseEvaluations?
 
     enum CodingKeys: String, CodingKey {
-        case studentId, department, libraryQr, courses, classmates, penPal, assignments, bulletins, calendar, moodle
-        case emptyClassroom, informationSystem, courseChanges, scores, clubs, courseEvaluations
+        case studentId, department, libraryQr, courses, withdrawnCourses, pastTerms, classmates, penPals, penPalRequests
+        case assignments, bulletins, calendar, moodle, emptyClassroom, informationSystem, courseChanges, scores, clubs, courseEvaluations
         case schoolPassword = "school-password"
         case libraryPassword = "library-password"
     }
@@ -37,12 +41,24 @@ nonisolated struct DemoFixture: Decodable, Sendable {
     struct Course: Decodable, Sendable {
         let courseNo: String
         let name: DemoText
+        let customName: DemoText?
         let instructor: DemoText?
         let credits: Double?
         let classroom: String?
+        let students: Int?
+        let capacity: Int?
+        /// `dimension`, `allYear` and `requireOption` are the course search's letters.
+        let dimension: String?
+        let allYear: String?
+        let requireOption: String?
         let colorHex: String?
         let schedule: [String: [String]]?
         let classroomMap: [String: String]?
+    }
+
+    struct PastTerm: Decodable, Sendable {
+        let termsAgo: Int
+        let courses: [Course]
     }
 
     struct Classmate: Decodable, Sendable {
@@ -51,6 +67,21 @@ nonisolated struct DemoFixture: Decodable, Sendable {
         let courses: [Course]?
     }
 
+    struct PenPalRequests: Decodable, Sendable {
+        struct Request: Decodable, Sendable {
+            let studentId: String
+            /// Left out on one sent by student ID, which names nobody.
+            let name: DemoText?
+            let date: String
+            let withdrawn: Bool?
+        }
+
+        let received: [Request]
+        let sent: [Request]
+    }
+
+    /// `allowsMe` and `iAllow` are written as the backend answers them, and every switch is on where
+    /// one is left out. Without `courses` the pen pal shares no class table.
     struct PenPal: Decodable, Sendable {
         struct Club: Decodable, Sendable {
             let id: Int
@@ -67,6 +98,14 @@ nonisolated struct DemoFixture: Decodable, Sendable {
 
         let studentId: String
         let name: DemoText
+        let nickname: DemoText?
+        /// An `ImportedPerson.Placement`, `rotation` when left out.
+        let placement: String?
+        let pairedAt: String
+        let pairedByMe: Bool?
+        let pausedBy: PenPalAPI.PausedBy?
+        let allowsMe: PenPalAPI.Allows?
+        let iAllow: PenPalAPI.Allows?
         let courses: [Course]?
         let clubs: [Club]?
         let assignments: [Assignment]?
@@ -112,7 +151,7 @@ nonisolated struct DemoFixture: Decodable, Sendable {
         let note: DemoText?
     }
 
-    /// The transcript of the regular terms before the current one, `termsAgo` counting back from it.
+    /// The transcript of the current term and the regular ones before it, `termsAgo` counting back.
     struct Scores: Decodable, Sendable {
         struct Rank: Decodable, Sendable {
             let classRank: Int?
@@ -127,13 +166,21 @@ nonisolated struct DemoFixture: Decodable, Sendable {
             let courses: [Course]?
         }
 
-        /// `status` is a `GradeStatus`, `graded` when left out.
+        /// `status` is a `GradeStatus`, `graded` when left out, and `creditType` a `CreditType`,
+        /// `normal` when left out. `manualGrade` is what the student picked for a pending course, and
+        /// a course with `gradedAt` is on the notifications page.
         struct Course: Decodable, Sendable {
             let code: String
             let name: DemoText
             let credits: Double?
+            let creditType: String?
             let grade: String
             let status: String?
+            let remark: String?
+            let dimension: String?
+            let distanceLearning: Bool?
+            let manualGrade: ManualGrade?
+            let gradedAt: String?
         }
 
         let student: DemoText?
@@ -176,6 +223,7 @@ nonisolated struct DemoFixture: Decodable, Sendable {
             let name: DemoText
             let teacher: DemoText
             let done: Bool?
+            let withdrawn: Bool?
         }
 
         struct Question: Decodable, Sendable {

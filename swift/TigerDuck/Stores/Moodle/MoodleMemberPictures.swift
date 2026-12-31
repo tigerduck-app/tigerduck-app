@@ -33,7 +33,7 @@ final class MoodleMemberPictures {
             guard context.signIn.isCurrent else { return }
             pictures[url] = kept
         }
-        guard let data = await downloadInTurn(url) else { return }
+        guard let data = await downloadInTurn(url, keptAt: file) else { return }
         let read = readPictureFile
         let decode = decodePicture
         let isShown = pictures[url] != nil
@@ -107,7 +107,7 @@ final class MoodleMemberPictures {
         return await turn.value
     }
 
-    private func downloadInTurn(_ url: URL) async -> Data? {
+    private func downloadInTurn(_ url: URL, keptAt file: URL) async -> Data? {
         let previous = lastPictureDownload
         let turn = Task { [api] () -> Data? in
             _ = await previous?.value
@@ -117,6 +117,11 @@ final class MoodleMemberPictures {
                 let data = try await api.picture(url)
                 self.requests[url] = .done
                 return data
+            } catch is MoodleCourseMembersService.NoOwnPicture {
+                self.requests[url] = .done
+                self.pictures[url] = nil
+                if self.context.signIn.isCurrent { try? FileManager.default.removeItem(at: file) }
+                return nil
             } catch {
                 if Task.isCancelled {
                     self.requests[url] = nil

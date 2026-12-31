@@ -62,7 +62,7 @@ struct ClassTableClubMenuTests {
                     .environment(AppPreferences())
                 let window = try ClubScreensTests.show(table, look: look, height: 1100)
                 defer { window.hideClosingMenus() }
-                let club = try #require(model.grid.clubs.values.joined().first)
+                let club = try #require(model.grid.clubs.values.joined().first { $0.clubID == 93 })
                 try await waitUntil { accessibilityElement(labeled: TimetableClubBlock.spoken(club), in: window) != nil }
                 try await body(model, window, club)
             }
@@ -75,7 +75,7 @@ struct ClassTableClubMenuTests {
             let own = model.grid.clubs
             let store = model.people.store
             let term = [ImportedPerson.Term(semester: SchoolTerms.current, courseNos: [], courses: [])]
-            let allows = PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: false)
+            let allows = PenPalAPI.Allows(latestClassTable: true, clubs: true, assignments: false)
             var record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
             record.clubs = [.init(id: club.clubID, color: "#123456")]
             let penPal = ImportedPerson(id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: term, penPal: record)
@@ -104,7 +104,7 @@ struct ClassTableClubMenuTests {
     @Test("a course whose menu was shown before leaves a club's open menu alone")
     func clubMenuKeepsItsRows() async throws {
         try await Self.withClubTable { model, window, club in
-            let pressed = try #require(model.courses.first { $0.displayName == "Data Structures" })
+            let pressed = try #require(model.courses.first { $0.schedule[3] != nil })
             let courseCell = try #require(exposedAccessibilityElements(in: window).first {
                 $0.accessibilityLabel?.contains(pressed.displayName) == true
             })

@@ -40,6 +40,21 @@ _Avoid_: Test account, guest account, 測試帳號
 Another student the signed-in student has paired with. Pairing is always mutual, and each of the two then chooses what the other may see.
 _Avoid_: Friend, 好友, contact
 
+**Pen pal link** (筆友連結):
+The link, also shown as a QR code, that a student gives to those who want to become their pen pal. It stays the same until the student resets it.
+_Avoid_: Invitation, friend code
+
+**Pen pal request** (筆友請求):
+A student's wish to become another's pen pal, sent by link or by student ID, until it is answered, withdrawn or runs out. One by student ID is never told to the other student.
+_Avoid_: Friend request, 好友邀請
+
+**Block** (封鎖):
+Keeps another student from sending requests and ends the pairing with them, without telling them.
+
+**Report** (檢舉):
+Tells the operators about another student, with the reporter's name and student ID.
+_Avoid_: 舉報
+
 **Shared class table** (共享課表):
 A pen pal's class table as the student sees it; it follows what the pen pal lets the student see.
 _Avoid_: Added class table, 加入的課表

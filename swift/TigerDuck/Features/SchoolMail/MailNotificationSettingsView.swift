@@ -22,10 +22,9 @@ struct MailNotificationSettingsView: View {
     }
 
     /// Turning notifications on schedules a background refresh. After a rejected password
-    /// `MailBackgroundRefresh.shouldRescheduleAfterHandling` refuses to reschedule, and the
-    /// password is never retried (repeated failures lock the school account and its Wi-Fi), so
-    /// the switch would offer something the app will not do. Signed out, there is nothing to
-    /// check either.
+    /// `MailChecker.wantsBackgroundCheck` wants none, and the password is never retried (repeated
+    /// failures lock the school account and its Wi-Fi), so the switch would offer something the app
+    /// will not do. Signed out, there is nothing to check either.
     static func notificationsToggleIsEnabled(isLoggedIn: Bool, authFailed: Bool) -> Bool {
         isLoggedIn && !authFailed
     }
@@ -116,10 +115,10 @@ struct MailNotificationSettingsView: View {
             }
         }
         .navigationTitle(SettingsRow.mailNotifications.label)
-        .task { notificationsDenied = await MailNotificationPermission.isDenied() }
+        .task { notificationsDenied = await NotificationPermission.isDenied() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            Task { notificationsDenied = await MailNotificationPermission.isDenied() }
+            Task { notificationsDenied = await NotificationPermission.isDenied() }
         }
     }
 

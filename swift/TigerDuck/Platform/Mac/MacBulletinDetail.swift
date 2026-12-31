@@ -20,7 +20,8 @@ struct MacBulletinDetail: View {
                                 .foregroundStyle(.secondary)
                         }
                         if let posted = detail.postedAt {
-                            Label(posted.formatted(date: .abbreviated, time: .shortened), systemImage: "calendar")
+                            Label(posted.fullDateTimeString, systemImage: "calendar")
+                                .accessibilityLabel(posted.spokenDateTime)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

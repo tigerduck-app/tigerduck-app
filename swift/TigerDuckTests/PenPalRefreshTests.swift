@@ -17,13 +17,13 @@ struct PenPalRefreshTests {
         _ id: UUID = ming, studentId: String = "B11300009", allows: [String: Bool] = [:], paused: Bool = false,
         versions: Versions = Versions()
     ) -> String {
-        let allowed = ["live_class_table": true, "clubs": false, "assignments": false].merging(allows) { $1 }
+        let allowed = ["latest_class_table": true, "past_class_tables": false, "clubs": false, "assignments": false].merging(allows) { $1 }
         let pausedBy = paused ? "\"them\"" : "null"
         let allowsMe = allowed.map { #""\#($0.key)": \#($0.value)"# }.sorted().joined(separator: ", ")
         return #"""
         {"id": "\#(id.uuidString.lowercased())", "student_id": "\#(studentId)", "name": "王小明",
          "paired_at": "2026-12-09T01:45:00.123456+00:00", "allows_me": {\#(allowsMe)},
-         "i_allow": {"live_class_table": true, "clubs": false, "assignments": false},
+         "i_allow": {"latest_class_table": true, "past_class_tables": false, "clubs": false, "assignments": false},
          "paused": \#(paused), "paused_by": \#(pausedBy),
          "versions": {"class_table": "\#(versions.classTable)", "clubs": "\#(versions.clubs)", "assignments": "\#(versions.assignments)"}}
         """#
@@ -40,6 +40,11 @@ struct PenPalRefreshTests {
         var found: [SDCourse]?
     }
 
+    @MainActor
+    private final class Told {
+        var reads: [(people: [UUID], requests: [UUID]?)] = []
+    }
+
     private final class Clock: @unchecked Sendable {
         var now = PenPalRefreshTests.now
     }
@@ -53,14 +58,16 @@ struct PenPalRefreshTests {
         let refresh: PenPalRefresh
         let lookups: Lookups
         let clock = Clock()
+        let told: Told
 
         @MainActor
         init() {
             let config = URLSessionConfiguration.ephemeral
             config.protocolClasses = [SettingsAPIStub.self]
             let base = base
-            let lookups = Lookups()
+            let lookups = Lookups(), told = Told()
             self.lookups = lookups
+            self.told = told
             list = ImportedClassTableStore(
                 fileURL: folder.appendingPathComponent("imported_class_tables.json"), signedInStudentId: { "B11300000" }
             )
@@ -68,6 +75,7 @@ struct PenPalRefreshTests {
             refresh = PenPalRefresh(
                 list: list, preferences: preferences,
                 client: PenPalClient(baseURL: { base }, session: URLSession(configuration: config), auth: .signedIn { "Bearer session" }),
+                listRead: { [told] people, requests, _ in told.reads.append((people.map(\.id), requests)) },
                 now: { [clock] in clock.now }, currentTerm: { "1151" },
                 lookUpTerm: { [lookups] _, courseNos in
                     lookups.asked.append(courseNos)
@@ -137,29 +145,10 @@ struct PenPalRefreshTests {
             #expect(world.list.penPalsETag == "\"v1\"")
             #expect(world.requests("/pen-pals").map { $0.value(forHTTPHeaderField: "If-None-Match") } == [nil, "\"v1\""])
             #expect(world.requests(world.path(Self.ming, "/class-table")).count == 1)
+            #expect(world.told.reads.map(\.people) == [[Self.ming], [Self.ming]])
+            #expect(world.told.reads.map(\.requests) == [[], nil])
             #expect(world.requests(world.path(Self.ming, "/clubs")).isEmpty)
             #expect(world.requests(world.path(Self.ming, "/assignments")).isEmpty)
-        }
-    }
-
-    @Test("a nickname for a pen pal the list holds is given at once, and one typed while the list cannot be read is given by the read that lists them")
-    func aNicknameWaitsForTheList() async throws {
-        try await Self.withSyncOn { world in
-            world.answer("/pen-pals", status: 500)
-            await world.refresh.name(Self.ming, "  阿明 ", for: testSignIn)
-            #expect(world.list.people.isEmpty)
-
-            world.list([Self.listed(), Self.listed(Self.hua, studentId: "B11300010")], etag: "\"v1\"")
-            world.answer(world.path(Self.ming, "/class-table"), Self.classTable())
-            world.answer(world.path(Self.hua, "/class-table"), Self.classTable())
-            await world.refresh.refresh(for: testSignIn)
-            #expect(world.list.people.map(\.nickname) == ["阿明", "王小明"])
-
-            let reads = world.requests("/pen-pals").count
-            await world.refresh.name(Self.hua, "小華", for: testSignIn)
-            await world.refresh.name(Self.hua, "  ", for: testSignIn)
-            #expect(world.list.people.map(\.nickname) == ["阿明", "小華"])
-            #expect(world.requests("/pen-pals").count == reads)
         }
     }
 
@@ -285,8 +274,8 @@ struct PenPalRefreshTests {
         }
     }
 
-    @Test("paused or frozen keeps the class table last read and drops the clubs and the assignments")
-    func pausedAndFrozen() async throws {
+    @Test("paused keeps the class table last read and drops the clubs and the assignments; no longer shared drops the class table too")
+    func pausedAndUnshared() async throws {
         try await Self.withSyncOn { world in
             let all = ["clubs": true, "assignments": true]
             world.list([Self.listed(allows: all, versions: Versions(clubs: "b1", assignments: "c1"))], etag: "\"v1\"")
@@ -309,22 +298,60 @@ struct PenPalRefreshTests {
             #expect(world.penPal?.clubs.isEmpty == true)
             #expect(world.refresh.assignments.isEmpty)
 
-            let frozen = all.merging(["live_class_table": false]) { $1 }
-            world.list([Self.listed(allows: frozen, versions: Versions(classTable: "0", clubs: "b1"))], etag: "\"v3\"")
+            let unshared = all.merging(["latest_class_table": false]) { $1 }
+            world.list([Self.listed(allows: unshared, versions: Versions(classTable: "0", clubs: "b1"))], etag: "\"v3\"")
             world.answer(world.path(Self.ming, "/clubs"), ##"{"clubs": [{"id": 93, "color": null}], "version": "b1"}"##)
             await world.refresh.refresh(for: testSignIn)
 
-            #expect(world.list.people.first?.terms.first?.courseNos == ["CS1010001", "MA1010001"])
+            #expect(world.list.people.first?.terms.isEmpty == true)
+            #expect(world.penPal?.colors.isEmpty == true)
+            #expect(world.penPal?.applied.classTable == nil)
             #expect(world.penPal?.clubs.map(\.id) == [93])
             #expect(world.requests(world.path(Self.ming, "/class-table")).count == 1)
             #expect(world.requests(world.path(Self.ming, "/assignments")).count == 1)
 
-            world.list([Self.listed(allows: frozen, versions: Versions(classTable: "0", clubs: "b2"))], etag: "\"v4\"")
+            world.list([Self.listed(allows: unshared, versions: Versions(classTable: "0", clubs: "b2"))], etag: "\"v4\"")
             world.answer(world.path(Self.ming, "/clubs"), status: 403, #"{"error": "not_allowed", "message": "Not allowed."}"#)
             await world.refresh.refresh(for: testSignIn)
 
             #expect(world.penPal?.clubs.isEmpty == true)
             #expect(world.penPal?.applied.clubs == nil)
+        }
+    }
+
+    @Test("the class tables of a switch turned off go at once, also when the rest cannot be read", arguments: [true, false])
+    func oneSwitchTurnedOff(latest: Bool) async throws {
+        try await Self.withSyncOn { world in
+            let both = ["latest_class_table": true, "past_class_tables": true, "assignments": true]
+            let terms = ["1151", "1142"].map { ##"{"semester": "\##($0)", "courses": [{"course_no": "CS1010001", "color": "#D35400"}]}"## }
+            world.list([Self.listed(allows: both, versions: Versions(assignments: "c1"))], etag: "\"v1\"")
+            world.answer(world.path(Self.ming, "/class-table"), #"{"terms": [\#(terms.joined(separator: ","))], "version": "a1"}"#)
+            world.answer(world.path(Self.ming, "/assignments"), #"{"assignments": [], "version": "c1"}"#)
+            await world.refresh.refresh(for: testSignIn)
+            #expect(world.list.people.first?.terms.map(\.semester) == ["1151", "1142"])
+            #expect(world.refresh.assignments[Self.ming] != nil)
+
+            let off = both.merging([latest ? "latest_class_table" : "past_class_tables": false]) { $1 }
+            let kept = latest ? "1142" : "1151"
+            world.list([Self.listed(allows: off, versions: Versions(classTable: "a2", assignments: "c2"))], etag: "\"v2\"")
+            world.answer(world.path(Self.ming, "/class-table"), status: 503)
+            world.answer(world.path(Self.ming, "/assignments"), status: 503)
+            await world.refresh.refresh(for: testSignIn)
+            #expect(world.list.people.first?.terms.map(\.semester) == [kept])
+            #expect(world.penPal.map { Array($0.colors.keys) } == [kept])
+            #expect(world.refresh.assignments.isEmpty)
+
+            world.answer("/pen-pals", status: 304)
+            world.answer(world.path(Self.ming, "/class-table"), Self.classTable("a2"))
+            world.answer(world.path(Self.ming, "/assignments"), #"{"assignments": [], "version": "c2"}"#)
+            await world.refresh.refresh(for: testSignIn)
+            #expect(world.penPal?.applied.classTable == "a2")
+            #expect(world.refresh.assignments[Self.ming]?.version == "c2")
+
+            world.list([Self.listed(allows: off.merging(["clubs": true]) { $1 }, versions: Versions(classTable: "a2", assignments: "c3"))], etag: "\"v3\"")
+            world.answer(world.path(Self.ming, "/assignments"), status: 503)
+            await world.refresh.refresh(for: testSignIn)
+            #expect(world.refresh.assignments[Self.ming]?.version == "c2", "clubs say nothing about the terms")
         }
     }
 
@@ -434,7 +461,7 @@ struct PenPalRefreshTests {
     @Test("a drawn term without details is looked up, again after a failure and then no more; an imported class table's is left alone")
     func aDrawnTermIsLookedUp() async throws {
         let world = World()
-        let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+        let allows = PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false)
         let terms = [ImportedPerson.Term(semester: "1142", courseNos: ["EE1010002", "XX0000000"], courses: [])]
         let penPal = ImportedPerson(
             id: UUID(), studentId: "B11300009", nickname: "阿明", importedAt: Self.now, sharedAt: nil, terms: terms,

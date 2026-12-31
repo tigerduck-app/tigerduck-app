@@ -52,7 +52,7 @@ struct ArchiveNodeRow: View {
             .buttonStyle(.plain)
             .moodleRowHover()
             .accessibilityLabel(item.name)
-            .accessibilityValue([subline(item), item.problem?.reason ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityValue([subline(item, spoken: true), item.problem?.reason ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
         }
     }
 
@@ -77,8 +77,8 @@ struct ArchiveNodeRow: View {
         }
     }
 
-    private func subline(_ item: ArchiveItem) -> String {
-        MoodleFileRow.subline(name: item.name, size: item.size, modified: item.modified, now: now)
+    private func subline(_ item: ArchiveItem, spoken: Bool = false) -> String {
+        MoodleFileRow.subline(name: item.name, size: item.size, modified: item.modified, now: now, spoken: spoken)
     }
 }
 #endif

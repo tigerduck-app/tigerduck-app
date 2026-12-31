@@ -20,6 +20,7 @@ struct SecureStoreLockedReadTests {
         AuthTokenManager.expiresAtKey,
         AppConstants.KeychainKeys.pushDeviceId,
         DebugEndpointStore.keychainKey,
+        AppConstants.KeychainKeys.moodleToken,
     ]
 
     static let readWhileLockedSinceTheMove = [
@@ -30,7 +31,7 @@ struct SecureStoreLockedReadTests {
         AppConstants.KeychainKeys.studentId,
         AppConstants.KeychainKeys.password,
         AppConstants.KeychainKeys.libraryPassword,
-        AppConstants.KeychainKeys.moodleToken,
+        AppConstants.KeychainKeys.moodlePrivateToken,
     ]
 
     @Test(arguments: readWhileLocked + readWhileLockedSinceTheMove)

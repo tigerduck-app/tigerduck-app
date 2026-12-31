@@ -29,6 +29,7 @@ enum NTUSTScoreService {
         studentId: String,
         password: String,
         forceRefresh: Bool = false,
+        postsPassword: Bool = true,
         for signIn: SignIn
     ) async throws -> (report: ScoreReport, cachedAt: Date) {
         if !forceRefresh,
@@ -43,18 +44,23 @@ enum NTUSTScoreService {
                 serviceURL: scoreRootURL,
                 studentId: studentId,
                 password: password,
-                for: signIn
+                for: signIn,
+                postsPassword: postsPassword
             )
             guard loggedIn else { throw NTUSTScoreServiceError.notAuthenticated }
         }
 
-        let html = try await fetchHTML(session: session, studentId: studentId, password: password, signIn: signIn)
+        let html = try await fetchHTML(
+            session: session, studentId: studentId, password: password, postsPassword: postsPassword, signIn: signIn
+        )
         let report = await Task.detached(priority: .userInitiated) {
             NTUSTScoreParser.parse(html: html)
         }.value
         guard report.holdsAnyTranscriptPart else { throw NTUSTScoreServiceError.parseFailed }
 
         if signIn.isCurrent {
+            let kept = ScoreReportFiles.shared.loadScoreReport(studentId: studentId)?.report
+            InboxStore.shared.note(report, replacing: kept, for: signIn)
             ScoreReportFiles.shared.saveScoreReport(report, studentId: studentId)
         }
         return (report, Date())
@@ -82,6 +88,7 @@ enum NTUSTScoreService {
         session: URLSession,
         studentId: String,
         password: String,
+        postsPassword: Bool,
         signIn: SignIn
     ) async throws -> String {
         let (data, response) = try await session.data(from: scoreDisplayURL)
@@ -107,7 +114,8 @@ enum NTUSTScoreService {
                 serviceURL: scoreRootURL,
                 studentId: studentId,
                 password: password,
-                for: signIn
+                for: signIn,
+                postsPassword: postsPassword
             )
             guard loggedIn else { throw NTUSTScoreServiceError.notAuthenticated }
 

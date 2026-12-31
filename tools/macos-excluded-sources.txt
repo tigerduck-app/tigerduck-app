@@ -16,17 +16,24 @@
 # App — iOS launch before the first unlock after a restart, a state a Mac app never runs in
 AfterFirstUnlock.swift
 
-# App — iOS app and scene delegates, push registration and CoreMotion flip handling
+# App — iOS app and scene delegates, push registration, BGTaskScheduler and CoreMotion flip handling
+BackgroundRefresh.swift
 FlipToLibraryCoordinator.swift
 NTUSTLoginSheetHost.swift
+NotificationPermission.swift
 PushAppDelegate.swift
 QuickActionSceneDelegate.swift
 
 # App/ContentView.swift — iOS-only
 ContentView.swift
 
+# Devices/Widgets — App Shortcuts, which macOS does not support
+ClassAnswer.swift
+ClassShortcuts.swift
+
 # App — alternate app icons, a UIApplication API with no counterpart in a native Mac app
 AppIconSwitch.swift
+ShownAppIcon.swift
 
 # Debug — iOS-only debug surfaces
 DebugServerFailureView.swift
@@ -49,6 +56,7 @@ UITestFixtureApp.swift
 UIApplication+Keyboard.swift
 HostWindow.swift
 UINavigationController+Swipeback.swift
+View+DidAppear.swift
 View+SheetFlick.swift
 
 # UI/ContextMenu — the iOS menu interaction; the Mac renders the same rows through SwiftUI
@@ -107,14 +115,27 @@ TimetableSoloCell.swift
 # sheet in AddCourseMacLayout.swift
 SearchSheetChrome.swift
 
-# Features/ClassTable — the Class Tables list, a pen pal's switches and pairing, which only the
-# iPhone opens
-ClassTableListMark.swift
+# Features/ClassTable, Features/PenPals — the Class Tables list, the pen pals page and pairing,
+# which only the iPhone opens
+PausedPenPalMark.swift
 ClassTableListView.swift
-PenPalCodeSheet.swift
-PenPalListView.swift
+PenPalLinkModifiers.swift
 PenPalPrompts.swift
-PenPalSwitchesView.swift
+PenPalBlockedView.swift
+PenPalCodeView.swift
+PenPalPage.swift
+PenPalAvatar.swift
+PenPalPictures.swift
+PenPalBlocks.swift
+PenPalClass.swift
+PenPalReportView.swift
+PenPalRequestsView.swift
+PenPalRow.swift
+PenPalsPage.swift
+PenPalsView.swift
+PenPalLinkModel.swift
+PenPalRequestStore.swift
+PenPalsPageOrder.swift
 
 # Features/ClassTable — club subscriptions and their activities, which only the iPhone class table
 # shows for now
@@ -182,14 +203,23 @@ HomeSectionView.swift
 HomeSheets.swift
 HomeToolbar.swift
 
+# Features/Inbox and Stores/Inbox — the notifications page Home's bell opens, and what refreshes it
+InboxAnnouncementView.swift
+InboxButton.swift
+InboxDestination.swift
+LinkedDestination.swift
+InboxRow.swift
+InboxView.swift
+InboxNotifier.swift
+InboxRefresh.swift
+
 # Features/Library — iOS library QR + brightness control (UIScreen)
 HDRQRCodeImage.swift
-LibraryBrightnessCoordinator.swift
+BrightnessCoordinator.swift
 LibraryLoginForm.swift
 LibraryPageLifecycle.swift
 LibraryQRCodeView.swift
 LibraryQRImageCache.swift
-LibraryQRRenderer.swift
 LibraryView.swift
 LibraryViewModel.swift
 
@@ -425,7 +455,6 @@ MailComposeContacts.swift
 MailComposePickers.swift
 MailComposeView.swift
 MailComposeViewModel.swift
-MailDateFormatter.swift
 MailListViewModel.swift
 MailMessagePeek.swift
 MailMessageView.swift
@@ -506,7 +535,7 @@ MailSearchIndex.swift
 
 # Mail/Sync — School Mail's background refresh, new-mail
 # notification and search index download; iOS-only, see Features/SchoolMail above
-MailBackgroundRefresh.swift
+MailForegroundCheck.swift
 MailChecker.swift
 MailIndexer.swift
 MailNotifier.swift
@@ -566,4 +595,5 @@ WidgetDayLayout.swift
 WidgetPalette.swift
 
 # TigerDuckLiveActivity — the Live Activity's views, which the app compiles only for the phone tests that draw them
+SmallActivityView.swift
 TigerDuckLiveActivityLiveActivity.swift

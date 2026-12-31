@@ -35,7 +35,7 @@ struct ClassTableCalendarMenuTests {
     @Observable
     final class Box {
         var export = ClassTableExportState()
-        var codeModel: PenPalCodeModel?
+        var codeModel: PenPalLinkModel?
     }
 
     private struct Header: View {
@@ -98,7 +98,7 @@ struct ClassTableCalendarMenuTests {
                 nickname: "Ming", courses: [semester: [calculus]], for: testSignIn
             ))
             if table == .penPal {
-                let allows = PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+                let allows = PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false)
                 people.update(for: testSignIn) { $0[0].penPal = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows) }
             }
             people.show(ming.id)

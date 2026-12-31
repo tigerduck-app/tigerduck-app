@@ -17,6 +17,7 @@ nonisolated struct MoodleAssignmentRecord: Codable, Sendable, Hashable {
     let noSubmissions: Bool
     var introAttachments: [MoodleFile] = []
     var teamSubmission = false
+    var modified: Date? = nil
 
     func dueDate(extendedTo extensionDate: Date?) -> Date? {
         Self.dueDate(dueDate, extendedTo: extensionDate)

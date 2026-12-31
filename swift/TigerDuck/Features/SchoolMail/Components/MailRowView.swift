@@ -60,7 +60,8 @@ struct MailRowView: View {
                 .accessibilityLabel(String(localized: "school_mail_attachments"))
         }
         if let date = summary.date {
-            Text(MailDateFormatter.listString(for: date))
+            Text(date.listDateString(now: Date()))
+                .accessibilityLabel(date.listDateString(now: Date(), spoken: true))
                 .font(TigerDuckTheme.Typography.caption)
                 .foregroundStyle(Color.textSecondary)
         }

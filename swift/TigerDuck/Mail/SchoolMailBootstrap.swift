@@ -11,50 +11,36 @@ enum SchoolMailBootstrap {
         let account = account ?? .shared
         guard SchoolMailAvailability.isEnabled else { return }
         SchoolMailCharsetHook.install()
-        Task { _ = await MailNotificationPermission.isDenied() }
+        Task { _ = await NotificationPermission.isDenied() }
         account.resumeInterruptedCacheWipe()
         _ = MailSeenSender.shared
         account.listeners.signedIn = {
-            MailBackgroundRefresh.schedule()
-            Task { await MailNotificationPermission.requestIfNeeded() }
+            BackgroundRefresh.update()
+            Task { await NotificationPermission.requestIfNeeded() }
         }
         account.listeners.signedOut = {
-            MailBackgroundRefresh.cancel()
+            BackgroundRefresh.update()
             Task { await notifier.removeAll() }
         }
         account.listeners.authFailed = {
-            MailBackgroundRefresh.cancel()
+            BackgroundRefresh.update()
             Task { await notifier.notifyAuthFailure() }
         }
         account.listeners.notificationsEnabled = {
-            MailBackgroundRefresh.schedule()
-            Task { await MailNotificationPermission.requestIfNeeded() }
+            BackgroundRefresh.update()
+            Task { await NotificationPermission.requestIfNeeded() }
         }
         account.listeners.notificationsDisabled = {
-            MailBackgroundRefresh.cancel()
+            BackgroundRefresh.update()
             Task { await notifier.removeAll() }
         }
     }
 
     static func sceneDidBecomeActive() {
         guard SchoolMailAvailability.isEnabled else { return }
-        Task { _ = await MailNotificationPermission.isDenied() }
+        Task { _ = await NotificationPermission.isDenied() }
         Task { await MailForegroundCheck.runIfDue() }
         MailSeenSender.shared.send()
-    }
-
-    /// iOS expects the next refresh to be requested as the app leaves the foreground, and can
-    /// suspend it before an `await` returns, so this decides at once from the last permission read.
-    static func sceneDidEnterBackground() {
-        let account = MailAccountManager.shared
-        guard MailBackgroundRefresh.shouldRescheduleAfterHandling(
-            featureEnabled: SchoolMailAvailability.isEnabled,
-            signedIn: account.isLoggedIn,
-            notificationsEnabled: account.notificationsEnabled,
-            authFailed: account.authFailed,
-            notificationsDenied: MailNotificationPermission.lastKnownDenied
-        ) else { return }
-        MailBackgroundRefresh.schedule()
     }
 }
 #endif

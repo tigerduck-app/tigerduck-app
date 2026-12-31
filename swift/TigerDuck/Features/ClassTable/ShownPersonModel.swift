@@ -73,9 +73,9 @@ final class ShownPersonModel {
         penPal.asksToEnd = true
     }
 
-    func endPenPalInAlert() {
+    func endPenPalInAlert(blocking: Bool = false) {
         guard let personInAlert else { return }
-        penPal.end(personInAlert.id, for: AccountSession.school.currentSignIn)
+        penPal.end(personInAlert, blocking: blocking, for: AccountSession.school.currentSignIn)
     }
 
     struct Failures {

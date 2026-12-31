@@ -26,8 +26,8 @@ struct PenPalsDocumentTests {
     static func penPal(_ id: UUID, _ nickname: String? = nil, placement: ImportedPerson.Placement = .rotation) -> ImportedPerson {
         let record = ImportedPerson.PenPal(
             name: "王小明", pairedAt: Date(timeIntervalSince1970: 1_796_700_000),
-            allowsMe: PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false),
-            iAllow: PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false)
+            allowsMe: PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false),
+            iAllow: PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false)
         )
         return ImportedPerson(
             id: id, studentId: "B11300009", nickname: nickname ?? "王小明", importedAt: Date(timeIntervalSince1970: 1_796_780_700),

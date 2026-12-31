@@ -61,7 +61,7 @@ struct ClassTableImportScannerView: View {
                             onShare()
                             dismiss()
                         } label: {
-                            Label(String(localized: "class_table_share"), systemImage: "qrcode")
+                            Label("pen_pal_my_code", systemImage: "qrcode")
                         }
                     }
                 }

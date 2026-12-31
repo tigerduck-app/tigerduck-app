@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import Testing
+import TigerDuckCore
 import UIKit
 @testable import TigerDuck
 
@@ -67,7 +68,8 @@ struct ArchiveScreensTests {
             try await Self.save(window, "folder", look, title: "docs")
 
             let pdf = try #require(accessibilityElement(labeled: "protocol.pdf", in: window))
-            #expect(pdf.accessibilityValue?.contains("11/3") == true || pdf.accessibilityValue?.contains("2026") == true)
+            let modified = try #require(TaipeiTime.calendar.date(from: DateComponents(year: 2026, month: 11, day: 3, hour: 12)))
+            #expect(pdf.accessibilityValue?.hasPrefix("\(modified.shortDateString(spoken: true)) · ") == true)
             #expect(pdf.accessibilityValue?.hasSuffix(" · PDF") == true)
             try Self.staysInWindow(["diagram.png", "protocol.pdf", "report_template.docx", "rubric.pdf"], in: window)
         }

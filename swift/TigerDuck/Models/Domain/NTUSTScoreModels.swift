@@ -98,15 +98,14 @@ extension ScoreReport {
         guard moved > 0 else { return creditSummary }
         var credits = creditSummary
         credits.enrolled.total -= moved
-        let isUnearned = { (course: CourseGrade) in course.isFailed || course.creditType == .notCounted }
         let latestFirst = graded.sorted {
-            $0.term == $1.term ? isUnearned($0) && !isUnearned($1) : AcademicTerm.precedes($1.term, $0.term)
+            $0.term == $1.term ? $0.isUnearned && !$1.isUnearned : AcademicTerm.precedes($1.term, $0.term)
         }
         var left = moved
         for course in latestFirst {
             let moving = min(left, course.credits ?? 0)
             left -= moving
-            if !isUnearned(course) { credits.earned.total += moving }
+            if !course.isUnearned { credits.earned.total += moving }
         }
         return credits
     }
@@ -169,6 +168,8 @@ struct CourseGrade: Codable, Equatable, Sendable, Identifiable {
         if status == .passed { return !isPassStatusPassed }
         return NTUSTGradePoints.points(forGrade: grade).map { $0 < 1.7 } ?? false
     }
+
+    var isUnearned: Bool { isFailed || creditType == .notCounted }
 
     /// The school backend returns pass/fail as Chinese text whatever the UI
     /// language, so this must be derived from raw payload values rather than

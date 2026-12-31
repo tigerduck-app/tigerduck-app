@@ -22,14 +22,6 @@ struct MonthCalendarView: View {
     static var postPageScrolled: (String) -> Void = { AccessibilityNotification.PageScrolled($0).post() }
     static var pageScrolledDelay = Duration.milliseconds(100)
 
-    static func title(of month: Date) -> String {
-        var style = Date.FormatStyle.dateTime.year().month(.wide)
-        style.timeZone = TaipeiTime.timeZone
-        return month.formatted(style)
-    }
-
-    private var monthTitle: String { Self.title(of: viewModel.displayedMonth) }
-
     var body: some View {
         VStack(spacing: TigerDuckTheme.Spacing.md) {
             HStack {
@@ -39,7 +31,9 @@ struct MonthCalendarView: View {
                 }
                 .accessibilityLabel(String(localized: "a11y_calendar_nav_prev"))
                 Spacer()
-                Text(monthTitle)
+                Text(verbatim: viewModel.displayedMonth.monthString)
+                    .monospacedDigit()
+                    .accessibilityLabel(viewModel.displayedMonth.spokenMonth)
                     .font(TigerDuckTheme.Typography.headline)
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
@@ -62,7 +56,7 @@ struct MonthCalendarView: View {
                         MonthGrid(days: CalendarViewModel.buildCalendarDays(for: CalendarViewModel.month(atPage: page)), viewModel: viewModel)
                             .frame(maxHeight: .infinity, alignment: .top)
                     }
-                    .modifier(ScrollStatus(text: monthTitle))
+                    .modifier(ScrollStatus(text: viewModel.displayedMonth.spokenMonth))
                     // An animated height stops VoiceOver's page scroll partway, so the pager takes its
                     // new height at once and only the views around it animate.
                     .transaction(value: weeks) { $0.animation = nil }
@@ -95,7 +89,7 @@ struct MonthCalendarView: View {
     /// UIKit posts that status about 10 ms after the grid rests, so the month follows it.
     private func announce(page: Int) {
         if #unavailable(iOS 26) {
-            let title = Self.title(of: CalendarViewModel.month(atPage: page))
+            let title = CalendarViewModel.month(atPage: page).spokenMonth
             announcement?.cancel()
             announcement = Task {
                 try? await AppClock.sleep(until: ContinuousClock.now + Self.pageScrolledDelay)

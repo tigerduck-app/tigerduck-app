@@ -63,30 +63,29 @@ struct ClassTableSemesterBar: View {
         ClassTableOwnerLabel(
             owner: PenPalPreferences.shared.tableName(of: viewModel.shownPerson, studentId: app.authService.storedStudentId),
             credits: String(format: String(localized: "class_table_total_credits_value"), viewModel.grid.totalCredits.creditsText),
-            mark: viewModel.shownPerson?.listMark(ownSyncOff: false)
+            isPaused: viewModel.shownPerson?.isPausedPenPal(ownSyncOff: false) == true
         )
     }
 }
 
-/// A class table the backend no longer serves is not the owner's current one, so its mark takes
-/// the place of the credits it would add up to.
+/// The class table of a paused pen pal is not their current one, so its mark takes the place of the
+/// credits it would add up to.
 struct ClassTableOwnerLabel: View {
     let owner: String?
     let credits: String
-    let mark: ClassTableListRows.Row.Mark?
+    var isPaused = false
 
     private var name: String? { owner.flatMap { $0.isEmpty ? nil : $0 } }
 
     var spoken: String {
-        [name, mark?.spoken ?? credits].compactMap { $0 }.joined(separator: " · ")
+        [name, isPaused ? PausedPenPalMark.spoken : credits].compactMap { $0 }.joined(separator: " · ")
     }
 
     var body: some View {
-        if let mark, let name {
+        if isPaused, let name {
             HStack(spacing: TigerDuckTheme.Spacing.xs) {
                 Text(verbatim: "\(name) ·")
-                Image(systemName: mark.symbol).imageScale(.small)
-                if let day = mark.day { Text(verbatim: day).monospacedDigit() }
+                Image(systemName: PausedPenPalMark.symbol).imageScale(.small)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: spoken))

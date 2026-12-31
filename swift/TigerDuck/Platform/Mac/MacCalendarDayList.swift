@@ -7,7 +7,8 @@ struct MacCalendarDayList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(date, format: .dateTime.weekday(.wide).month(.wide).day())
+            Text(date.dayLabel())
+                .accessibilityLabel(date.dayLabel(spoken: true))
                 .font(.headline)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -59,7 +60,7 @@ struct MacCalendarDayList: View {
             }
             Spacer(minLength: 0)
             if !event.isAllDay {
-                Text(event.date, style: .time)
+                Text(event.date.timeString)
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(.secondary)
             }

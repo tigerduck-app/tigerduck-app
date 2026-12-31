@@ -6,6 +6,7 @@ import SafariServices
 enum AccountSignOutCleanup {
     static func endSchoolSession(departing studentId: String?) {
         MoodleEnrolledCoursesService.dropSharedAnswer()
+        MoodleNotificationListService.dropSharedAnswer()
         ClassroomUsageService.shared.forget()
         NTUSTSessionManager.shared.cancelTasksAndForgetSignIn()
         CourseSelectionService.invalidateEnrolledCoursesCache(for: studentId)
@@ -49,6 +50,7 @@ enum AccountSignOutCleanup {
 
     #if os(iOS)
     static func removeAccountNotifications(from center: any DeliveredNotificationCenter) async {
+        await InboxNotifier.delivery?.value
         let identifiers = await center.deliveredNotificationDetails()
             .filter { $0.thread != MailConstants.notificationThread }
             .map(\.identifier)

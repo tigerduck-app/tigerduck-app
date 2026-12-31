@@ -292,8 +292,8 @@ struct ImportedClassTableStoreTests {
             sharedAt: nil, terms: [],
             penPal: ImportedPerson.PenPal(
                 name: "王小明", pairedAt: Date(timeIntervalSince1970: 1_796_700_000),
-                allowsMe: PenPalAPI.Allows(liveClassTable: true, clubs: true, assignments: false),
-                iAllow: PenPalAPI.Allows(liveClassTable: true, clubs: false, assignments: false),
+                allowsMe: PenPalAPI.Allows(latestClassTable: true, clubs: true, assignments: false),
+                iAllow: PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false),
                 paused: true, pausedBy: .them,
                 applied: ImportedPerson.PenPal.Applied(classTable: "a1", clubs: "b1")
             )
@@ -415,11 +415,12 @@ struct ImportedClassTableStoreTests {
         let store = Self.store(folder)
 
         #expect(store.people.map(\.id) == [pal.id])
-        #expect(store.people.first?.penPal?.applied == .init())
+        #expect(store.people.first?.penPal?.applied == .init(classTable: ""))
+        #expect(store.people.first?.penPal?.holdsReadClassTable == true)
         #expect(store.penPalsETag == nil)
         #expect(store.rename(pal.id, to: "明", for: testSignIn) == .saved)
         #expect(Self.store(folder).penPalsETag == nil)
-        #expect(Self.store(folder).people.first?.penPal?.applied == .init())
+        #expect(Self.store(folder).people.first?.penPal?.applied == .init(classTable: ""))
     }
 
     @Test("a pen pal the list no longer holds, removed while shown, gives way to the user's own class table")

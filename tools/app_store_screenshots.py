@@ -77,7 +77,7 @@ STATUS_BAR = [
 
 
 def pinned_clock(today: date) -> datetime:
-    """09:41 on Tuesday of `today`'s week, the demo week's busiest day."""
+    """09:41 on Tuesday of `today`'s week, during a class of the demo week."""
     tuesday = today - timedelta(days=today.weekday()) + timedelta(days=1)
     return datetime.combine(tuesday, time(9, 41), TAIPEI)
 
