@@ -114,6 +114,7 @@ env:
     TigerDuckTests/PagerTests
     TigerDuckTests/PasswordFieldAutoFillTests
     TigerDuckTests/PenPalCodePageTests
+    TigerDuckTests/PenPalReportViewTests
     TigerDuckTests/PullToRevealSearchTests
     TigerDuckTests/ScrollPositionOriginTests
     TigerDuckTests/SearchDrawerFirstOpenTests

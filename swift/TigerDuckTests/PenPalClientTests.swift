@@ -197,7 +197,10 @@ struct PenPalClientTests {
         let sent = SettingsAPIStub.requests(under: backend.base)
         #expect(sent.count == 5)
         #expect(sent.allSatisfy { $0.url?.absoluteString.contains("B11234568") == false })
-        #expect(sent.compactMap(SettingsAPIStub.bodyData(from:)).allSatisfy { String(decoding: $0, as: UTF8.self).contains("B11234568") })
+        for request in sent {
+            let body = try #require(SettingsAPIStub.bodyData(from: request))
+            #expect(String(decoding: body, as: UTF8.self).contains("B11234568"))
+        }
     }
 
     @Test("a request for a sign-in that ended is not sent")

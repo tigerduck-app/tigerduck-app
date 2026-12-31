@@ -891,7 +891,12 @@ struct PushRegistrationServiceTests {
                 .init(statusCode: 200, body: Self.preferencesBody(bulletinPushEnabled: true, penPalPushEnabled: answered)), for: url
             )
 
-            try? await Self.makeService(baseURL: baseURL).update(.penPal, false)
+            let service = Self.makeService(baseURL: baseURL)
+            if answered == nil {
+                await #expect(throws: (any Error).self) { try await service.update(.penPal, false) }
+            } else {
+                try await service.update(.penPal, false)
+            }
 
             #expect(Defaults[.penPalPushEnabled] == (answered ?? true))
             #expect(Defaults[.bulletinPushEnabled])
