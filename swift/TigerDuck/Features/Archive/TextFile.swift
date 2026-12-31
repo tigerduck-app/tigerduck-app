@@ -1,8 +1,6 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// A file shown as text in the app instead of Quick Look: source code always, and a file of a
-/// type Quick Look has no viewer for when its bytes read as text.
 nonisolated enum TextFile {
     static let shownBytes = 1_000_000
     /// highlight.js output is imported on the main actor, which grows slow past this.
@@ -36,7 +34,7 @@ nonisolated enum TextFile {
         }
         guard let type = UTType(filenameExtension: ext), !type.isDynamic else { return .textIfReadable }
         if type.conforms(to: .sourceCode) { return .code(language: nil) }
-        return type.conforms(to: .content) ? .quickLook : .textIfReadable
+        return type == .plainText || !type.conforms(to: .content) ? .textIfReadable : .quickLook
     }
 
     /// The first `limit` bytes as text, or nil for a file that is not text.
