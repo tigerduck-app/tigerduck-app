@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 import Testing
 @testable import TigerDuck
 
@@ -61,7 +60,7 @@ struct TextFileTests {
 
         let loaded = try #require(TextFile.load(url, language: "c"))
 
-        #expect(TextFileRow.rows(of: AttributedString(loaded.text)).map(\.lineNumber) == [1, 2, 3])
+        #expect(TextFileLines(NSAttributedString(string: loaded.text)).numbers == [0: 1, 2: 2, 4: 3])
     }
 
     @Test("a .m file is MATLAB unless it imports like Objective-C")
@@ -73,14 +72,28 @@ struct TextFileTests {
         #expect(TextFile.load(objc, language: "matlab")?.language == "objectivec")
     }
 
-    @Test("rows number each line once, and a line past the row limit continues unnumbered")
-    func rows() {
-        let long = String(repeating: "a", count: TextFile.rowCharacters + 5)
-        let rows = TextFileRow.rows(of: AttributedString("one\n\n\(long)\nlast"))
+    @Test("each line is numbered once, and a line past the paragraph limit goes on unnumbered")
+    func lineNumbers() {
+        let long = String(repeating: "a", count: TextFile.paragraphCharacters + 5)
+        let lines = TextFileLines(NSAttributedString(string: "one\n\n\(long)\nlast"))
+        let paragraphs = lines.text.string.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\u{2029}" }
 
-        #expect(rows.map(\.lineNumber) == [1, 2, 3, nil, 4])
-        #expect(TextFileRow.rows(of: AttributedString("a\nb\n")).map(\.lineNumber) == [1, 2])
-        #expect(rows.map { String($0.text.characters) } == ["one", "", String(long.prefix(TextFile.rowCharacters)), "aaaaa", "last"])
+        #expect(paragraphs.map(\.count) == [3, 0, TextFile.paragraphCharacters, 5, 4])
+        #expect(lines.numbers == [0: 1, 4: 2, 5: 3, 5 + long.count + 2: 4])
+        #expect(TextFileLines(NSAttributedString(string: "a\nb\n")).numbers == [0: 1, 2: 2])
+
+        let full = String(repeating: "a", count: TextFile.paragraphCharacters) + "\nb"
+        #expect(TextFileLines(NSAttributedString(string: full)).text.string == full)
+    }
+
+    @Test("copied text is the file's own, across lines and past the paragraph limit")
+    func copied() {
+        let long = String(repeating: "a", count: TextFile.paragraphCharacters - 1) + "👩‍👩‍👧" + String(repeating: "b", count: TextFile.paragraphCharacters * 2)
+        let file = "one\n\t\(long)\n\u{2029}last\n"
+        let shown = TextFileLines(NSAttributedString(string: file)).text
+
+        #expect(shown.length > file.utf16.count)
+        #expect(TextFileLines.copied(shown) == file)
     }
 
     @Test("the viewer starts at the size nearest to the system's, and past the list at the system's own")
@@ -88,77 +101,5 @@ struct TextFileTests {
         #expect(TextFile.fontSize(nearest: 12) == 12)
         #expect(TextFile.fontSize(nearest: 17.4) == 18)
         #expect(TextFile.fontSize(nearest: 40.4) == 40)
-    }
-
-    @MainActor
-    @Test("a blank line is as tall as a line with text", arguments: [false, true], [nil, 1])
-    func blankLine(showsWhitespace: Bool, lineNumber: Int?) throws {
-        let blank = try Self.image("", showsWhitespace: showsWhitespace, lineNumber: lineNumber)
-        #expect(try blank.height == Self.image("a", showsWhitespace: showsWhitespace, lineNumber: lineNumber).height)
-    }
-
-    @MainActor
-    @Test("a mark stays inside its own space or tab", arguments: [
-        ("a", " ", "b"), ("", "\t", "a"), (String(repeating: "a", count: 15), "\t", "b"), ("a", "\u{3000}", "b"),
-        ("a", "\u{2003}", "b"), ("課", " ", "程"), ("👩‍👩‍👧", " ", "a"), ("\u{0C}a", " ", "b"),
-    ])
-    func whitespaceMark(before: String, space: String, after: String) throws {
-        var line = AttributedString(before)
-        line.foregroundColor = .red
-        line += AttributedString(space + after)
-        let marked = try #require(try Self.markedArea(line))
-
-        let start = before.isEmpty ? 0 : try Self.image(AttributedString(before)).width
-        let end = try Self.image(line).width - Self.image(AttributedString(after)).width
-        #expect(marked.columns.lowerBound >= start - 2)
-        #expect(marked.columns.upperBound <= end + 2)
-    }
-
-    @MainActor
-    @Test("a mark on a wrapped line stays inside its own space or tab on that line", arguments: [" ", "\t"])
-    func wrappedMark(space: String) throws {
-        let firstLine = String(repeating: "a", count: 8)
-        let width = try Self.image(AttributedString(firstLine)).width
-        let lineHeight = try Self.image("a").height
-
-        let marked = try #require(try Self.markedArea(AttributedString("\(firstLine)b\(space)c"), wrappedTo: CGFloat(width)))
-
-        let start = try Self.image("b").width
-        let end = try Self.image(AttributedString("b\(space)c")).width - Self.image("c").width
-        #expect(marked.columns.lowerBound >= start - 2)
-        #expect(marked.columns.upperBound <= end + 2)
-        #expect(marked.rows.lowerBound >= lineHeight - 1)
-        #expect(marked.rows.upperBound <= lineHeight * 2)
-    }
-
-    @MainActor
-    @Test("text without whitespace gets no mark", arguments: ["ab", "課程"])
-    func noMark(line: String) throws {
-        #expect(try Self.markedArea(AttributedString(line)) == nil)
-    }
-
-    @MainActor
-    private static func markedArea(
-        _ line: AttributedString, wrappedTo width: CGFloat? = nil
-    ) throws -> (columns: ClosedRange<Int>, rows: ClosedRange<Int>)? {
-        let plain = try image(line, wrappedTo: width)
-        let marked = try image(line, showsWhitespace: true, wrappedTo: width)
-        let (old, new) = (try #require(plain.dataProvider?.data as Data?), try #require(marked.dataProvider?.data as Data?))
-        let changed = zip(old, new).enumerated().filter { $0.element.0 != $0.element.1 }.map(\.offset)
-        let columns = changed.map { $0 % plain.bytesPerRow / (plain.bitsPerPixel / 8) }
-        guard let left = columns.min(), let right = columns.max(), let top = changed.first, let bottom = changed.last else { return nil }
-        return (left...right, top / plain.bytesPerRow...bottom / plain.bytesPerRow)
-    }
-
-    @MainActor
-    private static func image(
-        _ line: AttributedString, showsWhitespace: Bool = false, lineNumber: Int? = nil, wrappedTo width: CGFloat? = nil
-    ) throws -> CGImage {
-        let row = TextFileRowView(
-            row: TextFileRow(id: 0, lineNumber: lineNumber, text: line), widestLineNumber: lineNumber, wrapsLines: width != nil,
-            showsWhitespace: showsWhitespace
-        )
-        let content = row.font(.system(size: 12, design: .monospaced)).textSelection(.enabled).frame(width: width)
-        return try #require(ImageRenderer(content: content).cgImage)
     }
 }

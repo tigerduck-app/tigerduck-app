@@ -11,3 +11,4 @@ CalendarMonthSwipeScreenTests/turnDuringTheWait()
 CalendarMonthSwipeScreenTests/voiceOver()
 MoreHomeLayoutTests
 PullToRevealSearchTests
+TextFileTextViewTests
