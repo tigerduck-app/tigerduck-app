@@ -75,13 +75,14 @@ struct MoreHomeLayoutTests {
         }
     }
 
-    @Test("a long page heading stays clear of the bar's trailing items", arguments: Look.allCases, [false, true])
-    func longHeadingFits(look: Look, showsUnreadFilter: Bool) async throws {
+    @Test("a long page heading stays clear of the bar's trailing items",
+          arguments: [(.light, 320, false)] + Look.allCases.flatMap { [($0, 375, false), ($0, 375, true)] } as [(Look, CGFloat, Bool)])
+    func longHeadingFits(look: Look, width: CGFloat, showsUnreadFilter: Bool) async throws {
         try await withAccessibilityAutomation {
             let path = MoreScreen.Path()
             path.value.append(AppFeature.courseEvaluation)
             let window = try MoreScreen.window(
-                path: path, width: 375, height: 812, style: look == .dark ? .dark : .light,
+                path: path, width: width, height: 812, style: look == .dark ? .dark : .light,
                 textSize: look == .largestText ? .accessibilityExtraExtraExtraLarge : nil,
                 settings: EmptyView(), feature: LongHeadingPage(showsUnreadFilter: showsUnreadFilter)
             )
@@ -90,7 +91,7 @@ struct MoreHomeLayoutTests {
             let top = { MoreScreen.top(in: window) }
             try? await waitUntil { top().contains { $0.accessibilityLabel == LongHeadingPage.title } }
             try await Task.sleep(for: .milliseconds(500))
-            window.saveSnapshot(as: "long-heading-\(look.rawValue)\(showsUnreadFilter ? "-mail" : "")")
+            window.saveSnapshot(as: "long-heading-\(Int(width))-\(look.rawValue)\(showsUnreadFilter ? "-mail" : "")")
 
             let heading = try #require(
                 top().first { $0.accessibilityLabel == LongHeadingPage.title },
@@ -101,7 +102,7 @@ struct MoreHomeLayoutTests {
             for item in trailing {
                 #expect(heading.maxX <= item.accessibilityFrame.minX, "\(heading) runs into \(item.accessibilityFrame)")
             }
-            #expect(heading.minX >= 0 && heading.maxX <= 375, "\(heading)")
+            #expect(heading.minX >= 0 && heading.maxX <= width, "\(heading)")
         }
     }
 
