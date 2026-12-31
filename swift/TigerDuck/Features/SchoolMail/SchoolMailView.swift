@@ -34,13 +34,7 @@ struct SchoolMailView: View {
             if account.isLoggedIn { mailList } else { signedOut }
         }
         .modifier(MailMessageDestination(session: account.session, opened: $openMessage) { route in
-            MailMessageView(
-                route: route,
-                session: viewModel.session,
-                folderRoles: viewModel.folderRoles,
-                otherFolders: viewModel.otherFolders,
-                events: viewModel.events
-            )
+            MailMessageView(route: route, list: viewModel, rowActions: rowActions)
             // The browser opens as the link confirmation closes, from the view that showed it.
             .linkRouting()
         })
