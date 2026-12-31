@@ -317,6 +317,24 @@ struct PullToRevealSearchTests {
         #expect(screen.isOpen)
     }
 
+    @Test("a search cleared with the field partly scrolled away brings the whole field back", arguments: Layout.allCases)
+    func aClearedSearchSettlesTheField(layout: Layout) async throws {
+        let screen = try await Screen(layout, isActive: true)
+        defer { screen.close() }
+        screen.model.rows = 0
+        try await waitUntil { screen.scrollView.contentSize.height < 100 }
+        try await screen.drag(-18)
+        try await waitUntil { !screen.scrollView.isDecelerating && !screen.scrollView.isDragging }
+        #expect((0.05..<0.95).contains(screen.model.search.field.visibleShare), "\(screen.model.search.field.visibleShare)")
+
+        screen.model.rows = layout.rows
+        screen.model.isActive = false
+
+        try await waitUntil { screen.isOpen && screen.isAtTheTop }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(screen.isOpen && screen.isAtTheTop, "\(screen.shown) \(screen.scrollView.contentOffset) \(screen.scrollView.contentSize) \(screen.model.search.isOpen) \(screen.model.search.missingLength)")
+    }
+
     @Test("only the page's own scroll view shades the bar")
     @available(iOS 26, *)
     func onePageShadesTheBar() async throws {
