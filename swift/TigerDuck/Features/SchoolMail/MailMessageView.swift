@@ -139,7 +139,7 @@ struct MailMessageView: View {
         }
         .padding(.horizontal, Self.sideInset)
         .padding(.top, TigerDuckTheme.Spacing.xl)
-        .padding(.bottom, showsSource ? TigerDuckTheme.Spacing.lg : TigerDuckTheme.Spacing.xxl)
+        .padding(.bottom, showsSource ? 0 : TigerDuckTheme.Spacing.xxl)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

@@ -205,6 +205,37 @@ struct MailMessageScreenTests {
         }
     }
 
+    @Test("the source is drawn down to the screen's edge behind the tab bar, and its last line scrolls clear of the bar")
+    func sourceBehindTheTabBar() async throws {
+        var message = FakeMailClient.message(uid: 5, text: "text")
+        message.raw = Data((1...300).map { "第 \($0) 行的原始碼" }.joined(separator: "\r\n").utf8)
+        let h = MailMessageViewModelTests.harness(message)
+        await h.model.load()
+        h.model.mode = .source
+        await h.model.loadSource()
+        let page = TabView {
+            Tab(content: {
+                NavigationStack { MailMessageView(viewModel: h.model).safeAreaInset(edge: .bottom) { Color.clear.frame(height: 60) } }
+            }, label: { Text(verbatim: "Mail") })
+            Tab(content: { Text(verbatim: "Other") }, label: { Text(verbatim: "Other") })
+        }
+        let window = try Self.show(page, style: .light)
+        defer { window.isHidden = true }
+        try await waitUntil { window.descendants(ofType: UITextView.self).first.map { $0.bounds.height > 100 && !$0.text.isEmpty } == true }
+        try await Task.sleep(for: .milliseconds(500))
+        let text = try #require(window.descendants(ofType: UITextView.self).first)
+        let bar = try #require(window.descendants(ofType: UITabBar.self).first)
+        Self.save(window, as: "source-tab-bar")
+        let (shown, covered) = (text.convert(text.bounds, to: window), bar.convert(bar.bounds, to: window))
+
+        #expect(abs(shown.maxY - window.bounds.maxY) < 0.5, "\(shown)")
+        text.setContentOffset(CGPoint(x: 0, y: text.contentSize.height + text.adjustedContentInset.bottom - text.bounds.height), animated: false)
+        text.layoutIfNeeded()
+        Self.save(window, as: "source-tab-bar-end")
+        let end = text.convert(text.caretRect(for: text.endOfDocument), to: window)
+        #expect(end.maxY <= covered.minY - 60, "\(end) under a banner over \(covered)")
+    }
+
     @Test("Copy all copies the source and says so in a toast")
     func copyAllSaysCopied() async throws {
         try await withAccessibilityAutomation {
