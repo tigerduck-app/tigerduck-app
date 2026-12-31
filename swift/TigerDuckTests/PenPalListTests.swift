@@ -68,6 +68,7 @@ struct PenPalListTests {
         let before = try #require(try shown(8, 0))
         #expect(before.slot.courseKey == "CS101")
         #expect(before.progress == nil)
+        #expect(before.spokenTime == TimeRange.spoken("10:20", "11:10"))
         let during = try #require(try shown(10, 45))
         #expect(during.slot.courseKey == "CS101")
         #expect(try #require(during.progress) > 0 && #require(during.progress) < 1)
