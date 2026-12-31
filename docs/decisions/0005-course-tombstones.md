@@ -40,6 +40,14 @@ with no rows for the term and a tombstone for every course it held.
   upload names it. A course merged from another device's row carries a Moodle ID and is hidden
   when deleted here; its delete goes with no kind, which the backend takes as a removal of a
   `user_added` row and a hide of any other.
+- A course the school lists here that the server neither lists nor names in a tombstone has not
+  reached it: an upload can fail, or the app can close before it goes. The reconcile leaves such a
+  course shown, and takes back a local hide of one that no tombstone stands for, unless a delete of
+  it from here may be on its way (`TermRead.hiddenByNothing`). The first sync of the class table
+  sends such hides instead, since only the student can have made them (`TermRead.hidesNeverSent`).
+- Another device's reset hides a course only until course selection lists it here after the reset
+  (`ServerTombstone.hidesHere`). The roster upload that follows names the course, which lifts the
+  tombstone for every device.
 - A term with no server rows (a first sync, or another device mid-reset) is uploaded from what
   the tombstones leave visible, instead of being read as deleted elsewhere. Once the backend has
   reset the term (`term_resets` or `courses_reset_hlc`), a course added here that it does not
@@ -57,6 +65,9 @@ with no rows for the term and a tombstone for every course it held.
 - Letting reset tombstones bind their author: a poll between the reset's DELETE and the next
   upload would hide every course, and the refetch, which filters by the tombstone store, would
   upload nothing and never release them.
+- Hiding every course the server does not list: one upload that never arrived hid a course the
+  student had just taken, each later roster upload left the hidden course out, and only a reset of
+  the term brought it back.
 - Hiding a deleted hand-added course and lifting the hide once course selection lists it: the
   same outcome with one more stored list, and a list lifted on the disk alone leaves the class
   table's copy of the hides stale.
@@ -98,10 +109,10 @@ with no rows for the term and a tombstone for every course it held.
   uploads each term the backend holds nothing of, its hand-added courses in `adds`, and queues its
   deletions (`LostCourses`). It resets no term, so what another device sent back in the meantime
   stays, and it leaves out a course another device's tombstone names. A term the backend lists is
-  left alone: a pull hides a course the backend does not list, and such a hide is no deletion to
-  send. A deletion made on another device while this one did not sync is gone with the tombstones,
-  so a hand-added course deleted only there comes back.
+  left alone, so a course hidden here while this device did not sync shows again unless the
+  backend has its deletion. A deletion made on another device while this one did not sync is gone
+  with the tombstones, so a hand-added course deleted only there comes back.
 - A hand-added course deleted before this rule keeps its local hide, since nothing recorded
   which hides came from one, and so does a course a `remove` tombstone hid before the reconcile
-  told the kinds apart, until the snapshot lists the course again with no delete of it queued
-  here (`CourseRosterReconciler.unhideListedCourses`).
+  told the kinds apart, until the snapshot or the school lists the course again with no delete of
+  it queued here (`CourseRosterReconciler.settleHides`).

@@ -317,6 +317,10 @@ enum PushAPI {
         Int64((date.timeIntervalSince1970 * 1_000_000).rounded(.down))
     }
 
+    nonisolated static func date(ofClock clock: Int64) -> Date {
+        Date(timeIntervalSince1970: TimeInterval(clock) / 1_000_000)
+    }
+
     nonisolated struct AssignmentUploadEntry: Encodable, Sendable {
         let moodleAssignmentId: Int
         let courseNo: String

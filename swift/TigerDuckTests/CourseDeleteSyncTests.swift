@@ -256,12 +256,12 @@ struct CourseDeleteSyncTests {
         await coordinator.deleteCourse(semester: "1151", courseNo: "CS1001301", at: Self.hiddenAt)
         var hidden: Set<String> = ["1151:CS1001301"]
 
-        let released = CourseRosterReconciler.unhideListedCourses(
+        let released = CourseRosterReconciler.unhide(
             ["CS1001301"], semester: "1151", deleting: await coordinator.pendingCourseDeleteKeys(), in: &hidden
         )
 
         #expect(backend.requests(Self.path).map(\.httpMethod) == ["DELETE"])
-        #expect(released)
+        #expect(released == ["CS1001301"])
         #expect(hidden.isEmpty)
     }
 
@@ -269,14 +269,14 @@ struct CourseDeleteSyncTests {
     func listedCourseStaysHiddenWhileItsDeleteMayBeOnItsWay() {
         var hidden: Set<String> = ["1151:CS1", "1151:EE2", "1151:GE3", "PE4", "1142:MA5"]
 
-        let changed = CourseRosterReconciler.unhideListedCourses(
+        let shown = CourseRosterReconciler.unhide(
             ["CS1", "EE2", "GE3", "PE4", "MA5", "PH6"], semester: "1151", deleting: ["1151:EE2", "GE3", "1142:CS1"],
             in: &hidden
         )
 
-        #expect(changed)
+        #expect(shown == ["CS1", "PE4"])
         #expect(hidden == ["1151:EE2", "1151:GE3", "1142:MA5"])
-        #expect(!CourseRosterReconciler.unhideListedCourses(["EE2"], semester: "1151", deleting: ["1151:EE2"], in: &hidden))
+        #expect(CourseRosterReconciler.unhide(["EE2"], semester: "1151", deleting: ["1151:EE2"], in: &hidden).isEmpty)
     }
 
     @Test("A full sync takes in a course only the server lists only once no delete of it from here may be on its way")

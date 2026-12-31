@@ -226,7 +226,7 @@ struct SelectionDropsTests {
 
         #expect(listed == ["CS1001301", "GE1010001", "PE1001301"])
         let unlisted = CourseRosterReconciler.unlistedCourses(
-            in: "1151", listed: listed, tombstoned: [], fetched: ["CS1001301"],
+            in: "1151", listed: listed, tombstoned: [],
             handAdded: ["GE1010001", "EE2005301"], droppedMerges: [], hidden: [], adding: []
         )
         #expect(unlisted.drop == ["EE2005301"])
@@ -257,7 +257,7 @@ struct SelectionDropsTests {
             Self.rowsAfterARoster, semester: "1151", dropped: [], userAdded: Self.addedAndMerged
         ).compactMap { $0["course_no"] as? String })
         let unlisted = CourseRosterReconciler.unlistedCourses(
-            in: "1151", listed: listed, tombstoned: [], fetched: ["CS1001301"],
+            in: "1151", listed: listed, tombstoned: [],
             handAdded: ["GE1010001", "EE2005301"], droppedMerges: [], hidden: [], adding: []
         )
 
@@ -379,7 +379,7 @@ struct SelectionDropsTests {
         let droppedOnServer = CourseServerRows.droppedOnServer(rows)
         let kept = CourseServerRows.keptRows(rows, semester: "1151", dropped: [], userAdded: Self.addedAndMerged)
         let unlisted = CourseRosterReconciler.unlistedCourses(
-            in: "1151", listed: [], tombstoned: [], fetched: [], handAdded: ["GE1010001", "EE2005301"],
+            in: "1151", listed: [], tombstoned: [], handAdded: ["GE1010001", "EE2005301"],
             droppedMerges: CourseServerRows.droppedMerges(Self.addedAndMerged, semester: "1151", dropped: droppedOnServer),
             hidden: [], adding: []
         )
@@ -421,6 +421,64 @@ struct SelectionDropsTests {
             ["course_key": "client:1151:\($0)", "course_no": $0, "semester": "1151", "kind": kind,
              "hlc": PushAPI.clock(of: Date(timeIntervalSince1970: 1_790_000_000))]
         }
+    }
+
+    @Test("A course the school lists stays when the backend holds other courses of its term and has not heard of it, and one hidden for that alone shows again")
+    @MainActor
+    func courseTheBackendHasNotHeardOfStays() {
+        let rows: [[String: Any]] = [["semester": "1151", "course_no": "CS1001301", "enrollment_status": "enrolled"]]
+        let read = { (hidden: Set<String>, tombstones: [[String: Any]], answeredAt: TimeInterval?) in
+            CourseRosterReconciler.readTerm(
+                "1151", rows: rows, tombstones: tombstones, selectionDropped: [], userAdded: [], hidden: hidden, adding: [],
+                liveAnswer: answeredAt.map { (courseNos: ["CS1001301", "GE1010001"], at: Date(timeIntervalSince1970: $0)) },
+                courses: Self.makeCache(fetched: ["CS1001301", "GE1010001"], userAdded: []).courses
+            )
+        }
+        let hidden: Set<String> = ["1151:GE1010001", "1151:PH1010004"]
+
+        #expect(read([], [], nil).unlisted.hide.isEmpty)
+        #expect(read(hidden, [], nil).hiddenByNothing == ["GE1010001"])
+        #expect(read(hidden, Self.tombstones(["GE1010001"], kind: "remove"), nil).hiddenByNothing == ["GE1010001"])
+        #expect(read(hidden, Self.tombstones(["GE1010001"], kind: "hide"), 1_790_000_600).hiddenByNothing.isEmpty)
+        #expect(read(hidden, Self.tombstones(["GE1010001"], kind: "reset"), nil).hiddenByNothing.isEmpty)
+    }
+
+    @Test("A course hidden for nothing shows again whether the backend holds others of its term or none, unless its delete may be on its way or this device never synced",
+          arguments: [["CS1001301"], []])
+    @MainActor
+    func courseHiddenForNothingShowsAgain(listed: [String]) {
+        let term = CourseRosterReconciler.readTerm(
+            "1151", rows: listed.map { ["semester": "1151", "course_no": $0, "enrollment_status": "enrolled"] },
+            tombstones: Self.tombstones(["MA1010003"], kind: "hide"), selectionDropped: [], userAdded: [],
+            hidden: ["1151:GE1010001", "1151:EE2005301"], adding: [], liveAnswer: nil,
+            courses: Self.makeCache(fetched: ["CS1001301", "GE1010001", "EE2005301", "MA1010003"], userAdded: []).courses
+        )
+        var hidden: Set<String> = ["1151:GE1010001", "1151:EE2005301"]
+
+        let shownAgain = CourseRosterReconciler.settleHides(of: term, semester: "1151", deleting: ["1151:EE2005301"], in: &hidden)
+
+        #expect(shownAgain == ["GE1010001"])
+        #expect(hidden == ["1151:EE2005301", "1151:MA1010003"])
+        #expect(term.hidesNeverSent(syncedBefore: false, deleting: ["1151:EE2005301"]) == ["GE1010001"])
+        #expect(term.hidesNeverSent(syncedBefore: true, deleting: []).isEmpty)
+    }
+
+    @Test("Another device's term reset hides a course until course selection lists it here after the reset", arguments: [-600, 60, 600] as [TimeInterval])
+    @MainActor
+    func rosterOutranksAnotherDevicesReset(answeredAfter offset: TimeInterval) {
+        let rows: [[String: Any]] = [["semester": "1151", "course_no": "CS1001301", "enrollment_status": "enrolled"]]
+        let read = { (hidden: Set<String>) in
+            CourseRosterReconciler.readTerm(
+                "1151", rows: rows, tombstones: Self.tombstones(["GE1010001"], kind: "reset"), selectionDropped: [],
+                userAdded: [], hidden: hidden, adding: [],
+                liveAnswer: (courseNos: ["CS1001301", "GE1010001"], at: Date(timeIntervalSince1970: 1_790_000_000 + offset)),
+                courses: Self.makeCache(fetched: ["CS1001301", "GE1010001"], userAdded: []).courses
+            )
+        }
+        let outranks = offset == 600
+
+        #expect(read([]).unlisted.hide == (outranks ? [] : ["GE1010001"]))
+        #expect(read(["1151:GE1010001"]).hiddenByNothing == (outranks ? ["GE1010001"] : []))
     }
 
     @Test("A course removed by hand shows once course selection lists it, before its roster upload lands and after")
@@ -562,7 +620,7 @@ struct PastTermRebuildTests {
         let listed = Set(CourseServerRows.keptRows(rows, semester: "1141", dropped: dropped, userAdded: userAdded)
             .compactMap { $0["course_no"] as? String })
         let unlisted = CourseRosterReconciler.unlistedCourses(
-            in: "1141", listed: listed, tombstoned: [], fetched: Set(rebuilt.courses.map(\.courseNo)),
+            in: "1141", listed: listed, tombstoned: [],
             handAdded: Set(userAdded.map(\.courseNo)), droppedMerges: [], hidden: [], adding: []
         )
 
@@ -579,7 +637,7 @@ struct PastTermRebuildTests {
         let listed = Set(CourseServerRows.keptRows(rows, semester: "1141", dropped: dropped, userAdded: userAdded)
             .compactMap { $0["course_no"] as? String })
         let unlisted = CourseRosterReconciler.unlistedCourses(
-            in: "1141", listed: listed, tombstoned: [], fetched: [], handAdded: Set(userAdded.map(\.courseNo)),
+            in: "1141", listed: listed, tombstoned: [], handAdded: Set(userAdded.map(\.courseNo)),
             droppedMerges: CourseServerRows.droppedMerges(userAdded, semester: "1141", dropped: dropped),
             hidden: [], adding: []
         )
