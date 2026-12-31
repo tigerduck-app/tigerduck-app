@@ -106,6 +106,7 @@ struct PenPalsView: View {
         if !waiting.isEmpty {
             HeaderToolbarItem {
                 HeaderIconButton(symbol: "tray", labelKey: "pen_pal_requests_title", hasDot: true) { page = .requests }
+                    .accessibilityValue(Text(waiting.count, format: .number))
             }
         }
         HeaderToolbarItem {

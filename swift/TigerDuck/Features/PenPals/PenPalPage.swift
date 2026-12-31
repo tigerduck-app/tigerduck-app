@@ -138,7 +138,6 @@ struct PenPalPage: View {
     }
 }
 
-/// The hidden pencil on the left keeps the name in the middle.
 private struct EditableName: View {
     let name: String
 

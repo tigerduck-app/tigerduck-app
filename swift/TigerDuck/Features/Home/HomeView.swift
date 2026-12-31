@@ -78,12 +78,12 @@ struct HomeView: View {
         .onChange(of: app.authService.session.currentSignIn) {
             viewModel.sheets.closeAssignment()
         }
+        .uncoversForInbox(router: app.router) {
+            setEditing(false, keepingPlace: false)
+            selectedFeature = nil
+            viewModel.sheets.closeAssignment()
+        }
         .onChange(of: app.router.pendingDeepLink, initial: true) { _, link in
-            if case .inbox = link {
-                setEditing(false, keepingPlace: false)
-                selectedFeature = nil
-                viewModel.sheets.closeAssignment()
-            }
             guard case .assignment(let id) = link else { return }
             app.router.pendingDeepLink = nil
             guard let assignment = AssignmentStore.shared.loadAssignments().first(where: { $0.assignmentId == id }) else { return }

@@ -30,12 +30,16 @@ struct InboxDestinationTests {
         let isSignedIn: Bool
         let note: (InboxItem.Content?) -> Void
         @State private var inbox: InboxLink?
+        @State var feature: String?
 
         var body: some View {
             NavigationStack {
-                Text("Home").inboxDestination($inbox, router: router, isSignedIn: isSignedIn) {
-                    Page(opening: $0.item, note: note)
-                }
+                Text("Home")
+                    .inboxDestination($inbox, router: router, isSignedIn: isSignedIn) {
+                        Page(opening: $0.item, note: note)
+                    }
+                    .navigationDestination(item: $feature) { Text($0) }
+                    .uncoversForInbox(router: router) { feature = nil }
             }
         }
     }
@@ -46,10 +50,10 @@ struct InboxDestinationTests {
         let window: UIWindow
         private(set) var appeared: [InboxItem.Content?] = []
 
-        init(isSignedIn: Bool = true) throws {
+        init(isSignedIn: Bool = true, feature: String? = nil) throws {
             window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
             window.rootViewController = UIHostingController(
-                rootView: Root(router: router, isSignedIn: isSignedIn) { [weak self] in self?.appeared.append($0) }
+                rootView: Root(router: router, isSignedIn: isSignedIn, note: { [weak self] in self?.appeared.append($0) }, feature: feature)
             )
             window.makeKeyAndVisible()
         }
@@ -81,6 +85,32 @@ struct InboxDestinationTests {
         try await waitUntil { screen.appeared.count == 4 && screen.shows(2) }
         #expect(screen.appeared == [Self.first, Self.second, nil, nil])
         #expect(screen.router.pendingDeepLink == nil)
+    }
+
+    @Test("a banner tapped while a sheet refuses to close leaves the page under it, and opens once the sheet is gone", arguments: [
+        nil, "Mail",
+    ] as [String?])
+    func waitsForAHeldSheet(feature: String?) async throws {
+        let screen = try Screen(feature: feature)
+        defer { screen.window.isHidden = true }
+        if feature == nil {
+            try await waitUntil { screen.shows(1) }
+            screen.router.pendingDeepLink = .inbox(Self.first)
+        }
+        let pages = feature == nil ? 3 : 2
+        try await waitUntil { screen.shows(pages) }
+        let held = UIViewController()
+        held.isModalInPresentation = true
+        screen.window.rootViewController?.present(held, animated: false)
+        try await waitUntil { held.viewIfLoaded?.window != nil }
+
+        screen.router.pendingDeepLink = .inbox(Self.second)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(screen.shows(pages))
+        #expect(screen.router.pendingDeepLink == .inbox(Self.second))
+
+        held.dismiss(animated: false)
+        try await waitUntil { screen.appeared.last == Self.second && screen.shows(3) }
     }
 
     @Test("a banner tapped after signing out opens nothing, and nothing at the next sign-in")

@@ -25,7 +25,7 @@ struct PenPalRow: View {
     }
 
     private func spoken(_ shown: PenPalClass?) -> String {
-        [person.nickname, isPaused ? PausedPenPalMark.spoken : nil, shown?.slot.title, shown?.time, shown?.slot.room]
+        [person.nickname, isPaused ? PausedPenPalMark.spoken : nil, shown?.slot.title, shown?.spokenTime, shown?.slot.room]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 

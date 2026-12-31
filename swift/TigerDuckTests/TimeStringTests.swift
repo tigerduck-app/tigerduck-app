@@ -41,7 +41,7 @@ struct TimeStringTests {
     func spokenDate() {
         let spoken = Self.taipei(20, 3).spokenDateTime
         #expect(!spoken.contains("/"))
-        #expect(spoken.contains(Self.taipei(20, 3).fullDateString.prefix(4)))
+        #expect(spoken.contains(Self.taipei(20, 3).formatted(Date.FormatStyle(timeZone: TaipeiTime.timeZone).year())))
         #expect(spoken.hasSuffix(" 20:03"))
     }
 

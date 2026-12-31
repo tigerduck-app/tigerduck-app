@@ -22,4 +22,5 @@ struct PenPalClass {
     }
 
     var time: String { TimeRange.text(from: TaipeiTime.minuteOfDay(slot.start), to: TaipeiTime.minuteOfDay(slot.end)) }
+    var spokenTime: String { TimeRange.spoken(from: TaipeiTime.minuteOfDay(slot.start), to: TaipeiTime.minuteOfDay(slot.end)) }
 }

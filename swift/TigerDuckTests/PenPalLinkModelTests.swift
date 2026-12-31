@@ -110,6 +110,29 @@ struct PenPalLinkModelTests {
         }
     }
 
+    @Test("a page opened while the menu resets the link drops the old one once it is reset, also when it cannot read the new one")
+    func offlineAfterAReset() async throws {
+        try await Self.withNoKeptLink { world in
+            world.answer("", Self.own("A"))
+            await world.model().load()
+            let gate = SettingsAPIStub.ReplyGate()
+            world.answer("/reset", Self.own("B"), gate: gate)
+            let menu = Task { await world.model().reset() }
+            try await waitUntil { SettingsAPIStub.requests(for: world.url("/reset")).count == 1 }
+
+            let page = world.model()
+            #expect(page.link == Self.link("A"))
+            SettingsAPIStub.enqueue(.noReply, for: world.url(""))
+            let read = Task { await page.load() }
+            await Task.yield()
+            gate.open()
+            _ = await menu.value
+            await read.value
+
+            #expect(page.link == Self.link("B"))
+        }
+    }
+
     @Test("a reset that fails says why and leaves the link")
     func aFailedReset() async throws {
         try await Self.withNoKeptLink { world in

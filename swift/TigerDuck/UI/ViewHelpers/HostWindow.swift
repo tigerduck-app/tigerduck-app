@@ -51,6 +51,13 @@ final class HostWindow {
         }
     }
 
+    func afterPresentations(_ next: @escaping () -> Void) {
+        Task {
+            await presentationsClosed()
+            next()
+        }
+    }
+
     func closingPresentationIsGone() async {
         while let view = closingPresentation?.viewIfLoaded, view.window != nil, !Task.isCancelled {
             await WindowChangeProbe.nextChange(of: view)

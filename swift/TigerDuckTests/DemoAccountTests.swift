@@ -77,7 +77,7 @@ struct DemoAccountTests {
     static var subscribedClubs: [Int] { (DemoFixture.bundled?.clubs ?? []).filter { $0.subscribed == true }.map(\.id) }
 
     @Test("the demo comes with grades and a course name the student picked, and a later launch keeps what they changed")
-    func theStudentsChoicesComeOnce() throws {
+    func theStudentsChoicesComeOnce() async throws {
         let folder = Folder()
         let demo = Self.account(folder)
         let courses = try #require(demo.fixture?.scores?.terms?.first { $0.termsAgo == 0 }?.courses)
@@ -87,7 +87,11 @@ struct DemoAccountTests {
         })
         let signIn = demo.startSignIn(in: AccountSession(signIns: SignInSeries()))
 
-        demo.enter(for: signIn)
+        await withExclusiveRealDefaults {
+            let saved = Defaults[.ssoLoginTimestamp]
+            defer { Defaults[.ssoLoginTimestamp, for: testSignIn] = saved }
+            demo.enter(for: signIn)
+        }
         #expect((2...3).contains(picks.count) && Defaults[folder.manualGrades] == picks)
         let pending = courses.filter { $0.status == GradeStatus.pending.rawValue }
         #expect(pending.count > picks.count, "some are still to pick")
@@ -206,7 +210,7 @@ struct DemoAccountTests {
 
         let fixture = try #require(DemoFixture.load(from: .main))
         for (name, value) in Mirror(reflecting: fixture).children {
-            #expect(!Mirror(reflecting: value).children.isEmpty || !(value is [Any]), "\(name ?? "") is empty")
+            #expect((value as? [Any])?.isEmpty != true, "\(name ?? "") is empty")
             #expect(Mirror(reflecting: value).displayStyle != .optional || Mirror(reflecting: value).children.count == 1, "\(name ?? "") is missing")
         }
         #expect(fixture.studentId == Self.studentId)
