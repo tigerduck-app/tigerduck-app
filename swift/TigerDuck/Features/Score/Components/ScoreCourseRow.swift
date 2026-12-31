@@ -77,9 +77,9 @@ private struct GradeChip: View {
     let course: CourseGrade
 
     var body: some View {
-        let descriptor = resolveDescriptor()
+        let color = ScoreColor.of(course)
         HStack(spacing: 4) {
-            if let icon = descriptor.icon {
+            if let icon {
                 Image(systemName: icon)
                     .font(.caption2)
             }
@@ -88,21 +88,20 @@ private struct GradeChip: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .foregroundStyle(descriptor.color)
+        .foregroundStyle(color)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(descriptor.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
-        .frame(minWidth: 64)
+        .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
+        .frame(minWidth: 64, alignment: .trailing)
     }
 
-    private func resolveDescriptor() -> (color: Color, icon: String?) {
+    private var icon: String? {
         switch course.status {
-        case .pending: (course.manualGrade.map(ScoreColor.manual) ?? TigerDuckTheme.Tint.grey, "hourglass")
-        case .withdrew: (TigerDuckTheme.Tint.grey, "xmark.circle")
-        case .exempted: (TigerDuckTheme.Tint.skyBlue, "checkmark.seal")
-        case .passed: course.isPassStatusPassed ? (TigerDuckTheme.Tint.teal, "checkmark") : (TigerDuckTheme.Tint.red, "xmark")
-        case .graded: (ScoreColor.grade(course.grade), nil)
-        case .unknown: (Color.textSecondary, nil)
+        case .pending: "hourglass"
+        case .withdrew: "xmark.circle"
+        case .exempted: "checkmark.seal"
+        case .passed: course.isPassStatusPassed ? "checkmark" : "xmark"
+        case .graded, .unknown: nil
         }
     }
 }
