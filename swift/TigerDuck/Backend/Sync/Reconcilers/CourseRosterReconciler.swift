@@ -84,12 +84,13 @@ struct CourseRosterReconciler: CategoryReconciler {
             func isHidden(_ courseNo: String) -> Bool {
                 CourseTombstone.isHidden(courseNo, semester: semester, in: deletedNos)
             }
-            func hide(_ courseNo: String) {
-                deletedNos.insert(CourseTombstone.key(semester: semester, courseNo: courseNo))
-                deletedChanged = true
-            }
-
-            for courseNo in unlisted.hide { hide(courseNo) }
+            let neverSent = term.hidesNeverSent(syncedBefore: SyncConflicts.hasSynced(.courses), deleting: deleting)
+            for courseNo in neverSent { app.edits.deleteBackendCourse(courseNo: courseNo, semester: semester, for: signIn) }
+            let shownAgain = Self.settleHides(
+                of: term, semester: semester,
+                deleting: deleting.union(neverSent.map { CourseTombstone.key(semester: semester, courseNo: $0) }), in: &deletedNos
+            )
+            if !shownAgain.isEmpty || !term.unlisted.hide.isEmpty { deletedChanged = true }
             let manualBefore = userAdded.count
             userAdded.removeAll { CourseStore.userAddedCourse($0, belongsTo: semester) && unlisted.drop.contains($0.courseNo) }
 
@@ -103,11 +104,9 @@ struct CourseRosterReconciler: CategoryReconciler {
                 if userAdded.count != manualBefore { mergedSemesters.insert(semester) }
                 continue
             }
+            let unsent = term.neverReachedServer(hidden: deletedNos)
+            if !unsent.isEmpty { app.uploads.uploadCourses(unsent, semester: semester, for: signIn) }
             if userAdded.count != manualBefore { mergedSemesters.insert(semester) }
-
-            if Self.unhideListedCourses(serverNos, semester: semester, deleting: deleting, in: &deletedNos) {
-                deletedChanged = true
-            }
 
             let localNames = Dictionary(localCourses.map { ($0.courseNo, $0.courseName) }, uniquingKeysWith: { first, _ in first })
             var knownNos = Set(localCourses.map(\.courseNo))
@@ -145,15 +144,29 @@ struct CourseRosterReconciler: CategoryReconciler {
     }
 
     struct TermRead {
+        let semester: String
         let rows: [[String: Any]]
         let serverNos: Set<String>
+        let heldByServer: Set<String>
         let localCourses: [SDCourse]
         let left: Set<String>
         let unlisted: (hide: Set<String>, drop: Set<String>)
+        let hiddenByNothing: Set<String>
         let serverHoldsNothing: Bool
         let droppedOnServer: Set<String>
         let withdrawnOnServer: [SDCourse]
         let liveAnswerListsADrop: Bool
+
+        func neverReachedServer(hidden: Set<String>) -> [SDCourse] {
+            localCourses.filter {
+                !heldByServer.contains($0.courseNo) && !CourseTombstone.isHidden($0.courseNo, semester: semester, in: hidden)
+            }
+        }
+
+        func hidesNeverSent(syncedBefore: Bool, deleting: Set<String>) -> Set<String> {
+            guard !syncedBefore else { return [] }
+            return hiddenByNothing.subtracting(serverNos).filter { !CourseTombstone.isHidden($0, semester: semester, in: deleting) }
+        }
     }
 
     static func readTerm(
@@ -171,19 +184,21 @@ struct CourseRosterReconciler: CategoryReconciler {
         let localCourses = fetched.filter { !droppedOnServer.contains($0.courseNo) }
         let left = Set(fetched.map(\.courseNo)).subtracting(localCourses.map(\.courseNo))
         let read = tombstones.map(ServerTombstone.init)
-        let tombstoned = read.compactMap { tombstone in
+        let tombstoned = Set(read.compactMap { tombstone in
             tombstone.isRemoval || tombstone.isOwnReset(resetClock: resetClock) ? nil : tombstone.courseNo
-        }
+        })
         let unlisted = unlistedCourses(
-            in: semester, listed: serverNos, tombstoned: Set(tombstoned),
+            in: semester, listed: serverNos, tombstoned: tombstoned,
             removed: Set(read.compactMap { $0.isRemoval ? $0.courseNo : nil }),
-            fetched: Set(localCourses.map(\.courseNo)),
             handAdded: Set(userAdded.filter { CourseStore.userAddedCourse($0, belongsTo: semester) }.map(\.courseNo)),
             droppedMerges: CourseServerRows.droppedMerges(userAdded, semester: semester, dropped: selectionDropped.union(droppedOnServer)),
             hidden: hidden, adding: adding, termWasReset: termWasReset
         )
         return TermRead(
-            rows: rows, serverNos: serverNos, localCourses: localCourses, left: left, unlisted: unlisted,
+            semester: semester, rows: rows, serverNos: serverNos,
+            heldByServer: Set(termRows.compactMap { $0["course_no"] as? String }), localCourses: localCourses, left: left, unlisted: unlisted,
+            hiddenByNothing: Set(localCourses.map(\.courseNo)).subtracting(tombstoned)
+                .filter { CourseTombstone.isHidden($0, semester: semester, in: hidden) },
             serverHoldsNothing: !CourseServerRows.holdsAnyCourse(termRows, listing: serverNos),
             droppedOnServer: droppedOnServer,
             withdrawnOnServer: CourseServerRows.withdrawnOnServer(termRows, semester: semester, dropped: droppedOnServer),
@@ -199,16 +214,22 @@ struct CourseRosterReconciler: CategoryReconciler {
         if term.liveAnswerListsADrop { forgetAnswer() }
     }
 
-    nonisolated static func unhideListedCourses(
-        _ serverNos: Set<String>, semester: String, deleting: Set<String>, in deletedNos: inout Set<String>
-    ) -> Bool {
-        var changed = false
-        for courseNo in serverNos where CourseTombstone.isHidden(courseNo, semester: semester, in: deletedNos)
-            && !CourseTombstone.isHidden(courseNo, semester: semester, in: deleting) {
-            CourseTombstone.unhide(courseNo, semester: semester, from: &deletedNos)
-            changed = true
+    static func settleHides(
+        of term: TermRead, semester: String, deleting: Set<String>, in deletedNos: inout Set<String>
+    ) -> Set<String> {
+        deletedNos.formUnion(term.unlisted.hide.map { CourseTombstone.key(semester: semester, courseNo: $0) })
+        return unhide(term.serverNos.union(term.hiddenByNothing), semester: semester, deleting: deleting, in: &deletedNos)
+    }
+
+    nonisolated static func unhide(
+        _ courseNos: Set<String>, semester: String, deleting: Set<String>, in deletedNos: inout Set<String>
+    ) -> Set<String> {
+        let shown = courseNos.filter {
+            CourseTombstone.isHidden($0, semester: semester, in: deletedNos)
+                && !CourseTombstone.isHidden($0, semester: semester, in: deleting)
         }
-        return changed
+        for courseNo in shown { CourseTombstone.unhide(courseNo, semester: semester, from: &deletedNos) }
+        return shown
     }
 
     nonisolated static func mergesListedCourse(
@@ -223,7 +244,6 @@ struct CourseRosterReconciler: CategoryReconciler {
         listed: Set<String>,
         tombstoned: Set<String>,
         removed: Set<String> = [],
-        fetched: Set<String>,
         handAdded: Set<String>,
         droppedMerges: Set<String>,
         hidden: Set<String>,
@@ -240,7 +260,7 @@ struct CourseRosterReconciler: CategoryReconciler {
             let handAddedGone = termWasReset ? handAdded : handAdded.intersection(removed)
             return (byTombstone, droppedMerges.union(handAddedGone).filter(isGone))
         }
-        return (byTombstone.union(fetched.subtracting(removed).filter { isGone($0) && isShown($0) }), handAdded.filter(isGone))
+        return (byTombstone, handAdded.filter(isGone))
     }
 
     static func reenableCourseNos(

@@ -22,8 +22,6 @@ enum CourseSelectionService {
     typealias LiveAnswer = (courseNos: [String], at: Date)
 
     static let courseSelectionRoot = URL.knownGood("https://courseselection.ntust.edu.tw/")
-    private static let courseListURL = URL.knownGood("https://courseselection.ntust.edu.tw/ChooseList/D01/D01")
-    private static let nextTermListURL = URL.knownGood("https://courseselection.ntust.edu.tw/ChooseList/D03/D03")
 
     static func fetchEnrolledCourseNos(
         session: URLSession,
@@ -48,19 +46,13 @@ enum CourseSelectionService {
             guard loggedIn else { throw CourseServiceError.notAuthenticated }
         }
 
-        let html = try await listPage(courseListURL, session: session, studentId: studentId, password: password, for: signIn)
-        let listedNextTerm = Self.nextTerm(inListPage: html)
-        // Without its term the second list may hold either term, and so may the first.
-        if listedNextTerm == nil, html.contains(Self.nextTermLink) { throw CourseServiceError.noCourseData }
-        let list: String
-        switch page(for: semester, nextTerm: listedNextTerm) {
-        case .termInSession:
-            list = html
-        case .nextTerm:
-            list = try await listPage(nextTermListURL, session: session, studentId: studentId, password: password, for: signIn)
-        case nil:
-            return ([], [], false)
-        }
+        let read = { try await listPage($0, session: session, studentId: studentId, password: password, for: signIn) }
+        let first = try await read(ListPage.termInSession)
+        let linked = Self.linkedLists(inListPage: first)
+        // Without its term the next term's list may hold either term, and so may the first.
+        if case .some(.none) = linked[.nextTerm] { throw CourseServiceError.noCourseData }
+        guard let page = page(for: semester, linked: linked) else { return ([], [], false) }
+        let list = page == .termInSession ? first : try await read(page)
         let courses = Self.courses(inListPage: list)
         if signIn.isCurrent {
             if courses.enrolled.isEmpty, !courses.withdrawn.isEmpty { invalidateEnrolledCoursesCache(for: studentId) }
@@ -71,14 +63,16 @@ enum CourseSelectionService {
         return (courses.enrolled, courses.withdrawn, true)
     }
 
-    /// The list at `url`. The rows carry no term, so only the page they came from says whose they
-    /// are: another of the site's lists in its place is no answer.
+    /// The rows carry no term, so only the page they came from says whose they are: another of the
+    /// site's lists in its place is no answer.
     private static func listPage(
-        _ url: URL, session: URLSession, studentId: String, password: String, for signIn: SignIn
+        _ page: ListPage, session: URLSession, studentId: String, password: String, for signIn: SignIn
     ) async throws -> String {
-        let (html, landed) = try await signedInPage(url, session: session, studentId: studentId, password: password, for: signIn)
+        let (html, landed) = try await signedInPage(
+            page.url, session: session, studentId: studentId, password: password, for: signIn
+        )
         let path = landed?.path.lowercased() ?? ""
-        guard !path.hasPrefix("/chooselist/") || path == url.path.lowercased() else { throw CourseServiceError.noCourseData }
+        guard !path.hasPrefix("/chooselist/") || path == page.url.path.lowercased() else { throw CourseServiceError.noCourseData }
         return html
     }
 
@@ -126,25 +120,38 @@ enum CourseSelectionService {
         return (retryHTML, retryResponse.url)
     }
 
-    /// The school's list pages: D01, and D03, which appears once the next term's selection opens and
-    /// which the menu labels with that term in parentheses.
-    nonisolated enum ListPage: Equatable {
-        case termInSession
-        case nextTerm
+    /// D03 appears once the next term's selection opens.
+    nonisolated enum ListPage: String, CaseIterable {
+        case termInSession = "D01"
+        case summer = "D02"
+        case nextTerm = "D03"
+
+        var url: URL {
+            switch self {
+            case .termInSession: URL.knownGood("https://courseselection.ntust.edu.tw/ChooseList/D01/D01")
+            case .summer: URL.knownGood("https://courseselection.ntust.edu.tw/ChooseList/D02/D02")
+            case .nextTerm: URL.knownGood("https://courseselection.ntust.edu.tw/ChooseList/D03/D03")
+            }
+        }
     }
 
-    private static let nextTermLink = #"href="/ChooseList/D03/D03""#
-
-    /// The term the list pages' menu gives the next term's list (D03), or nil while there is none.
-    nonisolated static func nextTerm(inListPage html: String) -> String? {
-        html.firstMatch(of: /href="\/ChooseList\/D03\/D03"[^>]*>[^<(]*\((\d{3}[12H])\)/).map { String($0.1) }
+    nonisolated static func linkedLists(inListPage html: String) -> [ListPage: String?] {
+        Dictionary(html.matches(of: /href="\/ChooseList\/(D\d+)\/D\d+"[^>]*>([^<]*)/).compactMap { link in
+            ListPage(rawValue: String(link.1)).map { page in
+                (page, link.2.firstMatch(of: /\((\d{3}[12H])\)/).map { String($0.1) })
+            }
+        }, uniquingKeysWith: { first, _ in first })
     }
 
-    /// Which list holds `semester`. D01 serves the open term until the next term's list appears,
-    /// then keeps the term before it, so a term neither list serves gets none.
-    nonisolated static func page(for semester: String, nextTerm: String?) -> ListPage? {
-        guard let nextTerm else { return .termInSession }
-        if semester == nextTerm { return .nextTerm }
+    /// D01 serves the open term until the next term's list appears, then keeps the term before it.
+    /// The menu has given the summer list no term so far.
+    nonisolated static func page(for semester: String, linked: [ListPage: String?]) -> ListPage? {
+        if let named = linked.first(where: { $0.value == semester }) { return named.key }
+        if AcademicTerm(code: semester)?.season == .summer, let summerTerm = linked[.summer] {
+            return summerTerm == nil ? .summer : nil
+        }
+        if case .some(.some) = linked[.termInSession] { return nil }
+        guard case let nextTerm?? = linked[.nextTerm] else { return .termInSession }
         return semester == AcademicTerm.previousRegularCode(nextTerm) ? .termInSession : nil
     }
 

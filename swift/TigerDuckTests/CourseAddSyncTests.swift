@@ -99,7 +99,7 @@ struct CourseAddSyncTests {
         #expect(await coordinator.holdsUnsentEdits())
         let adding = await coordinator.courseAddKeys(unlandedAt: fetchedAt)
         let unlisted = CourseRosterReconciler.unlistedCourses(
-            in: "1151", listed: ["CS1001301"], tombstoned: ["GE1010001"], fetched: ["CS1001301"],
+            in: "1151", listed: ["CS1001301"], tombstoned: ["GE1010001"],
             handAdded: ["GE1010001"], droppedMerges: [], hidden: [], adding: adding
         )
         #expect(unlisted.hide.isEmpty)
@@ -349,26 +349,26 @@ struct CourseAddSyncTests {
         #expect(courseNo == "GE1010001")
     }
 
-    @Test("A course a filled term's snapshot does not list goes, by tombstone, by absence or as hand-added, unless its add from here had not landed",
+    @Test("A course a filled term's snapshot does not list goes, by tombstone or as hand-added, unless its add from here had not landed",
           arguments: [false, true])
     func unlistedCourseStaysWhileItsAddIsOut(adding: Bool) {
         let keys = adding
-            ? ["1151:GE1010001", "1151:EE2005301", "1151:MA1010003"]
-            : ["1142:GE1010001", "1142:EE2005301", "1142:MA1010003"]
+            ? ["1151:GE1010001", "1151:MA1010003"]
+            : ["1142:GE1010001", "1142:MA1010003"]
 
         let unlisted = CourseRosterReconciler.unlistedCourses(
-            in: "1151", listed: ["CS1001301"], tombstoned: ["GE1010001"], fetched: ["CS1001301", "EE2005301"],
+            in: "1151", listed: ["CS1001301"], tombstoned: ["GE1010001"],
             handAdded: ["MA1010003"], droppedMerges: [], hidden: [], adding: Set(keys)
         )
 
-        #expect(unlisted.hide == (adding ? [] : ["GE1010001", "EE2005301"]))
+        #expect(unlisted.hide == (adding ? [] : ["GE1010001"]))
         #expect(unlisted.drop == (adding ? [] : ["MA1010003"]))
     }
 
     @Test("An empty term's snapshot hides only by tombstone, and a course hidden already is not hidden again")
     func emptyTermHidesOnlyByTombstone() {
         let unlisted = CourseRosterReconciler.unlistedCourses(
-            in: "1151", listed: [], tombstoned: ["GE1010001", "PE1010002"], fetched: ["CS1001301"],
+            in: "1151", listed: [], tombstoned: ["GE1010001", "PE1010002"],
             handAdded: ["MA1010003"], droppedMerges: [], hidden: ["1151:PE1010002"], adding: []
         )
 
@@ -380,7 +380,7 @@ struct CourseAddSyncTests {
           arguments: [false, true])
     func resetTermDropsAHandAddedCourseItDoesNotList(adding: Bool) {
         let unlisted = CourseRosterReconciler.unlistedCourses(
-            in: "1151", listed: [], tombstoned: [], fetched: ["CS1001301"], handAdded: ["MA1010003"],
+            in: "1151", listed: [], tombstoned: [], handAdded: ["MA1010003"],
             droppedMerges: [], hidden: [], adding: adding ? ["1151:MA1010003"] : [], termWasReset: true
         )
 
