@@ -35,7 +35,7 @@ struct EmptyClassroomViewModelTests {
         let model: EmptyClassroomViewModel
         let newScreen: @MainActor () -> EmptyClassroomViewModel
 
-        init(at time: Date, holiday: Holiday? = nil, daysAhead: Int = 0) {
+        init(at time: Date, isClassDay: Bool = true, daysAhead: Int = 0) {
             let now = Now(time)
             self.now = now
             let config = URLSessionConfiguration.ephemeral
@@ -54,8 +54,7 @@ struct EmptyClassroomViewModelTests {
                 let model = EmptyClassroomViewModel(
                     calendar: EmptyClassroomCalendar(
                         clock: { now.date },
-                        holidays: { day in holiday.map { $0.contains(day) ? [$0] : [] } ?? [] },
-                        isClassDay: { _ in true },
+                        isClassDay: { _ in isClassDay },
                         courses: { classTable.courses },
                         rawRoom: { $0 }
                     ),
@@ -92,7 +91,7 @@ struct EmptyClassroomViewModelTests {
 
     private static func day(_ day: Int) -> Date { time(day, 0) }
 
-    @Test("it opens on the period in progress, and after the last one on the next teaching day")
+    @Test("it opens on the period in progress, and after the last one on the next weekday")
     func opening() {
         let wednesday = Harness(at: Self.time(14, 10, 5))
         wednesday.model.appear()
@@ -112,20 +111,18 @@ struct EmptyClassroomViewModelTests {
 
         #expect(harness.model.content == .noData)
         #expect(harness.requestCount == 0)
-        #expect(harness.model.nextTeachingDay == Self.day(19))
+        #expect(harness.model.nextWeekday == Self.day(19))
     }
 
-    @Test("a holiday shows its name and no rooms, without asking the site")
-    func holiday() {
-        let holiday = Holiday(id: 1, nameZh: "國慶日", nameEn: "National Day", start: Self.day(15), end: Self.day(15))
-        let harness = Harness(at: Self.time(14, 22, 30), holiday: holiday)
+    @Test("a holiday or a break opens on today and shows the rooms the site has")
+    func dayWithoutClasses() async throws {
+        let harness = Harness(at: Self.time(14, 10, 5), isClassDay: false)
+        harness.serveDay([Pages.row("IB-508", "..............")])
         harness.model.appear()
-        #expect(harness.model.selectedDay == Self.day(16))
 
-        harness.model.select(day: Self.day(15))
-
-        #expect(harness.model.content == .holiday(name: holiday.name()))
-        #expect(harness.requestCount == 0)
+        #expect(harness.model.selectedDay == Self.day(14))
+        try await waitUntil { harness.model.usage != nil }
+        #expect(harness.model.usage?.rooms.map(\.room) == ["IB-508"])
     }
 
     @Test("the day's rooms show once read, and a day the site has no rooms for is no data")
@@ -419,7 +416,7 @@ struct EmptyClassroomViewModelTests {
         #expect(harness.model.usage?.rooms.map(\.room) == ["E1-306", "IB-508", "TR-617"])
     }
 
-    @Test("once a day is read the next teaching days are too, while the screen is open")
+    @Test("once a day is read the next weekdays are too, while the screen is open")
     func readsAhead() async throws {
         let harness = Harness(at: Self.time(15, 10, 5), daysAhead: 2)
         let monday = SettingsAPIStub.ReplyGate()
@@ -441,7 +438,7 @@ struct EmptyClassroomViewModelTests {
         #expect(harness.requestCount == 6)
     }
 
-    @Test("a pull on the day being read ahead starts its own read at once, and a day off ends the reading ahead")
+    @Test("a pull on the day being read ahead starts its own read at once, and a weekend ends the reading ahead")
     func aPullEndsTheReadingAhead() async throws {
         let harness = Harness(at: Self.time(14, 10, 5), daysAhead: 2)
         let held = SettingsAPIStub.ReplyGate()

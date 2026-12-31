@@ -12,8 +12,6 @@ final class EmptyClassroomViewModel {
         case rooms(CampusUsage)
         /// A weekend, or a weekday the site answers with no rooms.
         case noData
-        /// The site shows the weekly timetable on a holiday, so its rooms are not shown.
-        case holiday(name: String)
         case failed(offline: Bool)
     }
 
@@ -82,12 +80,10 @@ final class EmptyClassroomViewModel {
         isShowingToday ? EmptyClassroomSchedule.upcomingPeriod(at: now) : nil
     }
 
-    var nextTeachingDay: Date? {
+    var nextWeekday: Date? {
         guard let last = days.last else { return nil }
         let remaining = TaipeiTime.calendar.dateComponents([.day], from: selectedDay, to: last).day ?? 0
-        return EmptyClassroomSchedule.nextTeachingDay(
-            after: selectedDay, horizon: remaining, isTeachingDay: calendar.isTeachingDay
-        )
+        return EmptyClassroomSchedule.nextWeekday(after: selectedDay, horizon: remaining)
     }
 
     var usage: CampusUsage? {
@@ -124,9 +120,7 @@ final class EmptyClassroomViewModel {
         let hasOpened = presence != .unopened
         presence = .shown
         if !hasOpened || selectedDay < today || selectedPeriod < endedPeriods {
-            let opening = EmptyClassroomSchedule.opening(
-                at: now, horizon: Self.dayCount - 1, isTeachingDay: calendar.isTeachingDay
-            )
+            let opening = EmptyClassroomSchedule.opening(at: now, horizon: Self.dayCount - 1)
             selectedDay = opening.day
             selectedPeriod = opening.period
         }
@@ -158,13 +152,6 @@ final class EmptyClassroomViewModel {
     func reloadCourses() {
         calendar.reloadCourses()
         refreshClasses()
-    }
-
-    func storesDidChange() {
-        reloadCourses()
-        guard let off = calendar.dayOff(selectedDay) else { return }
-        loader.stop()
-        show(Self.content(for: off))
     }
 
     func select(day: Date) {
@@ -212,9 +199,9 @@ final class EmptyClassroomViewModel {
     private func load(force: Bool) {
         let day = selectedDay
         if !force, loader.isReading(day) { return }
-        if let off = calendar.dayOff(day) {
+        if EmptyClassroomSchedule.isWeekend(day) {
             loader.stop()
-            show(Self.content(for: off))
+            show(.noData)
             return
         }
         loader.stop(keepingAheadOf: force ? nil : day)
@@ -237,7 +224,8 @@ final class EmptyClassroomViewModel {
             switch outcome {
             case .success(let read):
                 show(Self.content(for: read.usage), readAt: read.readAt)
-                loader.readAhead(days.dropFirst().filter(calendar.isTeachingDay), by: reader) { [weak self] in
+                let weekdays = days.dropFirst().filter { !EmptyClassroomSchedule.isWeekend($0) }
+                loader.readAhead(weekdays, by: reader) { [weak self] in
                     self?.presence == .shown
                 }
             case .failure(let error):
@@ -250,13 +238,6 @@ final class EmptyClassroomViewModel {
 
     private static func content(for usage: CampusUsage) -> Content {
         usage.rooms.isEmpty ? .noData : .rooms(usage)
-    }
-
-    private static func content(for off: EmptyClassroomSchedule.DayOff) -> Content {
-        switch off {
-        case .weekend: .noData
-        case .holiday(let holiday): .holiday(name: holiday.name())
-        }
     }
 
     func dayLabel(_ day: Date, spoken: Bool = false) -> String {
