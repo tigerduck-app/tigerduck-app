@@ -27,6 +27,7 @@ struct MoodleGradesView: View {
                             itemsCard(items)
                         }
                     }
+                    .growsFromItsTop()
                     .revealsAfterLoading()
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -112,6 +113,13 @@ struct MoodleGradesView: View {
     }
 }
 
+extension View {
+    /// A `List` gives a row its new height at once and centers the content, still growing, in it.
+    func growsFromItsTop() -> some View {
+        frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+    }
+}
+
 struct MoodleGradeTotalCard: View {
     let total: MoodleGradeItem
     let policy: VisualStylePolicy
@@ -178,6 +186,7 @@ struct MoodleGradeRow: View {
                     feedback
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
