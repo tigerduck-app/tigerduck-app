@@ -21,6 +21,7 @@ final class PenPalRequestStore: AccountScoped {
     var answering: Set<String> { Set(changes.keys) }
 
     @ObservationIgnored private let client: PenPalClient
+    @ObservationIgnored private let demoBlocks: DemoPenPalBlocks
     @ObservationIgnored private let blocked: @MainActor (SignIn) -> PenPalPairingFailure?
     @ObservationIgnored private let refreshPenPals: @MainActor (SignIn) -> Void
     @ObservationIgnored private let noteReceived: @MainActor ([PenPalAPI.Requests.Received], SignIn) -> Void
@@ -29,11 +30,13 @@ final class PenPalRequestStore: AccountScoped {
 
     init(
         client: PenPalClient = PenPalClient(),
+        demoBlocks: DemoPenPalBlocks = .shared,
         blocked: @escaping @MainActor (SignIn) -> PenPalPairingFailure? = PenPalPairingWorld.whyNoPairing,
         refreshPenPals: @escaping @MainActor (SignIn) -> Void = { SchoolRefresh.penPals(for: $0) },
         noteReceived: @escaping @MainActor ([PenPalAPI.Requests.Received], SignIn) -> Void = { InboxStore.shared.note($0, for: $1) }
     ) {
         self.client = client
+        self.demoBlocks = demoBlocks
         self.blocked = blocked
         self.refreshPenPals = refreshPenPals
         self.noteReceived = noteReceived
@@ -120,9 +123,12 @@ final class PenPalRequestStore: AccountScoped {
 
     /// Refuses a request, or clears a withdrawn one.
     func refuse(_ request: PenPalAPI.Requests.Received, blocking: Bool = false, for signIn: SignIn) async -> PenPalPairingFailure? {
-        await change(request.student.studentId, for: signIn, endsRequest: true) {
-            try await client.refuseRequest(from: request.student.studentId, blocking: blocking, for: signIn)
+        let student = request.student
+        let failure = await change(student.studentId, for: signIn, endsRequest: true) {
+            try await client.refuseRequest(from: student.studentId, blocking: blocking, for: signIn)
         }
+        if blocking, signIn.isDemo { demoBlocks.add(PenPalAPI.Block(studentId: student.studentId, name: student.name), for: signIn) }
+        return failure
     }
 
     func withdraw(_ request: PenPalAPI.Requests.Sent, for signIn: SignIn) async -> PenPalPairingFailure? {

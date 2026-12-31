@@ -13,14 +13,16 @@ final class PenPalBlocks {
     private(set) var hasFailed = false
 
     @ObservationIgnored private let client: PenPalClient
+    @ObservationIgnored private let demoBlocks: DemoPenPalBlocks
 
-    init(signIn: SignIn, client: PenPalClient = PenPalClient()) {
+    init(signIn: SignIn, client: PenPalClient = PenPalClient(), demoBlocks: DemoPenPalBlocks = .shared) {
         self.signIn = signIn
         self.client = client
+        self.demoBlocks = demoBlocks
     }
 
     func load() async {
-        guard !signIn.isDemo else { return blocks = [] }
+        guard !signIn.isDemo else { return blocks = demoBlocks.blocks }
         do {
             let read = try await client.blocks(for: signIn)
             if signIn.isCurrent { blocks = read }
@@ -33,7 +35,11 @@ final class PenPalBlocks {
         guard unblocking.insert(block.id).inserted else { return nil }
         defer { unblocking.remove(block.id) }
         do {
-            try await client.unblock(block.studentId, for: signIn)
+            if signIn.isDemo {
+                demoBlocks.remove(block.studentId, for: signIn)
+            } else {
+                try await client.unblock(block.studentId, for: signIn)
+            }
             blocks?.removeAll { $0.id == block.id }
             return nil
         } catch {
