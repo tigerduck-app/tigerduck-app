@@ -314,6 +314,23 @@ struct CourseDeleteSyncTests {
         #expect(viewModel.editor.deletedCourseNos.isEmpty)
     }
 
+    @Test("A picked color goes to the server as the phone holds it, also when it only looks like the course's own")
+    func aPickSendsTheHeldColor() {
+        let folder = Self.freshDirectory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let viewModel = ClassTableViewModel(courses: CourseStore(folders: CacheFolders(root: folder)), importedTables: ImportedClassTableStore(
+            fileURL: folder.appendingPathComponent("imported_class_tables.json"), signedInStudentId: { "B11300000" }
+        ))
+        let course = SDCourse(courseNo: "ZZ9010001", courseName: "Color", semester: viewModel.currentSemester)
+        var sent: [UInt32] = []
+        viewModel.editor.sync.colorPick = { hex, _, _ in sent.append(hex) }
+
+        viewModel.editor.setColor(hex: 0x13579B, for: course)
+        viewModel.editor.setColor(hex: 0x13579A, for: course)
+
+        #expect(sent == [0x13579B, 0x13579B] && TigerDuckTheme.assignedHex(for: "ZZ9010001") == 0x13579B)
+    }
+
     @Test("A term reset still resets the term here when the class table closes while the backend delete runs")
     func resetOutlivesTheClassTable() async throws {
         let folder = Self.freshDirectory()
