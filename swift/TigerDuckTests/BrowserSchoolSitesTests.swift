@@ -63,6 +63,14 @@ struct BrowserSchoolSitesTests {
         #expect(BrowserSchoolSites.cookiesToDrop(from: jar, opening: start).isEmpty)
     }
 
+    @Test("the course selection system opens without the sign-in cookie that outlived its server session")
+    func courseSelectionSignsInAnew() {
+        let host = "courseselection.ntust.edu.tw"
+        let jar = [Self.sso, Self.cookie(".AspNet.Cookies", host, size: 900)] + Self.elsewhere
+
+        #expect(BrowserSchoolSites.cookiesToDrop(from: jar, opening: Self.url("https://\(host)/")).map(\.name) == [".AspNet.Cookies"])
+    }
+
     @Test func aSignInLinkIsOnlyAtItsHostsDefaultPortWithNoUser() {
         #expect(BrowserSchoolSites.isSignInLink(Self.url("https://sa02.ntust.edu.tw/WebCounseling/OAuth2/Login")))
         for address in [

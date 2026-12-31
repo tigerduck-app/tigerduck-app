@@ -12,15 +12,18 @@ nonisolated enum BrowserSchoolSites {
 
     /// The cookies of `url`'s own host that a request to it carries, when all the cookies the browser
     /// would send it pass ``cookieBudget``, or when `url` is a sign-in link, which its site offers
-    /// only to a browser signed out of it.
+    /// only to a browser signed out of it. The course selection system's sign-in cookie outlives its
+    /// server session, and alone it sends every page to the site's logout.
     static func cookiesToDrop(from cookies: [HTTPCookie], opening url: URL) -> [HTTPCookie] {
         guard let host = BrowserRouting.host(of: url) else { return [] }
         let path = url.path(percentEncoded: true)
         let sent = cookies.filter { isSent($0, to: host, path: path.isEmpty ? "/" : path) }
         let size = sent.reduce(0) { $0 + $1.name.utf8.count + $1.value.utf8.count + 2 }
-        guard size > cookieBudget || isSignInLink(url) else { return [] }
+        guard size > cookieBudget || isSignInLink(url) || host == courseSelectionHost else { return [] }
         return sent.filter { $0.domain.lowercased().trimmingPrefix(".") == host }
     }
+
+    private static let courseSelectionHost = "courseselection.ntust.edu.tw"
 
     /// What the sign-in button of a page that opens signed out loads, for the sites whose landing
     /// page waits for that tap; it goes through SSO and comes back to the site signed in.
