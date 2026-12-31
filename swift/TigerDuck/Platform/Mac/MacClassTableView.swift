@@ -87,14 +87,16 @@ struct MacClassTableView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(String(localized: "feature_class_table"))
                     .font(.largeTitle.bold())
-                Text(String(
-                    format: String(localized: "desktop_class_table_subtitle_value"),
-                    viewModel.displayLabel(for: viewModel.currentSemester),
-                    viewModel.courses.count,
-                    viewModel.grid.totalCredits.creditsText
-                ))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                if !viewModel.availableSemesters.isEmpty {
+                    Text(String(
+                        format: String(localized: "desktop_class_table_subtitle_value"),
+                        viewModel.displayLabel(for: viewModel.currentSemester),
+                        viewModel.courses.count,
+                        viewModel.grid.totalCredits.creditsText
+                    ))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer()
             switcher

@@ -15,13 +15,15 @@ struct MacClassTableToolbar: ToolbarContent {
     }
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .automatic) {
-            Picker(String(localized: "class_table_semester_picker_label"), selection: semester) {
-                ForEach(viewModel.availableSemesters, id: \.self) { code in
-                    Text(viewModel.displayLabel(for: code)).tag(code)
+        if !viewModel.availableSemesters.isEmpty {
+            ToolbarItem(placement: .automatic) {
+                Picker(String(localized: "class_table_semester_picker_label"), selection: semester) {
+                    ForEach(viewModel.availableSemesters, id: \.self) { code in
+                        Text(viewModel.displayLabel(for: code)).tag(code)
+                    }
                 }
+                .pickerStyle(.menu)
             }
-            .pickerStyle(.menu)
         }
         if viewModel.shownPerson != nil {
             ToolbarItem(placement: .automatic) {
