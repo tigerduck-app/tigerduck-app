@@ -45,9 +45,6 @@ with no rows for the term and a tombstone for every course it held.
   course shown, and takes back a local hide of one that no tombstone stands for, unless a delete of
   it from here may be on its way (`TermRead.hiddenByNothing`). The first sync of the class table
   sends such hides instead, since only the student can have made them (`TermRead.hidesNeverSent`).
-- Another device's reset hides a course only until course selection lists it here after the reset
-  (`ServerTombstone.hidesHere`). The roster upload that follows names the course, which lifts the
-  tombstone for every device.
 - A term with no server rows (a first sync, or another device mid-reset) is uploaded from what
   the tombstones leave visible, instead of being read as deleted elsewhere. Once the backend has
   reset the term (`term_resets` or `courses_reset_hlc`), a course added here that it does not

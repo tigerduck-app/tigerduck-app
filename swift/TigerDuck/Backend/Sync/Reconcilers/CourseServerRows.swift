@@ -27,12 +27,6 @@ nonisolated struct ServerTombstone {
         guard isReset, let resetClock, let hlc else { return false }
         return hlc <= resetClock
     }
-
-    @MainActor
-    func hidesHere(resetClock: Int64?, liveAnswer: CourseSelectionService.LiveAnswer?) -> Bool {
-        guard let courseNo, !isRemoval, !isOwnReset(resetClock: resetClock) else { return false }
-        return !isReset || !CourseServerRows.liveAnswerOutranks(liveAnswer, of: courseNo, since: hlc.map(PushAPI.date(ofClock:)))
-    }
 }
 
 enum CourseServerRows {
@@ -69,7 +63,7 @@ enum CourseServerRows {
     ) -> Set<String> {
         Set(rows.compactMap { row in
             guard row["enrollment_status"] as? String == "dropped", let courseNo = row["course_no"] as? String,
-                  !liveAnswerOutranks(liveAnswer, of: courseNo, since: FullSyncRunner.backendDate(row["updated_at"]))
+                  !liveAnswerOutranksDrop(liveAnswer, of: courseNo, droppedAt: FullSyncRunner.backendDate(row["updated_at"]))
             else { return nil }
             return courseNo
         })
@@ -83,11 +77,11 @@ enum CourseServerRows {
         }
     }
 
-    static func liveAnswerOutranks(
-        _ liveAnswer: CourseSelectionService.LiveAnswer?, of courseNo: String, since stamp: Date?
+    static func liveAnswerOutranksDrop(
+        _ liveAnswer: CourseSelectionService.LiveAnswer?, of courseNo: String, droppedAt: Date?
     ) -> Bool {
-        guard let liveAnswer, liveAnswer.courseNos.contains(courseNo), let stamp else { return false }
-        return liveAnswer.at > stamp.addingTimeInterval(CloudSyncCoordinator.clockSkewMargin)
+        guard let liveAnswer, liveAnswer.courseNos.contains(courseNo), let droppedAt else { return false }
+        return liveAnswer.at > droppedAt.addingTimeInterval(CloudSyncCoordinator.clockSkewMargin)
     }
 
     static func isFiled(_ row: [String: Any], under semester: String) -> Bool {

@@ -178,7 +178,7 @@ struct CourseRosterReconciler: CategoryReconciler {
         let left = Set(fetched.map(\.courseNo)).subtracting(localCourses.map(\.courseNo))
         let read = tombstones.map(ServerTombstone.init)
         let tombstoned = Set(read.compactMap { tombstone in
-            tombstone.hidesHere(resetClock: resetClock, liveAnswer: liveAnswer) ? tombstone.courseNo : nil
+            tombstone.isRemoval || tombstone.isOwnReset(resetClock: resetClock) ? nil : tombstone.courseNo
         })
         let unlisted = unlistedCourses(
             in: semester, listed: serverNos, tombstoned: tombstoned,
