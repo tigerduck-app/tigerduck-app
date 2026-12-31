@@ -25,6 +25,12 @@ nonisolated struct MailListRow: Identifiable, Hashable, Sendable {
     struct ID: Hashable, Sendable {
         var folder: String
         var uid: UInt32
+
+        /// False too for the mails of a folder that has none among `known`: they were not read yet.
+        func arrived(after known: Set<ID>) -> Bool {
+            let newest = known.lazy.filter { $0.folder == folder }.map(\.uid).max()
+            return newest.map { uid > $0 } ?? false
+        }
     }
 
     var folder: String

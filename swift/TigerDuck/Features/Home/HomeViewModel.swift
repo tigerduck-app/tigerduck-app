@@ -3,8 +3,6 @@ import UIKit
 
 @Observable
 final class HomeViewModel {
-    private static let assignmentMutationAnimation = Animation.snappy(duration: 0.28, extraBounce: 0)
-
     private var prefersReducedMotion: Bool { UIAccessibility.isReduceMotionEnabled }
 
     let layout = HomeLayout()
@@ -83,6 +81,6 @@ final class HomeViewModel {
     }
 
     private var markAnimation: Animation? {
-        prefersReducedMotion ? nil : Self.assignmentMutationAnimation
+        prefersReducedMotion ? nil : .listChange
     }
 }
