@@ -34,48 +34,31 @@ nonisolated enum EmptyClassroomSchedule {
     static func opening(
         at now: Date,
         horizon: Int,
-        isTeachingDay: (Date) -> Bool,
         calendar: Calendar = TaipeiTime.calendar
     ) -> (day: Date, period: Int) {
         let today = calendar.startOfDay(for: now)
         let upcoming = upcomingPeriod(at: now, calendar: calendar)
-        if isTeachingDay(today), let upcoming { return (today, upcoming) }
-        if let next = nextTeachingDay(after: today, horizon: horizon, isTeachingDay: isTeachingDay, calendar: calendar) {
+        if !isWeekend(today, calendar: calendar), let upcoming { return (today, upcoming) }
+        if let next = nextWeekday(after: today, horizon: horizon, calendar: calendar) {
             return (next, 0)
         }
         return (today, upcoming ?? 0)
     }
 
-    static func nextTeachingDay(
+    static func nextWeekday(
         after day: Date,
         horizon: Int,
-        isTeachingDay: (Date) -> Bool,
         calendar: Calendar = TaipeiTime.calendar
     ) -> Date? {
         guard horizon > 0 else { return nil }
         let start = calendar.startOfDay(for: day)
         return (1...horizon).lazy
             .compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
-            .first(where: isTeachingDay)
+            .first { !isWeekend($0, calendar: calendar) }
     }
 
-    nonisolated enum DayOff: Equatable {
-        case weekend
-        case holiday(Holiday)
-    }
-
-    /// Why `day` has no rooms to show, or nil on a teaching day. The booking system shows the
-    /// weekly timetable on a holiday as if classes met, and nothing at all on a weekend
-    /// (https://github.com/tigerduck-app/tigerduck-app/issues/478).
-    static func dayOff(
-        _ day: Date,
-        holidays: (Date) -> [Holiday],
-        calendar: Calendar = TaipeiTime.calendar
-    ) -> DayOff? {
-        if isWeekend(day, calendar: calendar) { return .weekend }
-        return holidays(day).first.map(DayOff.holiday)
-    }
-
+    /// The booking system shows no rooms on a weekend, and the weekly timetable on every other day,
+    /// holidays and breaks included (https://github.com/tigerduck-app/tigerduck-app/issues/478).
     static func isWeekend(_ day: Date, calendar: Calendar = TaipeiTime.calendar) -> Bool {
         let weekday = calendar.component(.weekday, from: day)
         return weekday == 1 || weekday == 7

@@ -82,7 +82,7 @@ struct EmptyClassroomView: View {
         .onChange(of: app.authService.session.currentSignIn) { viewModel.accountChanged() }
         .onChange(of: app.authService.hasStoredCredentials) { viewModel.accountChanged() }
         .onChange(of: AppDataRevision.current) {
-            viewModel.storesDidChange()
+            viewModel.reloadCourses()
         }
     }
 
@@ -159,9 +159,7 @@ struct EmptyClassroomContent: View {
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                 .padding(.top, TigerDuckTheme.Spacing.xl)
         case .noData:
-            dayOffCard(title: String(localized: "empty_classroom_no_data"))
-        case .holiday(let name):
-            dayOffCard(title: name)
+            noDataCard
         case .rooms:
             VStack(alignment: .leading, spacing: 0) { rooms }.revealsAfterLoading()
         }
@@ -174,10 +172,10 @@ struct EmptyClassroomContent: View {
         .presetCard(policy: policy)
     }
 
-    private func dayOffCard(title: String) -> some View {
-        ClassroomStateCard(title: title, policy: policy) {
-            if let next = viewModel.nextTeachingDay {
-                NextTeachingDayButton(day: next, onSelect: viewModel.select(day:))
+    private var noDataCard: some View {
+        ClassroomStateCard(title: String(localized: "empty_classroom_no_data"), policy: policy) {
+            if let next = viewModel.nextWeekday {
+                NextWeekdayButton(day: next, onSelect: viewModel.select(day:))
             }
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)

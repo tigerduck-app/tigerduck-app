@@ -45,7 +45,7 @@ struct EmptyClassroomLayoutTests {
         loader.noteSiteStatus()
         return EmptyClassroomViewModel(
             calendar: EmptyClassroomCalendar(
-                holidays: { _ in [] }, isClassDay: { _ in true }, courses: { [] }, rawRoom: { $0 }
+                isClassDay: { _ in true }, courses: { [] }, rawRoom: { $0 }
             ),
             loader: loader
         )
