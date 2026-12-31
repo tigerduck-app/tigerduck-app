@@ -85,6 +85,7 @@ struct PenPalPairingTests {
         #expect(model.owner?.name?.isEmpty == false)
         #expect(model.owner?.studentId == "B11308964")
         #expect(model.failure == nil)
+        #expect(await model.reset() == .unavailableInDemo)
 
         let request = PenPalRequest(world: PenPalPairingWorld(client: world.pairing.client))
         await request.opened(Self.code, for: demo)

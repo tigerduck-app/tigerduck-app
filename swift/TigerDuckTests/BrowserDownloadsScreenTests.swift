@@ -156,7 +156,7 @@ struct BrowserDownloadsScreenTests {
         }
     }
 
-    @Test("a long press on a saved file offers open, share, open in Files and remove", arguments: screens)
+    @Test("a long press on a saved file offers open, share, open in Files and delete", arguments: screens)
     func longPressMenu(screen: Screen) async throws {
         try await withAccessibilityAutomation {
             let place = SavedDownloadsTests.Place()
@@ -185,15 +185,15 @@ struct BrowserDownloadsScreenTests {
             }
             try await waitUntil { Self.isSettled(window) }
             let row = try #require(Self.element(containing: saved, in: sheet))
-            let remove = String(localized: "action_remove")
+            let delete = String(localized: "action_delete")
             let actions = (row.accessibilityCustomActions ?? []).map(\.name)
-            #expect(actions.filter { $0 == remove }.count == 1, "\(actions)")
+            #expect(actions.filter { $0 == delete }.count == 1, "\(actions)")
             #expect(actions.filter { $0 == String(localized: "browser_downloads_open_in_files") }.count == 1, "\(actions)")
             let frame = row.accessibilityFrame
             let center = window.convert(CGPoint(x: frame.midX, y: frame.midY), from: window.screen.coordinateSpace)
             try await fingerTap(at: center, in: window, holding: .milliseconds(1_200))
             try await waitUntil {
-                [String(localized: "browser_download_open"), String(localized: "browser_share_short"), remove]
+                [String(localized: "browser_download_open"), String(localized: "browser_share_short"), delete]
                     .allSatisfy { accessibilityElement(labeled: $0, in: window) != nil } && Self.isSettled(window)
             }
             window.saveSnapshot(as: Self.name("long-press", screen))

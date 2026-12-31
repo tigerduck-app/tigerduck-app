@@ -110,12 +110,12 @@ struct BrowserDownloadsView: View {
                     ContextMenuRow(String(localized: "browser_downloads_open_in_files"), systemImage: "folder", perform: openFolder),
                 ]),
                 ContextMenuSection(rows: [
-                    ContextMenuRow(String(localized: "action_remove"), systemImage: "trash", isDestructive: true, perform: remove),
+                    ContextMenuRow(String(localized: "action_delete"), systemImage: "trash", isDestructive: true, perform: remove),
                 ]),
             ]
         }
         .swipeActions {
-            Button(String(localized: "action_remove"), systemImage: "trash", role: .destructive, action: remove)
+            Button(String(localized: "action_delete"), systemImage: "trash", role: .destructive, action: remove)
         }
     }
 

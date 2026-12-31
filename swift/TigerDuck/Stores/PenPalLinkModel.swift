@@ -55,6 +55,7 @@ final class PenPalLinkModel: AccountScoped, Identifiable {
     /// Nil once the link is another one.
     func reset() async -> PenPalPairingFailure? {
         guard !isResetting else { return nil }
+        if signIn.isDemo { return .unavailableInDemo }
         if let blocked = world.blocked(signIn) { return blocked }
         isResetting = true
         defer { isResetting = false }
