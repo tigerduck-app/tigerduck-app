@@ -25,6 +25,7 @@ final class NewItems<ID: Hashable> {
     }
 
     private var noted: Shown?
+    private var lastHeld: Set<ID> = []
     private var arrivals = Arrivals()
     private let now: () -> ContinuousClock.Instant
 
@@ -34,14 +35,15 @@ final class NewItems<ID: Hashable> {
 
     func arrivals(in shown: Shown, where isNew: (ID, Set<ID>) -> Bool) -> Arrivals {
         guard let noted, noted != shown else { return arrivals }
-        let known = Set(noted.ids)
-        guard noted.list == shown.list, !known.isDisjoint(with: shown.ids) else { return Arrivals() }
-        let joined = Set(shown.ids).subtracting(known).filter { isNew($0, known) }
+        let wasEmptied = noted.ids.isEmpty && !lastHeld.isEmpty
+        guard noted.list == shown.list, wasEmptied || !lastHeld.isDisjoint(with: shown.ids) else { return Arrivals() }
+        let joined = Set(shown.ids).subtracting(lastHeld).filter { isNew($0, lastHeld) }
         return joined.isEmpty ? Arrivals() : Arrivals(ids: joined, at: now())
     }
 
     func note(_ shown: Shown, where isNew: (ID, Set<ID>) -> Bool) {
         arrivals = arrivals(in: shown, where: isNew)
+        if !shown.ids.isEmpty || noted?.list != shown.list { lastHeld = Set(shown.ids) }
         noted = shown
     }
 }

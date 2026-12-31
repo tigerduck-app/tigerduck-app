@@ -27,6 +27,20 @@ struct NewItemsTests {
         #expect(items.arrivals(in: Shown(ids: [1, 2]), where: Self.all) == Arrivals())
     }
 
+    @Test("an item that joins a list whose last one left is new, unlike a first load's and one that comes back")
+    func joinsAnEmptiedList() {
+        let items = NewItems<Int>()
+        items.note(Shown(ids: [], list: "incomplete"), where: Self.all)
+        #expect(items.arrivals(in: Shown(ids: [1], list: "incomplete"), where: Self.all).ids.isEmpty)
+        items.note(Shown(ids: [1], list: "incomplete"), where: Self.all)
+        items.note(Shown(ids: [], list: "incomplete"), where: Self.all)
+        #expect(items.arrivals(in: Shown(ids: [1, 2], list: "incomplete"), where: Self.all).ids == [2])
+        #expect(items.arrivals(in: Shown(ids: [2], list: "all"), where: Self.all).ids.isEmpty)
+
+        items.note(Shown(ids: [], list: "all"), where: Self.all)
+        #expect(items.arrivals(in: Shown(ids: [2], list: "all"), where: Self.all).ids.isEmpty)
+    }
+
     @Test("a filter's other items, another folder's and those only read later are not new")
     func otherLists() {
         let items = NewItems<Int>()
