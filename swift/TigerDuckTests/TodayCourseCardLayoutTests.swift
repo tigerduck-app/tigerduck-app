@@ -43,6 +43,50 @@ struct TodayCourseCardLayoutTests {
         }
     }
 
+    @Observable
+    final class Cards {
+        var height: CGFloat = 40
+        var shownHeights: [CGFloat] = []
+    }
+
+    private struct Row: View {
+        let cards: Cards
+
+        var body: some View {
+            VStack {
+                EqualHeightHStack(spacing: 8) {
+                    Color.red.frame(maxHeight: .infinity)
+                    Color.blue.frame(height: cards.height)
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cards.shownHeights.append($0) }
+                Spacer()
+            }
+        }
+    }
+
+    @Test("a row of cards grows with its tallest card at once and shrinks with it once, after its heights kept still")
+    func rowFollowsItsCards() async throws {
+        let cards = Cards()
+        let window = try ClubScreensTests.show(Row(cards: cards), look: ClubScreensTests.looks[0])
+        defer { window.isHidden = true }
+        try await waitUntil { cards.shownHeights.last == 40 }
+        cards.shownHeights = [40]
+
+        cards.height = 60
+        try await waitUntil { cards.shownHeights.last == 60 }
+        for height in [40, 60, 40, 60, 40] as [CGFloat] {
+            cards.height = height
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(cards.shownHeights == [40, 60], "a neighbour that comes and goes moves nothing")
+
+        try await waitUntil { cards.shownHeights.last == 40 }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(cards.shownHeights.last == 40)
+        let shrinking = cards.shownHeights.dropFirst()
+        #expect(shrinking.elementsEqual(shrinking.sorted(by: >)), "\(cards.shownHeights)")
+    }
+
     private static func card(named name: String, in window: UIWindow) -> NSObject? {
         exposedAccessibilityElements(in: window).first { $0.accessibilityLabel?.contains(name) == true }
     }
