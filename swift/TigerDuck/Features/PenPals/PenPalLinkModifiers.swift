@@ -38,10 +38,11 @@ extension View {
 private struct PenPalLinkLoading: ViewModifier {
     let model: PenPalLinkModel
     @Environment(\.dismiss) private var dismiss
+    @State private var reads = 0
 
     func body(content: Content) -> some View {
         content
-            .task {
+            .task(id: reads) {
                 await model.load()
                 while model.link == nil, model.failure?.mayPassByItself == true {
                     guard (try? await AppClock.sleep(until: ContinuousClock.now + .seconds(5))) != nil else { return }
@@ -49,7 +50,7 @@ private struct PenPalLinkLoading: ViewModifier {
                 }
             }
             .penPalPrompts(model.failure.flatMap { $0.mayPassByItself ? nil : .failed($0) }) { answer in
-                if case .syncSettingsClosed = answer, model.mayPair { Task { await model.load() } } else { dismiss() }
+                if case .syncSettingsClosed = answer, model.mayPair { reads += 1 } else { dismiss() }
             }
     }
 }

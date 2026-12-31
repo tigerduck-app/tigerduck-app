@@ -36,7 +36,7 @@ final class PenPalLinkModel: AccountScoped, Identifiable {
         }
         if let blocked = world.blocked(signIn) { return fail(blocked) }
         if failure?.mayPassByItself != true { failure = nil }
-        _ = await world.resets.underWay?.value
+        if let underWay = world.resets.underWay, await underWay.value == nil, signIn.isCurrent { showKept() }
         let resets = world.resets.count
         do {
             let own = try await world.client.link(for: signIn)
