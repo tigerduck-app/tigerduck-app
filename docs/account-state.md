@@ -111,6 +111,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `defaultAppIcon` | device |  |
 | defaults | `demoSignedIn` | school | `swift/TigerDuck/Account/Demo/DemoAccount.swift` `forgetAccount` and `swift/TigerDuck/Account/Demo/DemoAccount.swift` `leave` |
 | defaults | `emptyClassroomBuilding` | school | `swift/TigerDuck/Account/SchoolAccountKeys.swift` `forgetAccount` |
+| defaults | `emptyClassroomBuildingOrder` | device |  |
 | defaults | `manualGrades` | school | `swift/TigerDuck/Account/SchoolAccountKeys.swift` `forgetAccount` |
 | defaults | `flipToLibraryEnabled` | device |  |
 | defaults | `guessDepartmentsInCourseMembers` | device |  |
@@ -189,6 +190,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | cache | `bulletin_details/` | school | `swift/TigerDuck/Persistence/BulletinFiles.swift` `forgetAccount` |
 | cache | `bulletin_summaries.json` | school | `swift/TigerDuck/Persistence/BulletinFiles.swift` `forgetAccount` |
 | cache | `calendar_events.json` | school | `swift/TigerDuck/Persistence/CalendarEventFiles.swift` `forgetAccount` |
+| cache | `classroom_usage.json` | school | `swift/TigerDuck/Persistence/ClassroomUsageFiles.swift` `forgetAccount` |
 | cache | `closed_unsubmitted_assignments.json` | school | `swift/TigerDuck/Persistence/AssignmentFiles.swift` `forgetAccount` |
 | cache | `club_activities.json` | device |  |
 | cache | `club_directory.json` | device |  |

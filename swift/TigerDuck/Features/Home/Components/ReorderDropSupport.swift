@@ -11,6 +11,7 @@ struct ReorderDragPayload: Codable, Hashable, Identifiable, Sendable, Transferab
     enum Kind: String, Codable, Hashable, Sendable {
         case homeSection
         case widget
+        case building
     }
 
     let id: String
