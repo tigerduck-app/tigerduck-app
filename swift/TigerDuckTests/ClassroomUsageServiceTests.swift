@@ -267,7 +267,7 @@ struct ClassroomUsageServiceTests {
         let harness = Harness()
         harness.serve(Pages.signInPage, status: 502)
         let session = harness.account.session
-        let policy = TransientRetry.Policy(delays: [.zero], sleep: { _ in await MainActor.run { session.endSignIn() } })
+        let policy = TransientRetry.Policy(delays: [.zero], sleep: { _ in _ = await MainActor.run { session.endSignIn() } })
 
         await TransientRetry.$policyForTesting.withValue(policy) {
             await #expect(throws: CancellationError.self) { try await harness.usage(on: Self.day(10, 15)) }
