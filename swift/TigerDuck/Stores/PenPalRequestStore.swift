@@ -115,6 +115,7 @@ final class PenPalRequestStore: AccountScoped {
     }
 
     func accept(_ request: PenPalAPI.Requests.Received, for signIn: SignIn) async -> PenPalPairingFailure? {
+        if signIn.isDemo { return .unavailableInDemo }
         if let blocked = blocked(signIn) { return blocked }
         return await change(request.student.studentId, for: signIn, endsRequest: true, mayChangePenPals: true) {
             _ = try await client.acceptRequest(request.id, for: signIn)

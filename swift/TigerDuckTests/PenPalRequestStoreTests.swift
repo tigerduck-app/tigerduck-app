@@ -266,6 +266,7 @@ struct PenPalRequestStoreTests {
                 id: Self.ming, student: .init(studentId: "B11300009", name: "王小明"), receivedAt: Date(), withdrawn: false
             )
             world.store.show(.init(received: [request]), for: demo)
+            #expect(await world.store.accept(request, for: demo) == .unavailableInDemo)
             #expect(await world.store.refuse(request, for: demo) == nil)
             #expect(world.received == [])
             #expect(world.demoBlocks.blocks.isEmpty)

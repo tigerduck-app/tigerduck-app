@@ -140,6 +140,7 @@ struct PenPalCodePageTests {
         (.failed(.suspended), "pen_pal_suspended", nil, ["action_got_it"]),
         (.failed(.blockedByMe), "pen_pal_blocked_by_me", nil, ["action_got_it"]),
         (.failed(.requestUnavailable), "pen_pal_request_unavailable", nil, ["action_got_it"]),
+        (.failed(.unavailableInDemo), "demo_account_unavailable", nil, ["action_got_it"]),
     ] as [(PenPalPrompt, String, String?, [String])])
     func thePrompts(prompt: PenPalPrompt, title: String, message: String?, buttons: [String]) async throws {
         let prompted = Prompted()

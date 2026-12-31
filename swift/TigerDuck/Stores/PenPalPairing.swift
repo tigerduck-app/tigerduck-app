@@ -38,7 +38,7 @@ nonisolated struct PenPalStudent: Equatable, Sendable {
 
 nonisolated enum PenPalPairingFailure: Equatable, Sendable {
     case refused, codeGone, needsSync, otherSyncOff, already, limit, demo, ownCode, tooManyTries, unreachable
-    case suspended, blockedByMe, requestLimit, requestUnavailable
+    case suspended, blockedByMe, requestLimit, requestUnavailable, unavailableInDemo
 
     /// `sync_off` is about the caller, `pen_pal_unavailable` about the other student.
     init(_ error: any Error) {
