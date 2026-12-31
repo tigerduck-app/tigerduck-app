@@ -60,7 +60,7 @@ struct LoadingRevealScreenTests {
     }
 
     /// The window as it shows mid-animation; `drawHierarchy` draws the values animations end at.
-    private static func presented(_ window: UIWindow) -> UIImage {
+    static func presented(_ window: UIWindow) -> UIImage {
         UIGraphicsImageRenderer(bounds: window.bounds).image { context in
             (window.layer.presentation() ?? window.layer).render(in: context.cgContext)
         }
