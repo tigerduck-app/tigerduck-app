@@ -20,10 +20,36 @@ nonisolated enum BrowserSchoolSites {
         let sent = cookies.filter { isSent($0, to: host, path: path.isEmpty ? "/" : path) }
         let size = sent.reduce(0) { $0 + $1.name.utf8.count + $1.value.utf8.count + 2 }
         guard size > cookieBudget || isSignInLink(url) || host == courseSelectionHost else { return [] }
-        return sent.filter { $0.domain.lowercased().trimmingPrefix(".") == host }
+        return sent.filter { BrowserRouting.cookieDomain($0) == host && $0.name != cultureCookie }
     }
 
+    /// NTUST's sites are Chinese without these cookies, whatever `Accept-Language` says. The course
+    /// evaluation and grade systems read `ntustLan`; the course selection, counseling, dormitory and
+    /// student records systems read `_culture`, and their own language menus set it.
+    static let englishCookies = ([(languageCookie, ".ntust.edu.tw")] + cultureHosts.map { (cultureCookie, $0) }).compactMap { name, domain in
+        HTTPCookie(properties: [.name: name, .value: "en-US", .domain: domain, .path: "/"])
+    }
+
+    static func isLanguageCookie(_ cookie: HTTPCookie) -> Bool {
+        guard cookie.name == cultureCookie else { return cookie.name == languageCookie }
+        return cultureHosts.contains(BrowserRouting.cookieDomain(cookie))
+    }
+
+    private static let languageCookie = "ntustLan"
+    private static let cultureCookie = "_culture"
     private static let courseSelectionHost = "courseselection.ntust.edu.tw"
+    private static let cultureHosts = [courseSelectionHost, "sa.ntust.edu.tw", "sa02.ntust.edu.tw", "stuinfosys.ntust.edu.tw"]
+
+    /// The research ethics course keeps its language in its server session, which only these pages
+    /// of its language menu set; they go on to the front page.
+    static func page(_ url: URL, in language: PortalLanguage) -> URL {
+        guard BrowserRouting.host(of: url) == "ae.cge.ntust.edu.tw",
+              ["", "/"].contains(url.path(percentEncoded: true)) else { return url }
+        return switch language {
+        case .en: URL.knownGood("https://ae.cge.ntust.edu.tw/language/en")
+        case .zh: URL.knownGood("https://ae.cge.ntust.edu.tw/language/zh-TW")
+        }
+    }
 
     /// What the sign-in button of a page that opens signed out loads, for the sites whose landing
     /// page waits for that tap; it goes through SSO and comes back to the site signed in.
@@ -60,6 +86,7 @@ nonisolated enum BrowserSchoolSites {
             URL.knownGood("https://sa02.ntust.edu.tw/WebCounseling/OAuth2/Login")
         },
         SignInPage(host: "sa.ntust.edu.tw", path: "/dorm/"): { _ in URL.knownGood("https://sa.ntust.edu.tw/Dorm/OAuth2/Login") },
+        SignInPage(host: "sa02.ntust.edu.tw", path: "/dorm/"): { _ in URL.knownGood("https://sa02.ntust.edu.tw/Dorm/OAuth2/Login") },
     ]
 
     /// A sign-in form of a site's own: the names of its student id and password fields, which the

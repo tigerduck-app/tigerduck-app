@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import Testing
+import WebKit
 @testable import TigerDuck
 
 struct BrowserSchoolSitesTests {
@@ -52,7 +53,7 @@ struct BrowserSchoolSitesTests {
 
     /// WebCounseling keeps its sign-in in `.AspNet.Cookies` on the host's whole path, with an expiry,
     /// and offers its sign-in link only to a browser signed out of it.
-    @Test(arguments: ["https://querycourse.ntust.edu.tw/QueryCourse/", "https://sa02.ntust.edu.tw/WebCounseling/", "https://sa.ntust.edu.tw/Dorm/"])
+    @Test(arguments: ["https://querycourse.ntust.edu.tw/QueryCourse/", "https://sa02.ntust.edu.tw/WebCounseling/", "https://sa02.ntust.edu.tw/Dorm/", "https://sa.ntust.edu.tw/Dorm/"])
     func aSignInLinkOpensWithoutItsSitesSessionHoweverSmall(_ address: String) throws {
         let start = Self.url(address)
         let host = try #require(start.host())
@@ -66,9 +67,49 @@ struct BrowserSchoolSitesTests {
     @Test("the course selection system opens without the sign-in cookie that outlived its server session")
     func courseSelectionSignsInAnew() {
         let host = "courseselection.ntust.edu.tw"
-        let jar = [Self.sso, Self.cookie(".AspNet.Cookies", host, size: 900)] + Self.elsewhere
+        let jar = [Self.sso, Self.cookie(".AspNet.Cookies", host, size: 900), Self.cookie("_culture", host)] + Self.elsewhere
 
         #expect(BrowserSchoolSites.cookiesToDrop(from: jar, opening: Self.url("https://\(host)/")).map(\.name) == [".AspNet.Cookies"])
+    }
+
+    @Test("a page opens in the app's language, in place of the one its site last kept", arguments: [
+        (PortalLanguage.en, "zh-TW"), (.zh, "en-US"),
+    ])
+    @MainActor
+    func theAppsLanguage(_ language: PortalLanguage, kept: String) async throws {
+        let store = WKWebsiteDataStore.nonPersistent()
+        _ = await store.dataRecords(ofTypes: [WKWebsiteDataTypeCookies])
+        await store.httpCookieStore.setCookie(Self.cookie(".AspNet.Cookies", "sa02.ntust.edu.tw"))
+        await store.httpCookieStore.setCookie(Self.cookie("ASP.NET_SessionId", Self.stuinfosys))
+        for (name, domain) in [("_culture", Self.stuinfosys), ("ntustLan", Self.stuinfosys), ("ntustLan", ".ntust.edu.tw")] {
+            await store.httpCookieStore.setCookie(try #require(HTTPCookie(properties: [
+                .name: name, .value: kept, .domain: domain, .path: "/", HTTPCookiePropertyKey("HttpOnly"): "TRUE",
+            ])))
+        }
+        let signIn = TestSignIn()
+
+        for _ in 0..<2 {
+            let opened = await BrowserSiteSignIn.opening(
+                Self.url("https://sa02.ntust.edu.tw/WebCounseling/"), for: signIn.signIn, in: store, language: language
+            )
+            #expect(opened == Self.url("https://sa02.ntust.edu.tw/WebCounseling/OAuth2/Login"))
+        }
+
+        let cookies = await store.httpCookieStore.allCookies()
+        let culture = ["courseselection", "sa", "sa02", "stuinfosys"].map { "_culture en-US \($0).ntust.edu.tw" }
+        #expect(cookies.map { "\($0.name) \($0.value) \($0.domain)" }.sorted() == (
+            ["ASP.NET_SessionId v stuinfosys.ntust.edu.tw"] + (language == .en ? culture + ["ntustLan en-US .ntust.edu.tw"] : [])
+        ).sorted())
+        #expect(!cookies.contains(where: BrowserRouting.isSharedCookie))
+    }
+
+    @Test func theResearchEthicsCourseOpensAtItsMenusLanguagePage() {
+        let front = Self.url("https://ae.cge.ntust.edu.tw")
+        #expect(BrowserSchoolSites.page(front, in: .en) == Self.url("https://ae.cge.ntust.edu.tw/language/en"))
+        #expect(BrowserSchoolSites.page(front, in: .zh) == Self.url("https://ae.cge.ntust.edu.tw/language/zh-TW"))
+        for address in ["https://ae.cge.ntust.edu.tw/courses/1", "https://stuinfosys.ntust.edu.tw/ThesisAdvisor"] {
+            #expect(BrowserSchoolSites.page(Self.url(address), in: .en) == Self.url(address))
+        }
     }
 
     @Test func aSignInLinkIsOnlyAtItsHostsDefaultPortWithNoUser() {
@@ -96,6 +137,8 @@ struct BrowserSchoolSitesTests {
     @Test func theDormitorySystemOpensThroughItsSignInLink() {
         #expect(BrowserSchoolSites.signInLink(for: Self.url("https://sa.ntust.edu.tw/Dorm/"))
             == Self.url("https://sa.ntust.edu.tw/Dorm/OAuth2/Login"))
+        #expect(BrowserSchoolSites.signInLink(for: Self.url("https://sa02.ntust.edu.tw/Dorm/"))
+            == Self.url("https://sa02.ntust.edu.tw/Dorm/OAuth2/Login"))
         #expect(BrowserSchoolSites.signInLink(for: Self.url("https://sa.ntust.edu.tw/Scholarship/")) == nil)
     }
 

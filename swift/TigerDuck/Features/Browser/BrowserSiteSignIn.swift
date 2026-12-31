@@ -1,3 +1,4 @@
+import Defaults
 import WebKit
 
 /// Signs the browser in to a school site with a password of its own, or fills its sign-in form,
@@ -187,12 +188,24 @@ extension BrowserSiteSignIn {
         }
     }
 
-    /// What the browser loads to open `start`: its site's sign-in link where it has one, without the
-    /// cookies `BrowserSchoolSites.cookiesToDrop` names.
-    static func opening(_ start: URL, for signIn: SignIn, in store: WKWebsiteDataStore) async -> URL {
-        let opening = signIn.isDemo ? start : BrowserSchoolSites.signInLink(for: start) ?? start
-        for cookie in BrowserSchoolSites.cookiesToDrop(from: await store.httpCookieStore.allCookies(), opening: opening) {
+    /// What the browser loads to open `start` in the app's language: its site's sign-in link where
+    /// it has one, without the cookies `BrowserSchoolSites.cookiesToDrop` names. A language cookie
+    /// is deleted first, as setting one leaves a site's own `HttpOnly` cookie in place.
+    static func opening(
+        _ start: URL, for signIn: SignIn, in store: WKWebsiteDataStore,
+        language: PortalLanguage = PortalLanguage(appLanguage: Defaults[.appLanguage])
+    ) async -> URL {
+        let resets = BrowserData.shared.storeResets
+        let opening = signIn.isDemo ? start : BrowserSchoolSites.signInLink(for: start)
+            ?? BrowserSchoolSites.page(start, in: language)
+        let cookies = await store.httpCookieStore.allCookies()
+        let dropped = BrowserSchoolSites.cookiesToDrop(from: cookies, opening: opening)
+        for cookie in dropped + cookies.filter(BrowserSchoolSites.isLanguageCookie) {
             await store.httpCookieStore.deleteCookie(cookie)
+        }
+        for cookie in language == .en ? BrowserSchoolSites.englishCookies : [] {
+            guard BrowserData.shared.storeResets == resets else { break }
+            await store.httpCookieStore.setCookie(cookie)
         }
         return opening
     }
