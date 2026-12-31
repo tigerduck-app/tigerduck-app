@@ -1326,5 +1326,27 @@
         { "symbol": "paintbrush", "title": "Interface", "body": "Fixes interaction issues" }
       ]
     }
+  },
+  "4.3.0": {
+    "zh-TW": {
+      "title": "4.3.0 更新內容",
+      "items": [
+        { "symbol": "person.2.fill", "title": "筆友", "body": "全新筆友頁面" },
+        { "symbol": "bell.fill", "title": "通知", "body": "新公告、作業與成績會主動通知" },
+        { "symbol": "waveform", "title": "Siri 與捷徑", "body": "可做到最最最基本的事情" },
+        { "symbol": "applewatch", "title": "Apple Watch 與即時動態", "body": "教室位置更清楚" },
+        { "symbol": "doc.text", "title": "檔案預覽", "body": "修正跨行複製、改善調整字體大小" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.3.0",
+      "items": [
+        { "symbol": "person.2.fill", "title": "Pen pals", "body": "A new page for pen pals" },
+        { "symbol": "bell.fill", "title": "Notifications", "body": "Get told about new announcements, assignments and grades" },
+        { "symbol": "waveform", "title": "Siri and Shortcuts", "body": "Can do the very, very, very basics" },
+        { "symbol": "applewatch", "title": "Apple Watch and Live Activities", "body": "Your classroom is easier to see" },
+        { "symbol": "doc.text", "title": "File viewer", "body": "Fixes copying across lines and makes the text size easier to change" }
+      ]
+    }
   }
 }
