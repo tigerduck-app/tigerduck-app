@@ -104,7 +104,7 @@ struct CourseRosterReconciler: CategoryReconciler {
                 if userAdded.count != manualBefore { mergedSemesters.insert(semester) }
                 continue
             }
-            let unsent = localCourses.filter { shownAgain.contains($0.courseNo) && !serverNos.contains($0.courseNo) }
+            let unsent = term.neverReachedServer(hidden: deletedNos)
             if !unsent.isEmpty { app.uploads.uploadCourses(unsent, semester: semester, for: signIn) }
             if userAdded.count != manualBefore { mergedSemesters.insert(semester) }
 
@@ -147,6 +147,7 @@ struct CourseRosterReconciler: CategoryReconciler {
         let semester: String
         let rows: [[String: Any]]
         let serverNos: Set<String>
+        let heldByServer: Set<String>
         let localCourses: [SDCourse]
         let left: Set<String>
         let unlisted: (hide: Set<String>, drop: Set<String>)
@@ -155,6 +156,12 @@ struct CourseRosterReconciler: CategoryReconciler {
         let droppedOnServer: Set<String>
         let withdrawnOnServer: [SDCourse]
         let liveAnswerListsADrop: Bool
+
+        func neverReachedServer(hidden: Set<String>) -> [SDCourse] {
+            localCourses.filter {
+                !heldByServer.contains($0.courseNo) && !CourseTombstone.isHidden($0.courseNo, semester: semester, in: hidden)
+            }
+        }
 
         func hidesNeverSent(syncedBefore: Bool, deleting: Set<String>) -> Set<String> {
             guard !syncedBefore else { return [] }
@@ -188,7 +195,8 @@ struct CourseRosterReconciler: CategoryReconciler {
             hidden: hidden, adding: adding, termWasReset: termWasReset
         )
         return TermRead(
-            semester: semester, rows: rows, serverNos: serverNos, localCourses: localCourses, left: left, unlisted: unlisted,
+            semester: semester, rows: rows, serverNos: serverNos,
+            heldByServer: Set(termRows.compactMap { $0["course_no"] as? String }), localCourses: localCourses, left: left, unlisted: unlisted,
             hiddenByNothing: Set(localCourses.map(\.courseNo)).subtracting(tombstoned)
                 .filter { CourseTombstone.isHidden($0, semester: semester, in: hidden) },
             serverHoldsNothing: !CourseServerRows.holdsAnyCourse(termRows, listing: serverNos),

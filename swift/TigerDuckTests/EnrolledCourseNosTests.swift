@@ -436,6 +436,8 @@ struct SelectionDropsTests {
         let hidden: Set<String> = ["1151:GE1010001", "1151:PH1010004"]
 
         #expect(read([], []).unlisted.hide.isEmpty)
+        #expect(read([], []).neverReachedServer(hidden: []).map(\.courseNo) == ["GE1010001"])
+        #expect(read(hidden, []).neverReachedServer(hidden: hidden).isEmpty)
         #expect(read(hidden, []).hiddenByNothing == ["GE1010001"])
         #expect(read(hidden, Self.tombstones(["GE1010001"], kind: "remove")).hiddenByNothing == ["GE1010001"])
         #expect(read(hidden, Self.tombstones(["GE1010001"], kind: "hide")).hiddenByNothing.isEmpty)
