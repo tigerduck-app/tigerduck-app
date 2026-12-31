@@ -90,8 +90,9 @@ struct TouchAreaScreenTests {
             let window = try ClubScreensTests.show(BuildingSection(
                 directory: BuildingDirectory(rooms: rooms, period: 2), shown: "TR", period: 2, ended: 0,
                 policy: VisualStylePolicy(preset: .default), name: { "Building \($0)" },
-                onPick: { taps.names.append($0) }, onNextPeriod: nil, onRoom: { _ in taps.names.append("room") }
-            ), look: ClubScreensTests.looks[0], height: 400)
+                onPick: { taps.names.append($0) }, onMove: { _, _ in }, onNextPeriod: nil,
+                onRoom: { _ in taps.names.append("room") }
+            ) { EmptyView() }, look: ClubScreensTests.looks[0], height: 400)
             defer { window.isHidden = true }
 
             try await Self.tap("Building EE", offBy: CGPoint(x: 0, y: below), in: window) { !taps.names.isEmpty }

@@ -83,31 +83,18 @@ struct EmptyClassroomScheduleTests {
     )
 
     private static func dayOff(_ day: Date, in calendar: AcademicCalendar) -> EmptyClassroomSchedule.DayOff? {
-        EmptyClassroomSchedule.dayOff(day, holidays: calendar.holidays(on:), isInSession: { calendar.isInSession(on: $0) })
+        EmptyClassroomSchedule.dayOff(day, holidays: calendar.holidays(on:))
     }
 
-    @Test("a weekday in the term without a holiday is a teaching day, and any other day says why not")
+    @Test("a weekday without a holiday is a teaching day, between terms as well, and any other day says why not")
     func daysOff() {
         #expect(Self.dayOff(Self.day(10, 14), in: Self.fall) == nil)
         #expect(Self.dayOff(Self.date(2027, 1, 15), in: Self.fall) == nil)
         #expect(Self.dayOff(Self.day(10, 17), in: Self.fall) == .weekend)
         #expect(Self.dayOff(Self.day(10, 18), in: Self.fall) == .weekend)
         #expect(Self.dayOff(Self.day(10, 26), in: Self.fall) == .holiday(Self.fall.holidays[0]))
-        #expect(Self.dayOff(Self.day(9, 11), in: Self.fall) == .outOfTerm)
-        #expect(Self.dayOff(Self.date(2027, 1, 18), in: Self.fall) == .outOfTerm)
+        #expect(Self.dayOff(Self.day(9, 11), in: Self.fall) == nil)
+        #expect(Self.dayOff(Self.date(2027, 1, 18), in: Self.fall) == nil)
         #expect(Self.dayOff(Self.date(2027, 1, 18), in: .empty) == nil)
-    }
-
-    @Test("the next teaching day passes over the weeks between terms")
-    func betweenTerms() {
-        let spring = SemesterTerm(code: "1152", start: Self.date(2027, 2, 22), end: Self.date(2027, 6, 18))
-        let year = AcademicCalendar(revision: 1, terms: Self.fall.terms + [spring], holidays: [])
-        let isTeachingDay: (Date) -> Bool = { Self.dayOff($0, in: year) == nil }
-
-        #expect(EmptyClassroomSchedule.nextTeachingDay(after: Self.date(2027, 1, 15), horizon: 13, isTeachingDay: isTeachingDay) == nil)
-        #expect(EmptyClassroomSchedule.nextTeachingDay(after: Self.date(2027, 2, 12), horizon: 13, isTeachingDay: isTeachingDay) == Self.date(2027, 2, 22))
-        let opening = EmptyClassroomSchedule.opening(at: Self.date(2027, 2, 17, hour: 10), horizon: 13, isTeachingDay: isTeachingDay)
-        #expect(opening.day == Self.date(2027, 2, 22))
-        #expect(opening.period == 0)
     }
 }

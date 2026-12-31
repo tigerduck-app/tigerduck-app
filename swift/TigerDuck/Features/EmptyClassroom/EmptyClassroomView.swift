@@ -155,12 +155,9 @@ struct EmptyClassroomContent: View {
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                 .padding(.top, TigerDuckTheme.Spacing.xl)
         case .failed(let offline):
-            LoadFailureView(
-                title: String(localized: "empty_classroom_load_failed"), isOffline: offline, onRetry: viewModel.retry
-            )
-            .presetCard(policy: policy)
-            .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-            .padding(.top, TigerDuckTheme.Spacing.xl)
+            failure(offline: offline)
+                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+                .padding(.top, TigerDuckTheme.Spacing.xl)
         case .noData:
             dayOffCard(title: String(localized: "empty_classroom_no_data"))
         case .holiday(let name):
@@ -168,6 +165,13 @@ struct EmptyClassroomContent: View {
         case .rooms:
             rooms.revealsAfterLoading()
         }
+    }
+
+    private func failure(offline: Bool) -> some View {
+        LoadFailureView(
+            title: String(localized: "empty_classroom_load_failed"), isOffline: offline, onRetry: viewModel.retry
+        )
+        .presetCard(policy: policy)
     }
 
     private func dayOffCard(title: String) -> some View {
@@ -182,19 +186,21 @@ struct EmptyClassroomContent: View {
 
     @ViewBuilder
     private var rooms: some View {
-        let suggestion = viewModel.suggestion
-        if let suggestion {
+        let isComplete = viewModel.usage?.isComplete == true
+        if isComplete || viewModel.isReading, let suggestion = viewModel.suggestion {
             SuggestionSection(
                 suggestion: suggestion,
                 ended: viewModel.endedPeriods,
                 policy: policy,
                 onRoom: onRoom
             )
+            .redacted(reason: isComplete ? [] : .placeholder)
+            .disabled(!isComplete)
+            .accessibilityHidden(!isComplete)
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             .padding(.top, TigerDuckTheme.Spacing.xl)
         }
-        if let directory = viewModel.directory,
-           let shown = viewModel.shownBuilding(in: directory, suggestion: suggestion) {
+        if let directory = viewModel.directory, let shown = viewModel.shownBuilding(in: directory) {
             let period = viewModel.selectedPeriod
             BuildingSection(
                 directory: directory,
@@ -203,12 +209,19 @@ struct EmptyClassroomContent: View {
                 ended: viewModel.endedPeriods,
                 policy: policy,
                 name: viewModel.buildingName,
-                onPick: viewModel.pick(building:),
+                onPick: viewModel.buildings.pick,
+                onMove: { viewModel.buildings.move(in: directory.buildings.map(\.code), from: $0, to: $1) },
                 onNextPeriod: period + 1 < EmptyClassroomSchedule.periodIDs.count
                     ? { viewModel.select(period: period + 1) }
                     : nil,
                 onRoom: onRoom
-            )
+            ) {
+                if viewModel.isReading {
+                    ClassroomSkeleton(policy: policy)
+                } else {
+                    failure(offline: viewModel.loader.isOffline)
+                }
+            }
             .padding(.top, TigerDuckTheme.Spacing.xxl)
         }
     }
