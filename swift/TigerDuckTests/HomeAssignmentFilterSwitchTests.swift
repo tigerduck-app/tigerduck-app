@@ -37,7 +37,7 @@ struct HomeAssignmentFilterSwitchTests {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 0)
-            .animation(UpcomingAssignmentsView.listChangeAnimation, value: model.assignments.upcoming.map(\.assignmentId))
+            .animation(.listChange, value: model.assignments.upcoming.map(\.assignmentId))
             .background(Color.backgroundPrimary)
         }
     }
@@ -181,7 +181,7 @@ struct HomeAssignmentFilterSwitchTests {
         }
     }
 
-    /// The List's move and fade, `UpcomingAssignmentsView.listChangeAnimation`, come to rest within
+    /// The List's move and fade, `Animation.listChange`, come to rest within
     /// half a second; this leaves room for a busy simulator.
     static let motionEnds = Duration.milliseconds(700)
 

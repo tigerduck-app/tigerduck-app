@@ -200,7 +200,7 @@ nonisolated enum BrowserRouting {
         isSharedCookie(cookie) && (isMoodleReturnPage(target) || cookieDomain(cookie) != moodleHost)
     }
 
-    private static func cookieDomain(_ cookie: HTTPCookie) -> String {
+    static func cookieDomain(_ cookie: HTTPCookie) -> String {
         String(cookie.domain.lowercased().trimmingPrefix("."))
     }
 
