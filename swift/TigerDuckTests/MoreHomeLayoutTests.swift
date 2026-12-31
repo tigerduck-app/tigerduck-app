@@ -105,6 +105,37 @@ struct MoreHomeLayoutTests {
         }
     }
 
+    @Test("a pull shows the pen pal requests page's status dot clear of its title on a small phone", arguments: [320, 375] as [CGFloat])
+    func requestsHeaderFits(width: CGFloat) async throws {
+        try await withAccessibilityAutomation {
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: width, height: 812)
+            window.rootViewController = UIHostingController(rootView: NavigationStack(path: .constant([0])) {
+                Text(verbatim: "root").navigationDestination(for: Int.self) { _ in PenPalRequestsView(signIn: DemoAccountTests.demoSignIn()) }
+            })
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            let title = String(localized: "pen_pal_requests_title")
+            let header = { MoreScreen.top(in: window) }
+            try await waitUntil { header().contains { $0.accessibilityLabel == title } }
+            try await Task.sleep(for: .milliseconds(500))
+            let before = Set(header().compactMap(\.accessibilityLabel))
+
+            let finger = try Finger(in: window)
+            let (start, end) = (CGPoint(x: width / 2, y: 300), CGPoint(x: width / 2, y: 380))
+            try finger.down(at: start)
+            try await finger.slide(from: start, to: end, steps: 10)
+            defer { try? finger.up(at: end) }
+            try await waitUntil { header().contains { !before.contains($0.accessibilityLabel ?? "") } }
+
+            window.saveSnapshot(as: "pen-pal-requests-header-\(Int(width))")
+            let heading = try #require(header().first { $0.accessibilityLabel == title }).accessibilityFrame
+            let dot = try #require(header().first { !before.contains($0.accessibilityLabel ?? "") }).accessibilityFrame
+            #expect(heading.maxX <= dot.minX && dot.maxX <= width)
+        }
+    }
+
     @Test("the longest greeting the portal takes gets two lines clear of Home's own trailing items",
           arguments: [
               (.light, 375, false), (.dark, 375, false), (.largestText, 375, false), (.light, 320, false),
