@@ -73,8 +73,9 @@ struct CourseDetailChanges: View {
             }
         }
         let held = meetings.filter { !$0.isCancelled }.flatMap(\.changes)
+        let others = meetings.flatMap(\.changes).filter { ![.assessment, .online].contains($0.kind) }
         var shownIds = Set<Int>()
-        parts += (held.filter { $0.kind == .assessment } + held.filter { $0.kind == .online } + meetings.flatMap(\.notes))
+        parts += (held.filter { $0.kind == .assessment } + held.filter { $0.kind == .online } + others)
             .filter { shownIds.insert($0.id).inserted }
             .compactMap(\.listedText).map { (text: $0, spoken: $0) }
         var seen = Set<String>()

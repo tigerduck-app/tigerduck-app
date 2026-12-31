@@ -130,6 +130,7 @@ struct CourseChangeScreensTests {
             let labels = exposedAccessibilityLabels(in: window)
             #expect(labels.contains { $0.contains(String(localized: "course_change_online")) && $0.contains("計算機網路") })
             #expect(!labels.contains { $0.contains("計算機網路, \(assessment)") })
+            #expect(!labels.contains { $0.contains("  ") }, "the changed room's icon is not read: \(labels)")
         }
     }
 
@@ -146,6 +147,7 @@ struct CourseChangeScreensTests {
                 course("CS3002301", "計算機網路", "IB-201", ["4"]),
                 course("CS3003301", "資料結構", "TR-412", ["6", "7"]),
                 course("EE3004301", "電子學", "EE-404", ["8", "9"]),
+                course("MA3005301", "機率與統計", "IB-509", ["1"]),
             ]
             let changes = try CourseChanges(json: CourseChangesTests.feed([
                 CourseChangesTests.row(1, "assessment", course: "CS3001301", days: today, values: Self.exam),
@@ -154,6 +156,8 @@ struct CourseChangeScreensTests {
                 CourseChangesTests.row(4, "online", course: "CS3003301", days: today),
                 CourseChangesTests.row(5, "assessment", course: "EE3004301", days: today, values: Self.exam),
                 CourseChangesTests.row(6, "cancelled", course: "EE3004301", days: today),
+                CourseChangesTests.row(7, "start", course: "MA3005301", days: today, values: ["start": "21:10"]),
+                CourseChangesTests.row(8, "end", course: "MA3005301", days: today, values: ["end": "22:00"]),
             ]))
             let ongoing = courses.prefix(2).map { course in
                 OngoingCourseInfo(slot: CourseTimeSlot.buildSlots(from: [course], weekday: now.scheduleWeekday, on: now, changes: changes)[0], course: course)
@@ -173,8 +177,14 @@ struct CourseChangeScreensTests {
             let network = try #require(labels.first { $0.contains("計算機網路") })
             #expect(network.contains(online) && !network.contains(assessment))
             let structures = try #require(labels.first { $0.contains("資料結構") })
+            #expect(!labels.contains { $0.contains("  ") }, "\(labels)")
             #expect(structures.contains("資料結構, \(assessment)") && structures.contains(online) && !structures.contains("TR-412"))
-            #expect(labels.first { $0.contains("電子學") }?.contains(assessment) == false)
+            let cancelled = try #require(labels.first { $0.contains("電子學") })
+            #expect(cancelled.contains(String(localized: "course_card_cancelled")))
+            #expect(!cancelled.contains(assessment) && !cancelled.contains("EE-404"))
+            let moved = try #require(labels.first { $0.contains("機率與統計") })
+            #expect(moved.contains(TimeRange.spoken("21:10", "22:00")))
+            #expect(labels.last { !$0.isEmpty } == moved, "the class moved to the evening comes last")
         }
     }
 

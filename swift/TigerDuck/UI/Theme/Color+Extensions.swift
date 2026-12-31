@@ -97,5 +97,8 @@ extension Text {
     static func changedRoom(_ room: String) -> Text {
         Text("\(Image(systemName: "arrow.left.arrow.right")) \(Text(room).fontWeight(.semibold))")
             .foregroundStyle(Color.changeInk)
+            .accessibilityLabel(Text(room))
     }
+
+    static var cancelledClass: Text { Text(String(localized: "course_card_cancelled")).fontWeight(.semibold) }
 }

@@ -5,10 +5,6 @@ import TigerDuckCore
 struct CourseTimeSlot: Identifiable, Equatable, TimedClass {
     static let defaultDayRadius: Int = 28
 
-    static func == (lhs: CourseTimeSlot, rhs: CourseTimeSlot) -> Bool {
-        lhs.id == rhs.id
-    }
-
     let id: String
     let courseKey: String
     let title: String

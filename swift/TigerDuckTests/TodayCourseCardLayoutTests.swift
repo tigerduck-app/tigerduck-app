@@ -31,8 +31,10 @@ struct TodayCourseCardLayoutTests {
             window.saveSnapshot(as: "today-course-card-375-largest-\(language)")
 
             let shown = try #require(Self.card(named: course.courseName, in: window))
+            let now = AppClock.now()
+            let meetings = CourseTimeSlot.buildSlots(from: [course], weekday: now.scheduleWeekday, on: now, changes: .empty)
             let needed = UIHostingController(
-                rootView: TodayCourseCard(course: course).environment(\.dynamicTypeSize, .accessibility5)
+                rootView: TodayCourseCard(course: course, meetings: meetings).environment(\.dynamicTypeSize, .accessibility5)
             ).sizeThatFits(in: CGSize(width: 375, height: CGFloat.greatestFiniteMagnitude))
             #expect(shown.accessibilityFrame.height >= needed.height - 0.5, "\(shown.accessibilityFrame) for \(needed)")
             #expect(shown.accessibilityFrame.maxX <= window.bounds.maxX, "\(shown.accessibilityFrame)")
