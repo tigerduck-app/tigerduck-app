@@ -94,6 +94,7 @@ nonisolated extension Defaults.Keys {
     /// The icon the Default choice shows, the first of the portal's order this build ships.
     static let defaultAppIcon = Key<AppIcon?>("defaultAppIcon")
     static let appHome = Key<AppHomeCopy?>("appHome")
+    static let emptyClassroomBuildingOrder = Key<[String]>("emptyClassroomBuildingOrder", default: [])
     static let courseEvaluationRules = Key<CourseEvaluationRulesStore.Copy?>("courseEvaluationRules")
     /// SHA-256 of each evaluation page `CourseEvaluationReports` sent, the latest 200.
     static let courseEvaluationReportedPages = Key<[String]>("courseEvaluationReportedPages", default: [])

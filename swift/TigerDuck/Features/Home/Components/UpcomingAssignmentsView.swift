@@ -2,8 +2,6 @@ import SwiftUI
 
 /// Home is one `List`, so each assignment is a row that takes the system's `.swipeActions`.
 struct UpcomingAssignmentsView: View {
-    static let listChangeAnimation = Animation.snappy(duration: 0.28, extraBounce: 0)
-
     let assignments: [AssignmentStore.Assignment]
     let policy: VisualStylePolicy
     var courses: [CourseStore.Course] = []
@@ -56,6 +54,7 @@ struct UpcomingAssignmentsView: View {
                 }
             }
             .buttonStyle(.plain)
+            .revealsWhenNew(assignment.assignmentId)
             // The menu also names the icon-only swipe action for VoiceOver, Voice Control and
             // Switch Control, which the system leaves unnamed.
             .appContextMenu(preview: RoundedRectangle(cornerRadius: isCard ? TigerDuckTheme.CornerRadius.lg : 0)) {

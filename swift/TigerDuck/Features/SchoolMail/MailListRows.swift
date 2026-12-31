@@ -96,6 +96,7 @@ struct MailListRowButton: View {
         Button { onOpen(row) } label: {
             MailRowView(summary: row.summary, showsFlag: canFlag, policy: policy)
                 .revealsAfterLoading()
+                .revealsWhenNew(row.id)
         }
         .buttonStyle(.plain)
         .appContextMenu(

@@ -120,6 +120,7 @@ struct SchoolMailView: View {
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
         .loadingReveal()
+        .revealsNewItems(viewModel.rows.map(\.id)) { $0.arrived(after: $1) }
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .safeAreaInset(edge: .bottom, alignment: .trailing) {
             MailListBottomBar(hold: sendHold, showsCompose: !isSearchFocused) {

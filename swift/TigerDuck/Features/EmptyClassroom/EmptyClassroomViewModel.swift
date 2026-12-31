@@ -1,4 +1,3 @@
-import Defaults
 import Foundation
 import Observation
 import TigerDuckCore
@@ -11,7 +10,7 @@ final class EmptyClassroomViewModel {
     enum Content: Equatable {
         case loading
         case rooms(CampusUsage)
-        /// A weekend, a weekday outside the term, or a weekday the site answers with no rooms.
+        /// A weekend, or a weekday the site answers with no rooms.
         case noData
         /// The site shows the weekly timetable on a holiday, so its rooms are not shown.
         case holiday(name: String)
@@ -33,9 +32,9 @@ final class EmptyClassroomViewModel {
     }
     private(set) var syncedAt: Date?
     private(set) var classes: [ClassStop] = []
-    private(set) var pickedBuilding: String?
     private(set) var openRoomName: String?
 
+    let buildings = BuildingChoice()
     @ObservationIgnored let calendar: EmptyClassroomCalendar
     @ObservationIgnored let loader: EmptyClassroomLoader
     @ObservationIgnored private var presence = Presence.unopened
@@ -45,7 +44,6 @@ final class EmptyClassroomViewModel {
         self.calendar = calendar
         self.loader = loader ?? EmptyClassroomLoader()
         selectedDay = TaipeiTime.calendar.startOfDay(for: calendar.untrackedNow)
-        pickedBuilding = Defaults[.emptyClassroomBuilding]
     }
 
     func connect(_ authService: AuthService) {
@@ -102,7 +100,9 @@ final class EmptyClassroomViewModel {
     }
 
     var directory: BuildingDirectory? {
-        usage.map { BuildingDirectory(rooms: $0.rooms, period: selectedPeriod) }
+        usage.map {
+            BuildingDirectory(rooms: $0.rooms, isComplete: $0.isComplete, period: selectedPeriod, order: buildings.order)
+        }
     }
 
     var openRoom: RoomUsage? {
@@ -110,11 +110,10 @@ final class EmptyClassroomViewModel {
         return usage?.rooms.first { $0.room == openRoomName }
     }
 
-    func shownBuilding(in directory: BuildingDirectory, suggestion: RoomSuggestion?) -> String? {
-        directory.defaultBuilding(
-            picked: pickedBuilding,
-            suggested: suggestion?.candidates.first?.place?.building
-        )
+    func shownBuilding(in directory: BuildingDirectory) -> String? {
+        let coming = classes.filter { $0.lastPeriod >= selectedPeriod }.min { $0.firstPeriod < $1.firstPeriod }
+        let nearest = coming ?? classes.max { $0.lastPeriod < $1.lastPeriod }
+        return directory.defaultBuilding(picked: buildings.picked, near: nearest?.place?.building)
     }
 
     func buildingName(_ code: String) -> String {
@@ -150,7 +149,7 @@ final class EmptyClassroomViewModel {
         loader.stop()
         show(.loading)
         loader.noteSiteStatus()
-        pickedBuilding = Defaults[.emptyClassroomBuilding]
+        buildings.reload()
         reloadCourses()
         guard presence == .shown else { return }
         load(force: false)
@@ -179,11 +178,6 @@ final class EmptyClassroomViewModel {
     func select(period: Int) {
         guard EmptyClassroomSchedule.periodIDs.indices.contains(period) else { return }
         selectedPeriod = period
-    }
-
-    func pick(building: String) {
-        pickedBuilding = building
-        SchoolAccountKeys.pickEmptyClassroomBuilding(building, for: AccountSession.school.currentSignIn)
     }
 
     func open(room: RoomUsage) {
@@ -218,11 +212,12 @@ final class EmptyClassroomViewModel {
     private func load(force: Bool) {
         let day = selectedDay
         if !force, loader.isReading(day) { return }
-        loader.stop()
         if let off = calendar.dayOff(day) {
+            loader.stop()
             show(Self.content(for: off))
             return
         }
+        loader.stop(keepingAheadOf: force ? nil : day)
         guard let reader = loader.reader() else { return }
         let kept = loader.kept(on: day)
         loader.noteSiteStatus()
@@ -234,15 +229,21 @@ final class EmptyClassroomViewModel {
         let isToday = TaipeiTime.calendar.isDate(day, inSameDayAs: now)
         loader.read(day, isToday: isToday, force: force, by: reader, isWanted: { [weak self] in
             self?.selectedDay == day
+        }, progress: { [weak self] usage in
+            guard kept == nil else { return }
+            self?.show(Self.content(for: usage))
         }, finish: { [weak self] outcome in
             guard let self else { return }
             switch outcome {
             case .success(let read):
                 show(Self.content(for: read.usage), readAt: read.readAt)
+                loader.readAhead(days.dropFirst().filter(calendar.isTeachingDay), by: reader) { [weak self] in
+                    self?.presence == .shown
+                }
             case .failure(let error):
                 guard !(error is CancellationError) else { return }
-                guard content == .loading else { return }
-                content = .failed(offline: TransientRetry.isOffline(error))
+                guard content == .loading || kept.map(loader.standsIn) == false else { return }
+                show(.failed(offline: loader.isOffline))
             }
         })
     }
@@ -253,7 +254,7 @@ final class EmptyClassroomViewModel {
 
     private static func content(for off: EmptyClassroomSchedule.DayOff) -> Content {
         switch off {
-        case .weekend, .outOfTerm: .noData
+        case .weekend: .noData
         case .holiday(let holiday): .holiday(name: holiday.name())
         }
     }

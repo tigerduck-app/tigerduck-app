@@ -22,10 +22,11 @@ struct ClassroomUsageServiceTests {
         let account = Account()
         let service: ClassroomUsageService
 
-        init() {
+        init(files: ClassroomUsageFiles? = nil, now: Date = Date()) {
             let config = URLSessionConfiguration.ephemeral
             config.protocolClasses = [SettingsAPIStub.self]
             let account = account
+            account.now = now
             service = ClassroomUsageService(
                 session: URLSession(configuration: config),
                 queryURL: url,
@@ -35,6 +36,7 @@ struct ClassroomUsageServiceTests {
                     account.signIns += 1
                     return true
                 },
+                files: files,
                 timeouts: (600, 600),
                 now: { account.now },
                 logFailure: { account.logged.append($0) }
@@ -46,8 +48,7 @@ struct ClassroomUsageServiceTests {
         }
 
         func serveFirstDay() {
-            serve(Pages.page(campus: ""))
-            serve(Pages.page(rows: [Pages.row("TR-212", "cc....cc..b...")], viewState: "campus"))
+            serve(Pages.page(campus: "", viewState: "query"))
             serve(Pages.page(
                 rows: [Pages.row("E1-306", "cccc.........."), Pages.row("IB-508", "..............")],
                 pager: Pages.firstOfTwoPages,
@@ -70,13 +71,17 @@ struct ClassroomUsageServiceTests {
             return fields
         }
 
-        func usage(on day: Date, isToday: Bool = false, force: Bool = false, signIn: SignIn? = nil) async throws -> CampusUsage {
+        func usage(
+            on day: Date, isToday: Bool = false, force: Bool = false, signIn: SignIn? = nil,
+            progress: @escaping @MainActor (CampusUsage) -> Void = { _ in }
+        ) async throws -> CampusUsage {
             try await service.usage(
                 on: day, isToday: isToday, force: force,
                 credentials: .init(
                     studentId: "B00000000", password: "not-a-password",
                     signIn: signIn ?? account.session.signIns.currentSignIn
-                )
+                ),
+                progress: progress
             ).usage
         }
     }
@@ -107,7 +112,7 @@ struct ClassroomUsageServiceTests {
         #expect(harness.service.siteStatus == .unknown)
     }
 
-    @Test("a day is read from the campus page through every page of the grid, then kept")
+    @Test("a day is read from the query page through every page of the grid, then kept")
     func readsEveryPage() async throws {
         let harness = Harness()
         harness.serveFirstDay()
@@ -116,71 +121,85 @@ struct ClassroomUsageServiceTests {
 
         #expect(usage.rooms.map(\.room) == ["E1-306", "IB-508", "TR-617"])
         #expect(usage.buildingNames["TR"] == "研揚大樓")
-        #expect(harness.requests.map(\.httpMethod) == ["GET", "POST", "POST", "POST"])
+        #expect(harness.requests.map(\.httpMethod) == ["GET", "POST", "POST"])
         #expect(harness.account.signIns == 0)
-        let campus = harness.form(1)
-        #expect(campus["__EVENTTARGET"] == "DropdownCampusListID")
-        #expect(campus["DropdownCampusListID"] == "HQ")
-        let date = harness.form(2)
+        let date = harness.form(1)
         #expect(date["__EVENTTARGET"] == "date_cal")
         #expect(date["__EVENTARGUMENT"] == "9783")
-        #expect(date["__VIEWSTATE"] == "campus")
-        let pager = harness.form(3)
+        #expect(date["DropdownCampusListID"] == "HQ")
+        #expect(date["__VIEWSTATE"] == "query")
+        let pager = harness.form(2)
         #expect(pager["__EVENTTARGET"] == "showinfo_grd$_ctl54$_ctl1")
         #expect(pager["__VIEWSTATE"] == "first")
 
         #expect(try await harness.usage(on: Self.day(10, 14)) == usage)
-        #expect(harness.requests.count == 4)
+        #expect(harness.requests.count == 3)
         #expect(harness.service.keptUsage(on: Self.day(10, 14))?.usage == usage)
     }
 
     /// A page left over would post the date it already shows, which the site may answer from that
     /// page's own state (https://github.com/tigerduck-app/tigerduck-app/issues/513).
-    @Test("a pull reads the day again from a new campus page, without signing in")
-    func forcedReadStartsFromANewCampusPage() async throws {
+    @Test("a pull reads the day again from a new query page, without signing in")
+    func forcedReadStartsFromANewQueryPage() async throws {
         let harness = Harness()
         harness.serveFirstDay()
         _ = try await harness.usage(on: Self.day(10, 14))
-        harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus again"))
+        harness.serve(Pages.page(campus: "", viewState: "query again"))
         harness.serve(Pages.page(rows: [Pages.row("TR-209", "..............")], viewState: "again"))
 
         let usage = try await harness.usage(on: Self.day(10, 14), force: true)
 
         #expect(usage.rooms.map(\.room) == ["TR-209"])
-        #expect(harness.requests.count == 7)
-        #expect(harness.requests[4].httpMethod == "GET")
-        #expect(harness.form(6)["__EVENTARGUMENT"] == "9783")
-        #expect(harness.form(6)["__VIEWSTATE"] == "campus again")
+        #expect(harness.requests.count == 5)
+        #expect(harness.requests[3].httpMethod == "GET")
+        #expect(harness.form(4)["__EVENTARGUMENT"] == "9783")
+        #expect(harness.form(4)["__VIEWSTATE"] == "query again")
         #expect(harness.account.signIns == 0)
     }
 
-    /// Nothing on the campus page is known to name its grid's day, which the site may keep from an
-    /// earlier read (https://github.com/tigerduck-app/tigerduck-app/issues/475).
-    @Test("today is read by posting its date, not off the grid the campus page shows")
-    func todayPostsItsDate() async throws {
+    @Test("each page's rooms are handed over as they arrive, marked incomplete until the last")
+    func progress() async throws {
         let harness = Harness()
-        harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(rows: [Pages.row("TR-212", "cc....cc..b...")], viewState: "campus"))
-        harness.serve(Pages.page(rows: [Pages.row("TR-209", "..............")]))
+        harness.serveFirstDay()
+        var parts: [CampusUsage] = []
 
-        let usage = try await harness.usage(on: Self.day(10, 14), isToday: true)
+        let usage = try await harness.usage(on: Self.day(10, 14)) { parts.append($0) }
 
-        #expect(usage.rooms.map(\.room) == ["TR-209"])
-        try #require(harness.requests.count == 3)
-        #expect(harness.form(2)["__EVENTTARGET"] == "date_cal")
-        #expect(harness.form(2)["__EVENTARGUMENT"] == "9783")
+        #expect(parts.map { $0.rooms.map(\.room) } == [["E1-306", "IB-508"]])
+        #expect(parts.map(\.isComplete) == [false])
+        #expect(usage.isComplete)
     }
 
-    @Test("a kept day is shown while it reloads for up to 12 hours")
+    @Test("the days read are there again after a relaunch, without those that have passed or another account's")
+    func filesKeepTheDays() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let folders = CacheFolders(cache: folder, persistent: folder)
+        let files = ClassroomUsageFiles(folders: folders)
+        let harness = Harness(files: files)
+        harness.account.now = Self.day(10, 14)
+        harness.serveFirstDay()
+        let wednesday = try await harness.usage(on: Self.day(10, 14))
+        #expect(Harness(files: files, now: Self.day(10, 14)).service.keptUsage(on: Self.day(10, 14))?.usage == wednesday)
+
+        harness.account.now = Self.day(10, 15)
+        harness.serveFirstDay()
+        _ = try await harness.usage(on: Self.day(10, 15))
+        #expect(files.load()?.keys.sorted() == [9784])
+
+        ClassroomUsageFiles.forgetAccount(in: AccountStorage(folders: folders))
+        #expect(files.load() == nil)
+    }
+
+    @Test("a kept day is shown while it reloads for up to a week")
     func aKeptDayAgesOut() async throws {
         let harness = Harness()
         harness.serveFirstDay()
         let usage = try await harness.usage(on: Self.day(10, 14))
 
-        harness.account.now = harness.account.now.addingTimeInterval(11 * 60 * 60)
+        harness.account.now = harness.account.now.addingTimeInterval(6 * 24 * 60 * 60)
         #expect(harness.service.keptUsage(on: Self.day(10, 14))?.usage == usage)
-        harness.account.now = harness.account.now.addingTimeInterval(2 * 60 * 60)
+        harness.account.now = harness.account.now.addingTimeInterval(2 * 24 * 60 * 60)
         #expect(harness.service.keptUsage(on: Self.day(10, 14))?.usage == nil)
     }
 
@@ -206,16 +225,15 @@ struct ClassroomUsageServiceTests {
     func monthStep() async throws {
         let harness = Harness()
         harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus"))
         harness.serve(Pages.page(calendar: Pages.november, viewState: "november"))
         harness.serve(Pages.page(rows: [Pages.row("IB-508", "..............")], calendar: Pages.november))
 
         let usage = try await harness.usage(on: Self.day(11, 12))
 
         #expect(usage.rooms.map(\.room) == ["IB-508"])
-        #expect(harness.form(2)["__EVENTARGUMENT"] == "V9801")
-        #expect(harness.form(3)["__EVENTARGUMENT"] == "9812")
-        #expect(harness.form(3)["__VIEWSTATE"] == "november")
+        #expect(harness.form(1)["__EVENTARGUMENT"] == "V9801")
+        #expect(harness.form(2)["__EVENTARGUMENT"] == "9812")
+        #expect(harness.form(2)["__VIEWSTATE"] == "november")
     }
 
     @Test("a page without the grid signs in again once and starts over")
@@ -226,14 +244,13 @@ struct ClassroomUsageServiceTests {
         harness.serve(Pages.signInPage)
         harness.serve(Pages.signInPage)
         harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus"))
         harness.serve(Pages.page(rows: [Pages.row("TR-209", "..............")]))
 
         let usage = try await harness.usage(on: Self.day(10, 15))
 
         #expect(usage.rooms.map(\.room) == ["TR-209"])
         #expect(harness.account.signIns == 1)
-        #expect(harness.requests.dropFirst(4).map(\.httpMethod) == ["GET", "GET", "GET", "POST", "POST"])
+        #expect(harness.requests.dropFirst(3).map(\.httpMethod) == ["GET", "GET", "GET", "POST"])
     }
 
     @Test("a page the site fails to serve is its failure, not a lapsed session to sign in again for")
@@ -243,6 +260,19 @@ struct ClassroomUsageServiceTests {
 
         await #expect(throws: SchoolServerError(status: 502)) { try await harness.usage(on: Self.day(10, 15)) }
         #expect(harness.account.signInAttempts == 0)
+    }
+
+    @Test("a read waiting to be tried again asks the site nothing after a sign-out")
+    func signOutEndsTheRetries() async {
+        let harness = Harness()
+        harness.serve(Pages.signInPage, status: 502)
+        let session = harness.account.session
+        let policy = TransientRetry.Policy(delays: [.zero], sleep: { _ in _ = await MainActor.run { session.endSignIn() } })
+
+        await TransientRetry.$policyForTesting.withValue(policy) {
+            await #expect(throws: CancellationError.self) { try await harness.usage(on: Self.day(10, 15)) }
+        }
+        #expect(harness.requests.count == 1)
     }
 
     @Test("a second page without the grid is an error")
@@ -271,7 +301,7 @@ struct ClassroomUsageServiceTests {
         #expect(harness.service.keptUsage(on: Self.day(10, 14))?.usage == nil)
         harness.serveFirstDay()
         _ = try await harness.usage(on: Self.day(10, 14))
-        #expect(harness.requests.count == 8)
+        #expect(harness.requests.count == 6)
     }
 
     @Test("forgetting drops the kept days, so the next read reads the day again")
@@ -285,7 +315,7 @@ struct ClassroomUsageServiceTests {
         #expect(harness.service.keptUsage(on: Self.day(10, 14))?.usage == nil)
         harness.serveFirstDay()
         _ = try await harness.usage(on: Self.day(10, 14))
-        #expect(harness.requests.count == 8)
+        #expect(harness.requests.count == 6)
     }
 
     @Test("a read that a sign-out ends does not sign in again after a page without the grid")
@@ -297,13 +327,13 @@ struct ClassroomUsageServiceTests {
         harness.serve(Pages.signInPage, gate: gate)
 
         let read = Task { try await harness.usage(on: Self.day(10, 15)) }
-        try await waitUntil { harness.requests.count == 5 }
+        try await waitUntil { harness.requests.count == 4 }
         harness.account.session.endSignIn()
         harness.service.forget()
         gate.open()
 
         await #expect(throws: CancellationError.self) { try await read.value }
-        #expect(harness.requests.count == 5)
+        #expect(harness.requests.count == 4)
         #expect(harness.account.signIns == 0)
     }
 
@@ -315,7 +345,6 @@ struct ClassroomUsageServiceTests {
         #expect(harness.service.siteStatus == .ok)
         let gate = SettingsAPIStub.ReplyGate()
         harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(rows: [Pages.row("TR-212", "cc....cc..b...")], viewState: "campus"))
         SettingsAPIStub.enqueue(
             answered
                 ? .init(statusCode: 200, body: Data(Pages.page(rows: [Pages.row("TR-617", "cc............")], viewState: "day").utf8), gate: gate)
@@ -324,7 +353,7 @@ struct ClassroomUsageServiceTests {
         )
 
         let read = Task { try await harness.usage(on: Self.day(10, 15)) }
-        try await waitUntil { harness.requests.count == 7 }
+        try await waitUntil { harness.requests.count == 5 }
         harness.account.session.endSignIn()
         harness.service.forget()
         gate.open()
@@ -359,7 +388,6 @@ struct ClassroomUsageServiceTests {
     func secondPageFirst() async throws {
         let harness = Harness()
         harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus"))
         harness.serve(Pages.page(
             rows: [Pages.row("TR-617", "cc............")], pager: Pages.secondOfTwoPages, viewState: "second"
         ))
@@ -368,12 +396,14 @@ struct ClassroomUsageServiceTests {
             pager: Pages.firstOfTwoPages
         ))
 
-        let usage = try await harness.usage(on: Self.day(10, 14))
+        var parts = 0
+        let usage = try await harness.usage(on: Self.day(10, 14)) { _ in parts += 1 }
 
         #expect(usage.rooms.map(\.room) == ["E1-306", "IB-508", "TR-617"])
-        #expect(harness.form(3)["__EVENTTARGET"] == "showinfo_grd$_ctl42$_ctl0")
-        #expect(harness.form(3)["__VIEWSTATE"] == "second")
-        #expect(harness.requests.count == 4)
+        #expect(parts == 0)
+        #expect(harness.form(2)["__EVENTTARGET"] == "showinfo_grd$_ctl42$_ctl0")
+        #expect(harness.form(2)["__VIEWSTATE"] == "second")
+        #expect(harness.requests.count == 3)
     }
 
     private static func pager(_ page: Int) -> String {
@@ -390,7 +420,6 @@ struct ClassroomUsageServiceTests {
     func pageCap() async {
         let harness = Harness()
         harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus"))
         for page in 1...20 {
             harness.serve(Pages.page(rows: [Pages.row("TR-\(500 + page)", "..............")], pager: Self.pager(page)))
         }
@@ -407,16 +436,15 @@ struct ClassroomUsageServiceTests {
     func repeatedPage() async {
         let harness = Harness()
         harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus"))
         harness.serve(Pages.page(rows: [Pages.row("TR-209", "..............")], pager: Pages.firstOfTwoPages))
         harness.serve(Pages.page(rows: [Pages.row("TR-209", "..............")], pager: Pages.firstOfTwoPages))
         Self.serveFailingRetry(harness)
 
         await #expect(throws: ClassroomUsageError.unreadable) { try await harness.usage(on: Self.day(10, 14)) }
-        #expect(harness.requests.count == 6)
+        #expect(harness.requests.count == 5)
     }
 
-    @Test("a campus postback that leaves another campus chosen is not read as a day without rooms")
+    @Test("an answer that leaves another campus chosen is not read as a day without rooms")
     func mainCampusOnly() async {
         let harness = Harness()
         for _ in 0..<4 { harness.serve(Pages.page(campus: "HHC")) }
@@ -431,11 +459,10 @@ struct ClassroomUsageServiceTests {
         let harness = Harness()
         let gate = SettingsAPIStub.ReplyGate()
         harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus"))
         harness.serve(Pages.page(rows: [Pages.row("TR-209", "..............")]), gate: gate)
 
         let read = Task { try await harness.usage(on: Self.day(10, 14)) }
-        try await waitUntil { harness.requests.count == 3 }
+        try await waitUntil { harness.requests.count == 2 }
         harness.account.session.endSignIn()
         harness.service.forget()
         gate.open()
