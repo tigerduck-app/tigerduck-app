@@ -14,4 +14,25 @@ extension View {
             return InboxLink(item: item)
         }, page: page)
     }
+
+    func uncoversForInbox(router: AppRouter, uncover: @escaping () -> Void) -> some View {
+        modifier(InboxUncovering(router: router, uncover: uncover))
+    }
+}
+
+private struct InboxUncovering: ViewModifier {
+    let router: AppRouter
+    let uncover: () -> Void
+
+    @Environment(\.hostWindow) private var hostWindow
+
+    func body(content: Content) -> some View {
+        content.onChange(of: router.pendingDeepLink, initial: true) { uncoverForInbox() }
+    }
+
+    private func uncoverForInbox() {
+        guard case .inbox = router.pendingDeepLink else { return }
+        guard !hostWindow.holdsPresentation else { return hostWindow.afterPresentations(uncoverForInbox) }
+        uncover()
+    }
 }

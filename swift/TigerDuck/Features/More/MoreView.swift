@@ -27,13 +27,7 @@ struct MoreView: View {
     /// A page taken off the path closes the draft open over it, so the link waits for that one.
     private func openLinked() {
         guard let page = app.router.pendingMoreDeepLink else { return }
-        guard !hostWindow.holdsPresentation else {
-            Task {
-                await hostWindow.presentationsClosed()
-                openLinked()
-            }
-            return
-        }
+        guard !hostWindow.holdsPresentation else { return hostWindow.afterPresentations(openLinked) }
         app.router.pendingMoreDeepLink = nil
         navigationPath = NavigationPath([page])
     }

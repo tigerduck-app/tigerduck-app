@@ -35,9 +35,11 @@ private struct LinkedDestination<Link: Hashable, Page: View>: ViewModifier {
     }
 
     /// SwiftUI updates no page that another one covers and drops one pushed while another closes, so
-    /// the pages over the root close first, and the link is taken once it shows.
+    /// the pages over the root close first, and the link is taken once it shows. Closing a page also
+    /// closes the sheet it presents, even one that must stay up, such as a report being sent.
     private func openLinked() {
         guard pending != nil else { return }
+        guard shown == nil || !hostWindow.holdsPresentation else { return hostWindow.afterPresentations(openLinked) }
         hostWindow.closePresentations { _ in
             guard let link = pending else { return }
             guard shown == nil, isRootShown else { return shown = nil }
