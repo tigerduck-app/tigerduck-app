@@ -18,29 +18,49 @@ struct GradeScaleScreenTests {
         window.convert(element.accessibilityFrame, from: window.screen.coordinateSpace)
     }
 
-    @Test("every band of the scale is read whole and fits a 375 pt phone's popover", arguments: looks)
+    @Test("the button's popover reads every band of the scale whole on a 375 pt phone", arguments: looks)
     func scaleFits(look: Look) async throws {
         try await withAccessibilityAutomation {
             let window = try ClubScreensTests.show(
-                GradeScaleTable().frame(width: 343).background(Color.backgroundPrimary), look: look, width: 375, height: 812
+                VStack { HStack { Spacer(); GradeScaleButton() }; Spacer() }, look: look, width: 375, height: 812
             )
-            defer { window.isHidden = true }
-            @MainActor func row(_ band: NTUSTGradePoints.Band) -> NSObject? {
-                exposedAccessibilityElements(in: window).first { $0.accessibilityLabel?.hasPrefix("\(band.letter), ") == true }
+            let host = try #require(window.rootViewController)
+            defer {
+                host.dismiss(animated: false)
+                window.isHidden = true
             }
-            try await waitUntil { NTUSTGradePoints.bands.first.map { row($0) != nil } == true }
+            let button = String(localized: "score_grade_scale")
+            try await waitUntil { accessibilityElement(labeled: button, in: host.view) != nil }
+            _ = try #require(accessibilityElement(labeled: button, in: host.view)).accessibilityActivate()
+            try await waitUntil { host.presentedViewController?.transitionCoordinator == nil && host.presentedViewController != nil }
+            let popover = try #require(host.presentedViewController?.view)
+            @MainActor func row(_ band: NTUSTGradePoints.Band) -> NSObject? {
+                exposedAccessibilityElements(in: popover).first { $0.accessibilityLabel?.hasPrefix("\(band.letter), ") == true }
+            }
+            try await waitUntil { NTUSTGradePoints.bands.allSatisfy { row($0) != nil } }
             window.saveSnapshot(as: "grade-scale-\(look.testDescription)")
 
+            let scroll = try #require(Self.scrollView(in: popover))
             var top: CGFloat = 0
-            for band in NTUSTGradePoints.bands.prefix(8) {
+            for band in NTUSTGradePoints.bands {
                 let shown = try #require(row(band), "\(band.letter)")
-                let frame = Self.frame(shown, in: window)
-                #expect(frame.minX >= 16 + 20 - 0.5 && frame.maxX <= 375 - 36 + 0.5 && frame.width > 120, "\(band.letter) \(frame)")
-                #expect(frame.minY >= top - 0.5 && frame.height > 12, "\(band.letter) \(frame)")
-                top = frame.maxY
+                let inContent = scroll.convert(Self.frame(shown, in: window), from: window)
+                #expect(inContent.minY >= top - 0.5 && inContent.height > 12, "\(band.letter) \(inContent)")
+                top = inContent.maxY
+
+                scroll.scrollRectToVisible(inContent, animated: false)
+                let visible = scroll.convert(scroll.bounds, to: window)
+                let frame = window.convert(inContent, from: scroll)
+                #expect(visible.insetBy(dx: -0.5, dy: -0.5).contains(frame) && frame.width > 120, "\(band.letter) \(frame) in \(visible)")
+                #expect(window.bounds.contains(frame), "\(band.letter) \(frame)")
                 #expect(shown.accessibilityLabel?.contains("\(band.scores.lowerBound)") == true, "\(shown.accessibilityLabel ?? "")")
             }
+            #expect(scroll.contentSize.width <= scroll.bounds.width + 0.5)
         }
+    }
+
+    private static func scrollView(in view: UIView) -> UIScrollView? {
+        (view as? UIScrollView) ?? view.subviews.lazy.compactMap(scrollView).first
     }
 
     private struct Pushed: View {
