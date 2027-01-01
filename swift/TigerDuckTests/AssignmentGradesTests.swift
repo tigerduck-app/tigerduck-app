@@ -64,14 +64,18 @@ struct AssignmentGradesTests {
         #expect(grades.grade(of: Self.assignment(cmId: 8)) == nil)
     }
 
-    @Test("a report read after the news of a grade, without that grade, takes the mark away")
+    @Test("a report read after the news of a grade, without that grade, takes the mark away; one the teacher withholds does not")
     func withdrawn() {
         let report = MoodleCourseGrades(items: [Self.item(cmId: 1, hidden: true), Self.item(cmId: 2, grade: nil), Self.item(cmId: 3, hidden: true)])
         let grades = AssignmentGrades(
-            reports: [(grades: report, fetchedAt: Self.now)],
-            news: [Self.news(cmId: 1, at: Self.now - 60), Self.news(cmId: 2, at: Self.now - 60), Self.news(cmId: 3, at: Self.now + 60)]
+            reports: [11: (grades: report, fetchedAt: Self.now), 12: (grades: MoodleCourseGrades(items: []), fetchedAt: Self.now)],
+            news: [
+                Self.news(cmId: 1, at: Self.now - 60), Self.news(cmId: 2, at: Self.now - 60), Self.news(cmId: 3, at: Self.now + 60),
+                Self.news(cmId: 4, at: Self.now - 60), Self.news(cmId: 5, courseId: 12, at: Self.now - 60),
+                Self.news(cmId: 6, courseId: 13, at: Self.now - 60),
+            ]
         )
-        #expect((1...3).filter { grades.isGraded(Self.assignment(cmId: $0)) } == [3])
+        #expect((1...6).filter { grades.isGraded(Self.assignment(cmId: $0)) } == [3, 5, 6])
     }
 
     @Test("news of a grade has the course's kept report loaded again, unless the report is newer")
@@ -90,7 +94,7 @@ struct AssignmentGradesTests {
         #expect(copies.map { $0.fetchedAt() } == [nil, Self.now])
     }
 
-    @Test("Home hears of a course's grades only when they change")
+    @Test("Home hears of a course's grades whenever they are read, also unchanged")
     func revision() async {
         let bench = Bench()
         var api = MoodleCourseAPI(
@@ -98,9 +102,13 @@ struct AssignmentGradesTests {
         )
         let item = Self.item(cmId: 1)
         api.gradeItems = { _ in [item] }
-        let store = MoodleCourseStore(courseId: 11, termCourseIds: [11], context: bench.context, api: api)
+        bench.save([item], of: 11)
+        let context = MoodleCacheContext(account: Self.account, cache: bench.files, signIn: bench.signedIn.signIn) { Self.now + 60 }
+        let store = MoodleCourseStore(courseId: 11, termCourseIds: [11], context: context, api: api)
+        #expect(store.grades.fetchedAt == Self.now)
         let before = AssignmentGradeRevision.shared.value
         await store.refreshGrades()
+        #expect(store.grades.fetchedAt == Self.now + 60)
         #expect(AssignmentGradeRevision.shared.value > before)
     }
 

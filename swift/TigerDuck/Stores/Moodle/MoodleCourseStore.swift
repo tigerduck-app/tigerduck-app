@@ -153,9 +153,9 @@ final class MoodleCourseStore {
     func removeDownload(of file: MoodleFile, in owner: MoodleFileOwner) { downloads.remove(location(of: file, in: owner)) }
 
     func refreshGrades() async {
-        let earlier = grades.value
+        let earlier = grades.fetchedAt
         await grades.refresh { [api, courseId] in try await api.grades(of: courseId) }
-        if grades.value != earlier { AssignmentGradeRevision.shared.gradesChanged() }
+        if grades.fetchedAt != earlier { AssignmentGradeRevision.shared.gradesChanged() }
     }
 
     func discussions(of forum: MoodleForum) -> MoodleDiscussionPages { forumStore.discussions(of: forum) }

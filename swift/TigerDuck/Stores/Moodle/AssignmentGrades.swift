@@ -7,16 +7,14 @@ struct AssignmentGrades: Equatable {
 
     init() {}
 
-    init(reports: [(grades: MoodleCourseGrades, fetchedAt: Date)], news: [InboxItem]) {
-        var withoutGrade: [Int: Date] = [:]
-        for report in reports {
-            for item in report.grades.items where item.isAssignmentGrade {
-                guard let cmId = item.cmid else { continue }
-                if item.isShown { reported[cmId] = item } else { withoutGrade[cmId] = report.fetchedAt }
-            }
+    init(reports: [Int: (grades: MoodleCourseGrades, fetchedAt: Date)], news: [InboxItem]) {
+        for item in reports.values.flatMap(\.grades.items) where item.isAssignmentGrade && item.isShown {
+            if let cmId = item.cmid { reported[cmId] = item }
         }
+        let readable = reports.filter { !$0.value.grades.items.isEmpty }
         for item in news {
-            guard case .graded(_, let cmId) = item.content, item.date >= withoutGrade[cmId] ?? .distantPast else { continue }
+            guard case .graded(_, let cmId) = item.content,
+                  item.date >= item.course.flatMap({ readable[$0.moodleId]?.fetchedAt }) ?? .distantPast else { continue }
             announced.insert(cmId)
         }
     }
@@ -35,8 +33,9 @@ extension AssignmentGrades {
         in context: MoodleCacheContext, news: [InboxItem], semester: String = CourseSelectionService.currentSemesterCode()
     ) -> AssignmentGrades {
         let courses = CourseLookup.moodleCourseIds(semester: semester, in: context.cache.loadMoodleCourseIdMap())
-        let reports = courses.compactMap { courseId in
-            context.cache.loadMoodleData(
+        var reports: [Int: (grades: MoodleCourseGrades, fetchedAt: Date)] = [:]
+        for courseId in courses {
+            reports[courseId] = context.cache.loadMoodleData(
                 MoodleCourseGrades.self, name: MoodleCourseGrades.cacheName(courseId: courseId), account: context.account
             ).map { (grades: $0.value, fetchedAt: $0.fetchedAt) }
         }

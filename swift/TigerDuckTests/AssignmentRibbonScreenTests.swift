@@ -28,7 +28,7 @@ struct AssignmentRibbonScreenTests {
     }
 
     private static let grades = AssignmentGrades(
-        reports: [(grades: MoodleCourseGrades(items: [
+        reports: [1: (grades: MoodleCourseGrades(items: [
             MoodleGradeItem(
                 id: 1, name: "", type: "mod", module: "assign", cmid: 3, grade: "92.00", maxGrade: 100, isHidden: false, feedback: "",
                 itemNumber: 0
