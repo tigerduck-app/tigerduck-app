@@ -26,7 +26,8 @@ struct GradeScaleButton: View {
 
     private var glyph: some View { GradeScaleGlyph().dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
 
-    private func show() { isShown = true }
+    /// UIKit drops every touch until a popover's animation ends, about a second.
+    private func show() { withTransaction(\.disablesAnimations, true) { isShown = true } }
 }
 
 private struct GradeScaleGlyph: View {

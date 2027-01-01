@@ -59,6 +59,29 @@ struct GradeScaleScreenTests {
         }
     }
 
+    /// iOS 26 animates the popover even when the transaction disables it.
+    @available(iOS 27, *)
+    @Test("a tap outside closes the scale as soon as it is there")
+    func aQuickTapCloses() async throws {
+        try await withAccessibilityAutomation {
+            let window = try ClubScreensTests.show(
+                VStack { HStack { Spacer(); GradeScaleButton() }; Spacer() }, look: Self.looks[0], width: 375, height: 812
+            )
+            let host = try #require(window.rootViewController)
+            defer {
+                host.dismiss(animated: false)
+                window.isHidden = true
+            }
+            let button = String(localized: "score_grade_scale")
+            try await waitUntil { accessibilityElement(labeled: button, in: host.view) != nil }
+            let circle = Self.frame(try #require(accessibilityElement(labeled: button, in: host.view)), in: window)
+            try await fingerTap(at: CGPoint(x: circle.midX, y: circle.midY), in: window)
+            try await waitUntil { host.presentedViewController != nil }
+            try await fingerTap(at: CGPoint(x: 40, y: 600), in: window)
+            try await waitUntil { host.presentedViewController == nil }
+        }
+    }
+
     private static func scrollView(in view: UIView) -> UIScrollView? {
         (view as? UIScrollView) ?? view.subviews.lazy.compactMap(scrollView).first
     }

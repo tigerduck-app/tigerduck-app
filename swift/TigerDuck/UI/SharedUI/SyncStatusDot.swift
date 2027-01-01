@@ -148,7 +148,7 @@ struct SyncStatusDot: View {
 
     private var dot: some View {
         Button {
-            if summary == .failed { showDetails = true }
+            if summary == .failed { withTransaction(\.disablesAnimations, true) { showDetails = true } }
         } label: {
             SyncStatusMark(status: summary, isLoading: isLoading, pullProgress: pullProgress)
         }
