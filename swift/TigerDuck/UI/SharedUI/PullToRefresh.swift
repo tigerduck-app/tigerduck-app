@@ -7,7 +7,7 @@ import SwiftUI
 @Observable
 final class PullRefresh {
     static let distance: CGFloat = 110
-    static let steps = 10
+    static let steps = 20
 
     fileprivate(set) var progress: CGFloat = 0
     fileprivate(set) var step = 0
@@ -47,7 +47,8 @@ final class PullRefresh {
     func holdBackEnded() { heldBackUntil = nil }
 
     static func step(after previous: Int, at progress: CGFloat) -> Int {
-        progress == 0 ? 0 : max(previous, Int(progress * CGFloat(steps)))
+        let exact = progress * CGFloat(steps), halfAStepLower = Int(exact + 0.5)
+        return max(Int(exact), min(previous, halfAStepLower))
     }
 }
 
@@ -98,11 +99,10 @@ private struct PullToRefresh: ViewModifier {
                 update()
             }
             .onDisappear(perform: releaseSystemControl)
-            .sensoryFeedback(.impact(weight: .light), trigger: pull.step) { old, new in
-                new > old && new < PullRefresh.steps
-            }
-            .sensoryFeedback(.impact(weight: .heavy), trigger: pull.progress >= 1) { _, isFull in
-                isFull && pull.heldBackUntil == nil
+            .sensoryFeedback(trigger: pull.step) { old, new in
+                guard new > old else { return nil }
+                guard new == PullRefresh.steps else { return .impact(weight: .light) }
+                return pull.heldBackUntil == nil ? .impact(weight: .heavy) : nil
             }
             .overlay(alignment: .top) {
                 if pull.isPulledWhileRefreshing {
