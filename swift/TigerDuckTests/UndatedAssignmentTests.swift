@@ -61,27 +61,23 @@ struct UndatedAssignmentTests {
         #expect(past.listedTimeLines(now: Self.now) == [past.dueDate!.dateTimeString(now: Self.now)])
     }
 
-    @Test("the unfinished filter pins undated work by title, dates a submission by its time, and puts other undated rows last")
+    @Test("the unfinished filter runs from the oldest date to the latest, with undated work by when it was published")
     func unfinishedOrder() {
-        let pinnedB = Self.assignment("B", due: nil, published: -Self.hour)
-        let pinnedA = Self.assignment("A", due: nil)
-        let handedIn = Self.assignment("handedIn", due: nil)
-        handedIn.isCompleted = true
-        handedIn.submittedAt = Self.now - Self.hour
-        let ignored = Self.assignment("ignored", due: nil)
-        ignored.isArchived = true
-        let ignoredPast = Self.assignment("ignoredPast", due: -3 * Self.hour)
-        ignoredPast.isArchived = true
-        let future = Self.assignment("future", due: 2 * Self.hour)
-
-        let order = [future, ignored, pinnedB, ignoredPast, handedIn, pinnedA]
-            .homeOrdered(now: Self.now, filter: .incomplete)
-            .map(\.assignmentId)
-        #expect(order == ["A", "B", "ignoredPast", "handedIn", "future", "ignored"])
+        let order = [
+            Self.assignment("later", due: 48 * Self.hour), Self.assignment("B", due: nil),
+            Self.assignment("open", due: nil, published: -2 * Self.hour), Self.assignment("soon", due: 2 * Self.hour),
+            Self.assignment("A", due: nil), Self.assignment("overdue", due: -Self.hour),
+            Self.assignment("longOverdue", due: -3 * Self.hour),
+        ]
+        .homeOrdered(now: Self.now, filter: .incomplete)
+        #expect(order.map(\.assignmentId) == ["longOverdue", "open", "overdue", "soon", "later", "A", "B"])
     }
 
-    @Test("the filter for all lists undated work among the rest by when it was published, and ends with what has no date at all")
-    func everythingByDate() {
+    @Test(
+        "the filters for all and for ignored work list undated work among the rest by when it was published, and end with what has no date at all",
+        arguments: [AssignmentFilter.all, .ignored]
+    )
+    func everythingByDate(filter: AssignmentFilter) {
         let handedIn = Self.assignment("handedIn", due: nil, published: -9 * Self.hour)
         handedIn.isCompleted = true
         handedIn.submittedAt = Self.now - Self.hour
@@ -93,7 +89,7 @@ struct UndatedAssignmentTests {
             Self.assignment("past", due: -3 * Self.hour), handedIn, Self.assignment("future", due: 2 * Self.hour),
             Self.assignment("A", due: nil),
         ]
-        .homeOrdered(now: Self.now, filter: .all)
+        .homeOrdered(now: Self.now, filter: filter)
         #expect(order.map(\.assignmentId) == ["future", "handedIn", "open", "past", "ignored", "A", "B"])
         #expect(order[2].listedTimeLines(now: Self.now).isEmpty)
     }

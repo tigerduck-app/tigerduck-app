@@ -38,15 +38,11 @@ extension Array where Element == SDAssignment {
     }
 
     func homeOrdered(now: Date, filter: AssignmentFilter) -> [SDAssignment] {
-        switch filter {
-        case .ignored: return self
-        case .all: return partitionedByDueDate({ $0.listedDate ?? $0.publishedAt }, title: \.displayTitle, now: now)
-        case .incomplete: break
+        let date = { (assignment: SDAssignment) in assignment.listedDate ?? assignment.publishedAt }
+        return switch filter {
+        case .incomplete: sortedByDueDate(date, title: \.displayTitle, by: <)
+        case .all, .ignored: partitionedByDueDate(date, title: \.displayTitle, now: now)
         }
-        let isPinned = { (assignment: SDAssignment) in assignment.listedDate == nil && assignment.status(now: now) == .pending }
-        let pinned = self.filter(isPinned).sortedByDueDate(\.listedDate, title: \.displayTitle, by: <)
-        let rest = self.filter { !isPinned($0) }
-        return pinned + rest.sortedByDueDate(\.listedDate, title: \.displayTitle, by: <)
     }
 }
 
