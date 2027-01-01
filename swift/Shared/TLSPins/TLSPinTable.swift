@@ -50,8 +50,8 @@ nonisolated enum TLSPinTable {
             ],
             expiresAt: date("2027-08-18")
         ),
-        // Sectigo DV E36 and Sectigo's roots E46 and R46: each library renewal since 2022 changed
-        // the issuer, and Sectigo now issues only under these two roots.
+        // Sectigo DV E36 and Sectigo's roots E46 and R46, then SSL.com TLS Issuing ECC CA R2 and its
+        // root, SSL.com TLS ECC Root CA 2022: each library renewal since 2022 changed the issuer.
         TLSPinSet(
             id: "library",
             domains: [.init(name: "api.lib.ntust.edu.tw", includeSubdomains: true)],
@@ -59,8 +59,10 @@ nonisolated enum TLSPinTable {
                 "ZSagvDzjltLkewXEBuDxIzpW/dpVw1Juvvmd0hhkzdY=",
                 "sLVjNUaFYfW7n6EtgBeEpjOlcnBdNPMrZDRF36iwBdE=",
                 "Douxi77vs4G+Ib/BogbTFymEYq0QSFXwSgVCaZcI09Q=",
+                "NPRrBk96t64vay83a8Kf7kLV8Vmdi/17Qgpes328/Pk=",
+                "G/ANXI8TwJTdF+AFBM8IiIUPEv0Gf6H5LA/b9guG4yE=",
             ],
-            expiresAt: date("2027-05-04")
+            expiresAt: date("2027-09-19")
         ),
         // ISRG's four roots, X1, X2, Root YR and Root YE: clubs.ntust.edu.tw serves Let's Encrypt,
         // which changes intermediates often, and each of them chains to one of these.

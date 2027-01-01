@@ -39,6 +39,14 @@ extension TLSPinningDelegateTests {
         [UInt8](Data(base64Encoded: "MIIDRjCCAsugAwIBAgIQGp6v7G3o4ZtcGTFBto2Q3TAKBggqhkjOPQQDAzCBiDELMAkGA1UEBhMCVVMxEzARBgNVBAgTCk5ldyBKZXJzZXkxFDASBgNVBAcTC0plcnNleSBDaXR5MR4wHAYDVQQKExVUaGUgVVNFUlRSVVNUIE5ldHdvcmsxLjAsBgNVBAMTJVVTRVJUcnVzdCBFQ0MgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkwHhcNMjEwMzIyMDAwMDAwWhcNMzgwMTE4MjM1OTU5WjBfMQswCQYDVQQGEwJHQjEYMBYGA1UEChMPU2VjdGlnbyBMaW1pdGVkMTYwNAYDVQQDEy1TZWN0aWdvIFB1YmxpYyBTZXJ2ZXIgQXV0aGVudGljYXRpb24gUm9vdCBFNDYwdjAQBgcqhkjOPQIBBgUrgQQAIgNiAAR2+pmpbiDt+dd34wc7qNs9Xzjoq1WmVk/WSOrsfy2qw7LFeeyZYX8QeccCWvkEN/U0NSt3zn8gj1KjAIns1aeibVvjS5KToID1AZTc8GgHHs3u/iVStSBDHBv+6xnOQ6OjggEgMIIBHDAfBgNVHSMEGDAWgBQ64QmG1M8ZwpZ2dEl23OA1xmNjmjAdBgNVHQ4EFgQU0SLaTFnxS18mOKqd1u7rDcP7qWEwDgYDVR0PAQH/BAQDAgGGMA8GA1UdEwEB/wQFMAMBAf8wHQYDVR0lBBYwFAYIKwYBBQUHAwEGCCsGAQUFBwMCMBEGA1UdIAQKMAgwBgYEVR0gADBQBgNVHR8ESTBHMEWgQ6BBhj9odHRwOi8vY3JsLnVzZXJ0cnVzdC5jb20vVVNFUlRydXN0RUNDQ2VydGlmaWNhdGlvbkF1dGhvcml0eS5jcmwwNQYIKwYBBQUHAQEEKTAnMCUGCCsGAQUFBzABhhlodHRwOi8vb2NzcC51c2VydHJ1c3QuY29tMAoGCCqGSM49BAMDA2kAMGYCMQCMCyBit99vX2ba6xEkDe+YO7vC0twjbkv9PKpqGGuZ61JZryjFsp+DFpEclCVy4noCMQCwvZDXD/m2Ko1HA5Bkmz7YQOFAiNDD49IWa2wdT7R3DtODaSXH/BiXv8fwB9su4tU=")!),
     ]
 
+    /// api.lib.ntust.edu.tw on 2027-01-02: its leaf, SSL.com TLS Issuing ECC CA R2, and SSL.com TLS
+    /// ECC Root CA 2022 cross-signed by SecureTrust CA.
+    static let sslComLibraryChain = [
+        [UInt8](Data(base64Encoded: "MIIErDCCBDKgAwIBAgIQBwn6h/CZL6DlRx205QTiYDAKBggqhkjOPQQDAzBPMQswCQYDVQQGEwJVUzEYMBYGA1UECgwPU1NMIENvcnBvcmF0aW9uMSYwJAYDVQQDDB1TU0wuY29tIFRMUyBJc3N1aW5nIEVDQyBDQSBSMjAeFw0yNjA5MDIwMjI0MjFaFw0yNzAzMTkwMjMzMDNaMB0xGzAZBgNVBAMMEioubGliLm50dXN0LmVkdS50dzB2MBAGByqGSM49AgEGBSuBBAAiA2IABHEC35keTM4Lm8D3uY1DVsOkP1U4pcCCeaYZBTUqsS7SXP7rKLtIGJFLi6uJ/qwKKdiMzEuT6A2KsTj2ktZ+cg4/MbC1lKGsC2L27MRdaM7QwSvdJNBehS1rMuqsuMXuHaOCAwMwggL/MAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUTrlSWrGPftYwU0Plyl2iBIxMFPQwagYIKwYBBQUHAQEEXjBcMDgGCCsGAQUFBzAChixodHRwOi8vY2VydC5zc2wuY29tL1NTTC5jb20tVExTLUktRUNDLVIyLmNlcjAgBggrBgEFBQcwAYYUaHR0cDovL29jc3BzLnNzbC5jb20wLwYDVR0RBCgwJoISKi5saWIubnR1c3QuZWR1LnR3ghBsaWIubnR1c3QuZWR1LnR3MCMGA1UdIAQcMBowCAYGZ4EMAQIBMA4GDCsGAQQBgqkwAQMBATAdBgNVHSUEFjAUBggrBgEFBQcDAgYIKwYBBQUHAwEwPQYDVR0fBDYwNDAyoDCgLoYsaHR0cDovL2NybHMuc3NsLmNvbS9TU0wuY29tLVRMUy1JLUVDQy1SMi5jcmwwHQYDVR0OBBYEFN5nO7cUS4MuZpcnY7JSGCUWE29FMA4GA1UdDwEB/wQEAwIHgDCCAX0GCisGAQQB1nkCBAIEggFtBIIBaQFnAHYATGPcmOWcHauI9h6KPd6uj6tEozd7X5uUw/uhnPzBviYAAAGgX/evxAAABAMARzBFAiBpFRWq2ejBEGgkTJ6uAhWMYCsNEix0JJHdlbSNiwZpAwIhANE/vGiTDM4ktD7Q08Q2mB1OKZM1i/FFiv5jWleAmgr/AHUARqI5Z8YNtkaHxm89+ZmUdpOmphEghFfVVefj0KHZtkYAAAGgX/evpAAABAMARjBEAiAYG7DeAHpzSztJ5wOdNsSITK0lb5Rf2M6INqZtUzYC6wIgbrPpCD57JqgQzatik9IcyF9UHupNCF46DuMwM+tiMDEAdgAcn2gs6frwRWlQ+BuWiofd2zIQ2EzmyLLjglJKxM9ZnwAAAaBf96+0AAAEAwBHMEUCICQPIiwr7NPtHSNx32kFMzEJsoLYqlzDZwqRXxhbZXiLAiEA1SIHqxrph42hqKDYXEzZBdkZDgF3gqmsJ/cMvLCEDuswCgYIKoZIzj0EAwMDaAAwZQIwWIUnoYiB5Kb19p0yja24SE1zPvHU8Td2LW3mtXbijRmG3rF3y/bv/yaHjnwJnlsuAjEA6YRFOzl9fXdLYm6/KvLIDDI/Khh0PSj7punzIe99uCvbUitV7D04wo4DcrJ28UqK")!),
+        [UInt8](Data(base64Encoded: "MIIDMjCCArmgAwIBAgIQXXRDuZTTIfJn8gTxhErHMjAKBggqhkjOPQQDAzBOMQswCQYDVQQGEwJVUzEYMBYGA1UECgwPU1NMIENvcnBvcmF0aW9uMSUwIwYDVQQDDBxTU0wuY29tIFRMUyBFQ0MgUm9vdCBDQSAyMDIyMB4XDTIyMTAyMTE3MDE0NloXDTMyMTAxODE3MDE0NVowTzELMAkGA1UEBhMCVVMxGDAWBgNVBAoMD1NTTCBDb3Jwb3JhdGlvbjEmMCQGA1UEAwwdU1NMLmNvbSBUTFMgSXNzdWluZyBFQ0MgQ0EgUjIwdjAQBgcqhkjOPQIBBgUrgQQAIgNiAATW47D5Jj9R0bn6C9WsOHGBS8DYaqCkMWxUiekwmabE+rDw7gGw4vRhyj/MFuC+qO4fj3zn6CKTaynRLe7hFUfc2/Fnql2gPOO2na5qRxcAt45CH4r36BYtDsEuaKMMMbWjggFZMIIBVTASBgNVHRMBAf8ECDAGAQH/AgEAMB8GA1UdIwQYMBaAFImPL6PoK6AUVHvzVrgmX2c4C5zQMEwGCCsGAQUFBwEBBEAwPjA8BggrBgEFBQcwAoYwaHR0cDovL2NlcnQuc3NsLmNvbS9TU0xjb20tVExTLVJvb3QtMjAyMi1FQ0MuY2VyMD8GA1UdIAQ4MDYwNAYEVR0gADAsMCoGCCsGAQUFBwIBFh5odHRwczovL3d3dy5zc2wuY29tL3JlcG9zaXRvcnkwHQYDVR0lBBYwFAYIKwYBBQUHAwIGCCsGAQUFBwMBMEEGA1UdHwQ6MDgwNqA0oDKGMGh0dHA6Ly9jcmxzLnNzbC5jb20vU1NMY29tLVRMUy1Sb290LTIwMjItRUNDLmNybDAdBgNVHQ4EFgQUTrlSWrGPftYwU0Plyl2iBIxMFPQwDgYDVR0PAQH/BAQDAgGGMAoGCCqGSM49BAMDA2cAMGQCMHVinPKrbaBpWlm+p/Geb1d2b+E97rrzMS2OBv0ubUsAYHjyKnncnNfenNdQWF4YAQIwcKGifQ4alo9dEuJvkhGrazPmEE3scNd+EKvX5v9LuIzO6sbFuMOpCptD9M3cjzDM")!),
+        [UInt8](Data(base64Encoded: "MIIERDCCAyygAwIBAgITB+tCgb4aEBHlUsE4MeKUfpr4SDANBgkqhkiG9w0BAQsFADBIMQswCQYDVQQGEwJVUzEgMB4GA1UEChMXU2VjdXJlVHJ1c3QgQ29ycG9yYXRpb24xFzAVBgNVBAMTDlNlY3VyZVRydXN0IENBMB4XDTI1MTIxNzExMjU0NloXDTI5MTIzMDE3MjU0NlowTjELMAkGA1UEBhMCVVMxGDAWBgNVBAoMD1NTTCBDb3Jwb3JhdGlvbjElMCMGA1UEAwwcU1NMLmNvbSBUTFMgRUNDIFJvb3QgQ0EgMjAyMjB2MBAGByqGSM49AgEGBSuBBAAiA2IABEUpNXP6wrgjzhR9qLFNoFs27iosU8NgCTWyJGYmacCzldZdkkAZDsalE3D07xJRKF3nzL35PIXBz5SQySvOkkJYWWf9lCcQZIxPBLFNSeR7T5v15wj4A4j3p8OSSxlUgaOCAc0wggHJMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgGGMB0GA1UdJQQWMBQGCCsGAQUFBwMBBggrBgEFBQcDAjAdBgNVHQ4EFgQUiY8vo+groBRUe/NWuCZfZzgLnNAwHwYDVR0jBBgwFoAUQjK2FvoE/f5dS3rD/fdMQB1aQ68wgZIGA1UdIASBijCBhzAHBgVngQwBATAIBgZngQwBAgEwCAYGZ4EMAQICMAgGBmeBDAECAzAOBgwrBgEEAYKpMAEDAQEwDgYMKwYBBAGCqTABAwECMA4GDCsGAQQBgqkwAQMBAzAOBgwrBgEEAYKpMAEDAQQwDgYMKwYBBAGCqTABAwEFMA4GDCsGAQQBgqkwAQMBBjA3BgNVHR8EMDAuMCygKqAohiZodHRwOi8vY3JsLnNzbHNlY3VyZXRydXN0LmNvbS9TVENBLmNybDB5BggrBgEFBQcBAQRtMGswKwYIKwYBBQUHMAGGH2h0dHA6Ly9vY3NwLnNzbHNlY3VyZXRydXN0LmNvbS8wPAYIKwYBBQUHMAKGMGh0dHA6Ly9jZXJ0cy5zc2xzZWN1cmV0cnVzdC5jb20vaXNzdWVycy9TVENBLmNydDANBgkqhkiG9w0BAQsFAAOCAQEAAQ2spaPG0xgBzBwQbLoFiuEMlnVqmo3vRZBrYOal/iyW1cL5O7U/FNugEQrPSS0J7rwEeZ25a5sSOUYZP7fFUa69PCN/jF80XVgbOCKPlx4W9CR6UsnS1UVuFFWfVhjkC5UogF5cU7WJz+UE+dm1ACOIVv4PNq8p6Xg9ODvPLo2FJrqP2Zn8yEoFqk9VbAfzfiRsDqNaQ48m0HFZzKtTzptRZc2lon3RkLlywjR/9l893k6uuulb2FumSQVxiZJt0kJjUIPJYjDea4l+c8Y2O6U3Fmi+6W92Y3GVxN2KHM9e3qqBL2+v1zuxl+xCWQG2pKxBFI86QPG+YY3C4jubig==")!),
+    ]
+
     static let cyberChain = [
         [UInt8](Data(base64Encoded: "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")!),
         [UInt8](Data(base64Encoded: "MIIG1DCCBLygAwIBAgIQQAE0sE8AAAAAAAAAA+MkrDANBgkqhkiG9w0BAQwFADBQMQswCQYDVQQGEwJUVzESMBAGA1UEChMJVEFJV0FOLUNBMRAwDgYDVQQLEwdSb290IENBMRswGQYDVQQDExJUV0NBIENZQkVSIFJvb3QgQ0EwHhcNMjMwMjIzMDcyMjI0WhcNMzMwMjIzMTU1OTU5WjBhMQswCQYDVQQGEwJUVzESMBAGA1UEChMJVEFJV0FOLUNBMRMwEQYDVQQLEwpTU0wgU3ViLUNBMSkwJwYDVQQDEyBUV0NBIFNTTCBDZXJ0aWZpY2F0aW9uIEF1dGhvcml0eTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAMquxiSlMrxfOO29yqxCo/BIYBswnE7snZnuZDPcx8N9WhOdNGDsF024VjXKnXoVaZBcv56eFsU+w9Mcq+uIVYzjVrBoe5u8ZLE0hPSkluH8URhcxtSQJ+gXcB0LJHsseAeXVcgqoxTSJ6/n0xTCeXEnGwSRAzrqTvjS2gbd3TILxsfIHwRgwwPjBDgmtjzbHHOFTJB3GCtH65T9A0viM2B/IW9Wz73jkz02AVMrZBHQ67IJ2W9CoIjd5mdGeIV36U9NXl+wZa/D90pLRsFVbItKgLXgF71CQ92vS/biTx8fA6UUCU2ToNczP5UrA/mDXCBCLakwa1I3ylRkgFwluJw9DqiYh56MRgsEABa+ZPrm1Qb9njQZK4Y4V+MLIvGM3xVoHIlvaSN29ubTueLpTeuAwN2VTiRzfOyCRKTcMBCtlMw1WCJNAMiNWDWSBMnY9SlKv1oujmjS/ti0ptcipMymIoeWpVuQt3Mj8lYlKRpd6Zg8MbljMwQRSClK6O6MSwpM3Xy5uJGh2cY5oYmKtxfyHSuKtKsk+daAPV1lpWYp9bNrbsLUPwmSY+zkVgkZdiWBF//RP/72/esANONINy5hkWjkVd0NLjA5TAgk+DVVmnPtQIj1vBgtk8akY9CczIbEgKBonkHWn+GX2ycR6jadg2P+xrBFg4MGjomkb2gtAgMBAAGjggGXMIIBkzAfBgNVHSMEGDAWgBSdhWEUfMFib5do5E83QOGt4A1WNzAdBgNVHQ4EFgQU8ijU+dQcfhprFoLl75Mpae3KFSAwDgYDVR0PAQH/BAQDAgEGMBMGA1UdJQQMMAoGCCsGAQUFBwMBMEoGA1UdIARDMEEwNQYLKwYBBAGCvyUBARUwJjAkBggrBgEFBQcCARYYaHR0cHM6Ly93d3cudHdjYS5jb20udHcvMAgGBmeBDAECAjBNBgNVHR8ERjBEMEKgQKA+hjxodHRwOi8vUm9vdENBLnR3Y2EuY29tLnR3L1RXQ0FSQ0EvY3liZXJfcm9vdF9yZXZva2VfMjAyMi5jcmwwEgYDVR0TAQH/BAgwBgEB/wIBADB9BggrBgEFBQcBAQRxMG8wQwYIKwYBBQUHMAKGN2h0dHA6Ly9zc2xzZXJ2ZXIudHdjYS5jb20udHcvY2FjZXJ0L2N5YmVyX3Jvb3RfMjAyMi5jcnQwKAYIKwYBBQUHMAGGHGh0dHA6Ly9yb290b2NzcC50d2NhLmNvbS50dy8wDQYJKoZIhvcNAQEMBQADggIBAIFF/6Gnvu8L3xQDIampB8QVgoKS2bcjte0uJBbCrQHpzcGTuVTkZaiA86LwVz6SAU7TVgVYRXmtx8l29WzfKI6wOAzmvlGZxSYAdN0I6YBkJK1nmDs0+TSw5lCzb+UOpajNOaMdJ5SNYTN87yRwl82AFrwUmSLaMV4tN7W49N0SsELWs/d4uNHSMM0mBjd0hLDIWJFwOkuDyOWahnCVfPlCwSVWpUntOGgOHOA02IUE+JNX+spIV1SwAMYaEVyHe316YUgiGA5yk3liTa3vuv06eE1J2yiWrs9booW2VTHD+amzucFFNN1KvSLjSbYxG1t/FclHEN/y6hGM3bkjRC31A0jzpv93D3MUQTdJascicPa0H4i8hviRriyetaC6HC4q8FQUTo2AcEpxicNGgyHhDV+YdbnS6GZL+f3bsmMM8ZFYZ77mDTS9mRO1VnIwkjiN4vpzh67aKTpoD9TQzZcGQiJy6Pi+PCSFiqjK7UD/63L/Pt0hpoNKvZLrz4ngrlpyzpx8KjeSA5cjKcc6vlHm0Kk07k5djhJsaqQELso5r+UXi9qC+nwqPuR/w5kJZv4fz0ND4UhY5y3qd+iCikkF3WzOzey7jUH9URKb3iZnRAHZvmyLK57UI0FwP+5xZEByvwXDtxbe914Hj3cSUrmKT3g/ZlOQQ1THeu48MA79")!),
@@ -63,6 +71,7 @@ extension TLSPinningDelegateTests {
     ]
 
     static let novemberDate = ISO8601DateFormatter().date(from: "2026-11-02T00:00:00Z")!
+    static let januaryDate = ISO8601DateFormatter().date(from: "2027-01-02T00:00:00Z")!
 
     /// clubs.ntust.edu.tw on 2026-11-02: its leaf, Let's Encrypt YR1, and ISRG Root YR cross-signed
     /// by ISRG Root X1.
@@ -88,6 +97,7 @@ extension TLSPinningDelegateTests {
         ("mail.ntust.edu.tw", novemberDate, MailTLSVerifierTests.chain),
         ("www.ntust.edu.tw", novemberDate, wwwChain),
         ("api.lib.ntust.edu.tw", capturedDate, libraryChain),
+        ("api.lib.ntust.edu.tw", januaryDate, sslComLibraryChain),
         ("clubs.ntust.edu.tw", novemberDate, clubsChain),
     ]
 
@@ -126,18 +136,34 @@ extension TLSPinningDelegateTests {
         let leafAndIntermediate = Array(Self.libraryChain.prefix(2))
         let e46 = try #require(Self.spkiHash(Self.libraryChain[2]))
         let r46 = try #require(Self.spkiHash(Self.sectigoRootR46))
-        func engine(pinning pin: String) -> TLSPinEngine {
-            TLSPinFixtures.engine(builtIn: [
-                TLSPinSet(id: "library", domains: [.init(name: "api.lib.ntust.edu.tw", includeSubdomains: true)],
-                          pins: [pin], expiresAt: .distantFuture),
-            ])
-        }
         #expect(MailTLSVerifier.verify(
-            derChain: leafAndIntermediate, host: "api.lib.ntust.edu.tw", now: Self.capturedDate, engine: engine(pinning: e46)
+            derChain: leafAndIntermediate, host: "api.lib.ntust.edu.tw", now: Self.capturedDate, engine: Self.libraryEngine(pinning: [e46])
         ))
         #expect(!MailTLSVerifier.verify(
-            derChain: leafAndIntermediate, host: "api.lib.ntust.edu.tw", now: Self.capturedDate, engine: engine(pinning: r46)
+            derChain: leafAndIntermediate, host: "api.lib.ntust.edu.tw", now: Self.capturedDate, engine: Self.libraryEngine(pinning: [r46])
         ))
+    }
+
+    @Test("The library's SSL.com chain passes on either of its authorities' pins and on no other pin of the set")
+    func theLibrarysNewChainNeedsAnSSLComPin() throws {
+        let leafAndIntermediate = Array(Self.sslComLibraryChain.prefix(2))
+        let sslCom = Set(Self.sslComLibraryChain.dropFirst().compactMap(Self.spkiHash))
+        let library = try #require(TLSPinTable.builtIn.first { $0.id == "library" })
+        func passes(_ pins: Set<String>) -> Bool {
+            MailTLSVerifier.verify(
+                derChain: leafAndIntermediate, host: "api.lib.ntust.edu.tw", now: Self.januaryDate, engine: Self.libraryEngine(pinning: pins)
+            )
+        }
+        #expect(sslCom.count == 2)
+        for pin in sslCom { #expect(passes([pin]), "\(pin)") }
+        #expect(!passes(library.pins.subtracting(sslCom)))
+    }
+
+    private static func libraryEngine(pinning pins: Set<String>) -> TLSPinEngine {
+        TLSPinFixtures.engine(builtIn: [
+            TLSPinSet(id: "library", domains: [.init(name: "api.lib.ntust.edu.tw", includeSubdomains: true)],
+                      pins: pins, expiresAt: .distantFuture),
+        ])
     }
 
     static func spkiHash(_ der: [UInt8]) -> String? {
