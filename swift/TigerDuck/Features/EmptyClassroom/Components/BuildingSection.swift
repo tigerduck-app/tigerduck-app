@@ -26,6 +26,7 @@ struct BuildingSection<Unread: View>: View {
                 buildings: directory.buildings, shown: shown, policy: policy, name: name, onPick: onPick, onMove: onMove
             )
             .padding(.top, TigerDuckTheme.Spacing.md)
+            .zIndex(1)
             let floors = directory.floors(of: shown)
             if directory.buildings.contains(where: { $0.code == shown && $0.free == nil }) {
                 unread

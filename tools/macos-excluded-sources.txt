@@ -183,7 +183,6 @@ HomeScrollAnchor.swift
 HomeSnowfall.swift
 SnowField.swift
 Snowfall.swift
-ReorderDropSupport.swift
 CourseTimeCard.swift
 FluidGlassTrackView.swift
 TimeSliderMetrics.swift
@@ -344,6 +343,9 @@ LoginRequiredView.swift
 NTUSTReauthErrorBanner.swift
 Pager.swift
 PullToRevealSearch.swift
+ReorderDrag.swift
+ReorderLift.swift
+ReorderMove.swift
 SectionHeader.swift
 ShareSheet.swift
 View+Alerts.swift

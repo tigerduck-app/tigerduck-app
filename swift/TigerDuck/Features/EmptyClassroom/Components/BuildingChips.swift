@@ -9,10 +9,7 @@ struct BuildingChips: View {
     let onMove: (IndexSet, Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dragged: ReorderDragPayload?
-    @State private var didReorder = false
-
-    private static let containerID = "buildings"
+    @State private var drag = ReorderDrag(.row)
 
     private var codes: [String] { buildings.map(\.code) }
 
@@ -23,13 +20,8 @@ struct BuildingChips: View {
                     chip(building).id(building.code)
                 }
             }
-            .onDrop(
-                of: [.tigerDuckReorderPayload],
-                delegate: ReorderContainerDropDelegate(
-                    expectedKind: .building, containerID: Self.containerID,
-                    activePayload: $dragged, didReorder: $didReorder, onPersist: {}
-                )
-            )
+            .scrollClipDisabled(drag.liftedID != nil)
+            .reorderArea(drag, ids: codes)
             .onAppear { proxy.scrollTo(shown, anchor: .center) }
             .onChange(of: shown) { _, code in
                 withAnimation(reduceMotion ? nil : .smoothSpring) {
@@ -40,31 +32,16 @@ struct BuildingChips: View {
     }
 
     private func chip(_ building: BuildingDirectory.Building) -> some View {
-        let payload = ReorderDragPayload(id: building.code, kind: .building, containerID: Self.containerID)
-        let chip = BuildingChip(
+        BuildingChip(
             building: building, isSelected: building.code == shown, policy: policy, name: name(building.code)
         ) { onPick(building.code) }
-        return chip
             .reorderAccessibilityActions(
                 building.code, shown: codes, currentIDs: { codes }, moveAction: onMove, onPersist: {}
             )
-            .contentShape(.dragPreview, Capsule())
-            .draggable(payload) {
-                chip.contentShape(.dragPreview, Capsule()).onAppear { dragged = payload }
+            .reorderHandle(building.code, among: codes, in: drag) { code, target in
+                ReorderMove.move(code, onto: target, in: codes, moveAction: onMove)
             }
-            .onDrop(
-                of: [.tigerDuckReorderPayload],
-                delegate: ReorderDropDelegate(
-                    targetID: building.code,
-                    expectedKind: .building,
-                    containerID: Self.containerID,
-                    activePayload: $dragged,
-                    didReorder: $didReorder,
-                    currentIDs: { codes },
-                    moveAction: onMove,
-                    onPersist: {}
-                )
-            )
+            .reorderItem(building.code, in: drag, plate: ReorderPlate(shape: AnyShape(Capsule())))
     }
 }
 
