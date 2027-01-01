@@ -58,6 +58,8 @@ struct SSOServiceLoginTests {
         refusals: Int = 0,
         lastRefusal: Date = SSOServiceLoginTests.now,
         wrongPassword: Bool = false,
+        session: URLSession = SSOServerStub.session(),
+        for account: SignIn = testSignIn,
         setUp: () -> Void
     ) async -> Outcome {
         SSOServerStub.reset()
@@ -66,10 +68,10 @@ struct SSOServiceLoginTests {
             let result: Result<Bool, Error>
             do {
                 result = .success(try await SSOLoginService.ensureServiceLogin(
-                    session: SSOServerStub.session(),
+                    session: session,
                     serviceURL: serviceURL,
                     studentId: "B00000000",
-                    password: "unused", for: testSignIn,
+                    password: "unused", for: account,
                     interactive: interactive, postsPassword: postsPassword,
                     now: { Self.now }
                 ))
@@ -1226,7 +1228,7 @@ struct SSOServiceLoginTests {
     }
 
     enum LostAnswer: String, CaseIterable, CustomTestStringConvertible {
-        case busy = "429", forbidden = "403", down = "503", busyForm = "429 with the form", timedOut, connectionLost
+        case busy = "429", forbidden = "403", down = "503", busyForm = "429 with the form", timedOut, connectionLost, pausedAfterARedirect
 
         var testDescription: String { rawValue }
 
@@ -1238,8 +1240,11 @@ struct SSOServiceLoginTests {
             case .down: .page(Pages.maintenance, status: 503)
             case .timedOut: .failure(.timedOut)
             case .connectionLost: .failure(.networkConnectionLost)
+            case .pausedAfterARedirect: .follow(to: Self.redirectedURL)
             }
         }
+
+        static let redirectedURL = URL(string: "https://ssoam2.ntust.edu.tw/paused")!
     }
 
     @Test("after a password POST with no answer to it, the school's other sign-ins post nothing for five minutes, a relaunch included, and nobody is asked to sign in",
@@ -1248,7 +1253,10 @@ struct SSOServiceLoginTests {
         let service = Self.serviceURL()
         SSOServerStub.reset()
         for _ in 0..<6 { Self.enqueueSignInForm(for: service) }
-        for _ in 0..<2 { SSOServerStub.enqueue(lost.answer, for: Self.postURL) }
+        for _ in 0..<2 {
+            SSOServerStub.enqueue(lost.answer, for: Self.postURL)
+            SSOServerStub.enqueue(.failure(.resourceUnavailable), for: LostAnswer.redirectedURL)
+        }
         let log = HarvestLog()
         await withRefusals(0) {
             func signIn(after seconds: TimeInterval) async -> Result<Bool, Error> {

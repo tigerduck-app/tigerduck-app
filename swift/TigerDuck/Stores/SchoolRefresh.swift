@@ -60,7 +60,7 @@ enum SchoolRefresh {
         guard let studentId, SchoolDepartment.isDue(after: Defaults[.schoolDepartment], now: now) else { return }
         do {
             SchoolAccountKeys.noteDepartment(try await fetch(studentId), checkedAt: now, for: signIn)
-        } catch is SchoolServerError {
+        } catch let error as SchoolServerError where error.status >= 500 {
             SchoolAccountKeys.noteDepartment(nil, checkedAt: now, for: signIn)
         } catch {
             AppLogger.network.info("student department not read: \(error, privacy: .private)")

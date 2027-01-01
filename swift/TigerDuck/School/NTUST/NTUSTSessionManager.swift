@@ -63,34 +63,28 @@ final class NTUSTSessionManager {
     }
 
     /// GET `ssoam2.ntust.edu.tw/` and look for a `302 Location: /Home/Index`, which only happens
-    /// while the cookie jar still authenticates the user. Any other response (302 to
-    /// `/account/login`, 200 with the login page, a network error) counts as expired.
-    func probeCookiesValid(for signIn: SignIn) async -> Bool {
-        await probeCookiesValid(using: session, for: signIn)
+    /// while the cookie jar still authenticates the user. Any other page (302 to
+    /// `/account/login`, 200 with the login page) means expired; no answer, a 429 or a 5xx throws.
+    func probeCookiesValid(for signIn: SignIn) async throws -> Bool {
+        try await probeCookiesValid(using: session, for: signIn)
     }
 
-    func probeCookiesValid(using session: URLSession, for signIn: SignIn) async -> Bool {
+    func probeCookiesValid(using session: URLSession, for signIn: SignIn) async throws -> Bool {
         var req = URLRequest(url: URL.knownGood("https://ssoam2.ntust.edu.tw/"))
         req.httpMethod = "GET"
         req.timeoutInterval = 8
         req.cachePolicy = .reloadIgnoringLocalCacheData
         req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-        do {
-            let (_, response) = try await session.data(
-                for: req,
-                delegate: NoRedirectSessionDelegate(),
-            )
-            guard let http = response as? HTTPURLResponse,
-                  http.statusCode == 302,
-                  let location = http.value(forHTTPHeaderField: "Location") else {
-                return false
-            }
-            let valid = location.contains("/Home/Index")
-            if valid { markLoginSuccess(for: signIn) }
-            return valid
-        } catch {
+        let (_, response) = try await session.data(for: req, delegate: NoRedirectSessionDelegate())
+        try SchoolServerError.check(response)
+        guard let http = response as? HTTPURLResponse,
+              http.statusCode == 302,
+              let location = http.value(forHTTPHeaderField: "Location") else {
             return false
         }
+        let valid = location.contains("/Home/Index")
+        if valid { markLoginSuccess(for: signIn) }
+        return valid
     }
 
     private init() {

@@ -16,7 +16,7 @@ enum MoodleWebserviceError: Error, Equatable, LocalizedError {
     }
     case webserviceDisabled
     case siteMaintenance
-    case transientNetwork(underlying: String, code: URLError.Code? = nil)
+    case transientNetwork(underlying: String, code: URLError.Code? = nil, url: URL? = nil)
     case malformedResponse(detail: String)
     case httpStatus(code: Int)
 
@@ -28,7 +28,7 @@ enum MoodleWebserviceError: Error, Equatable, LocalizedError {
     }
 
     static func network(_ error: URLError) -> MoodleWebserviceError {
-        .transientNetwork(underlying: error.localizedDescription, code: error.code)
+        .transientNetwork(underlying: error.localizedDescription, code: error.code, url: error.failingURL)
     }
 
     var errorDescription: String? {
@@ -50,7 +50,7 @@ enum MoodleWebserviceError: Error, Equatable, LocalizedError {
             return String(localized: "error_moodle_webservice_disabled")
         case .siteMaintenance:
             return String(localized: "error_moodle_site_maintenance")
-        case .transientNetwork(let underlying, _):
+        case .transientNetwork(let underlying, _, _):
             return String(format: String(localized: "error_moodle_network_format"), underlying)
         case .malformedResponse(let detail):
             return String(format: String(localized: "error_moodle_malformed_response_format"), detail)
