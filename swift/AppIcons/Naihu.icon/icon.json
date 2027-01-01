@@ -5,59 +5,33 @@
       "layers" : [
         {
           "glass" : true,
-          "hidden" : false,
-          "image-name" : "06_tiger_muzzle.png",
-          "name" : "06_tiger_muzzle"
+          "image-name" : "05_tiger_muzzle.svg",
+          "name" : "05_tiger_muzzle"
+        },
+        {
+          "glass" : true,
+          "image-name" : "04_hood_rim.svg",
+          "name" : "04_hood_rim"
         },
         {
           "glass" : false,
-          "image-name" : "05_smile.png",
-          "name" : "05_smile",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              0,
-              0
-            ]
-          }
+          "image-name" : "03_smile.svg",
+          "name" : "03_smile"
         },
         {
           "glass" : false,
-          "image-name" : "04_right_eye.png",
-          "name" : "04_right_eye",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              0,
-              -28
-            ]
-          }
+          "image-name" : "02_eyes.svg",
+          "name" : "02_eyes"
         },
         {
           "glass" : false,
-          "image-name" : "03_left_eye.png",
-          "name" : "03_left_eye",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              0,
-              -28
-            ]
-          }
+          "image-name" : "01_yellow_face.svg",
+          "name" : "01_yellow_face"
         },
         {
-          "image-name" : "02_yellow_face.png",
-          "name" : "02_yellow_face"
-        },
-        {
-          "hidden" : false,
-          "image-name" : "01_tiger_hood.png",
-          "name" : "01_tiger_hood"
-        },
-        {
-          "hidden" : false,
-          "image-name" : "00_background.png",
-          "name" : "00_background"
+          "glass" : true,
+          "image-name" : "00_tiger_hood.svg",
+          "name" : "00_tiger_hood"
         }
       ],
       "shadow" : {
