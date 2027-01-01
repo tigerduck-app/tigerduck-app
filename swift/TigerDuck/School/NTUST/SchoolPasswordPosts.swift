@@ -90,15 +90,25 @@ nonisolated enum SchoolPasswordPosts {
         }
     }
 
-    /// `response` is the one after redirects: the school sends the browser on from its sign-in host
-    /// only once it took the password, whatever the service it goes to answers.
-    static func tookPassword(_ response: URLResponse) -> Bool {
-        response.url.map { !CredentialPost.isSignInTarget($0) } ?? false
+    /// `response` is the one after redirects: the school sends the browser on from its sign-in host,
+    /// by a redirect or by a page with a form for the service, only once it took the password.
+    static func tookPassword(_ response: URLResponse, page: String?) -> Bool {
+        guard let url = response.url else { return false }
+        guard CredentialPost.isSignInTarget(url) else { return true }
+        guard let page, !HTMLParser.looksLikeSSOLoginBody(page) else { return false }
+        return HTMLParser.findOIDCBridgeForm(page) != nil
     }
 
-    static func noteAnswer(_ response: URLResponse) {
-        guard isSigningInAutomatically, tookPassword(response) else { return }
+    static func noteTaken() {
+        guard isSigningInAutomatically else { return }
         storedPasswordPostsSent.withLock { $0.wasTaken = true }
+    }
+
+    static func postDelegate() -> CredentialPostDelegate {
+        guard isSigningInAutomatically else { return CredentialPostDelegate() }
+        return CredentialPostDelegate { url in
+            if !CredentialPost.isSignInTarget(url) { storedPasswordPostsSent.withLock { $0.wasTaken = true } }
+        }
     }
 
     private static func noteAutomaticSignInSucceeded() {

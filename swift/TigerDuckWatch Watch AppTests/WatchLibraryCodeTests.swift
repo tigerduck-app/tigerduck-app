@@ -123,7 +123,7 @@ struct WatchLibraryCodeTests {
     func whoAsksTheLibrary(phoneError: WatchLibraryServiceError, tokenIsValid: Bool, asksItself: Bool) async {
         var asked = false
         let code = try? await LibraryQRViewModel.fetchCode(
-            fromPhone: { throw phoneError },
+            asksPhone: true, fromPhone: { throw phoneError },
             tokenIsValid: { tokenIsValid },
             fromLibrary: {
                 asked = true
@@ -132,6 +132,32 @@ struct WatchLibraryCodeTests {
         )
         #expect(asked == asksItself)
         #expect(code?.payload == (asksItself ? "code" : nil))
+    }
+
+    @Test("after the phone asked in vain the Watch posts no password either, also once the phone is out of reach")
+    func thePhonesPauseIsKept() async throws {
+        let store = WatchLibraryCredentialsStore.shared
+        store._resetForTests()
+        defer {
+            store._resetForTests()
+            WatchLibraryService.unansweredPost = nil
+        }
+        #expect(store.apply(Self.credential(epoch: 1, code: nil)) == .applied)
+        _ = try? await LibraryQRViewModel.fetchCode(
+            asksPhone: true, fromPhone: { throw WatchLibraryServiceError.phoneAskedInVain }, tokenIsValid: { false },
+            fromLibrary: { "code" }
+        )
+        let began = WatchLibraryService.unansweredPost?.at
+        WatchLibraryService.notePhoneAskedInVain()
+        #expect(began != nil && WatchLibraryService.unansweredPost?.at == began)
+        var posts = 0
+        await #expect(throws: WatchLibraryServiceError.self) {
+            try await WatchLibraryService.ensureToken { _, _ in
+                posts += 1
+                throw URLError(.timedOut)
+            }
+        }
+        #expect(posts == 0)
     }
 
     @Test("a credential without a code, and a wipe, drop the code an earlier one came with")

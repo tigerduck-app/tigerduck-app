@@ -1311,14 +1311,53 @@ struct SSOServiceLoginTests {
         #expect(posts.count == 1)
     }
 
-    @Test("a service that fails after the school took the password keeps no post back")
-    func aFailureAfterThePasswordWasTakenKeepsNothingBack() async {
+    @Test("a read given up while its password is on the way leaves the sign-in to end, so the next one posts none")
+    func aReadGivenUpDuringThePost() async {
+        let service = Self.serviceURL()
+        let read = OSAllocatedUnfairLock<Task<Bool, any Error>?>(initialState: nil)
         SSOServerStub.reset()
-        SSOServerStub.enqueue(.follow(to: Self.serviceURL()), for: Self.postURL)
+        Self.enqueueSignInForm(for: service)
+        Self.enqueueSignInForm(for: service)
+        SSOServerStub.enqueue(.page("<html></html>"), for: service)
+        SSOServerStub.enqueue(.redirect(to: "/Home/Index"), for: Self.probeURL)
+        let (post, home) = (Self.postURL, service)
+        SSOServerStub.respond { request in
+            guard request.url == post else { return nil }
+            read.withLock { $0 }?.cancel()
+            return .follow(to: home)
+        }
+        await withRefusals(0) {
+            let signingIn = Task {
+                try await SSOLoginService.ensureServiceLogin(
+                    session: SSOServerStub.session(), serviceURL: service, studentId: "B00000000", password: "unused",
+                    for: testSignIn, now: { Self.now }, logFailure: { _ in }
+                )
+            }
+            read.withLock { $0 = signingIn }
+            let outcome = await signingIn.result
+            #expect((try? outcome.get()) == true)
+            #expect(signingIn.isCancelled)
+            #expect(posts.count == 1)
+            #expect(Defaults[.ssoLoginTimestamp] != nil)
+            #expect(!SchoolPasswordPosts.storedPasswordPostMustWait(now: Self.now))
+        }
+    }
+
+    @Test("a service that fails after the school took the password keeps no post back", arguments: [true, false])
+    func aFailureAfterThePasswordWasTakenKeepsNothingBack(isRedirect: Bool) async {
+        SSOServerStub.reset()
+        let handOver = """
+        <form method="post" action="https://moodle2.ntust.edu.tw/auth/oidc/">
+        <input type="hidden" name="code" value="c"><input type="hidden" name="state" value="s"><input type="hidden" name="iss" value="i">
+        </form>
+        """
+        let service = isRedirect ? Self.serviceURL() : URL(string: "https://moodle2.ntust.edu.tw/auth/oidc/")!
+        SSOServerStub.enqueue(isRedirect ? .follow(to: service) : .page(handOver), for: Self.postURL)
+        SSOServerStub.enqueue(.failure(.timedOut), for: service)
         let renewal = pageWalk(log: HarvestLog(), from: Pages.ssoam2Login, at: Self.loginURL)
         await withRefusals(0) {
             _ = await Self.result { try await renewal.refreshTokenIfNeeded() }
-            #expect(posts.count == 1)
+            #expect(posts.filter { $0.url == Self.postURL }.count == 1)
             #expect(!SchoolPasswordPosts.storedPasswordPostMustWait())
         }
     }

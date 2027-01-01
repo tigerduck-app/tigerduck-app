@@ -82,6 +82,20 @@ enum WatchLibraryService {
     @MainActor private static var pendingSignIn: (account: [String], task: Task<String, Error>)?
 
     @MainActor
+    static func notePhoneAskedInVain() {
+        guard let creds = WatchLibraryCredentialsStore.shared.loadCredentialsRespectingTTL() else { return }
+        let account = [creds.username, creds.password]
+        if pauseError(for: account) == nil { unansweredPost = (Date(), account, WatchLibraryServiceError.phoneAskedInVain) }
+    }
+
+    @MainActor
+    private static func pauseError(for account: [String]) -> (any Error)? {
+        guard let post = unansweredPost, post.account == account,
+              CredentialPost.unansweredPauseLasts(since: post.at, now: Date()) else { return nil }
+        return post.error
+    }
+
+    @MainActor
     static func ensureToken(send: @escaping Send = sendOnPinnedSession) async throws -> String {
         guard let creds = WatchLibraryCredentialsStore.shared.loadCredentialsRespectingTTL() else {
             throw WatchLibraryServiceError.credentialsNotFound
@@ -93,10 +107,7 @@ enum WatchLibraryService {
 
         let account = [creds.username, creds.password]
         if let pending = pendingSignIn, pending.account == account { return try await pending.task.value }
-        if let post = unansweredPost, post.account == account,
-           CredentialPost.unansweredPauseLasts(since: post.at, now: Date()) {
-            throw post.error
-        }
+        if let error = pauseError(for: account) { throw error }
         let signIn = Task {
             let answer: LibraryLoginData
             do {

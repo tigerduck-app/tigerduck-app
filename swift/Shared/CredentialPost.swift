@@ -53,6 +53,10 @@ nonisolated enum CredentialPost {
 nonisolated final class CredentialPostDelegate: NSObject, URLSessionTaskDelegate, Sendable {
     private static let logger = Logger(subsystem: "org.ntust.app.TigerDuck", category: "Auth")
 
+    private let onRedirect: @Sendable (URL) -> Void
+
+    init(onRedirect: @escaping @Sendable (URL) -> Void = { _ in }) { self.onRedirect = onRedirect }
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -66,6 +70,7 @@ nonisolated final class CredentialPostDelegate: NSObject, URLSessionTaskDelegate
                 "POST with a credential stopped at a \(response.statusCode, privacy: .public) redirect to \(request.url?.host ?? "", privacy: .private)"
             )
         }
+        if let url = next?.url { onRedirect(url) }
         completionHandler(next)
     }
 

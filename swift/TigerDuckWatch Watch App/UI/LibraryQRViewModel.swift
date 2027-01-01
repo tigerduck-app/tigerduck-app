@@ -126,21 +126,22 @@ final class LibraryQRViewModel {
         if !phoneReachable, !(await NetworkMonitor.shared.isReachable()) {
             throw WatchLibraryServiceError.offline
         }
-        let fromPhone: (() async throws -> Code)? = phoneReachable ? { try await Self.requestFromPhone() } : nil
         return try await Self.fetchCode(
-            fromPhone: fromPhone, tokenIsValid: { WatchLibraryService.isTokenValid },
+            asksPhone: phoneReachable, fromPhone: { try await Self.requestFromPhone() },
+            tokenIsValid: { WatchLibraryService.isTokenValid },
             fromLibrary: { try await WatchLibraryService.generateQRCode() }
         )
     }
 
     static func fetchCode(
-        fromPhone: (() async throws -> Code)?, tokenIsValid: () -> Bool, fromLibrary: () async throws -> String
+        asksPhone: Bool, fromPhone: () async throws -> Code, tokenIsValid: () -> Bool, fromLibrary: () async throws -> String
     ) async throws -> Code {
         var phoneError: Error?
-        if let fromPhone {
+        if asksPhone {
             do {
                 return try await fromPhone()
             } catch WatchLibraryServiceError.phoneAskedInVain where !tokenIsValid() {
+                WatchLibraryService.notePhoneAskedInVain()
                 throw WatchLibraryServiceError.phoneAskedInVain
             } catch {
                 phoneError = error
