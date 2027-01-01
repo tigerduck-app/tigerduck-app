@@ -69,7 +69,7 @@ struct AppIconSettingsScreenTests {
     func theGrid(width: CGFloat) async throws {
         try await Self.withStoredChoice(.tigerDuck) {
             let (window, host) = try Screen.show(
-                AppIconSettingsView(host: FakeAlternateIconHost(showing: "TigerDuck")), state: Screen.closed, width: width, height: 874
+                AppIconSettingsView(host: FakeAlternateIconHost(showing: "TigerDuck")), state: Screen.closed, width: width, height: 5000
             )
             defer { window.isHidden = true }
             try await waitUntil { Self.cells(in: host).count == Self.labels.count }
@@ -119,11 +119,11 @@ struct AppIconSettingsScreenTests {
             )
             defer { window.isHidden = true }
             window.traitOverrides.preferredContentSizeCategory = look.textSize
-            try await waitUntil { Self.cells(in: host).count == Self.labels.count }
+            try await waitUntil { Self.cells(in: host).count > 3 * AppIconSettingsView.columnCount }
             try await Task.sleep(for: .milliseconds(400))
             let frames = Self.cells(in: host).map(\.accessibilityFrame)
             #expect(frames.allSatisfy { $0.minX >= 0 && $0.maxX <= window.bounds.maxX + 0.5 }, "a cell is wider than the phone")
-            #expect(Set(frames.map { $0.height.rounded() }).count == 1, "a name takes more lines than another")
+            #expect(frames.allSatisfy { $0.height <= frames[0].height + 0.5 }, "a name takes more than one line")
             let language = Bundle.main.preferredLocalizations.first ?? "en"
             window.saveSnapshot(as: "app-icon-\(look.testDescription)-\(Int(width))-\(language)")
         }

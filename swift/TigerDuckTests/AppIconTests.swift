@@ -59,16 +59,16 @@ struct AppIconTests {
         }
     }
 
-    @Test("the picker lists the primary icon, then TigerDuck, Naihu and Christmas, each under its own key")
+    @Test("the picker lists the primary icon, TigerDuck and Christmas, then every other icon, each under its own name")
     func theChoicesAreInOrder() {
-        #expect(AppIcon.choices == [nil, .tigerDuck, .naihu, .tigerDuckChristmas])
-        #expect(AppIcon.choices.map { AppIcon.titleKey(of: $0).key } == [
-            "settings_app_icon_default", "app_icon_name_tigerduck", "app_icon_name_naihu", "app_icon_name_tigerduck_christmas",
-        ])
-        for icon in AppIcon.choices {
-            let label = AppIcon.titleKey(of: icon)
+        #expect(AppIcon.mainChoices == [nil, .tigerDuck, .tigerDuckChristmas])
+        #expect(AppIcon.otherChoices.first == .naihu)
+        #expect(AppIcon.choices.count == AppIcon.allCases.count + 1)
+        let labels = AppIcon.choices.map(AppIcon.titleKey(of:))
+        for label in labels {
             #expect(String(localized: label) != label.key, "\(label.key) has no translation")
         }
+        #expect(Set(labels.map { String(localized: $0) }).count == labels.count, "two icons share a name")
     }
 
     @Test("the built app's primary icon is one of the icons, and every other one ships as an alternate of its own name",
