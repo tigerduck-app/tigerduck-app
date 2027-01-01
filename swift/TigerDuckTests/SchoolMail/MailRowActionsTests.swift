@@ -173,6 +173,28 @@ struct MailRowActionsTests {
         #expect(reopened.detail?.summary.isFlagged == true, "the stored mail has the list's flag, not its own older one")
     }
 
+    @Test func aFlagSetElsewhereReachesTheListWithTheOpenedMailAndOutlastsReopeningOffline() async throws {
+        let h = await Self.harness()
+        func flagElsewhere(_ isFlagged: Bool) async {
+            await h.fake.update { client in
+                guard let index = client.folders["INBOX"]?.firstIndex(where: { $0.summary.uid == 3 }) else { return }
+                client.folders["INBOX"]?[index].summary.flagged = isFlagged
+            }
+        }
+        let mail = h.actions.message(try h.row(3), in: h.list)
+        for isFlagged in [true, false, true] {
+            await flagElsewhere(isFlagged)
+            await mail.load()
+            #expect(try h.row(3).summary.isFlagged == isFlagged)
+        }
+
+        await h.list.waitForCacheWrites()
+        await h.fake.update { $0.detailError = .unreachable }
+        let reopened = h.actions.message(try h.row(3), in: h.list)
+        await reopened.load()
+        #expect(reopened.detail?.summary.isFlagged == true)
+    }
+
     @Test func aRefusedFlagGoesBackInTheOpenedMailAndSaysWhyThere() async throws {
         let h = await Self.harness()
         let mail = h.actions.message(try h.row(3), in: h.list)
@@ -185,9 +207,11 @@ struct MailRowActionsTests {
         #expect(mail.actionError == MailAccountManager.LoginError(MailClientError.protocolError("NO")).message)
     }
 
-    @Test func aFlagSetWhileTheOpenedMailLoadsOutlastsTheAnswer() async throws {
+    @Test(arguments: [false, true])
+    func aFlagSetWhileTheOpenedMailLoadsOutlastsTheAnswer(loadedBefore: Bool) async throws {
         let h = await Self.harness()
         let mail = h.actions.message(try h.row(3), in: h.list)
+        if loadedBefore { await mail.load() }
         await h.fake.holdNext("detail")
         let loading = Task { await mail.load() }
         await h.fake.waitForArrival("detail")
@@ -197,6 +221,7 @@ struct MailRowActionsTests {
         await loading.value
         _ = await flagging.result
         #expect(mail.detail?.summary.isFlagged == true)
+        #expect(try h.row(3).summary.isFlagged)
     }
 
     @Test func aSecondToggleWhileTheFirstIsInFlightIsIgnored() async throws {
