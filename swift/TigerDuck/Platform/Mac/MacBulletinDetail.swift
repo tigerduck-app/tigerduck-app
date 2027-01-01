@@ -72,7 +72,7 @@ struct MacBulletinDetailError: View {
             Text(message)
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Button(String(localized: "action_retry"), action: retry)
+            RetryButton(action: retry)
             if let listSummary, !listSummary.isEmpty {
                 Divider()
                 Markdown(BulletinBodyRenderer.normalize(listSummary))

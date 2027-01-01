@@ -26,10 +26,8 @@ struct BulletinRulesSections: View {
                 VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.xs) {
                     Text(String(localized: "bulletin_rules_load_failed")).foregroundStyle(.primary)
                     Text(message).font(.caption).foregroundStyle(.secondary)
-                    Button(String(localized: "action_retry")) {
-                        Task { await store.load() }
-                    }
-                    .buttonStyle(.bordered)
+                    RetryButton { Task { await store.load() } }
+                        .buttonStyle(.bordered)
                 }
             case .loaded:
                 ForEach(store.pending, id: \.clientId) { rule in

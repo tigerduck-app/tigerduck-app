@@ -135,9 +135,7 @@ struct MacBulletinsView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 16)
-                Button(String(localized: "action_retry")) {
-                    Task { await viewModel.refresh() }
-                }
+                RetryButton { Task { await viewModel.refresh() } }
                 .controlSize(.small)
                 Spacer()
             }

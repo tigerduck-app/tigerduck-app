@@ -75,9 +75,7 @@ struct MoodleDiscussionView: View {
                     .font(TigerDuckTheme.Typography.caption)
                     .foregroundStyle(Color.textSecondary)
                     .multilineTextAlignment(.center)
-                Button(String(localized: "action_retry")) {
-                    Task { await refresh() }
-                }
+                RetryButton { Task { await refresh() } }
                 .buttonStyle(.bordered)
             }
             .frame(maxWidth: .infinity)

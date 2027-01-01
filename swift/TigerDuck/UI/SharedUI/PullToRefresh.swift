@@ -127,7 +127,7 @@ private struct PullToRefresh: ViewModifier {
         if !isPulling { isRefused = false }
         if pull.progress >= 1, !wasFull, !isRefused, pull.isHeldBack() {
             isRefused = true
-            pull.refuse(showToast)
+            PullLimit.refuse(showToast)
         }
     }
 
@@ -170,11 +170,13 @@ private extension PullRefresh {
     func begin(_ showToast: ShowToastAction) -> Bool {
         if isRefreshing { TransientRetry.hurry() }
         let start = start()
-        if start == .heldBack { refuse(showToast) }
+        if start == .heldBack { PullLimit.refuse(showToast) }
         return start == .started
     }
+}
 
-    func refuse(_ showToast: ShowToastAction) {
+private extension PullLimit {
+    static func refuse(_ showToast: ShowToastAction) {
         showToast(PullLimit.reachedMessage, at: .top)
         #if os(iOS)
         Task {
@@ -185,6 +187,21 @@ private extension PullRefresh {
             }
         }
         #endif
+    }
+}
+
+struct RetryButton: View {
+    var limit = PullLimit.shared
+    let action: () -> Void
+
+    @Environment(\.showToast) private var showToast
+
+    var body: some View {
+        Button(String(localized: "action_retry")) {
+            guard limit.wait(at: .now) == nil else { return PullLimit.refuse(showToast) }
+            limit.noteStart(at: .now)
+            action()
+        }
     }
 }
 

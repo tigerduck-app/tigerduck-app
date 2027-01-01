@@ -189,7 +189,7 @@ struct TigerDuckBrowserView: View {
                     LoadFailureView(
                         title: String(localized: "browser_error_title"),
                         message: String(format: String(localized: "browser_error_message"), host),
-                        onRetry: page.reloadOrStop
+                        countsRetry: false, onRetry: page.reloadOrStop
                     )
                 }
             }

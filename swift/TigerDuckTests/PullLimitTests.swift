@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import Testing
 @testable import TigerDuck
 
@@ -57,3 +57,34 @@ struct PullLimitTests {
         #expect(pull.start(at: Self.at(0)) == .started)
     }
 }
+
+#if os(iOS)
+@MainActor
+@Suite(.serialized)
+struct RetryButtonScreenTests {
+    @Test("Try again counts with the pulls: the sixth in thirty seconds only says so")
+    func theSixthRetryWaits() async throws {
+        try await withAccessibilityAutomation {
+            var retries = 0
+            let limit = PullLimit()
+            let window = try ClubScreensTests.show(
+                RetryButton(limit: limit) { retries += 1 }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .toastHost(),
+                look: ClubScreensTests.Look(style: .light, textSize: .large)
+            )
+            defer { window.isHidden = true }
+            limit.noteStart(at: .now)
+            let label = String(localized: "action_retry")
+            try await waitUntil { accessibilityElement(labeled: label, in: window) != nil }
+            let button = try #require(accessibilityElement(labeled: label, in: window))
+            for _ in 0..<4 { _ = button.accessibilityActivate() }
+            #expect(retries == 4)
+            #expect(!ClubScreensTests.shows(String(localized: PullLimit.reachedMessage), in: window))
+            _ = button.accessibilityActivate()
+            try await waitUntil { ClubScreensTests.shows(String(localized: PullLimit.reachedMessage), in: window) }
+            #expect(retries == 4)
+        }
+    }
+}
+#endif

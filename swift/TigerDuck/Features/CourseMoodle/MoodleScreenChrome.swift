@@ -115,7 +115,7 @@ extension View {
 
     @ViewBuilder
     fileprivate func moodlePullToRefresh(_ pull: PullRefresh, refresh: (() async -> Void)?) -> some View {
-        if let refresh { pullToRefresh(pull, action: refresh) } else { self }
+        if let refresh { pullToRefresh(pull, action: refresh) } else { toastHost() }
     }
 }
 
