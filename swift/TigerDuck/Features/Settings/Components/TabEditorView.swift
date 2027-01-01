@@ -208,7 +208,7 @@ private struct AddableTab: View {
             HStack {
                 Image(systemName: feature.iconName)
                     .foregroundStyle(.tint)
-                    .frame(width: 24)
+                    .frame(width: 24, height: 24)
                 Text(feature.displayName)
                     .font(TigerDuckTheme.Typography.body)
                     .foregroundStyle(Color.textPrimary)

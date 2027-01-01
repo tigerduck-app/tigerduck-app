@@ -61,7 +61,10 @@ struct TabEditorScreenTests {
     func fullBar(look: ClubScreensTests.Look) async throws {
         try await onScreen(Self.four, look: look) { model, window in
             try await waitUntil { accessibilityElement(labeled: Self.added.displayName, in: window) != nil }
+            try await Task.sleep(for: .milliseconds(600))
             window.saveSnapshot(as: "tab-editor-full-\(look.testDescription)")
+            let heights = model.adding.frames.values.map { $0.height.rounded() }
+            #expect(heights.count == TabEditorView.addableFeatures(besides: Self.four).count && Set(heights).count == 1, "\(heights)")
             let card = try #require(accessibilityElement(labeled: Self.added.displayName, in: window))
             #expect(card.accessibilityTraits.contains(.notEnabled))
             try await fingerTap(at: try Self.centre(Self.added, in: model.adding), in: window)
