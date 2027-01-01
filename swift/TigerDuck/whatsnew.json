@@ -1348,5 +1348,25 @@
         { "symbol": "doc.text", "title": "File viewer", "body": "Fixes copying across lines and makes the text size easier to change" }
       ]
     }
+  },
+  "4.3.1": {
+    "zh-TW": {
+      "title": "4.3.1 更新內容",
+      "items": [
+        { "symbol": "checklist", "title": "作業", "body": "調整首頁標示方式" },
+        { "symbol": "chart.bar.fill", "title": "歷年成績", "body": "內建等第對照表" },
+        { "symbol": "door.left.hand.open", "title": "空教室", "body": "允許調整順序、改進載入速度" },
+        { "symbol": "building.columns.fill", "title": "資訊系統", "body": "可自動以英文介面開啟" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.3.1",
+      "items": [
+        { "symbol": "checklist", "title": "Assignments", "body": "New marks on Home" },
+        { "symbol": "chart.bar.fill", "title": "Scores", "body": "Built-in grade scale" },
+        { "symbol": "door.left.hand.open", "title": "Empty classrooms", "body": "Reorder the buildings, and they load faster" },
+        { "symbol": "building.columns.fill", "title": "Information system", "body": "Can open in English on its own" }
+      ]
+    }
   }
 }
