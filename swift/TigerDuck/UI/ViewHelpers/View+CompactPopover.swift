@@ -41,8 +41,7 @@ private struct ClosesWhileOpening: UIViewRepresentable {
         }
 
         private func touched(_ touch: UITouch) {
-            let controller = sequence(first: self as UIResponder, next: \.next).lazy.compactMap { $0 as? UIViewController }.first
-            guard let popover = controller?.popoverPresentationController, popover.presentedViewController.isBeingPresented,
+            guard let popover = nearestViewController?.popoverPresentationController, popover.presentedViewController.isBeingPresented,
                   let card = popover.presentedView, !card.bounds.contains(touch.location(in: card))
             else { return }
             close()

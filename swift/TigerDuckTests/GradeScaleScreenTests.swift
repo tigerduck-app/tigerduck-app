@@ -87,12 +87,15 @@ struct GradeScaleScreenTests {
             let outside = CGPoint(x: 40, y: 600)
             try await fingerTap(at: outside, in: window)
             try await waitUntil { host.presentedViewController == nil }
-            for _ in 0..<2 {
+            var tappedWhileOpening = 0
+            for _ in 0..<6 where tappedWhileOpening < 2 {
                 try await fingerTap(at: CGPoint(x: circle.midX, y: circle.midY), in: window)
                 try await waitUntil { host.presentedViewController != nil }
+                if host.presentedViewController?.isBeingPresented == true { tappedWhileOpening += 1 }
                 try await fingerTap(at: outside, in: window)
                 try await waitUntil { host.presentedViewController == nil }
             }
+            #expect(tappedWhileOpening == 2)
         }
     }
 
