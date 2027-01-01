@@ -170,6 +170,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `showAssignmentScenario` | device |  |
 | defaults | `showClassPreparingScenario` | device |  |
 | defaults | `showInClassScenario` | device |  |
+| defaults | `showsAssignmentScores` | device |  |
 | defaults | `shownServerPopupIds` | device |  |
 | defaults | `skippedUpdateVersion` | device |  |
 | defaults | `ssoLoginTimestamp` | school | `swift/TigerDuck/School/NTUST/NTUSTSessionManager.swift` `cancelTasksAndForgetSignIn` |

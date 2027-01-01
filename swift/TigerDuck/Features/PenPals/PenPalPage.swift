@@ -175,6 +175,12 @@ private struct PenPalAssignments: View {
                             )
                         }
                     }
+                    .listRowBackground(
+                        TimelineView(.everyMinute) { _ in
+                            Color(.secondarySystemGroupedBackground)
+                                .overlay { AssignmentRibbon(status: listed.status(now: AppClock.now())) }
+                        }
+                    )
                 }
             }
         }

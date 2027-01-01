@@ -49,6 +49,8 @@ struct HomeSectionView: View {
             policy: app.preferences.visualStylePolicy,
             courses: viewModel.allCourses,
             filter: viewModel.assignments.filter,
+            grades: viewModel.assignments.grades,
+            showsScores: app.preferences.showsAssignmentScores,
             asListRows: asListRows,
             scrollAnchor: scrollAnchor,
             scrollSectionID: section.id,

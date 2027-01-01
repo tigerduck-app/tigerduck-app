@@ -6,6 +6,8 @@ struct UpcomingAssignmentsView: View {
     let policy: VisualStylePolicy
     var courses: [CourseStore.Course] = []
     var filter: AssignmentFilter = .incomplete
+    var grades = AssignmentGrades()
+    var showsScores = false
     var asListRows = false
     /// Where the rows report their tops, as rows of Home's section `scrollSectionID`.
     var scrollAnchor: HomeScrollAnchor? = nil
@@ -46,9 +48,7 @@ struct UpcomingAssignmentsView: View {
             let gap = isCard ? TigerDuckTheme.Spacing.sm / 2 : 0
             Button { onOpen(assignment) } label: {
                 if isCard {
-                    assignmentRow(assignment, policy: policy)
-                        .cardPadding()
-                        .presetCard()
+                    assignmentRow(assignment, policy: policy).presetCard()
                 } else {
                     groupedRow(assignment: assignment, policy: policy, isFirst: isFirst, isLast: isLast)
                 }
@@ -82,9 +82,7 @@ struct UpcomingAssignmentsView: View {
         isLast: Bool
     ) -> some View {
         let overhang = TigerDuckTheme.CornerRadius.lg
-        return assignmentRow(assignment, policy: policy)
-            .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-            .padding(.vertical, TigerDuckTheme.Spacing.md)
+        return assignmentRow(assignment, policy: policy, isFirst: isFirst)
             .background(
                 Color.clear
                     .presetGroupedListContainer(policy: policy)
@@ -133,7 +131,6 @@ struct UpcomingAssignmentsView: View {
         VStack(spacing: TigerDuckTheme.Spacing.sm) {
             ForEach(rows, id: \.assignmentId) { assignment in
                 assignmentRow(assignment, policy: policy)
-                    .cardPadding()
                     .presetCard()
                     .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             }
@@ -143,9 +140,7 @@ struct UpcomingAssignmentsView: View {
     private func groupedListLayout(rows: [AssignmentStore.Assignment], policy: VisualStylePolicy) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.assignmentId) { index, assignment in
-                assignmentRow(assignment, policy: policy)
-                    .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-                    .padding(.vertical, TigerDuckTheme.Spacing.md)
+                assignmentRow(assignment, policy: policy, isFirst: index == 0)
 
                 if index < rows.count - 1 {
                     Divider()
@@ -166,10 +161,24 @@ struct UpcomingAssignmentsView: View {
             : SwipeActionDescriptor(label: String(localized: "assignment_ignore"), systemImage: "eye.slash", tint: gray) { onArchive?(assignment) }
     }
 
-    private func assignmentRow(_ assignment: AssignmentStore.Assignment, policy: VisualStylePolicy) -> some View {
+    private func assignmentRow(
+        _ assignment: AssignmentStore.Assignment, policy: VisualStylePolicy, isFirst: Bool = true
+    ) -> some View {
         let course = courseByNo[assignment.courseNo]
+        let isCard = policy.assignmentRowStyle == .card
+        let isGraded = grades.isGraded(assignment)
+        let corner = UnevenRoundedRectangle(
+            topTrailingRadius: isCard || isFirst ? TigerDuckTheme.CornerRadius.lg : 0, style: .continuous
+        )
         return TimelineView(DueDateSchedule(dueDates: [assignment.dueDate].compactMap { $0.map(AppClock.realTime(forApp:)) })) { _ in
-            UpcomingAssignmentRow(assignment: assignment, course: course, now: AppClock.now(), policy: policy)
+            let now = AppClock.now()
+            UpcomingAssignmentRow(
+                assignment: assignment, course: course, now: now, policy: policy, isGraded: isGraded,
+                shownGrade: showsScores ? grades.grade(of: assignment) : nil
+            )
+            .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+            .padding(.vertical, isCard ? TigerDuckTheme.Spacing.lg : TigerDuckTheme.Spacing.md)
+            .overlay { AssignmentRibbon(status: assignment.status(now: now), isGraded: isGraded).clipShape(corner) }
         }
     }
 }

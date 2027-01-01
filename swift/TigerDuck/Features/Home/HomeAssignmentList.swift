@@ -3,6 +3,7 @@ import Foundation
 
 struct HomeAssignmentList {
     var all: [AssignmentStore.Assignment] = []
+    var grades = AssignmentGrades()
 
     var filter: AssignmentFilter = AssignmentFilter(rawValue: Defaults[.homeAssignmentFilter]) ?? .incomplete {
         didSet {

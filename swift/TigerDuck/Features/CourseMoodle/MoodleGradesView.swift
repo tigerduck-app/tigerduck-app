@@ -96,7 +96,7 @@ struct MoodleGradesView: View {
     }
 
     private func assignment(of item: MoodleGradeItem) -> MoodleCourseAssignments.Entry? {
-        guard item.module == "assign", let cmid = item.cmid, item.itemNumber == 0 else { return nil }
+        guard item.isAssignmentGrade, let cmid = item.cmid else { return nil }
         return store.assignments.list.first { $0.record.cmId == cmid }
     }
 
