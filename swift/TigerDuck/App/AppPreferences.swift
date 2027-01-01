@@ -93,6 +93,7 @@ final class AppPreferences {
     ]
 
     var courseCardFontScale: Double { ScheduleDisplay.shared.cardTextScale }
+    var courseNamePercent: Int { Int((courseCardFontScale * 100).rounded()) }
 
     var appLanguage: String = Defaults[.appLanguage] {
         didSet {
