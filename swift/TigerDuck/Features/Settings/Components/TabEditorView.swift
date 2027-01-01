@@ -22,7 +22,7 @@ struct TabEditorView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(String(localized: "action_cancel")) { dismiss() }
+                        EditorCancelButton(hasChanges: hasChanges) { dismiss() }
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(String(localized: "tab_editor_apply_action")) {
@@ -30,15 +30,18 @@ struct TabEditorView: View {
                             app.preferences.setConfiguredTabs(tabs, for: app.authService.session.currentSignIn)
                             dismiss()
                         }
-                        .disabled(tabs == tabsWhenOpened || tabs.isEmpty)
+                        .disabled(!hasChanges || tabs.isEmpty)
                     }
                 }
         }
+        .interactiveDismissDisabled(hasChanges)
         .onAppear {
             tabsWhenOpened = app.preferences.configuredTabs
             tabs = tabsWhenOpened
         }
     }
+
+    private var hasChanges: Bool { tabs != tabsWhenOpened }
 
     private func finishDrags() {
         drag.finish()

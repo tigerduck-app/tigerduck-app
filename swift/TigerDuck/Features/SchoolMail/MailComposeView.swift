@@ -141,7 +141,7 @@ struct MailComposeView: View {
             String(localized: "school_mail_empty_subject_title"), isPresented: $asksAboutSubject, titleVisibility: .visible
         ) {
             Button(String(localized: "school_mail_send"), action: send)
-            Button(String(localized: "school_mail_keep_editing"), role: .cancel) {}
+            Button(String(localized: "action_keep_editing"), role: .cancel) {}
         }
     }
 
@@ -214,13 +214,13 @@ private struct MailComposeCloseButton: View {
                     Task { if await viewModel.deleteDraft() { close() } }
                 }
                 if viewModel.mode == .draft {
-                    Button(String(localized: "school_mail_discard_changes")) {
+                    Button(String(localized: "action_discard_changes")) {
                         viewModel.discard()
                         close()
                     }
                 }
                 Button(String(localized: "school_mail_save_draft"), action: save)
-                Button(String(localized: "school_mail_keep_editing"), role: .cancel) {}
+                Button(String(localized: "action_keep_editing"), role: .cancel) {}
             }
     }
 }

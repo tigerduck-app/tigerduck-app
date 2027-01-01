@@ -53,14 +53,14 @@ struct PenPalReportView: View {
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "action_cancel")) { dismiss() }.disabled(isSending)
+                    EditorCancelButton(hasChanges: !details.isEmpty) { dismiss() }.disabled(isSending)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "action_send")) { send() }.disabled(isSending)
                 }
             }
         }
-        .interactiveDismissDisabled(isSending)
+        .interactiveDismissDisabled(isSending || !details.isEmpty)
         .penPalFailure($failureKey)
         .alert(Text("pen_pal_report_sent"), isPresented: $isSent) {
             Button(String(localized: "action_got_it")) { dismiss() }
