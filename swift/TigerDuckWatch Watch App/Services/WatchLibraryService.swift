@@ -37,36 +37,14 @@ enum WatchLibraryServiceError: LocalizedError {
 }
 
 enum WatchLibraryService {
-    private static let baseURL = "https://api.lib.ntust.edu.tw/v1"
     private static let logger = WatchAppLogger.wc
 
-    private static let session: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 15
-        config.timeoutIntervalForResource = 30
-        config.urlCache = nil
-        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        return URLSession(
-            configuration: config,
-            delegate: TLSPinningDelegate.shared,
-            delegateQueue: nil,
-        )
-    }()
+    private static let session = URLSession(
+        configuration: LibraryAPI.sessionConfiguration, delegate: TLSPinningDelegate.shared, delegateQueue: nil
+    )
 
     private static func validateHTTP(_ response: URLResponse) throws {
-        guard let http = response as? HTTPURLResponse else {
-            throw WatchLibraryServiceError.networkError(URLError(.badServerResponse))
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            let underlying = URLError(
-                .badServerResponse,
-                userInfo: [
-                    NSLocalizedDescriptionKey: "HTTP \(http.statusCode)",
-                    "statusCode": http.statusCode,
-                ]
-            )
-            throw WatchLibraryServiceError.networkError(underlying)
-        }
+        if let failure = LibraryAPI.httpFailure(response) { throw WatchLibraryServiceError.networkError(failure) }
     }
 
     @MainActor
@@ -176,11 +154,7 @@ enum WatchLibraryService {
     }
 
     static func requestQRCode(token: String, send: Send = sendOnPinnedSession) async throws -> String {
-        let url = URL(string: "\(baseURL)/virtual-code/generate")!
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(LibraryQRRequest(token: token))
+        let request = try LibraryAPI.qrCode(token: token)
 
         let (data, urlResponse) = try await send(request, CredentialPostDelegate())
         try validateHTTP(urlResponse)
@@ -199,13 +173,7 @@ enum WatchLibraryService {
     static func requestToken(
         username: String, password: String, send: Send = sendOnPinnedSession
     ) async throws -> LibraryLoginData {
-        let url = URL(string: "\(baseURL)/passport/login")!
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(
-            LibraryLoginRequest(username: username, password: password)
-        )
+        let request = try LibraryAPI.signIn(username: username, password: password)
 
         let (data, urlResponse) = try await send(request, CredentialPostDelegate())
         try validateHTTP(urlResponse)
