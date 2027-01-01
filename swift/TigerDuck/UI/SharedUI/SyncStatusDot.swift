@@ -160,7 +160,7 @@ struct SyncStatusDot: View {
 
     private var dot: some View {
         Button {
-            if summary == .failed { withTransaction(\.disablesAnimations, true) { showDetails = true } }
+            if summary == .failed { showDetails = true }
         } label: {
             SyncStatusMark(status: summary, isLoading: isLoading, pullProgress: pullProgress, heldBackUntil: heldBackUntil)
         }
@@ -168,9 +168,7 @@ struct SyncStatusDot: View {
         .allowsHitTesting(summary == .failed)
         .accessibilityRemoveTraits(summary == .failed ? [] : .isButton)
         .accessibilityLabel(Text(accessibilityStatusText))
-        .popover(isPresented: $showDetails, arrowEdge: .top) {
-            details.presentationCompactAdaptation(.popover)
-        }
+        .compactPopover(isPresented: $showDetails) { details }
         .onChange(of: summary) { _, summary in
             if summary != .failed { showDetails = false }
         }

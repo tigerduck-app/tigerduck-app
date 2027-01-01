@@ -59,13 +59,15 @@ struct GradeScaleScreenTests {
         }
     }
 
-    /// iOS 26 animates the popover even when the transaction disables it.
-    @available(iOS 27, *)
-    @Test("a tap outside closes the scale as soon as it is there")
-    func aQuickTapCloses() async throws {
+    @Test("a tap outside closes the scale while it still opens, and a tap on it does not", arguments: [false, true])
+    func aTapWhileOpeningCloses(inToolbar: Bool) async throws {
         try await withAccessibilityAutomation {
             let window = try ClubScreensTests.show(
-                VStack { HStack { Spacer(); GradeScaleButton() }; Spacer() }, look: Self.looks[0], width: 375, height: 812
+                NavigationStack {
+                    VStack { HStack { Spacer(); if !inToolbar { GradeScaleButton() } }; Spacer() }
+                        .toolbar { if inToolbar { HeaderToolbarItem { GradeScaleButton() } } }
+                },
+                look: Self.looks[0], width: 375, height: 812
             )
             let host = try #require(window.rootViewController)
             defer {
@@ -77,8 +79,20 @@ struct GradeScaleScreenTests {
             let circle = Self.frame(try #require(accessibilityElement(labeled: button, in: host.view)), in: window)
             try await fingerTap(at: CGPoint(x: circle.midX, y: circle.midY), in: window)
             try await waitUntil { host.presentedViewController != nil }
-            try await fingerTap(at: CGPoint(x: 40, y: 600), in: window)
+            let scale = try #require(host.presentedViewController)
+            try await fingerTap(at: CGPoint(x: circle.midX - 60, y: circle.maxY + 120), in: window)
+            try await waitUntil { !scale.isBeingPresented }
+            #expect(!scale.isBeingDismissed && host.presentedViewController === scale)
+
+            let outside = CGPoint(x: 40, y: 600)
+            try await fingerTap(at: outside, in: window)
             try await waitUntil { host.presentedViewController == nil }
+            for _ in 0..<2 {
+                try await fingerTap(at: CGPoint(x: circle.midX, y: circle.midY), in: window)
+                try await waitUntil { host.presentedViewController != nil }
+                try await fingerTap(at: outside, in: window)
+                try await waitUntil { host.presentedViewController == nil }
+            }
         }
     }
 
