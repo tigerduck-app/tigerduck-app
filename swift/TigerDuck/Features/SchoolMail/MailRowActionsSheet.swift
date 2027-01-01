@@ -129,10 +129,10 @@ struct MailRowActionsPresenter: ViewModifier {
                 }, onCancel: { actions.moving = nil })
             }
             .confirmationDialog(String(localized: "school_mail_delete_forever_title"), isPresented: Binding(
-                get: { actions.deletingForever != nil }, set: { if !$0 { actions.deletingForever = nil } }
+                get: { actions.deletingForever != nil }, set: { if !$0 { actions.cancelDeletingForever() } }
             ), titleVisibility: .visible, presenting: actions.deletingForever) { model in
                 Button(String(localized: "school_mail_delete"), role: .destructive) {
-                    Task { await actions.deleteForever(model, in: list) }
+                    actions.confirmDeletingForever(model, in: list)
                 }
             } message: { _ in
                 Text(String(localized: "school_mail_delete_forever_message"))

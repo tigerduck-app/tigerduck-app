@@ -204,11 +204,11 @@ struct ClassTableListRows: UIViewRepresentable {
 
         func deleteAction(at indexPath: IndexPath) -> UISwipeActionsConfiguration? {
             guard let person = person(dataSource?.itemIdentifier(for: indexPath)?.id) else { return nil }
-            let delete = UIContextualAction(style: .normal, title: nil) { [weak self] _, _, done in
+            let delete = UIContextualAction(style: .destructive, title: nil) { [weak self] _, _, done in
                 self?.askToRemove(person)
-                done(true)
+                done(false)
             }
-            delete.image = UIImage(systemName: "minus.circle")
+            delete.image = UIImage(systemName: "trash")
             delete.backgroundColor = .systemRed
             delete.accessibilityLabel = String(localized: Self.removeKey(of: person))
             return UISwipeActionsConfiguration(actions: [delete])

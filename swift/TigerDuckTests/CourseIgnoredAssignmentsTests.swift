@@ -242,7 +242,7 @@ struct HomeIgnoredCourseRowTests {
         let view = UpcomingAssignmentsView(assignments: [byCourse, onItsOwn], policy: VisualStylePolicy(preset: .default), filter: .ignored)
 
         #expect(view.ignoreAction(for: byCourse) == nil)
-        #expect(view.ignoreAction(for: onItsOwn)?.label == String(localized: "assignment_ignore_undo"))
+        #expect(view.ignoreAction(for: onItsOwn)?.title == String(localized: "assignment_ignore_undo"))
     }
 
     enum RowState: String, CaseIterable {

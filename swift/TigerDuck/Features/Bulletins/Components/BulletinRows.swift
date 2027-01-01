@@ -67,20 +67,13 @@ struct BulletinRows: View {
                     trailing: TigerDuckTheme.Spacing.lg
                 ))
                 .swipeActions(edge: .leading) {
-                    Button {
-                        readState.toggleRead(bulletin.id)
-                    } label: {
-                        Label(
-                            readState.isRead(bulletin.id)
-                                ? String(localized: "bulletin_mark_as_unread_action")
-                                : String(localized: "bulletin_mark_as_read_action"),
-                            systemImage: readState.isRead(bulletin.id)
-                                ? "envelope.badge"
-                                : "envelope.open"
-                        )
-                        .labelStyle(.iconOnly)
-                    }
-                    .tint(app.preferences.accentColor)
+                    RowSwipeButton(
+                        title: readState.isRead(bulletin.id)
+                            ? String(localized: "bulletin_mark_as_unread_action")
+                            : String(localized: "bulletin_mark_as_read_action"),
+                        systemImage: readState.isRead(bulletin.id) ? "envelope.badge" : "envelope.open",
+                        tint: app.preferences.accentColor
+                    ) { readState.toggleRead(bulletin.id) }
                 }
                 .task {
                     await viewModel.loadMoreIfNeeded(triggeredBy: bulletin)

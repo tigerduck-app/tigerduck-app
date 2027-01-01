@@ -68,7 +68,7 @@ struct UpcomingAssignmentsView: View {
             .padding(.bottom, isLast ? 0 : gap)
             .homeListRow(top: 0, horizontal: TigerDuckTheme.Spacing.lg)
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                if let action = ignoreAction(for: assignment) { swipeButton(action) }
+                ignoreAction(for: assignment)
             }
         }
     }
@@ -101,7 +101,7 @@ struct UpcomingAssignmentsView: View {
     /// Only this term's courses take a course's ignore, as on the class table.
     func menuSections(for assignment: AssignmentStore.Assignment) -> [ContextMenuSection] {
         var rows = [ignoreAction(for: assignment)].compactMap { $0 }.map {
-            ContextMenuRow($0.label, systemImage: $0.systemImage, perform: $0.action)
+            ContextMenuRow($0.title, systemImage: $0.systemImage, perform: $0.action)
         }
         if assignment.moodleOpenURL != nil {
             rows.append(.openInMoodle {
@@ -117,14 +117,6 @@ struct UpcomingAssignmentsView: View {
                 onIgnoreCourse(assignment, true)
             }
         return [ContextMenuSection(rows: rows), ContextMenuSection(rows: [course])]
-    }
-
-    private func swipeButton(_ action: SwipeActionDescriptor) -> some View {
-        Button(action: action.action) {
-            Label(action.label, systemImage: action.systemImage)
-                .labelStyle(.iconOnly)
-        }
-        .tint(action.tint)
     }
 
     private func cardLayout(rows: [AssignmentStore.Assignment], policy: VisualStylePolicy) -> some View {
@@ -153,12 +145,12 @@ struct UpcomingAssignmentsView: View {
     }
 
     /// A submitted assignment, or one its course's ignore covers, takes no mark of its own.
-    func ignoreAction(for assignment: AssignmentStore.Assignment) -> SwipeActionDescriptor? {
+    func ignoreAction(for assignment: AssignmentStore.Assignment) -> RowSwipeButton? {
         guard !assignment.isIgnoredByCourse, !assignment.isCompleted else { return nil }
         let gray = Color(.systemGray)
         return assignment.isArchived
-            ? SwipeActionDescriptor(label: String(localized: "assignment_ignore_undo"), systemImage: "eye", tint: gray) { onUnarchive?(assignment) }
-            : SwipeActionDescriptor(label: String(localized: "assignment_ignore"), systemImage: "eye.slash", tint: gray) { onArchive?(assignment) }
+            ? RowSwipeButton(title: String(localized: "assignment_ignore_undo"), systemImage: "eye", tint: gray) { onUnarchive?(assignment) }
+            : RowSwipeButton(title: String(localized: "assignment_ignore"), systemImage: "eye.slash", tint: gray) { onArchive?(assignment) }
     }
 
     private func assignmentRow(
@@ -181,11 +173,4 @@ struct UpcomingAssignmentsView: View {
             .overlay { AssignmentRibbon(status: assignment.status(now: now), isGraded: isGraded).clipShape(corner) }
         }
     }
-}
-
-struct SwipeActionDescriptor {
-    let label: String
-    let systemImage: String
-    let tint: Color
-    let action: () -> Void
 }

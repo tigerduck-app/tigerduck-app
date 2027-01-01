@@ -46,6 +46,7 @@ env:
     TigerDuckTests/ArchiveScreensTests
     TigerDuckTests/GradeScaleScreenTests
     TigerDuckTests/RetryButtonScreenTests
+    TigerDuckTests/RowSwipeScreenTests
     TigerDuckTests/AssignmentRibbonScreenTests
     TigerDuckTests/MailSendHoldScreenTests
     TigerDuckTests/BrowserAddressSheetTests

@@ -30,7 +30,7 @@ struct MailListRowsSection: View {
                 .centeredListRow()
             }
         } else {
-            ForEach(items) { item in
+            ForEach(items.filter { !actions.leaving.contains($0.id) }) { item in
                 MailListRowButton(row: item, viewModel: viewModel, actions: actions, accentColor: accentColor, policy: policy,
                                   onOpen: onOpen, onCompose: onCompose)
             }
@@ -140,11 +140,10 @@ struct MailListRowButton: View {
     }
 
     private func swipeButton(_ action: MailRowAction) -> some View {
-        Button { actions.perform(action, on: row, in: viewModel) } label: {
-            Label(action.title(for: row.summary), systemImage: action.icon(for: row.summary))
-                .labelStyle(.iconOnly)
-        }
-        .tint(tint(of: action))
+        RowSwipeButton(
+            title: action.title(for: row.summary), systemImage: action.icon(for: row.summary),
+            tint: tint(of: action), isHardToUndo: action == .trash
+        ) { actions.perform(action, on: row, in: viewModel) }
     }
 
     private func tint(of action: MailRowAction) -> Color {
