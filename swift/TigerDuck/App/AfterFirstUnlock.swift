@@ -16,8 +16,8 @@ nonisolated enum FirstUnlock {
         (try? write(Data(), probe, .completeFileProtectionUntilFirstUserAuthentication)) != nil
     }
 
-    /// which an install's first launch sets. A process that started before the first unlock may keep
-    /// an empty copy after it, so a no comes only after `synchronize()` asked storage once more.
+    /// A process that started before the first unlock may keep an empty copy of the defaults after it,
+    /// so a no comes only after `synchronize()` asked storage once more.
     static func storedDataReadsBack(defaults: UserDefaults = .standard) -> Bool {
         let key = AppConstants.UserDefaultsKeys.appHasBeenInstalled
         if defaults.bool(forKey: key) { return true }

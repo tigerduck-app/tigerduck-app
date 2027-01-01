@@ -110,8 +110,7 @@ struct DevMailServerView: View {
             }
         }
         .navigationTitle("Email")
-        // button is the one required: the port fields use `.numberPad`, which has no return key,
-        // so without it a tap into a port field traps the keyboard open.
+        // The port fields use `.numberPad`, which has no return key to close the keyboard with.
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {

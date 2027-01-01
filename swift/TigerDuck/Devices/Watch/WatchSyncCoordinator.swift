@@ -224,7 +224,6 @@ extension WatchSyncCoordinator: WCSessionDelegate {
         }
     }
 
-    // iOS-only delegate methods required by the protocol
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
         session.activate()

@@ -1,7 +1,6 @@
 #if os(iOS)
 import SwiftUI
 
-///
 struct SchoolMailView: View {
     var embedded: Bool = false
 

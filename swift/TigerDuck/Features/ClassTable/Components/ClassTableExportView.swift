@@ -2,7 +2,6 @@
 import SwiftUI
 import UIKit
 
-///
 struct ClassTableExportView: View {
     let viewModel: ClassTableViewModel
     let owner: String?
