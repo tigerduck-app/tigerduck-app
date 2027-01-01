@@ -6,7 +6,7 @@ private struct MacUpdatePrompt: ViewModifier {
 
     func body(content: Content) -> some View {
         let coordinator = app.updateNotifyCoordinator
-        let notice = MacUpdateNotice(coordinator: coordinator)
+        let notice = coordinator.pendingUpdate.map(ManualCheckResult.offered) ?? coordinator.lastManualCheckResult
         return content.alert(
             notice?.title ?? "",
             isPresented: Binding(
@@ -20,7 +20,7 @@ private struct MacUpdatePrompt: ViewModifier {
             presenting: notice
         ) { notice in
             switch notice {
-            case .update:
+            case .offered:
                 Button(String(localized: "update_action_update_now")) {
                     coordinator.handleUpdatePromptAction(.updateNow)
                 }
@@ -35,44 +35,6 @@ private struct MacUpdatePrompt: ViewModifier {
             }
         } message: { notice in
             Text(notice.message)
-        }
-    }
-}
-
-private enum MacUpdateNotice {
-    case update(UpdateNotifyCoordinator.PendingUpdate)
-    case upToDate
-    case failed
-
-    @MainActor
-    init?(coordinator: UpdateNotifyCoordinator) {
-        if let pending = coordinator.pendingUpdate {
-            self = .update(pending)
-            return
-        }
-        switch coordinator.lastManualCheckResult {
-        case .upToDate: self = .upToDate
-        case .failed: self = .failed
-        case .offered, nil: return nil
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .update: String(localized: "update_available_title")
-        case .upToDate: String(localized: "update_up_to_date_title")
-        case .failed: String(localized: "update_check_failed_title")
-        }
-    }
-
-    var message: String {
-        switch self {
-        case .update(let pending):
-            String(format: NSLocalizedString("update_available_message", comment: ""), pending.latestVersion)
-        case .upToDate:
-            String(format: NSLocalizedString("update_up_to_date_message", comment: ""), AppConstants.appName)
-        case .failed:
-            String(localized: "update_check_failed_message")
         }
     }
 }

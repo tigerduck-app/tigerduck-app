@@ -69,7 +69,7 @@ struct SettingsSheets: ViewModifier {
                 MailLoginSheet(isPresented: $state.showSchoolMailLogin)
             }
             .alert(
-                manualCheckResultAlertTitle,
+                app?.updateNotifyCoordinator.lastManualCheckResult?.title ?? "",
                 isPresented: $state.showManualUpdateCheckResultAlert,
                 actions: {
                     Button(String(localized: "action_got_it"), role: .cancel) {
@@ -77,7 +77,7 @@ struct SettingsSheets: ViewModifier {
                     }
                 },
                 message: {
-                    Text(manualCheckResultAlertMessage)
+                    Text(app?.updateNotifyCoordinator.lastManualCheckResult?.message ?? "")
                 }
             )
             .sheet(item: $state.manualWhatsNewItem) { presentation in
@@ -88,28 +88,4 @@ struct SettingsSheets: ViewModifier {
             }
             #endif
     }
-
-    #if os(iOS)
-    private var manualCheckResultAlertTitle: String {
-        switch app?.updateNotifyCoordinator.lastManualCheckResult {
-        case .upToDate: return String(localized: "update_up_to_date_title")
-        case .failed: return String(localized: "update_check_failed_title")
-        case .offered, nil: return ""
-        }
-    }
-
-    private var manualCheckResultAlertMessage: String {
-        switch app?.updateNotifyCoordinator.lastManualCheckResult {
-        case .upToDate:
-            return String(format: NSLocalizedString(
-                "update_up_to_date_message",
-                comment: ""
-            ), AppConstants.appName)
-        case .failed:
-            return String(localized: "update_check_failed_message")
-        case .offered, nil:
-            return ""
-        }
-    }
-    #endif
 }

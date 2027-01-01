@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct UpdatePromptView: View {
-    let pending: UpdateNotifyCoordinator.PendingUpdate
+    let pending: PendingUpdate
     let onAction: (UpdateNotifyCoordinator.UpdatePromptAction) -> Void
 
     var body: some View {
@@ -15,10 +15,7 @@ struct UpdatePromptView: View {
                 Text(String(localized: "update_available_title"))
                     .font(.title2.bold())
                     .multilineTextAlignment(.center)
-                Text(String(
-                    format: NSLocalizedString("update_available_message", comment: ""),
-                    pending.latestVersion
-                ))
+                Text(pending.message)
                 .font(.body)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
