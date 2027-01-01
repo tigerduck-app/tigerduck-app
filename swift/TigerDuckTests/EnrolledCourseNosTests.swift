@@ -460,8 +460,8 @@ struct SelectionDropsTests {
 
         #expect(shownAgain == ["GE1010001"])
         #expect(hidden == ["1151:EE2005301", "1151:MA1010003"])
-        #expect(term.hidesNeverSent(syncedBefore: false, deleting: ["1151:EE2005301"]) == ["GE1010001"])
-        #expect(term.hidesNeverSent(syncedBefore: true, deleting: []).isEmpty)
+        #expect(term.hidesNeverSent(hadReadCourses: false, deleting: ["1151:EE2005301"]) == ["GE1010001"])
+        #expect(term.hidesNeverSent(hadReadCourses: true, deleting: []).isEmpty)
     }
 
     @Test("A course removed by hand shows once course selection lists it, before its roster upload lands and after")

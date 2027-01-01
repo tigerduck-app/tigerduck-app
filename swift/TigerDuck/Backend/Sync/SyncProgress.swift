@@ -17,6 +17,10 @@ enum SyncProgress {
         Defaults[.assignmentMarksSyncedOnce, for: signIn] = true
     }
 
+    static var hasReadCourses: Bool {
+        SyncConflicts.hasSynced(.courses) || !Defaults[.courseRowIdsSeen].isEmpty
+    }
+
     static func noteCourseRows(_ rows: [String: Int], for signIn: SignIn) {
         Defaults[.courseRowIdsSeen, for: signIn] = rows
     }
