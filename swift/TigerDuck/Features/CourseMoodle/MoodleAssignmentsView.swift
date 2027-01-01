@@ -26,6 +26,8 @@ struct MoodleAssignmentsView: View {
         .moodleListChrome(
             title: String(localized: "course_detail_assignments_label"),
             page: .assignments(courseId: store.courseId),
+            showsSettings: false,
+            showsGradeScale: true,
             refresh: {
                 async let grades: Void = store.refreshGrades()
                 await refresh()

@@ -95,6 +95,7 @@ struct ScoreView: View {
         HeaderToolbarItem {
             SyncStatusDot(servers: ServerKind.transcriptSources, lastSynced: .at(viewModel.cachedAt), pull: pull)
         }
+        HeaderToolbarItem { GradeScaleButton() }
         if !app.authService.session.currentSignIn.isDemo {
             HeaderToolbarItem { OpenInBrowserMenu(url: SchoolWeb.transcriptPage) }
         }

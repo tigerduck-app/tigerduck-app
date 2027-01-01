@@ -81,14 +81,15 @@ extension View {
         title: String,
         page: MoodlePage?,
         showsSettings: Bool = true,
+        showsGradeScale: Bool = false,
         willOpenPage: @escaping () -> Void = {},
         load: MoodleLoad = MoodleLoad(),
         refresh: (() async -> Void)? = nil,
         @ViewBuilder menuItems: () -> MenuItems = { EmptyView() }
     ) -> some View {
         modifier(MoodleListChrome(
-            title: title, page: page, showsSettings: showsSettings, willOpenPage: willOpenPage, load: load,
-            refresh: refresh, menuItems: menuItems()
+            title: title, page: page, showsSettings: showsSettings, showsGradeScale: showsGradeScale,
+            willOpenPage: willOpenPage, load: load, refresh: refresh, menuItems: menuItems()
         ))
         .loadingReveal()
     }
@@ -122,6 +123,7 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
     let title: String
     let page: MoodlePage?
     let showsSettings: Bool
+    let showsGradeScale: Bool
     let willOpenPage: () -> Void
     let load: MoodleLoad
     let refresh: (() async -> Void)?
@@ -139,6 +141,9 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
             .toolbar {
                 if refresh != nil {
                     HeaderToolbarItem { SyncStatusDot(moodle: load, pull: pull) }
+                }
+                if showsGradeScale {
+                    ToolbarItem(placement: .topBarTrailing) { GradeScaleButton(placement: .toolbar) }
                 }
                 if let page {
                     ToolbarItem(placement: .topBarTrailing) { MoodleOpenButton(page: page, willOpen: willOpenPage) }

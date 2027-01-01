@@ -56,6 +56,8 @@ struct MoodleGradesView: View {
         .moodleListChrome(
             title: String(localized: "course_detail_moodle_grades_label"),
             page: .gradeReport(courseId: store.courseId),
+            showsSettings: false,
+            showsGradeScale: true,
             load: store.grades.load,
             refresh: { await store.refreshGrades() }
         )
