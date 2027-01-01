@@ -64,7 +64,7 @@ enum CourseEvaluationReminder {
         guard signIn.isCurrent, mayCheck(auth: auth, signIn: signIn),
               let studentId = auth.storedStudentId, let password = auth.storedPassword else { return }
         let attempted = Defaults[.courseEvaluationCheckAttemptedAt]
-        guard manual || isDue(stored: Defaults[.courseEvaluationCheck], lastAttempt: attempted, now: now) else { return }
+        guard isDue(stored: Defaults[.courseEvaluationCheck], lastAttempt: attempted, manual: manual, now: now) else { return }
         let id = UUID()
         let task = Task {
             defer { if running?.id == id { running = nil } }
@@ -94,8 +94,9 @@ enum CourseEvaluationReminder {
         tabs.contains(.courseEvaluation) ? .courseEvaluation : .more
     }
 
-    static func isDue(stored: CourseEvaluationCheck?, lastAttempt: Date?, now: Date) -> Bool {
-        stored?.isFresh(now: now) != true && attemptPolicy.isDue(after: lastAttempt, now: now)
+    static func isDue(stored: CourseEvaluationCheck?, lastAttempt: Date?, manual: Bool = false, now: Date) -> Bool {
+        if manual, stored?.showsDot(now: now) == true { return true }
+        return (manual || stored?.isFresh(now: now) != true) && attemptPolicy.isDue(after: lastAttempt, now: now)
     }
 
     static func screenAppeared() { screensOpen += 1 }

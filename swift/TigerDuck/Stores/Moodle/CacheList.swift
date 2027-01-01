@@ -13,17 +13,12 @@ final class CacheList {
         var waitForIdle: @Sendable () async -> Void = { await MoodleTraffic.shared.waitUntilIdle(for: .seconds(10)) }
     }
 
-    private static let rollout = SharedAnswers<SignIn, Bool>()
-
     private let conditions: Conditions
     private var running: Task<Void, Never>?
 
     init(conditions: Conditions? = nil) {
         self.conditions = conditions ?? Conditions(isAllowed: { signIn in
-            let answer = try? await Self.rollout.answer(for: signIn, under: FreshnessPolicy(lifetime: 30 * 60)) {
-                try await FeatureFlag.backgroundCache.isOn(for: signIn)
-            }
-            return answer == true
+            (try? await FeatureFlag.backgroundCache.isOn(for: signIn)) == true
         })
     }
 
