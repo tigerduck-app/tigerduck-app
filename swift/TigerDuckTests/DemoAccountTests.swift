@@ -338,6 +338,12 @@ struct DemoAccountTests {
         let onMoodle = (fixture.moodle?.courses ?? []).flatMap { $0.assignments ?? [] }
         #expect(MoodleCourseAssignments.records(in: context).map(\.cmId).sorted() == onMoodle.compactMap(\.cmid).sorted())
 
+        #expect(assignments.allSatisfy { $0.moodleCmId != nil })
+        let late = assignments.filter { $0.status() == .submittedLate }.map(\.assignmentId)
+        #expect(late == ["900601"])
+        let grades = AssignmentGrades.kept(in: context, news: [], semester: semester)
+        #expect(assignments.contains { grades.grade(of: $0) != nil })
+
         let events = cache.assignments.loadCalendarEvents()
         #expect(Set(events.map(\.source)) == [.moodle, .school, .exam])
         #expect(events.filter { $0.source != .moodle }.count == fixture.calendar?.count)

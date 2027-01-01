@@ -30,12 +30,14 @@ struct DemoPortalTests {
         #expect(!page.contains("href="))
     }
 
-    @Test("only a demo link has a page")
+    @Test("only a demo link and Moodle have a page")
     func pageForURL() throws {
         let link = try #require(DemoPortal.links(in: .en).first)
 
         #expect(DemoPortal.page(for: link.url, language: .en)?.contains("<h1>\(link.name)</h1>") == true)
-        #expect(DemoPortal.page(for: URL(string: "https://moodle2.ntust.edu.tw/my/")!, language: .en) == nil)
+        let assignment = try #require(URL(string: SDAssignment.moodleUrl(cmId: 1)))
+        #expect(DemoPortal.page(for: assignment, language: .en)?.contains("<h1>Moodle</h1>") == true)
+        #expect(DemoPortal.page(for: URL(string: "https://example.com/")!, language: .en) == nil)
     }
 
     @Test("the demo browser makes a link's page and lets only about:blank load, never a web address")
