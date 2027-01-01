@@ -46,4 +46,14 @@ struct PullLimitTests {
         #expect(pull.start(at: Self.at(6)) == .heldBack)
         #expect(!pull.isHeldBack(at: Self.at(30)))
     }
+
+    @Test("pulls while the page loads on its own do not count")
+    func aPullDuringThePagesOwnLoadDoesNotCount() async {
+        let limit = PullLimit(), pull = PullRefresh(limit: limit)
+        await pull.loadUncounted {
+            for _ in 0..<10 { #expect(pull.start(at: Self.at(0)) == .alreadyRefreshing) }
+        }
+        #expect(limit.wait(at: Self.at(0)) == nil)
+        #expect(pull.start(at: Self.at(0)) == .started)
+    }
 }

@@ -164,6 +164,7 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
             .navigationBarBackButtonHidden(true)
             .safeAreaInset(edge: .top, spacing: 0) {
                 MacMoodleTitleBar(title: title) {
+                    if refresh != nil { SyncStatusDot(moodle: load, pull: pull) }
                     if let page { MoodleOpenButton(page: page, willOpen: willOpenPage) }
                 }
             }
@@ -200,6 +201,7 @@ private struct MoodleArticleChrome: ViewModifier {
             .navigationBarBackButtonHidden(true)
             .safeAreaInset(edge: .top, spacing: 0) {
                 MacMoodleTitleBar(title: nil) {
+                    if refresh != nil { SyncStatusDot(moodle: load, pull: pull) }
                     if let page { MoodleOpenButton(page: page) }
                 }
             }

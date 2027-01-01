@@ -93,7 +93,7 @@ struct InformationSystemPage: View {
         #endif
         .pullToRefresh(pull) { await viewModel.refresh() }
         .sheet(item: $demoLink) { DemoPortalSheet(link: $0) }
-        .task(id: request) { await viewModel.open(request) }
+        .task(id: request) { await pull.loadUncounted { await viewModel.open(request) } }
     }
 
     #if os(iOS)

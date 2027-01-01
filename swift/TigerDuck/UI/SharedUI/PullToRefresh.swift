@@ -34,6 +34,11 @@ final class PullRefresh {
         return heldBackUntil != nil
     }
 
+    func loadUncounted(_ load: () async -> Void) async {
+        isRefreshing = true
+        await finish(load)
+    }
+
     func finish(_ action: () async -> Void) async {
         await action()
         isRefreshing = false
