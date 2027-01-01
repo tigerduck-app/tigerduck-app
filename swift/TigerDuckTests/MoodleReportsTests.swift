@@ -89,6 +89,20 @@ struct MoodleReportsTests {
         #expect(round.sent.count == asked)
     }
 
+    @Test("one answer tells of every flag, and a failed read is not kept")
+    func flagsAreReadOnce() async throws {
+        let base = SettingsAPIStub.uniqueBaseURL()
+        let flags = base.appending(path: "me/flags")
+        let client = BackendClient(baseURL: { base }, session: Self.session, auth: .signedIn { "Bearer A0" })
+        SettingsAPIStub.enqueue(.init(statusCode: 500, body: Data()), for: flags)
+        SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(Self.on.utf8)), for: flags)
+
+        await #expect(throws: (any Error).self) { try await FeatureFlag.moodleReports.isOn(for: testSignIn, client: client) }
+        #expect(try await FeatureFlag.moodleReports.isOn(for: testSignIn, client: client))
+        #expect(try await !FeatureFlag.backgroundCache.isOn(for: testSignIn, client: client))
+        #expect(SettingsAPIStub.requests(for: flags).count == 2)
+    }
+
     @Test("a round comes at most every 30 minutes, and at once under a clock set back", arguments: [
         (nil, 1), (1799, 0), (1800, 1), (-60, 1),
     ] as [(TimeInterval?, Int)])

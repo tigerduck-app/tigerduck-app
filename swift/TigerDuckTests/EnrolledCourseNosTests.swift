@@ -748,4 +748,20 @@ struct WarmTermsTests {
         }, fetch: fetch)
         #expect(calls.withLock { $0 } == ["1141": signIn, "1142": signIn])
     }
+
+    @Test("a warm-up reads one term after another and stops at a sign-out")
+    func oneTermAtATime() async {
+        let account = AccountSession()
+        let signIn = account.signIns.currentSignIn
+        var steps: [String] = []
+        await CourseFetch.warmTerms(["1141", "1142", "1151"], shared: {
+            CourseFetch.TermAnswers(signIn: signIn, moodle: nil, transcript: nil)
+        }, fetch: { semester, _ in
+            steps.append("\(semester) starts")
+            for _ in 0..<5 { await Task.yield() }
+            steps.append("\(semester) ends")
+            if semester == "1142" { account.endSignIn() }
+        })
+        #expect(steps == ["1141 starts", "1141 ends", "1142 starts", "1142 ends"])
+    }
 }

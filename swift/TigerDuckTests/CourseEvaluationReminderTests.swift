@@ -76,6 +76,13 @@ struct CourseEvaluationReminderTests {
         #expect(!CourseEvaluationReminder.isDue(stored: Self.check(Self.list(done: [true])), lastAttempt: nil, now: Self.start))
         #expect(!CourseEvaluationReminder.isDue(stored: pending, lastAttempt: Self.start, now: Self.start.addingTimeInterval(halfHour - 1)))
         #expect(!CourseEvaluationReminder.isDue(stored: nil, lastAttempt: Self.start, now: Self.start.addingTimeInterval(60)))
+        for (age, due) in [(1799.0, false), (1800, true)] {
+            #expect(CourseEvaluationReminder.isDue(
+                stored: Self.check(Self.list(done: [true])), lastAttempt: Self.start, manual: true,
+                now: Self.start.addingTimeInterval(age)
+            ) == due)
+        }
+        #expect(CourseEvaluationReminder.isDue(stored: pending, lastAttempt: Self.start, manual: true, now: Self.start.addingTimeInterval(1)))
         #expect(CourseEvaluationReminder.isDue(stored: pending, lastAttempt: Self.start, now: Self.start.addingTimeInterval(halfHour)))
         #expect(CourseEvaluationReminder.isDue(stored: pending, lastAttempt: Self.start, now: Self.start.addingTimeInterval(-60)))
     }
