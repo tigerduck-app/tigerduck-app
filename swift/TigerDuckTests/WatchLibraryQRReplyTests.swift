@@ -32,11 +32,13 @@ struct WatchLibraryQRReplyTests {
         (LibraryServiceError.credentialsNotFound, false), (.networkError(URLError(.notConnectedToInternet)), false),
         (.networkError(URLError(.timedOut)), true), (.loginFailed("no"), true), (.qrGenerationFailed("no"), true),
     ])
-    func errorsSayWhoWasAsked(error: LibraryServiceError, asked: Bool) async {
-        let cache = LibraryQRCache()
-        let reply = await WatchSyncCoordinator.libraryQRReply(cache: cache, account: AccountSession()) { throw error }
-        #expect(reply[WatchWireFormat.LibraryQRKey.askedLibrary] as? Bool == asked)
-        #expect(reply[WatchWireFormat.LibraryQRKey.error] != nil)
+    func errorsSayWhoWasAsked(error: LibraryServiceError, asked: Bool) async throws {
+        try await LibrarySignInTests.withStoredAccount { _ in
+            let cache = LibraryQRCache()
+            let reply = await WatchSyncCoordinator.libraryQRReply(cache: cache, account: AccountSession()) { throw error }
+            #expect(reply[WatchWireFormat.LibraryQRKey.askedLibrary] as? Bool == asked)
+            #expect(reply[WatchWireFormat.LibraryQRKey.error] != nil)
+        }
     }
 }
 #endif

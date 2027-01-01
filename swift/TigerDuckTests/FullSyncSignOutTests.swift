@@ -286,6 +286,21 @@ struct ReenableMarkTests {
         SyncProgress.recordFullSync(coursesReset: .distantPast, taken: SyncPolicy(cloudSyncEnabled: true, switchedOn: SyncConflicts.switchedOnCategories(), pendingChecks: pendingChecks).categoriesTaken(marksLeftFor: reason), for: testSignIn)
     }
 
+    @Test("A sync that read the account's courses and ended before it was recorded leaves the class table past its first sync")
+    func aSyncCutOffAfterReadingTheCoursesCounts() async {
+        await Self.withSyncProgress {
+            Defaults[.courseRowIdsSeen, for: testSignIn] = [:]
+            #expect(!SyncProgress.hasReadCourses)
+
+            SyncProgress.noteCourseRows(["1151:CS1001301": 7], for: testSignIn)
+            #expect(SyncProgress.hasReadCourses && !SyncConflicts.hasSynced(.courses))
+
+            Defaults[.courseRowIdsSeen, for: testSignIn] = [:]
+            Self.recordSync()
+            #expect(SyncProgress.hasReadCourses)
+        }
+    }
+
     @Test("A full sync takes a category's data unless a pending check or an edit during the fetch holds it back")
     func takenCategoriesFollowTheSyncsSkips() {
         let taken = { (pending: Set<SyncCategory>, reason: SyncPolicy.MarksLeftReason?) in

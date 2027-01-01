@@ -216,10 +216,11 @@ actor FakeMailClient: MailClient {
     func detail(folder: String, uid: UInt32, expectedUIDValidity: UInt32?, inlineImages: Bool) async throws -> MailMessageDetail {
         calls.append("detail \(folder) \(uid)")
         if !inlineImages { detailsWithoutImages.append(uid) }
+        let answer = folders[folder]?.first { $0.summary.uid == uid }
         await gate("detail")
         if let detailError { throw detailError }
         try assertUIDValidity(expectedUIDValidity, folder: folder)
-        guard let message = folders[folder]?.first(where: { $0.summary.uid == uid }) else {
+        guard let message = answer else {
             throw MailClientError.protocolError("no message \(uid)")
         }
         var detail = message.detail ?? MailMessageDetail(summary: message.summary, messageID: nil, inReplyTo: nil,

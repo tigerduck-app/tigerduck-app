@@ -217,7 +217,7 @@ final class FullSyncRunner {
             heldCourseOverrides: coordinator.courseOverridesToHold(since: preFetchCourseOverrides),
             heldHolidayIDs: heldHolidayIDs,
             marksLeftFor: marksLeftFor, taken: policy.categoriesTaken(marksLeftFor: marksLeftFor),
-            reset: reset, editGenerationAtFetch: editGenerationAtFetch
+            reset: reset, editGenerationAtFetch: editGenerationAtFetch, hadReadCourses: SyncProgress.hasReadCourses
         )
     }
 
@@ -274,6 +274,7 @@ struct FullSyncPass {
     let taken: Set<SyncCategory>
     let reset: (apply: Bool, remember: Date)
     let editGenerationAtFetch: Int
+    let hadReadCourses: Bool
 
     var coursesArray: [[String: Any]] { json["courses"] as? [[String: Any]] ?? [] }
 }
