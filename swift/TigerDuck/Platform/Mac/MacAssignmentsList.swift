@@ -84,14 +84,7 @@ struct MacAssignmentsList: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(
-            RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.md, style: .continuous)
-                .fill(.background.tertiary)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.md, style: .continuous)
-                .stroke(Color.primary.opacity(0.06), lineWidth: 0.5)
-        )
+        .macCard(.background.tertiary, cornerRadius: TigerDuckTheme.CornerRadius.md)
         .contextMenu {
             menuItems(for: assignment, status: status)
         }

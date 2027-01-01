@@ -25,14 +25,7 @@ struct MacClassTableGrid: View {
             }
         }
         .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg, style: .continuous)
-                .fill(.ultraThinMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg, style: .continuous)
-                .stroke(Color.primary.opacity(0.06), lineWidth: 0.5)
-        )
+        .macCard(.ultraThinMaterial)
         .shadow(color: .black.opacity(0.12), radius: 12, x: 0, y: 4)
     }
 
