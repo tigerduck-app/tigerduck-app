@@ -69,13 +69,20 @@ struct ScoreView: View {
             InboxStore.shared.setRead(true, for: app.authService.session.currentSignIn, where: \.isTermGrade)
         }
         .refreshesScoresOnceOnline(viewModel, authService: app.authService)
+        .onChange(of: app.authService.session.currentSignIn) { selectedCourse = nil }
         .queuedSheet(item: $selectedCourse) { course in
             let signIn = app.authService.session.currentSignIn
             ScoreCourseDetailSheet(
                 course: viewModel.current(course), policy: app.preferences.visualStylePolicy,
                 pickGrade: { viewModel.pickGrade($0, for: course, signIn: signIn) },
-                lookUp: { await SchoolRefresh.listedCourse(semester: $0, courseNo: $1, for: signIn) }
+                lookUp: { await SchoolRefresh.listedCourse(semester: $0, courseNo: $1, for: signIn) },
+                loadStore: {
+                    CourseMoodleDestination.store(
+                        idnumber: course.term + course.code, courseNo: course.code, authService: app.authService, signIn: $0
+                    )
+                }
             )
+            .linkRouting()
         }
     }
 

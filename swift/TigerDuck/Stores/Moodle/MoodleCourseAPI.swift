@@ -36,6 +36,12 @@ nonisolated struct MoodleCourseAPI: Sendable {
         _ status: MoodleSubmissionStatus, _ askedAt: ContinuousClock.Instant, _ context: MoodleCacheContext
     ) -> Void = { _, _, _ in }
 
+    func grades(of courseId: Int) async throws -> MoodleCourseGrades {
+        try await ifAllowed(MoodleGradeService.gradeItemsFunction, else: MoodleCourseGrades(items: [])) {
+            MoodleCourseGrades(items: try await gradeItems(courseId))
+        }
+    }
+
     func ifAllowed<Answer>(_ function: String, else empty: Answer, _ call: () async throws -> Answer) async throws -> Answer {
         guard try await functions().contains(function) else { return empty }
         return try await call()

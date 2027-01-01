@@ -39,6 +39,7 @@ final class MoodleCourseStore {
         courseId: Int,
         termCourseIds: [Int],
         courseCodes: [String] = [],
+        term: String? = nil,
         context: MoodleCacheContext,
         api: MoodleCourseAPI? = nil,
         downloads: MoodleFileDownloads? = nil,
@@ -50,7 +51,9 @@ final class MoodleCourseStore {
             courseCodes: courseCodes, api: api, context: context, downloads: downloads ?? .shared
         )
         self.source = source
-        let forums = MoodleFeed<MoodleTermForums>(cacheName: MoodleTermForums.cacheName, ttl: MoodleRefreshInterval.forums, context: context)
+        let forums = MoodleFeed<MoodleTermForums>(
+            cacheName: MoodleTermForums.cacheName(term: term), ttl: MoodleRefreshInterval.forums, context: context
+        )
         self.forums = forums
         materials = MoodleFeed(
             cacheName: MoodleCourseMaterials.cacheName(courseId: courseId), ttl: MoodleRefreshInterval.materials, context: context
@@ -152,11 +155,7 @@ final class MoodleCourseStore {
     func removeDownload(of file: MoodleFile, in owner: MoodleFileOwner) { downloads.remove(location(of: file, in: owner)) }
 
     func refreshGrades() async {
-        await grades.refresh { [api, courseId] in
-            try await api.ifAllowed(MoodleGradeService.gradeItemsFunction, else: MoodleCourseGrades(items: [])) {
-                MoodleCourseGrades(items: try await api.gradeItems(courseId))
-            }
-        }
+        await grades.refresh { [api, courseId] in try await api.grades(of: courseId) }
     }
 
     func discussions(of forum: MoodleForum) -> MoodleDiscussionPages { forumStore.discussions(of: forum) }

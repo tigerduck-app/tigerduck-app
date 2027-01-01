@@ -58,8 +58,6 @@ private struct MoodleCachePages {
         })
     }
 
-    /// One list holds the forums of the whole term. A page of another term replaces it, and that
-    /// term's forums stay until they are old too.
     func forums(days: Double) -> CacheListEntry {
         CacheListEntry(name: "forums", lifetime: days * 24 * 60 * 60, copies: term.prefix(1).map { courseId in
             CacheListEntry.Copy(
