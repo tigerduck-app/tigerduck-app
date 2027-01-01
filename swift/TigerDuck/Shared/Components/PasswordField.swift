@@ -54,7 +54,7 @@ struct PasswordField<Field: Hashable>: View {
             .accessibilityLabel(isVisible
                 ? String(localized: "password_hide")
                 : String(localized: "password_show"))
-            .popover(isPresented: $showsCaptureExplanation, arrowEdge: .top) {
+            .compactPopover(isPresented: $showsCaptureExplanation) {
                 Text(String(localized: "password_eye_unavailable_during_capture"))
                     .font(.callout)
                     .multilineTextAlignment(.leading)
@@ -64,9 +64,6 @@ struct PasswordField<Field: Hashable>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding()
                     .frame(width: 260)
-                    // A real popover on compact width (iPhone) instead of the
-                    // default sheet adaptation, so the arrow points at the eye.
-                    .presentationCompactAdaptation(.popover)
             }
         }
         .background(

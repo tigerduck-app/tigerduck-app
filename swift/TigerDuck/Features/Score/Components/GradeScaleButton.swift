@@ -19,15 +19,12 @@ struct GradeScaleButton: View {
             }
         }
         .accessibilityLabel(String(localized: "score_grade_scale"))
-        .popover(isPresented: $isShown, arrowEdge: .top) {
-            GradeScaleTable().presentationCompactAdaptation(.popover)
-        }
+        .compactPopover(isPresented: $isShown) { GradeScaleTable() }
     }
 
     private var glyph: some View { GradeScaleGlyph().dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
 
-    /// UIKit drops every touch until a popover's animation ends, about a second.
-    private func show() { withTransaction(\.disablesAnimations, true) { isShown = true } }
+    private func show() { isShown = true }
 }
 
 private struct GradeScaleGlyph: View {
