@@ -6,7 +6,7 @@ nonisolated final class SchoolHostPauses: Sendable {
 
     static let shared = SchoolHostPauses()
     static let firstWait: Duration = .seconds(60)
-    static let longestWait: Duration = .seconds(15 * 60)
+    static let longestUnaskedWait: Duration = .seconds(15 * 60)
     static let triesEndAfter: Duration = .seconds(10)
     static let failuresBeforeTriesEnd = 4
     static let failuresCountApart: Duration = .milliseconds(500)
@@ -42,7 +42,7 @@ nonisolated final class SchoolHostPauses: Sendable {
             }
             let asked = Self.retryAfter(response)
             if isPaused, asked == nil { return }
-            let wait = min(asked ?? earlier.map { $0.wait * 2 } ?? Self.firstWait, Self.longestWait)
+            let wait = asked ?? min(earlier.map { $0.wait * 2 } ?? Self.firstWait, Self.longestUnaskedWait)
             if let earlier, earlier.end >= now + wait { return }
             $0.pauses[host] = Pause(wait: wait, end: now + wait)
         }

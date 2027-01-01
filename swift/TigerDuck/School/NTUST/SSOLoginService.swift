@@ -319,7 +319,7 @@ private struct ServiceVisit {
             }
             return (html, http.url ?? serviceURL)
         } catch {
-            ended.forEach { jar?.setCookie($0) }
+            if signIn.isCurrent { ended.forEach { jar?.setCookie($0) } }
             throw error
         }
     }

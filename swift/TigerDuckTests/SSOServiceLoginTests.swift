@@ -59,6 +59,7 @@ struct SSOServiceLoginTests {
         lastRefusal: Date = SSOServiceLoginTests.now,
         wrongPassword: Bool = false,
         session: URLSession = SSOServerStub.session(),
+        for account: SignIn = testSignIn,
         setUp: () -> Void
     ) async -> Outcome {
         SSOServerStub.reset()
@@ -70,7 +71,7 @@ struct SSOServiceLoginTests {
                     session: session,
                     serviceURL: serviceURL,
                     studentId: "B00000000",
-                    password: "unused", for: testSignIn,
+                    password: "unused", for: account,
                     interactive: interactive, postsPassword: postsPassword,
                     now: { Self.now }
                 ))

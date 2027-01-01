@@ -54,6 +54,8 @@ struct SchoolHostPausesTests {
         pauses.noteAnswer(Self.answer(429, ["Retry-After": "1"]), at: Self.at(0))
         pauses.noteAnswer(Self.answer(429, ["Retry-After": "300"]), at: Self.at(0.5))
         #expect(pauses.pauseLeft(for: Self.url, at: Self.at(0.5)) == .seconds(300))
+        pauses.noteAnswer(Self.answer(429, ["Retry-After": "3600"]), at: Self.at(1))
+        #expect(pauses.pauseLeft(for: Self.url, at: Self.at(1)) == .seconds(3600))
     }
 
     @Test("a 403, a 5xx and Moodle's maintenance page pause nothing", arguments: [200, 403, 500, 503])

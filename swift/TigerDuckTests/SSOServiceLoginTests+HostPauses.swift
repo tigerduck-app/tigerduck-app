@@ -47,11 +47,7 @@ extension SSOServiceLoginTests {
     ])
     func aFailedVisitKeepsTheSession(answer: SSOServerStub.Answer) async throws {
         let page = SchoolSignIn.ssoSignInPage
-        let session = SSOServerStub.session()
-        let jar = try #require(session.configuration.httpCookieStorage)
-        jar.setCookie(try #require(HTTPCookie(properties: [
-            .name: "AuthServer", .value: "live", .domain: ".ntust.edu.tw", .path: "/",
-        ])))
+        let (session, jar) = try Self.liveSession()
         let outcome = await signIn(page, interactive: true, session: session) { SSOServerStub.enqueue(answer, for: page) }
         guard case .failure = outcome.result else {
             Issue.record("expected a failure, got \(outcome.result)")
@@ -59,5 +55,28 @@ extension SSOServiceLoginTests {
         }
         #expect(posts.isEmpty)
         #expect(jar.cookies?.map(\.value) == ["live"])
+    }
+
+    @Test("a sign-in page that does not open brings no session back to an account that signed out meanwhile")
+    func aFailedVisitAfterSigningOut() async throws {
+        let account = TestSignIn()
+        let (session, jar) = try Self.liveSession()
+        _ = await signIn(SchoolSignIn.ssoSignInPage, interactive: true, session: session, for: account.signIn) {
+            SSOServerStub.respond { _ in
+                account.signOut()
+                return .failure(.cancelled)
+            }
+        }
+        #expect(SSOServerStub.requests.count == 1)
+        #expect(jar.cookies?.isEmpty == true)
+    }
+
+    private static func liveSession() throws -> (URLSession, HTTPCookieStorage) {
+        let session = SSOServerStub.session()
+        let jar = try #require(session.configuration.httpCookieStorage)
+        jar.setCookie(try #require(HTTPCookie(properties: [
+            .name: "AuthServer", .value: "live", .domain: ".ntust.edu.tw", .path: "/",
+        ])))
+        return (session, jar)
     }
 }
