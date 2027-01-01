@@ -127,6 +127,7 @@ nonisolated enum AppConstants {
 
         static let skippedUpdateVersion = "skippedUpdateVersion"
         static let lastUpdateCheckAt = "lastUpdateCheckAt"
+        static let internalTestFlightBuild = "internalTestFlightBuild"
         static let lastReportedUnparseableStoreVersion = "lastReportedUnparseableStoreVersion"
         static let lastPromptedUpdateVersion = "lastPromptedUpdateVersion"
         static let lastPromptedUpdateAt = "lastPromptedUpdateAt"

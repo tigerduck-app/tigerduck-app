@@ -201,6 +201,7 @@ nonisolated extension Defaults.Keys {
     static let lastUpdateCheckAt = Key<Date?>(
         AppConstants.UserDefaultsKeys.lastUpdateCheckAt
     )
+    static let internalTestFlightBuild = Key<String?>(AppConstants.UserDefaultsKeys.internalTestFlightBuild)
     static let lastReportedUnparseableStoreVersion = Key<String?>(
         AppConstants.UserDefaultsKeys.lastReportedUnparseableStoreVersion
     )
