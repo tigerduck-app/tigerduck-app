@@ -82,10 +82,14 @@ enum WatchLibraryService {
     @MainActor private static var pendingSignIn: (account: [String], task: Task<String, Error>)?
 
     @MainActor
-    static func notePhoneAskedInVain() {
-        guard let creds = WatchLibraryCredentialsStore.shared.loadCredentialsRespectingTTL() else { return }
-        let account = [creds.username, creds.password]
-        if pauseError(for: account) == nil { unansweredPost = (Date(), account, WatchLibraryServiceError.phoneAskedInVain) }
+    static var storedAccount: [String]? {
+        WatchLibraryCredentialsStore.shared.loadCredentialsRespectingTTL().map { [$0.username, $0.password] }
+    }
+
+    @MainActor
+    static func startPause(_ error: any Error, for account: [String]?) {
+        guard let account, account == storedAccount, pauseError(for: account) == nil else { return }
+        unansweredPost = (Date(), account, error)
     }
 
     @MainActor
@@ -113,11 +117,10 @@ enum WatchLibraryService {
             do {
                 answer = try await requestToken(username: creds.username, password: creds.password, send: send)
             } catch {
-                if mayHaveArrived(error) { unansweredPost = (Date(), account, error) }
+                if mayHaveArrived(error) { startPause(error, for: account) }
                 throw error
             }
-            let current = WatchLibraryCredentialsStore.shared.loadCredentialsRespectingTTL()
-            guard let current, [current.username, current.password] == account else { return try await ensureToken(send: send) }
+            guard storedAccount == account else { return try await ensureToken(send: send) }
             WatchLibraryCredentialsStore.shared.storeToken(answer.token, expiryMs: answer.expirationTimeStamp)
             return answer.token
         }

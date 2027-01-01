@@ -148,7 +148,7 @@ struct WatchLibraryCodeTests {
             fromLibrary: { "code" }
         )
         let began = WatchLibraryService.unansweredPost?.at
-        WatchLibraryService.notePhoneAskedInVain()
+        WatchLibraryService.startPause(WatchLibraryServiceError.phoneAskedInVain, for: WatchLibraryService.storedAccount)
         #expect(began != nil && WatchLibraryService.unansweredPost?.at == began)
         var posts = 0
         await #expect(throws: WatchLibraryServiceError.self) {
@@ -158,6 +158,31 @@ struct WatchLibraryCodeTests {
             }
         }
         #expect(posts == 0)
+    }
+
+    @Test("a failure of the account before pauses neither the new account nor ends its pause")
+    func anEarlierAccountsFailurePausesNothing() async throws {
+        let store = WatchLibraryCredentialsStore.shared
+        store._resetForTests()
+        defer {
+            store._resetForTests()
+            WatchLibraryService.unansweredPost = nil
+        }
+        #expect(store.apply(Self.credential(epoch: 1, code: nil)) == .applied)
+        _ = try? await LibraryQRViewModel.fetchCode(
+            asksPhone: true,
+            fromPhone: {
+                #expect(store.apply(Self.credential(epoch: 2, username: "B11000001", code: nil)) == .applied)
+                throw WatchLibraryServiceError.phoneAskedInVain
+            },
+            tokenIsValid: { false }, fromLibrary: { "code" }
+        )
+        #expect(WatchLibraryService.unansweredPost == nil)
+
+        let current = try #require(WatchLibraryService.storedAccount)
+        WatchLibraryService.startPause(URLError(.timedOut), for: current)
+        WatchLibraryService.startPause(URLError(.timedOut), for: ["B00000000", "earlier"])
+        #expect(WatchLibraryService.unansweredPost?.account == current)
     }
 
     @Test("a credential without a code, and a wipe, drop the code an earlier one came with")

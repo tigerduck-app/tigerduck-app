@@ -138,10 +138,11 @@ final class LibraryQRViewModel {
     ) async throws -> Code {
         var phoneError: Error?
         if asksPhone {
+            let account = WatchLibraryService.storedAccount
             do {
                 return try await fromPhone()
             } catch WatchLibraryServiceError.phoneAskedInVain where !tokenIsValid() {
-                WatchLibraryService.notePhoneAskedInVain()
+                WatchLibraryService.startPause(WatchLibraryServiceError.phoneAskedInVain, for: account)
                 throw WatchLibraryServiceError.phoneAskedInVain
             } catch {
                 phoneError = error
