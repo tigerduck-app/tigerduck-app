@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct BuildingSection: View {
+struct BuildingSection<Unread: View>: View {
     let directory: BuildingDirectory
     let shown: String
     let period: Int
@@ -8,10 +8,11 @@ struct BuildingSection: View {
     let policy: VisualStylePolicy
     let name: (String) -> String
     let onPick: (String) -> Void
+    let onMove: (IndexSet, Int) -> Void
     let onNextPeriod: (() -> Void)?
     let onRoom: (RoomUsage) -> Void
+    @ViewBuilder let unread: Unread
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var glyphSize: CGFloat = 34
     @ScaledMetric(relativeTo: .body) private var nextButtonSize: CGFloat = 36
 
@@ -21,10 +22,17 @@ struct BuildingSection: View {
                 .font(TigerDuckTheme.Typography.title)
                 .foregroundStyle(policy.primaryTextColor)
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-            chips
-                .padding(.top, TigerDuckTheme.Spacing.md)
+            BuildingChips(
+                buildings: directory.buildings, shown: shown, policy: policy, name: name, onPick: onPick, onMove: onMove
+            )
+            .padding(.top, TigerDuckTheme.Spacing.md)
+            .zIndex(1)
             let floors = directory.floors(of: shown)
-            if floors.isEmpty {
+            if directory.buildings.contains(where: { $0.code == shown && $0.free == nil }) {
+                unread
+                    .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+                    .padding(.top, TigerDuckTheme.Spacing.lg)
+            } else if floors.isEmpty {
                 noFreeRoom
                     .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                     .padding(.top, TigerDuckTheme.Spacing.lg)
@@ -36,56 +44,6 @@ struct BuildingSection: View {
                 }
             }
         }
-    }
-
-    private var chips: some View {
-        ScrollViewReader { proxy in
-            ChipStrip {
-                ForEach(directory.buildings) { building in
-                    chip(building, isSelected: building.code == shown)
-                        .id(building.code)
-                }
-            }
-            .onAppear { proxy.scrollTo(shown, anchor: .center) }
-            .onChange(of: shown) { _, code in
-                withAnimation(reduceMotion ? nil : .smoothSpring) {
-                    proxy.scrollTo(code, anchor: .center)
-                }
-            }
-        }
-    }
-
-    private func chip(_ building: BuildingDirectory.Building, isSelected: Bool) -> some View {
-        Button {
-            onPick(building.code)
-        } label: {
-            HStack(spacing: TigerDuckTheme.Spacing.sm) {
-                Text(building.code)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(isSelected ? Color.white : policy.primaryTextColor)
-                count(building.free.count, isSelected: isSelected)
-            }
-            .presetChip(policy: policy, isSelected: isSelected)
-            .contentShape(TouchArea())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(name(building.code))
-        .accessibilityValue(String(format: String(localized: "a11y_empty_classroom_free_count"), building.free.count))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private func count(_ count: Int, isSelected: Bool) -> some View {
-        let fill: Color = isSelected ? .white.opacity(0.24) : count > 0 ? TigerDuckTheme.Tint.green.opacity(0.18) : Color.textPrimary.opacity(0.08)
-        let text: Color = isSelected ? .white : count > 0 ? TigerDuckTheme.Tint.green : policy.secondaryTextColor
-        return Text(count, format: .number)
-            .font(.footnote.weight(.bold))
-            .monospacedDigit()
-            .foregroundStyle(text)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .frame(minWidth: 24)
-            .background(Capsule().fill(fill))
     }
 
     private func floorCard(_ floor: BuildingDirectory.Floor) -> some View {
@@ -130,7 +88,7 @@ struct BuildingSection: View {
     @ViewBuilder
     private var ways: some View {
         ForEach(directory.nearby(shown)) { building in
-            chip(building, isSelected: false)
+            BuildingChip(building: building, isSelected: false, policy: policy, name: name(building.code)) { onPick(building.code) }
         }
         if let onNextPeriod {
             Button(action: onNextPeriod) {

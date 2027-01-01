@@ -74,7 +74,7 @@ struct PenPalReportView: View {
             studentId: studentId, reason: reason, details: details.trimmingCharacters(in: .whitespacesAndNewlines), block: blocks
         )
         Task {
-            let refusal = signIn.isDemo ? .demo : await store.report(report, for: signIn)
+            let refusal = signIn.isDemo ? .unavailableInDemo : await store.report(report, for: signIn)
             isSending = false
             if let refusal { failureKey = refusal.titleKey } else { isSent = true }
         }

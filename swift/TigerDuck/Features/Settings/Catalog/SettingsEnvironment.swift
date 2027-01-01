@@ -19,7 +19,7 @@ extension SettingsState {
         usesEnglishClassroomNames = app.preferences.useEnglishClassroomAbbreviation
         hasFlipToLibrary = LibrarySettingsView.isAvailable
         hasSchoolMail = SchoolMailAvailability.isEnabled
-        hasWhatsNew = app.updateNotifyCoordinator.hasWhatsNewContent(in: app)
+        hasWhatsNew = app.updateNotifyCoordinator.whatsNewHistory() != nil
         hasMoodleApp = LinkRouting.isMoodleAppInstalled
         isCheckingForUpdate = app.updateNotifyCoordinator.isCheckingForUpdate
         hasImportedClassTables = ImportedClassTableStore.shared.hasImportedClassTables

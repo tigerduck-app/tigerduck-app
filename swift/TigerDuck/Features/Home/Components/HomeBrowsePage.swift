@@ -15,17 +15,8 @@ struct HomeBrowsePage: View {
 
     var body: some View {
         List {
-            if let reauthError = app.authService.reauthErrorMessage {
-                NTUSTReauthErrorBanner(
-                    message: reauthError,
-                    onRetry: {
-                        app.authService.clearReauthError()
-                        app.router.presentNTUSTLogin()
-                    },
-                    onDismiss: { app.authService.clearReauthError() }
-                )
-                    .homeListRow(top: TigerDuckTheme.Spacing.lg)
-            }
+            AutoSignInFailedBanner()
+                .homeListRow(top: TigerDuckTheme.Spacing.lg)
 
             ForEach(sections) { section in
                 if section.type == .upcomingAssignments {
@@ -42,10 +33,8 @@ struct HomeBrowsePage: View {
         .environment(\.defaultMinListRowHeight, 0)
         .contentMargins(.bottom, TigerDuckTheme.Spacing.xxl, for: .scrollContent)
         .homeScrollTop(in: scrollAnchor)
-        .animation(
-            UpcomingAssignmentsView.listChangeAnimation,
-            value: viewModel.assignments.upcoming.map(\.assignmentId)
-        )
+        .animation(.listChange, value: viewModel.assignments.upcoming.map(\.assignmentId))
+        .revealsNewItems(viewModel.assignments.upcoming.map(\.assignmentId), in: viewModel.assignments.filter)
         .toolbar {
             HomeToolbar(
                 reminders: app.liveActivity.preferences, pull: pull,

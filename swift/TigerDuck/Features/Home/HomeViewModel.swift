@@ -3,8 +3,6 @@ import UIKit
 
 @Observable
 final class HomeViewModel {
-    private static let assignmentMutationAnimation = Animation.snappy(duration: 0.28, extraBounce: 0)
-
     private var prefersReducedMotion: Bool { UIAccessibility.isReduceMotionEnabled }
 
     let layout = HomeLayout()
@@ -16,6 +14,7 @@ final class HomeViewModel {
     private var hasLoaded = false
     @ObservationIgnored private var storeObservation: StoreObservation?
     @ObservationIgnored private var layoutObservation: StoreObservation?
+    @ObservationIgnored private var gradeObservation: StoreObservation?
 
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
@@ -27,6 +26,19 @@ final class HomeViewModel {
             guard let self, self.hasLoaded else { return }
             self.layout.showSavedLayout()
         }
+    }
+
+    private func followGrades(authService: AuthService) {
+        let load = { [weak self] in
+            let signIn = authService.session.currentSignIn
+            self?.assignments.grades = MoodleCacheContext.signedIn(authService, for: signIn).map {
+                AssignmentGrades.kept(in: $0, news: InboxStore.shared.document.items)
+            } ?? AssignmentGrades()
+        }
+        load()
+        gradeObservation = StoreObservation(read: {
+            _ = (AssignmentGradeRevision.shared.value, InboxStore.shared.document, AppDataRevision.current, authService.session.currentSignIn)
+        }, onChange: load)
     }
 
     private func reloadFromCache() {
@@ -41,6 +53,7 @@ final class HomeViewModel {
         hasLoaded = true
         layout.loadSavedLayout()
         reloadFromCache()
+        followGrades(authService: authService)
     }
 
     func refresh(authService: AuthService) async {
@@ -83,6 +96,6 @@ final class HomeViewModel {
     }
 
     private var markAnimation: Animation? {
-        prefersReducedMotion ? nil : Self.assignmentMutationAnimation
+        prefersReducedMotion ? nil : .listChange
     }
 }

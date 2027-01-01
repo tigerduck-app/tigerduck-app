@@ -25,94 +25,48 @@ struct CourseDetailSheet: View {
 
     @State private var ownMoodlePath: [MoodleCourseRoute] = []
     @State private var moodle: MoodleCourseStore?
-    @State private var moodleAttempt = 0
     @State private var syllabus: CourseLookup.Syllabus?
-    #if os(iOS)
-    @State private var detent: PresentationDetent = .medium
-    #endif
 
     var body: some View {
-        NavigationStack(path: routes) {
-            ScrollView {
-                CourseDetailStack {
-                    headerSection
-                    CourseDetailRoomAndTime(
-                        course: course, times: times, weekday: weekday, periods: periods, meeting: shownMeeting,
-                        policy: app.preferences.visualStylePolicy
-                    )
-                    CourseDetailInfo(course: course, isOwn: showsMoodle)
-                    if date != nil {
-                        CourseDetailChanges(course: course, meetingOnCards: shownMeeting, changes: changes)
-                    }
-                    CourseDetailAssignments(assignments: assignments, open: openListed)
-                } below: {
-                    if let moodle {
-                        MoodleCourseSection(store: moodle, policy: app.preferences.visualStylePolicy)
-                    }
-                }
-                .padding(.top, TigerDuckTheme.Spacing.xl)
-                .padding(.bottom, TigerDuckTheme.Spacing.lg)
-                .moodleSectionRefresh(moodle)
+        CourseSheet(
+            courseName: course.displayName, policy: app.preferences.visualStylePolicy, path: routes, moodle: $moodle,
+            courseKey: course.courseNo, loadStore: loadStore
+        ) {
+            headerSection
+            CourseDetailRoomAndTime(
+                course: course, times: times, weekday: weekday, periods: periods, meeting: shownMeeting,
+                policy: app.preferences.visualStylePolicy
+            )
+            CourseDetailInfo(course: course, isOwn: showsMoodle)
+            if date != nil {
+                CourseDetailChanges(course: course, meetingOnCards: shownMeeting, changes: changes)
             }
-            .background(Color.backgroundPrimary)
-            .expandableCardHost()
-            .moodleLinkOpening()
-            #if os(iOS)
-            .courseDetailRootBar()
-            .flickClosesSheet(at: detent)
-            #endif
-            .navigationDestination(for: MoodleCourseRoute.self) { route in
-                if case .syllabus(let syllabus) = route {
-                    CourseSyllabusView(syllabus: syllabus, policy: app.preferences.visualStylePolicy)
-                        .moodleLinkOpening()
-                } else if case .sharedAssignment(let assignment) = route {
-                    #if os(iOS)
-                    SharedAssignmentView(opened: assignment, current: sharedNow)
-                    #endif
-                } else if let moodle {
-                    CourseMoodleDestination(
-                        route: route, store: moodle, courseName: course.displayName, path: routes,
-                        refresh: refreshAssignments, openAssignment: openAssignment
-                    )
+            CourseDetailAssignments(assignments: assignments, open: openListed)
+        } nonMoodlePage: { route in
+            if case .syllabus(let syllabus) = route {
+                CourseSyllabusView(syllabus: syllabus, policy: app.preferences.visualStylePolicy)
                     .moodleLinkOpening()
-                }
+            } else if case .sharedAssignment(let assignment) = route {
+                #if os(iOS)
+                SharedAssignmentView(opened: assignment, current: sharedNow)
+                #endif
             }
-        }
-        .toastHost()
-        .task(id: moodleKey) { [moodleKey] in
-            moodle = showsMoodle
-                ? CourseMoodleDestination.store(for: course, authService: app.authService, signIn: moodleKey.signIn) : nil
         }
         .task(id: [course.semester, course.courseNo]) {
             syllabus = nil
             let loaded = await loadSyllabus()
             if !Task.isCancelled { syllabus = loaded }
         }
-        .onChange(of: app.authService.session.currentSignIn) {
-            routes.wrappedValue = []
-        }
-        .onChange(of: AppDataRevision.current) {
-            if let moodle { moodle.assignments.reload() } else { moodleAttempt += 1 }
-        }
-        #if os(iOS)
-        .flickableDetents(selection: $detent)
-        .onChange(of: routes.wrappedValue) { _, path in
-            if !path.isEmpty { detent = .large }
-        }
-        #endif
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 360)
         #endif
     }
 
-    struct MoodleStoreKey: Equatable {
-        let courseNo: String
-        let attempt: Int
-        let signIn: SignIn
-    }
-
-    private var moodleKey: MoodleStoreKey {
-        MoodleStoreKey(courseNo: course.courseNo, attempt: moodleAttempt, signIn: app.authService.session.currentSignIn)
+    private func loadStore(for signIn: SignIn) -> MoodleCourseStore? {
+        guard showsMoodle else { return nil }
+        return CourseMoodleDestination.store(
+            idnumber: course.moodleIdNumber, courseNo: course.courseNo, authService: app.authService, signIn: signIn
+        )
     }
 
     private var routes: Binding<[MoodleCourseRoute]> {
@@ -184,18 +138,6 @@ struct CourseDetailSheet: View {
         }
         #endif
         Task { await openURL(assignment) }
-    }
-
-    private func openAssignment(_ entry: MoodleCourseAssignments.Entry) {
-        #if os(iOS)
-        routes.wrappedValue.append(.assignment(entry))
-        #else
-        Task { await openURL(MoodlePage.module("assign", cmid: entry.record.cmId)) }
-        #endif
-    }
-
-    private func refreshAssignments() async {
-        await app.authService.session.withSignIn { await SchoolRefresh.assignments(authService: app.authService, for: $0) }
     }
 
     private func openMoodleCourse() {

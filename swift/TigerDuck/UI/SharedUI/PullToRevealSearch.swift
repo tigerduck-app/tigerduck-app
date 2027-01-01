@@ -103,10 +103,14 @@ final class SearchReveal {
         } else if old == .interacting, new == .decelerating, isMovingAway {
             isOpen = true
         } else if old == .interacting || (new == .idle && isOpen) {
-            isOpen = position <= height / 2
-            if position > 0 { return settle() }
+            return settleOnTheNearerSide()
         }
         rest()
+    }
+
+    private func settleOnTheNearerSide() {
+        isOpen = position <= height / 2
+        if position > 0 { settle() } else { rest() }
     }
 
     fileprivate func timeWasTapped() {
@@ -117,7 +121,11 @@ final class SearchReveal {
     }
 
     private func stayingOpenChanged() {
-        guard staysOpen else { return scrolled(by: 0) }
+        guard staysOpen else {
+            scrolled(by: 0)
+            if phase == .idle, isOpen { settleOnTheNearerSide() }
+            return
+        }
         isOpen = true
         rest()
         if position < height + 0.5 { settle() }

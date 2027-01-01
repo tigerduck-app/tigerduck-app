@@ -78,9 +78,12 @@ struct SyncStatusDot: View {
     }
 
     private var pullProgress: CGFloat { pull?.progress ?? 0 }
+    private var heldBackUntil: ContinuousClock.Instant? { pull?.heldBackUntil }
 
-    static func isShown(summary: ServerStatus, isLoading: Bool, showsDetails: Bool, isPulled: Bool = false) -> Bool {
-        isLoading || summary == .failed || showsDetails || isPulled
+    static func isShown(
+        summary: ServerStatus, isLoading: Bool, showsDetails: Bool, isPulled: Bool = false, isHeldBack: Bool = false
+    ) -> Bool {
+        isLoading || summary == .failed || showsDetails || isPulled || isHeldBack
     }
 
     private var isSignedIn: Bool { app?.authService.hasStoredCredentials ?? false }
@@ -123,6 +126,7 @@ struct SyncStatusDot: View {
     }
 
     private var accessibilityStatusText: String {
+        if heldBackUntil != nil, !isLoading { return String(localized: PullLimit.reachedMessage) }
         let syncing = String(localized: "sync_status_syncing")
         if case .single(let source, _) = mode { return isLoading ? "\(syncing), \(source.text)" : source.text }
         if isLoading { return syncing }
@@ -141,24 +145,30 @@ struct SyncStatusDot: View {
 
     var body: some View {
         FadingStatusDot(
-            isShown: Self.isShown(summary: summary, isLoading: isLoading, showsDetails: showDetails, isPulled: pullProgress > 0),
-            isLoading: isLoading, hasFailed: summary == .failed, isInUse: showDetails || pullProgress > 0
+            isShown: Self.isShown(
+                summary: summary, isLoading: isLoading, showsDetails: showDetails, isPulled: pullProgress > 0,
+                isHeldBack: heldBackUntil != nil
+            ),
+            isLoading: isLoading, hasFailed: summary == .failed, isInUse: showDetails || pullProgress > 0 || heldBackUntil != nil
         ) { dot }
+            .task(id: heldBackUntil) {
+                guard let heldBackUntil else { return }
+                do { try await AppClock.sleep(until: heldBackUntil) } catch { return }
+                pull?.holdBackEnded()
+            }
     }
 
     private var dot: some View {
         Button {
             if summary == .failed { showDetails = true }
         } label: {
-            SyncStatusMark(status: summary, isLoading: isLoading, pullProgress: pullProgress)
+            SyncStatusMark(status: summary, isLoading: isLoading, pullProgress: pullProgress, heldBackUntil: heldBackUntil)
         }
         .buttonStyle(.plain)
         .allowsHitTesting(summary == .failed)
         .accessibilityRemoveTraits(summary == .failed ? [] : .isButton)
         .accessibilityLabel(Text(accessibilityStatusText))
-        .popover(isPresented: $showDetails, arrowEdge: .top) {
-            details.presentationCompactAdaptation(.popover)
-        }
+        .compactPopover(isPresented: $showDetails) { details }
         .onChange(of: summary) { _, summary in
             if summary != .failed { showDetails = false }
         }

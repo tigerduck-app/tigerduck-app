@@ -1,12 +1,12 @@
 import Foundation
 
-nonisolated enum RoomSlotUse: Equatable, Sendable {
+nonisolated enum RoomSlotUse: Codable, Equatable, Sendable {
     case free
     case booked
     case course(name: String, teacher: String)
 }
 
-nonisolated struct RoomUsage: Equatable, Sendable, Identifiable {
+nonisolated struct RoomUsage: Codable, Equatable, Sendable, Identifiable {
     let room: String
     let slots: [RoomSlotUse]
 
@@ -24,7 +24,8 @@ nonisolated struct RoomUsage: Equatable, Sendable, Identifiable {
     }
 }
 
-nonisolated struct CampusUsage: Equatable, Sendable {
+nonisolated struct CampusUsage: Codable, Equatable, Sendable {
     let rooms: [RoomUsage]
     let buildingNames: [String: String]
+    var isComplete = true
 }

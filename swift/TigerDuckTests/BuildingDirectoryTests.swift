@@ -9,8 +9,8 @@ struct BuildingDirectoryTests {
     @Test("every building with rooms that day, with how many are free at the period")
     func buildings() {
         let directory = BuildingDirectory(rooms: Self.rooms, period: 2)
-        #expect(directory.buildings.map(\.code) == ["E1", "E2", "EE", "IB", "T3", "T4", "TR"])
-        let free = Dictionary(uniqueKeysWithValues: directory.buildings.map { ($0.code, $0.free.count) })
+        #expect(directory.buildings.map(\.code) == ["TR", "IB", "T4", "T3", "EE", "E1", "E2"])
+        let free = Dictionary(uniqueKeysWithValues: directory.buildings.map { ($0.code, $0.free?.count) })
         #expect(free == ["E1": 0, "E2": 1, "EE": 1, "IB": 4, "T3": 0, "T4": 3, "TR": 7])
     }
 
@@ -34,13 +34,34 @@ struct BuildingDirectoryTests {
         #expect(directory.nearby("E1").map(\.code) == ["T4", "E2"])
     }
 
-    @Test("the last pick while it has rooms that day, else the suggestion's building, else the most free rooms")
+    @Test("the last pick while it has rooms that day, else the one nearest the class with a free room, else the first")
     func defaultBuilding() {
         let directory = BuildingDirectory(rooms: Self.rooms, period: 2)
-        #expect(directory.defaultBuilding(picked: "T3", suggested: "IB") == "T3")
-        #expect(directory.defaultBuilding(picked: "MA", suggested: "IB") == "IB")
-        #expect(directory.defaultBuilding(picked: nil, suggested: nil) == "TR")
-        #expect(BuildingDirectory(rooms: [], period: 2).defaultBuilding(picked: "TR", suggested: nil) == nil)
+        #expect(directory.defaultBuilding(picked: "T3", near: "IB") == "T3")
+        #expect(directory.defaultBuilding(picked: "MA", near: "IB") == "IB")
+        #expect(directory.defaultBuilding(picked: nil, near: "MA") == "E2")
+        #expect(directory.defaultBuilding(picked: nil, near: "E1") == "T4")
+        #expect(directory.defaultBuilding(picked: nil, near: nil) == "TR")
+        #expect(directory.defaultBuilding(picked: nil, near: "HHC-A") == "TR")
+        #expect(BuildingDirectory(rooms: [], period: 2).defaultBuilding(picked: "TR", near: nil) == nil)
+    }
+
+    @Test("the buildings the user moved come in their order, the others in the usual one, then by code")
+    func order() {
+        #expect(BuildingDirectory.ordered(["RB", "E1", "MA", "IB", "TR"], by: ["E1", "MA"]) == ["E1", "MA", "TR", "IB", "RB"])
+    }
+
+    @Test("a building whose rooms are still to come, or may go on with the next page, is there without a count")
+    func unread() throws {
+        let rooms = Self.rooms.filter { !$0.room.hasPrefix("TR") }
+        let directory = BuildingDirectory(rooms: rooms, isComplete: false, period: 2)
+
+        let first = try #require(directory.buildings.first)
+        #expect(first == .init(code: "TR", free: nil))
+        #expect(directory.buildings.filter { $0.free == nil }.map(\.code) == ["TR", "T4"])
+        #expect(directory.floors(of: "TR").isEmpty)
+        #expect(!directory.nearby("T3").contains(first))
+        #expect(BuildingDirectory(rooms: rooms, period: 2).buildings.map(\.code) == ["IB", "T4", "T3", "EE", "E1", "E2"])
     }
 }
 

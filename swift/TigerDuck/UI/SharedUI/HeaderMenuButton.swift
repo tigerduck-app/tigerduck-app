@@ -14,17 +14,31 @@ struct HeaderMenuButton<Items: View>: View {
 
     var symbol = "ellipsis"
     var accessibilityLabel = String(localized: "action_more_actions")
+    var hasDot = false
     @ViewBuilder let items: () -> Items
 
     var body: some View {
         Menu(content: items) {
-            Image(systemName: symbol)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.primary)
-                .headerControlLabel()
+            HeaderGlyph(symbol: symbol, hasDot: hasDot)
         }
         .accessibilityLabel(Text(accessibilityLabel))
         .headerCircle()
+    }
+}
+
+private struct HeaderGlyph: View {
+    let symbol: String
+    let hasDot: Bool
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.primary)
+            .frame(minHeight: 20)
+            .overlay(alignment: .topTrailing) {
+                if hasDot { UnreadDot(size: 8, style: AnyShapeStyle(Color.badgeRed)).offset(x: 2, y: -2) }
+            }
+            .headerControlLabel()
     }
 }
 
@@ -59,13 +73,7 @@ struct HeaderIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.primary)
-                .overlay(alignment: .topTrailing) {
-                    if hasDot { UnreadDot(size: 8, style: AnyShapeStyle(Color.badgeRed)).offset(x: 2, y: -2) }
-                }
-                .headerControlLabel()
+            HeaderGlyph(symbol: symbol, hasDot: hasDot)
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(Text(labelKey))

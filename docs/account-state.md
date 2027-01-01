@@ -111,6 +111,8 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `defaultAppIcon` | device |  |
 | defaults | `demoSignedIn` | school | `swift/TigerDuck/Account/Demo/DemoAccount.swift` `forgetAccount` and `swift/TigerDuck/Account/Demo/DemoAccount.swift` `leave` |
 | defaults | `emptyClassroomBuilding` | school | `swift/TigerDuck/Account/SchoolAccountKeys.swift` `forgetAccount` |
+| defaults | `emptyClassroomBuildingOrder` | device |  |
+| defaults | `internalTestFlightBuild` | device |  |
 | defaults | `manualGrades` | school | `swift/TigerDuck/Account/SchoolAccountKeys.swift` `forgetAccount` |
 | defaults | `flipToLibraryEnabled` | device |  |
 | defaults | `guessDepartmentsInCourseMembers` | device |  |
@@ -145,6 +147,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `ntustCredentialsPresent` | school | `swift/TigerDuck/Account/AuthService.swift` `markCredentialsChanged` |
 | defaults | `ntustStoredPasswordRefusals` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
 | defaults | `ntustStoredPasswordRefusedAt` | school | `swift/TigerDuck/Account/StoredPasswordLockoutBackoff.swift` `ntust` |
+| defaults | `ntustStoredPasswordUnansweredAt` | school | `swift/TigerDuck/School/NTUST/SchoolPasswordPosts.swift` `setStoredPasswordRefusals` |
 | defaults | `ntustStoredPasswordWrong` | school | `swift/TigerDuck/School/NTUST/SchoolPasswordPosts.swift` `setStoredPasswordRefusals` |
 | defaults | `penPalLink` | school | `swift/TigerDuck/Stores/PenPalLinkModel.swift` `forgetAccount` |
 | defaults | `penPalPushEnabled` | device |  |
@@ -169,6 +172,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | defaults | `showAssignmentScenario` | device |  |
 | defaults | `showClassPreparingScenario` | device |  |
 | defaults | `showInClassScenario` | device |  |
+| defaults | `showsAssignmentScores` | device |  |
 | defaults | `shownServerPopupIds` | device |  |
 | defaults | `skippedUpdateVersion` | device |  |
 | defaults | `ssoLoginTimestamp` | school | `swift/TigerDuck/School/NTUST/NTUSTSessionManager.swift` `cancelTasksAndForgetSignIn` |
@@ -189,6 +193,7 @@ which a school sign-out keeps. School Mail's keys live in `MailSettingsStore` an
 | cache | `bulletin_details/` | school | `swift/TigerDuck/Persistence/BulletinFiles.swift` `forgetAccount` |
 | cache | `bulletin_summaries.json` | school | `swift/TigerDuck/Persistence/BulletinFiles.swift` `forgetAccount` |
 | cache | `calendar_events.json` | school | `swift/TigerDuck/Persistence/CalendarEventFiles.swift` `forgetAccount` |
+| cache | `classroom_usage.json` | school | `swift/TigerDuck/Persistence/ClassroomUsageFiles.swift` `forgetAccount` |
 | cache | `closed_unsubmitted_assignments.json` | school | `swift/TigerDuck/Persistence/AssignmentFiles.swift` `forgetAccount` |
 | cache | `club_activities.json` | device |  |
 | cache | `club_directory.json` | device |  |

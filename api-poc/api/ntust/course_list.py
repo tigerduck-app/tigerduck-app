@@ -1,6 +1,7 @@
 """NTUST course selection: the enrolled course numbers and each period's room.
 
 D01 lists the term in session. D03 appears once the next term's selection opens and lists that term.
+D02 is the summer list, whose link the menu has shown without a term so far.
 Under each list stands a timetable, one row per period and one column per weekday, whose cells read
 `course name<br>room<br>...`. It names no course number, so a room is matched through the names in
 the list. The course query (querycourse.ntust.edu.tw) has no room for the next term yet.
@@ -17,7 +18,7 @@ from api.ntust.sso import DEFAULT_DB_PATH, NtustSsoBridge
 
 COURSE_SELECTION_ROOT_URL = "https://courseselection.ntust.edu.tw/"
 COURSE_LIST_URL = "https://courseselection.ntust.edu.tw/ChooseList/D01/D01"
-NEXT_TERM_LIST_URL = "https://courseselection.ntust.edu.tw/ChooseList/D03/D03"
+MENU_LINK_PATTERN = re.compile(r'href="(/ChooseList/(D\d+)/D\d+)"[^>]*>([^<]*)')
 PERIODS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "A", "B", "C", "D")
 COURSE_NO_PATTERN = re.compile(r"<tr>\s*<td>\s*((?:3[A-Z]{2}|[A-Z]{2}|3[A-Z])[A-Z0-9]{6,7})\s*</td>")
 
@@ -108,6 +109,7 @@ if __name__ == "__main__":
         print("login =", client.login())
         page = client.get_class_table()
         print(COURSE_NO_PATTERN.findall(page), parse_rooms(page))
-        if "/ChooseList/D03/D03" in page:
-            page = client.get_class_table(NEXT_TERM_LIST_URL)
-            print("next term:", COURSE_NO_PATTERN.findall(page), parse_rooms(page))
+        for path, number, label in MENU_LINK_PATTERN.findall(page):
+            if number != "D01":
+                other = client.get_class_table(COURSE_SELECTION_ROOT_URL + path.lstrip("/"))
+                print(_text(label), COURSE_NO_PATTERN.findall(other), parse_rooms(other))

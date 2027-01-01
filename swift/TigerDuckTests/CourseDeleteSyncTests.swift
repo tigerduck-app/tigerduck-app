@@ -256,12 +256,12 @@ struct CourseDeleteSyncTests {
         await coordinator.deleteCourse(semester: "1151", courseNo: "CS1001301", at: Self.hiddenAt)
         var hidden: Set<String> = ["1151:CS1001301"]
 
-        let released = CourseRosterReconciler.unhideListedCourses(
+        let released = CourseRosterReconciler.unhide(
             ["CS1001301"], semester: "1151", deleting: await coordinator.pendingCourseDeleteKeys(), in: &hidden
         )
 
         #expect(backend.requests(Self.path).map(\.httpMethod) == ["DELETE"])
-        #expect(released)
+        #expect(released == ["CS1001301"])
         #expect(hidden.isEmpty)
     }
 
@@ -269,14 +269,14 @@ struct CourseDeleteSyncTests {
     func listedCourseStaysHiddenWhileItsDeleteMayBeOnItsWay() {
         var hidden: Set<String> = ["1151:CS1", "1151:EE2", "1151:GE3", "PE4", "1142:MA5"]
 
-        let changed = CourseRosterReconciler.unhideListedCourses(
+        let shown = CourseRosterReconciler.unhide(
             ["CS1", "EE2", "GE3", "PE4", "MA5", "PH6"], semester: "1151", deleting: ["1151:EE2", "GE3", "1142:CS1"],
             in: &hidden
         )
 
-        #expect(changed)
+        #expect(shown == ["CS1", "PE4"])
         #expect(hidden == ["1151:EE2", "1151:GE3", "1142:MA5"])
-        #expect(!CourseRosterReconciler.unhideListedCourses(["EE2"], semester: "1151", deleting: ["1151:EE2"], in: &hidden))
+        #expect(CourseRosterReconciler.unhide(["EE2"], semester: "1151", deleting: ["1151:EE2"], in: &hidden).isEmpty)
     }
 
     @Test("A full sync takes in a course only the server lists only once no delete of it from here may be on its way")
@@ -312,6 +312,23 @@ struct CourseDeleteSyncTests {
 
         #expect(added == ["GE1010001"])
         #expect(viewModel.editor.deletedCourseNos.isEmpty)
+    }
+
+    @Test("A picked color goes to the server as the phone holds it, also when it only looks like the course's own")
+    func aPickSendsTheHeldColor() {
+        let folder = Self.freshDirectory()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let viewModel = ClassTableViewModel(courses: CourseStore(folders: CacheFolders(root: folder)), importedTables: ImportedClassTableStore(
+            fileURL: folder.appendingPathComponent("imported_class_tables.json"), signedInStudentId: { "B11300000" }
+        ))
+        let course = SDCourse(courseNo: "ZZ9010001", courseName: "Color", semester: viewModel.currentSemester)
+        var sent: [UInt32] = []
+        viewModel.editor.sync.colorPick = { hex, _, _ in sent.append(hex) }
+
+        viewModel.editor.setColor(hex: 0x13579B, for: course)
+        viewModel.editor.setColor(hex: 0x13579A, for: course)
+
+        #expect(sent == [0x13579B, 0x13579B] && TigerDuckTheme.assignedHex(for: "ZZ9010001") == 0x13579B)
     }
 
     @Test("A term reset still resets the term here when the class table closes while the backend delete runs")

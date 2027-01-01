@@ -75,13 +75,14 @@ struct MoreHomeLayoutTests {
         }
     }
 
-    @Test("a long page heading stays clear of the bar's trailing items", arguments: Look.allCases, [false, true])
-    func longHeadingFits(look: Look, showsUnreadFilter: Bool) async throws {
+    @Test("a long page heading stays clear of the bar's trailing items",
+          arguments: [(.light, 320, false)] + Look.allCases.flatMap { [($0, 375, false), ($0, 375, true)] } as [(Look, CGFloat, Bool)])
+    func longHeadingFits(look: Look, width: CGFloat, showsUnreadFilter: Bool) async throws {
         try await withAccessibilityAutomation {
             let path = MoreScreen.Path()
             path.value.append(AppFeature.courseEvaluation)
             let window = try MoreScreen.window(
-                path: path, width: 375, height: 812, style: look == .dark ? .dark : .light,
+                path: path, width: width, height: 812, style: look == .dark ? .dark : .light,
                 textSize: look == .largestText ? .accessibilityExtraExtraExtraLarge : nil,
                 settings: EmptyView(), feature: LongHeadingPage(showsUnreadFilter: showsUnreadFilter)
             )
@@ -90,7 +91,7 @@ struct MoreHomeLayoutTests {
             let top = { MoreScreen.top(in: window) }
             try? await waitUntil { top().contains { $0.accessibilityLabel == LongHeadingPage.title } }
             try await Task.sleep(for: .milliseconds(500))
-            window.saveSnapshot(as: "long-heading-\(look.rawValue)\(showsUnreadFilter ? "-mail" : "")")
+            window.saveSnapshot(as: "long-heading-\(Int(width))-\(look.rawValue)\(showsUnreadFilter ? "-mail" : "")")
 
             let heading = try #require(
                 top().first { $0.accessibilityLabel == LongHeadingPage.title },
@@ -101,7 +102,83 @@ struct MoreHomeLayoutTests {
             for item in trailing {
                 #expect(heading.maxX <= item.accessibilityFrame.minX, "\(heading) runs into \(item.accessibilityFrame)")
             }
-            #expect(heading.minX >= 0 && heading.maxX <= 375, "\(heading)")
+            #expect(heading.minX >= 0 && heading.maxX <= width, "\(heading)")
+        }
+    }
+
+    @Test("a pull shows the pen pal requests page's status dot clear of its title on a small phone", arguments: [320, 375] as [CGFloat])
+    func requestsHeaderFits(width: CGFloat) async throws {
+        try await withAccessibilityAutomation {
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: width, height: 812)
+            window.rootViewController = UIHostingController(rootView: NavigationStack(path: .constant([0])) {
+                Text(verbatim: "root").navigationDestination(for: Int.self) { _ in PenPalRequestsView(signIn: DemoAccountTests.demoSignIn()) }
+            })
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            let title = String(localized: "pen_pal_requests_title")
+            let header = { MoreScreen.top(in: window) }
+            try await waitUntil { header().contains { $0.accessibilityLabel == title } }
+            try await Task.sleep(for: .milliseconds(500))
+            let before = Set(header().compactMap(\.accessibilityLabel))
+
+            let finger = try Finger(in: window)
+            let (start, end) = (CGPoint(x: width / 2, y: 300), CGPoint(x: width / 2, y: 380))
+            try finger.down(at: start)
+            try await finger.slide(from: start, to: end, steps: 10)
+            defer { try? finger.up(at: end) }
+            try await waitUntil { header().contains { !before.contains($0.accessibilityLabel ?? "") } }
+
+            window.saveSnapshot(as: "pen-pal-requests-header-\(Int(width))")
+            let heading = try #require(header().first { $0.accessibilityLabel == title }).accessibilityFrame
+            let dot = try #require(header().first { !before.contains($0.accessibilityLabel ?? "") }).accessibilityFrame
+            #expect(heading.maxX <= dot.minX && dot.maxX <= width)
+        }
+    }
+
+    @Test("the pen pals page's bar holds its title, the turning dot and every button, the requests on ⋯ where a phone is narrow",
+          arguments: [320, 375, 390, 402] as [CGFloat])
+    func penPalsHeaderFits(width: CGFloat) async throws {
+        try await withAccessibilityAutomation {
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: width, height: 812)
+            let pull = PullRefresh(limit: PullLimit()), title = String(localized: "feature_pen_pals")
+            #expect(pull.start() == .started)
+            let fits = PenPalsToolbar.fitsRequestsButton(on: width)
+            window.rootViewController = UIHostingController(rootView: NavigationStack(path: .constant([0])) {
+                Text(verbatim: "root").navigationDestination(for: Int.self) { _ in
+                    List { Text(verbatim: "Row") }.pageHeading(
+                        title, phoneWidth: PenPalsToolbar.headingWidth(on: width, waiting: 2)
+                    ) { Text(title) }.toolbar {
+                        PenPalsToolbar(
+                            pull: pull, waiting: 2, width: width, open: { _ in }, showCode: {},
+                            askForStudentId: {}, resetLink: {},
+                            link: { PenPalLinkModel(signIn: DemoAccountTests.demoSignIn(), studentId: nil) }
+                        )
+                    }
+                }
+            })
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            let header = { MoreScreen.top(in: window) }
+            try await waitUntil { header().contains { $0.accessibilityLabel == title } }
+            try await Task.sleep(for: .milliseconds(500))
+            window.saveSnapshot(as: "pen-pals-header-\(Int(width))")
+
+            let heading = try #require(header().first { $0.accessibilityLabel == title }).accessibilityFrame
+            let requests = fits ? [String(localized: "pen_pal_requests_title")] : []
+            let radius = HeaderMenuButton<EmptyView>.height / 2
+            var edge = heading.maxX
+            for label in [String(localized: "sync_status_syncing")] + requests
+                + [String(localized: "pen_pal_add_title"), String(localized: "action_more_actions")] {
+                let frame = try #require(header().first { $0.accessibilityLabel == label }, "\(label)").accessibilityFrame
+                let drawn = (frame.midX - radius, frame.midX + radius)
+                #expect(edge <= drawn.0 && drawn.1 <= width, "\(label) \(edge) \(drawn)")
+                edge = drawn.1
+            }
+            #expect(header().contains { $0.accessibilityLabel == String(localized: "pen_pal_requests_title") } == fits)
         }
     }
 

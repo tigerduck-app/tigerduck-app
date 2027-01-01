@@ -48,9 +48,7 @@ struct InboxAnnouncementView: View {
         }
         .moodleLinkOpening()
         .navigationDestination(item: $route) { route in
-            CourseMoodleDestination(
-                route: route, store: announcement.store, courseName: "", path: .constant([]), refresh: {}, openAssignment: { _ in }
-            )
+            CourseMoodleDestination(route: route, store: announcement.store, courseName: "", path: .constant([]))
         }
         .task {
             guard announcement.discussion == nil else { return }

@@ -6,8 +6,7 @@ import AppKit
 #endif
 
 extension Color {
-    /// AppKit has no direct equivalent; `NSColor.controlBackgroundColor` is the
-    /// closest dynamic semantic colour for inset content surfaces in light and
+    /// AppKit has no `secondarySystemGroupedBackground`; this is its closest dynamic colour.
     static var secondarySystemGroupedBackgroundCompat: Color {
         #if os(iOS)
         Color(uiColor: .secondarySystemGroupedBackground)
@@ -97,5 +96,8 @@ extension Text {
     static func changedRoom(_ room: String) -> Text {
         Text("\(Image(systemName: "arrow.left.arrow.right")) \(Text(room).fontWeight(.semibold))")
             .foregroundStyle(Color.changeInk)
+            .accessibilityLabel(Text(room))
     }
+
+    static var cancelledClass: Text { Text(String(localized: "course_card_cancelled")).fontWeight(.semibold) }
 }

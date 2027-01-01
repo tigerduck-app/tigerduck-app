@@ -1,7 +1,6 @@
 import Foundation
 
-/// The Python backend emits `datetime.isoformat()` which may include
-/// fractional seconds depending on the source timestamp. Keeping this
+/// Python's `datetime.isoformat()` leaves out the fractional seconds when they are zero.
 nonisolated extension JSONDecoder.DateDecodingStrategy {
     static var iso8601WithFractionalSecondsFallback: Self {
         .custom { decoder in

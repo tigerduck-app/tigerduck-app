@@ -33,6 +33,7 @@ struct InboxView: View {
             }
         }
         .listStyle(.plain)
+        .revealsNewItems(store.items.map(\.id), in: unreadOnly)
         .environment(\.defaultMinListRowHeight, 0)
         .rowsSwipeRight()
         .scrollContentBackground(.hidden)
@@ -76,6 +77,7 @@ struct InboxView: View {
     private func row(_ item: InboxItem, customNames: [String: String]) -> some View {
         Button { open(item) } label: {
             InboxRow(item: item, customNames: customNames, policy: app.preferences.visualStylePolicy)
+                .revealsWhenNew(item.id)
         }
         .buttonStyle(.plain)
         .listRowBackground(Color.clear)

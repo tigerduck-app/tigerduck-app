@@ -6,16 +6,78 @@ import SwiftUI
 struct UITestFixtureApp: App {
     static let classTableSwitcher = "-classTableSwitcherFixture"
     static let stackedSheets = "-stackedSheetsFixture"
+    static let reorder = "-reorderFixture"
     static let userName = "B11300000"
 
-    static var isRequested: Bool { [classTableSwitcher, stackedSheets].contains(where: isRequested) }
+    static var isRequested: Bool { [classTableSwitcher, stackedSheets, reorder].contains(where: isRequested) }
 
     private static func isRequested(_ fixture: String) -> Bool { ProcessInfo.processInfo.arguments.contains(fixture) }
 
     var body: some Scene {
         WindowGroup {
-            if Self.isRequested(Self.stackedSheets) { StackedSheetsFixture() } else { ClassTableSwitcherFixture() }
+            if Self.isRequested(Self.stackedSheets) {
+                StackedSheetsFixture()
+            } else if Self.isRequested(Self.reorder) {
+                ReorderFixture()
+            } else {
+                ClassTableSwitcherFixture()
+            }
         }
+    }
+}
+
+private struct ReorderFixture: View {
+    @State private var chips = ["A", "B", "C", "D", "E", "F", "G", "H"]
+    @State private var sections = ["Upper", "Lower"]
+    @State private var cells = ["1", "2", "3", "4"]
+    @State private var taps = 0
+    @State private var chipDrag = ReorderDrag(.row)
+    @State private var sectionDrag = ReorderDrag(.column)
+    @State private var cellDrag = ReorderDrag(.grid)
+
+    private let plate = ReorderPlate(shape: AnyShape(Rectangle()))
+
+    var body: some View {
+        VStack {
+            Text(verbatim: [chips, sections, cells, ["\(taps)"]].map { $0.joined() }.joined(separator: " "))
+                .accessibilityIdentifier("order")
+            ChipStrip {
+                ForEach(chips, id: \.self) { chip in
+                    Button { taps += 1 } label: { Text(verbatim: chip).frame(width: 70, height: 44).background(.yellow) }
+                        .reorderHandle(chip, among: chips, in: chipDrag) { move($0, onto: $1, in: $chips) }
+                        .reorderItem(chip, in: chipDrag, plate: plate)
+                }
+            }
+            .reorderArea(chipDrag, ids: chips)
+            ScrollView {
+                VStack {
+                    ForEach(sections, id: \.self) { section in
+                        VStack {
+                            Text(verbatim: section).frame(maxWidth: .infinity, minHeight: 80).background(.green)
+                            if section == "Lower" { grid }
+                        }
+                        .reorderHandle(section, among: sections, in: sectionDrag) { move($0, onto: $1, in: $sections) }
+                        .reorderItem(section, in: sectionDrag, plate: plate)
+                    }
+                }
+                .reorderArea(sectionDrag, ids: sections)
+            }
+        }
+    }
+
+    private var grid: some View {
+        LazyVGrid(columns: [GridItem(), GridItem()]) {
+            ForEach(cells, id: \.self) { cell in
+                Text(verbatim: cell).frame(maxWidth: .infinity, minHeight: 80).background(.orange)
+                    .reorderHandle(cell, among: cells, in: cellDrag) { move($0, onto: $1, in: $cells) }
+                    .reorderItem(cell, in: cellDrag, plate: plate)
+            }
+        }
+        .reorderArea(cellDrag, ids: cells)
+    }
+
+    private func move(_ id: String, onto target: String, in items: Binding<[String]>) {
+        ReorderMove.move(id, onto: target, in: items.wrappedValue) { items.wrappedValue.move(fromOffsets: $0, toOffset: $1) }
     }
 }
 

@@ -6,7 +6,8 @@ import Foundation
 nonisolated struct BuildingDirectory: Equatable, Sendable {
     struct Building: Equatable, Sendable, Identifiable {
         let code: String
-        let free: [RoomUsage]
+        /// Nil until the building's rooms have been read.
+        let free: [RoomUsage]?
 
         var id: String { code }
     }
@@ -19,18 +20,36 @@ nonisolated struct BuildingDirectory: Equatable, Sendable {
         var label: String { RoomPlace.floorLabel(level: level) }
     }
 
+    static let usualOrder = ["TR", "IB", "T4", "T3", "EE", "E1", "E2"]
+
     let buildings: [Building]
 
-    init(rooms: [RoomUsage], period: Int) {
-        let byBuilding = Dictionary(grouping: rooms) { RoomPlace(room: $0.room)?.building ?? $0.room }
-        buildings = byBuilding.keys.sorted().map { code in
-            Building(code: code, free: byBuilding[code, default: []].filter { $0.isFree(at: period) })
+    init(rooms: [RoomUsage], isComplete: Bool = true, period: Int, order: [String] = []) {
+        var byBuilding = Dictionary(grouping: rooms, by: Self.building)
+        var codes = Set(byBuilding.keys)
+        if !isComplete {
+            codes.formUnion(Self.usualOrder)
+            // The site lists rooms by code, so the next page may go on with the last one's building.
+            if let last = rooms.last { byBuilding[Self.building(of: last)] = nil }
         }
+        buildings = Self.ordered(codes, by: order).map { code in
+            Building(code: code, free: byBuilding[code]?.filter { $0.isFree(at: period) })
+        }
+    }
+
+    private static func building(of room: RoomUsage) -> String {
+        RoomPlace(room: room.room)?.building ?? room.room
+    }
+
+    static func ordered(_ codes: Set<String>, by order: [String]) -> [String] {
+        let known = order + usualOrder
+        let rank = { (code: String) in known.firstIndex(of: code) ?? known.count }
+        return codes.sorted { (rank($0), $0) < (rank($1), $1) }
     }
 
     func floors(of code: String) -> [Floor] {
         guard let building = buildings.first(where: { $0.code == code }) else { return [] }
-        let placed = building.free.map { (room: $0, place: RoomPlace(room: $0.room)) }
+        let placed = (building.free ?? []).map { (room: $0, place: RoomPlace(room: $0.room)) }
         let byLevel = Dictionary(grouping: placed) { $0.place?.level ?? 1 }
         return byLevel.keys.sorted().map { level in
             let rooms = byLevel[level, default: []].sorted { lhs, rhs in
@@ -44,7 +63,7 @@ nonisolated struct BuildingDirectory: Equatable, Sendable {
 
     func nearby(_ code: String, limit: Int = 2) -> [Building] {
         let distance = { (other: Building) in CampusWalk.metres(from: code, to: other.code) ?? .infinity }
-        let candidates = buildings.filter { $0.code != code && !$0.free.isEmpty }
+        let candidates = buildings.filter { $0.code != code && $0.free?.isEmpty == false }
         return Array(candidates.sorted { lhs, rhs in
             let left = distance(lhs)
             let right = distance(rhs)
@@ -52,13 +71,11 @@ nonisolated struct BuildingDirectory: Equatable, Sendable {
         }.prefix(limit))
     }
 
-    func defaultBuilding(picked: String?, suggested: String?) -> String? {
-        let codes = Set(buildings.map(\.code))
-        if let picked, codes.contains(picked) { return picked }
-        if let suggested, codes.contains(suggested) { return suggested }
-        return buildings.sorted { lhs, rhs in
-            lhs.free.count != rhs.free.count ? lhs.free.count > rhs.free.count : lhs.code < rhs.code
-        }.first?.code
+    func defaultBuilding(picked: String?, near place: String?) -> String? {
+        if let picked, buildings.contains(where: { $0.code == picked }) { return picked }
+        let open = buildings.filter { $0.free?.isEmpty != true }
+        let distance = { (building: Building) in place.flatMap { CampusWalk.metres(from: $0, to: building.code) } ?? .infinity }
+        return (open.isEmpty ? buildings : open).min { distance($0) < distance($1) }?.code
     }
 }
 

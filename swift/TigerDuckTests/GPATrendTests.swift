@@ -16,6 +16,12 @@ private func pending(_ term: String, _ code: String, credits: Double) -> CourseG
 }
 
 struct NTUSTGradePointsTests {
+    @Test("every score from 0 to 100 has one band, and a higher band never has fewer points")
+    func bandsCoverEveryScore() {
+        #expect(NTUSTGradePoints.bands.reversed().flatMap(\.scores) == Array(0...100))
+        #expect(NTUSTGradePoints.bands.map(\.points) == NTUSTGradePoints.bands.map(\.points).sorted(by: >))
+    }
+
     @Test func lettersFollowTheOfficialTable() {
         #expect(NTUSTGradePoints.points(forGrade: "A+") == 4.3)
         #expect(NTUSTGradePoints.points(forGrade: " b- ") == 2.7)

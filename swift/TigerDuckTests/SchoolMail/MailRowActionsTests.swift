@@ -153,6 +153,52 @@ struct MailRowActionsTests {
         #expect(h.list.status.actionError == MailAccountManager.LoginError(MailClientError.protocolError("NO")).message)
     }
 
+    @Test func theOpenedMailTakesTheRowsFlagAndShowsIt() async throws {
+        let h = await Self.harness()
+        let mail = h.actions.message(try h.row(3), in: h.list)
+        await mail.load()
+
+        await h.actions.toggleFlag(of: mail, in: h.list)
+        #expect(mail.detail?.summary.isFlagged == true)
+        #expect(try h.row(3).summary.isFlagged)
+        #expect(await h.fake.folders["INBOX"]?.first { $0.summary.uid == 3 }?.summary.isFlagged == true)
+
+        await h.actions.toggle(.flagged, try h.row(3), in: h.list)
+        #expect(mail.detail?.summary.isFlagged == false)
+        await h.fake.update { $0.detailError = .unreachable }
+        let reopened = h.actions.message(try h.row(3), in: h.list)
+        await h.actions.toggle(.flagged, try h.row(3), in: h.list)
+        await h.list.waitForCacheWrites()
+        await reopened.load()
+        #expect(reopened.detail?.summary.isFlagged == true, "the stored mail has the list's flag, not its own older one")
+    }
+
+    @Test func aRefusedFlagGoesBackInTheOpenedMailAndSaysWhyThere() async throws {
+        let h = await Self.harness()
+        let mail = h.actions.message(try h.row(3), in: h.list)
+        await mail.load()
+        await h.fake.update { $0.setFlagError = .protocolError("NO") }
+
+        await h.actions.toggle(.flagged, try h.row(3), in: h.list)
+
+        #expect(mail.detail?.summary.isFlagged == false)
+        #expect(mail.actionError == MailAccountManager.LoginError(MailClientError.protocolError("NO")).message)
+    }
+
+    @Test func aFlagSetWhileTheOpenedMailLoadsOutlastsTheAnswer() async throws {
+        let h = await Self.harness()
+        let mail = h.actions.message(try h.row(3), in: h.list)
+        await h.fake.holdNext("detail")
+        let loading = Task { await mail.load() }
+        await h.fake.waitForArrival("detail")
+        let flagging = Task { await h.actions.toggle(.flagged, try h.row(3), in: h.list) }
+        try await waitUntil { (try? h.row(3).summary.isFlagged) == true }
+        await h.fake.release("detail")
+        await loading.value
+        _ = await flagging.result
+        #expect(mail.detail?.summary.isFlagged == true)
+    }
+
     @Test func aSecondToggleWhileTheFirstIsInFlightIsIgnored() async throws {
         let h = await Self.harness()
         await h.fake.update { $0.setFlagError = .protocolError("NO") }

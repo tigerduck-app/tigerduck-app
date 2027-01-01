@@ -32,10 +32,11 @@ struct CurrentClassCard: View {
                 .tint(info.course.color)
                 .accessibilityLabel(String(localized: "course_card_current_class"))
 
-            Text(info.formattedTimeRange)
-                .accessibilityLabel(TimeRange.spoken(from: info.startMinute, to: info.endMinute))
-                .font(TigerDuckTheme.Typography.caption)
-                .foregroundStyle(Color.textSecondary)
+            ClassTime(
+                start: info.slot.start, end: info.slot.end, isCancelled: false,
+                isChanged: info.slot.hasChangedTime, ink: .textSecondary
+            )
+            .font(TigerDuckTheme.Typography.caption)
         }
         .frame(width: width, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .topLeading)
@@ -58,5 +59,28 @@ struct CurrentClassCard: View {
         let now = AppClock.now()
         let minute = TaipeiTime.minuteOfDay(now)
         return min(max(Double(minute - info.startMinute) / Double(span), 0), 1)
+    }
+}
+
+struct ClassTime: View {
+    let start: Date
+    let end: Date
+    let isCancelled: Bool
+    let isChanged: Bool
+    let ink: Color
+
+    var body: some View {
+        let showsChange = isChanged && !isCancelled
+        HStack(spacing: 3) {
+            if showsChange {
+                Image(systemName: "clock.fill")
+                    .font(.caption2)
+                    .accessibilityHidden(true)
+            }
+            Text(TimeRange.text(start.timeString, end.timeString))
+                .strikethrough(isCancelled)
+                .accessibilityLabel(TimeRange.spoken(start.timeString, end.timeString))
+        }
+        .foregroundStyle(showsChange ? Color.changeInk : ink)
     }
 }

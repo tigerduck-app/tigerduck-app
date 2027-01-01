@@ -40,6 +40,15 @@ struct SchoolSitePasswordPostTests {
         }
     }
 
+    @Test(arguments: [0, 403, 429, 503])
+    func aPostWithNoAnswerToThePasswordKeepsTheNextBack(status: Int) async {
+        await withRefusals(0, refusedSecondsAgo: nil) {
+            #expect(await SchoolAccountSignIn.postStoredPassword(for: testSignIn) { status } == status)
+            #expect(await SchoolAccountSignIn.postStoredPassword(for: testSignIn) { 200 } == nil)
+            #expect(SchoolPasswordPosts.storedPasswordRefusals.count == 0)
+        }
+    }
+
     @Test func aSignInThatEndedPostsNothing() async {
         await withRefusals(0, refusedSecondsAgo: nil) {
             var posts = 0

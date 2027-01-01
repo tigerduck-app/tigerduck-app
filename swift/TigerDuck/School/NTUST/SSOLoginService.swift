@@ -72,7 +72,7 @@ enum SSOLoginService {
         for signIn: SignIn,
         interactive: Bool = false,
         postsPassword: Bool = true,
-        now: () -> Date = { Date() },
+        now: @escaping () -> Date = { Date() },
         logFailure: @escaping @MainActor (any Error) -> Void = {
             AppLogger.captureError($0, context: ["service": "ssoEnsureServiceLogin"])
         }
@@ -83,7 +83,7 @@ enum SSOLoginService {
                 signIn: signIn, interactive: true, now: now, logFailure: logFailure
             )
         }
-        return try await SchoolPasswordPosts.postingStoredPassword {
+        return try await SchoolPasswordPosts.postingStoredPassword(for: signIn, now: now) {
             try await Self.signIn(
                 session: session, serviceURL: serviceURL, studentId: studentId, password: password,
                 signIn: signIn, interactive: false, postsPassword: postsPassword, now: now, logFailure: logFailure
@@ -97,10 +97,10 @@ enum SSOLoginService {
         studentId: String,
         password: String,
         for signIn: SignIn,
-        now: () -> Date = { Date() },
+        now: @escaping () -> Date = { Date() },
         mayPost: () -> Bool
     ) async throws -> SignInAgainOutcome {
-        try await SchoolPasswordPosts.postingStoredPassword {
+        try await SchoolPasswordPosts.postingStoredPassword(for: signIn, now: now) {
             try await oneAtATime {
                 try checkSignedIn(signIn)
                 if let outcome = try outcomeWithoutPosting(mayPost: mayPost, now: now()) { return outcome }
@@ -129,7 +129,7 @@ enum SSOLoginService {
         signIn: SignIn,
         interactive: Bool,
         postsPassword: Bool = true,
-        now: () -> Date,
+        now: @escaping () -> Date,
         logFailure: @escaping @MainActor (any Error) -> Void
     ) async throws -> Bool {
         try await oneAtATime {
@@ -157,7 +157,7 @@ enum SSOLoginService {
         interactive: Bool,
         retry: Bool,
         postsPassword: Bool = true,
-        now: () -> Date,
+        now: @escaping () -> Date,
         logFailure: @MainActor (any Error) -> Void
     ) async throws {
         do {
@@ -180,10 +180,18 @@ enum SSOLoginService {
                 }
                 return
             }
-            try await postSignInForm(
-                html: html, url: url, studentId: studentId, password: password, visit: visit,
-                interactive: interactive, now: now
-            )
+            func post() async throws {
+                try await postSignInForm(
+                    html: html, url: url, studentId: studentId, password: password, visit: visit,
+                    interactive: interactive, now: now
+                )
+            }
+            if interactive {
+                try await post()
+            } else {
+                try Task.checkCancellation()
+                try await Task { try await post() }.value
+            }
             if !interactive, !retry { SchoolPasswordPosts.forgetStoredPasswordRefusals(for: signIn) }
         } catch let error as SSOLoginError where error.isSchoolAnswer {
             throw error
@@ -221,11 +229,15 @@ enum SSOLoginService {
         if !interactive { SchoolPasswordPosts.noteStoredPasswordPosted() }
         let (loginData, loginResponse) = try await SSOForms.postForm(
             session: session, url: actionURL, fields: payload, signIn: signIn,
-            delegate: CredentialPostDelegate()
+            delegate: SchoolPasswordPosts.postDelegate()
         )
-        guard let loginResp = loginResponse as? HTTPURLResponse,
-              !(300..<400).contains(loginResp.statusCode),
-              let loginHTML = SSOForms.decodeHTML(loginData, response: loginResp) else {
+        guard let loginResp = loginResponse as? HTTPURLResponse else { throw SSOLoginError.invalidResponse }
+        let page = SSOForms.decodeHTML(loginData, response: loginResp)
+        let isTaken = SchoolPasswordPosts.tookPassword(loginResp, page: page)
+        if isTaken { SchoolPasswordPosts.noteTaken() }
+        guard !(300..<400).contains(loginResp.statusCode),
+              isTaken || ![403, 429].contains(loginResp.statusCode) && loginResp.statusCode < 500,
+              let loginHTML = page else {
             throw SSOLoginError.invalidResponse
         }
 
@@ -256,7 +268,7 @@ enum SSOLoginService {
         if HTMLParser.isNetIQLoginPage(html: html, url: url) {
             throw SSOLoginError.interactiveLoginRequired
         }
-        guard await NTUSTSessionManager.shared.probeCookiesValid(using: session, for: signIn) else { return false }
+        guard try await NTUSTSessionManager.shared.probeCookiesValid(using: session, for: signIn) else { return false }
         NTUSTSessionManager.shared.markLoginSuccess(for: signIn)
         return true
     }
@@ -296,16 +308,19 @@ private struct ServiceVisit {
 
     func endSSOSessionAndVisit() async throws -> (String, URL) {
         let jar = session.configuration.httpCookieStorage
-        jar?.cookies?
-            .filter(Self.belongsToSSOSession)
-            .forEach { jar?.deleteCookie($0) }
-
-        let (data, response) = try await session.data(from: serviceURL)
-        try SchoolServerError.check(response)
-        guard let http = response as? HTTPURLResponse,
-              let html = SSOForms.decodeHTML(data, response: http) else {
-            throw SSOLoginError.invalidResponse
+        let ended = jar?.cookies?.filter(Self.belongsToSSOSession) ?? []
+        ended.forEach { jar?.deleteCookie($0) }
+        do {
+            let (data, response) = try await session.data(from: serviceURL)
+            try SchoolServerError.check(response)
+            guard let http = response as? HTTPURLResponse,
+                  let html = SSOForms.decodeHTML(data, response: http) else {
+                throw SSOLoginError.invalidResponse
+            }
+            return (html, http.url ?? serviceURL)
+        } catch {
+            if signIn.isCurrent { ended.forEach { jar?.setCookie($0) } }
+            throw error
         }
-        return (html, http.url ?? serviceURL)
     }
 }

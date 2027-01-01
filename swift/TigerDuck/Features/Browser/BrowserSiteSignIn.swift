@@ -1,3 +1,4 @@
+import Defaults
 import WebKit
 
 /// Signs the browser in to a school site with a password of its own, or fills its sign-in form,
@@ -115,7 +116,10 @@ struct BrowserSiteSignIn {
       try {
         const users = await fetch('api/users', { headers: { Authorization: 'Bearer ' + decodeURIComponent(saved.slice(6)) } });
         if (users.ok) return 'signedIn';
-      } catch (error) {}
+        if (users.status === 429 || users.status >= 500) return 'unavailable';
+      } catch (error) {
+        if (!(error instanceof URIError)) return 'unavailable';
+      }
     }
     try {
       return sessionStorage.getItem('tigerduck.tokenPosted') ? 'posted' : 'signedOut';
@@ -126,10 +130,9 @@ struct BrowserSiteSignIn {
 
     nonisolated static let postedBefore = "postedBefore"
 
-    /// Posts the account as the popup does. Answers the HTTP status and the token, `postedBefore`
-    /// when this tab posted already, or null when no answer came; a redirect fails rather than send
-    /// the password on. A tab posts once, so a token the site then turns away cannot start a
-    /// reload loop.
+    /// Answers the HTTP status, 0 when no answer came, and the token; `postedBefore` when this tab
+    /// posted already, and null when nothing was posted. A 307 or 308 redirect would send the
+    /// password on, so a redirect fails.
     nonisolated static let postToken = """
     if (location.origin !== origin || location.pathname !== path) return null;
     try {
@@ -142,10 +145,10 @@ struct BrowserSiteSignIn {
     try {
       answer = await fetch('api/tokens', {
         method: 'post', redirect: 'error', body: JSON.stringify({ AccountId: studentId, Password: password }),
-        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        headers: { 'Content-Type': 'application/json; charset=utf-8' }, signal: AbortSignal.timeout(15000),
       });
     } catch (error) {
-      return null;
+      return navigator.onLine ? { status: 0 } : null;
     }
     if (!answer.ok) return { status: answer.status };
     const token = await answer.json().then((body) => body.Token, () => null);
@@ -187,12 +190,24 @@ extension BrowserSiteSignIn {
         }
     }
 
-    /// What the browser loads to open `start`: its site's sign-in link where it has one, without the
-    /// cookies `BrowserSchoolSites.cookiesToDrop` names.
-    static func opening(_ start: URL, for signIn: SignIn, in store: WKWebsiteDataStore) async -> URL {
-        let opening = signIn.isDemo ? start : BrowserSchoolSites.signInLink(for: start) ?? start
-        for cookie in BrowserSchoolSites.cookiesToDrop(from: await store.httpCookieStore.allCookies(), opening: opening) {
+    /// What the browser loads to open `start` in the app's language: its site's sign-in link where
+    /// it has one, without the cookies `BrowserSchoolSites.cookiesToDrop` names. A language cookie
+    /// is deleted first, as setting one leaves a site's own `HttpOnly` cookie in place.
+    static func opening(
+        _ start: URL, for signIn: SignIn, in store: WKWebsiteDataStore,
+        language: PortalLanguage = PortalLanguage(appLanguage: Defaults[.appLanguage])
+    ) async -> URL {
+        let resets = BrowserData.shared.storeResets
+        let opening = signIn.isDemo ? start : BrowserSchoolSites.signInLink(for: start)
+            ?? BrowserSchoolSites.page(start, in: language)
+        let cookies = await store.httpCookieStore.allCookies()
+        let dropped = BrowserSchoolSites.cookiesToDrop(from: cookies, opening: opening)
+        for cookie in dropped + cookies.filter(BrowserSchoolSites.isLanguageCookie) {
             await store.httpCookieStore.deleteCookie(cookie)
+        }
+        for cookie in language == .en ? BrowserSchoolSites.englishCookies : [] {
+            guard BrowserData.shared.storeResets == resets else { break }
+            await store.httpCookieStore.setCookie(cookie)
         }
         return opening
     }

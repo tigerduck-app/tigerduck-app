@@ -10,8 +10,7 @@ struct AppGroupEntitlementTests {
     private static let unentitled = "group.org.ntust.app.TigerDuck.unentitled-probe"
 
     @Test func unentitledGroupIsReportedUnavailable() {
-        #expect(WidgetSnapshotStore.isAppGroupAvailable(Self.unentitled) == false)
-        #expect(CourseCardFontScaleStore.isAppGroupAvailable(Self.unentitled) == false)
+        #expect(!AppUserDefaults.isAppGroupAvailable(Self.unentitled))
     }
 
     /// Pins the platform behaviour that made the old check useless. If this

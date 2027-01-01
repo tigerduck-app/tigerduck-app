@@ -43,16 +43,7 @@ struct ClassTableView: View {
     private var content: some View {
         ScrollView {
                 VStack(spacing: TigerDuckTheme.Spacing.lg) {
-                    if let reauthError = app.authService.reauthErrorMessage {
-                        NTUSTReauthErrorBanner(
-                            message: reauthError,
-                            onRetry: {
-                                app.authService.clearReauthError()
-                                app.router.presentNTUSTLogin()
-                            },
-                            onDismiss: { app.authService.clearReauthError() }
-                        )
-                    }
+                    AutoSignInFailedBanner()
 
                     switch pageAccessState {
                     case .loginRequired:

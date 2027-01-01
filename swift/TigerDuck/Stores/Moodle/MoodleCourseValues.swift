@@ -3,6 +3,11 @@ import Foundation
 nonisolated struct MoodleTermForums: Codable, Sendable, Equatable {
     static let cacheName = "forums"
 
+    static func cacheName(term: String?, current: String = CourseSelectionService.currentSemesterCode()) -> String {
+        guard let term, term != current else { return cacheName }
+        return "\(cacheName)-\(term)"
+    }
+
     let courseIds: [Int]
     var forums: [MoodleForum]
 }
@@ -67,6 +72,6 @@ nonisolated struct MoodleCourseGrades: Codable, Sendable, Equatable {
     }
 
     func assignmentGrade(cmId: Int) -> MoodleGradeItem? {
-        items.first { $0.module == "assign" && $0.cmid == cmId && $0.itemNumber == 0 && $0.isShown }
+        items.first { $0.isAssignmentGrade && $0.cmid == cmId && $0.isShown }
     }
 }

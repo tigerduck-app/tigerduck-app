@@ -41,7 +41,10 @@ enum TransientRetry {
                 if failures > 0 { await RetryWaits.shared.ended(for: server) }
                 return answer
             } catch {
+                let host = isTransient(error) ? unreachedHost(error) : nil
+                SchoolHostPauses.shared.noteUnreachable(host)
                 guard failures < policy.delays.count, isTransient(error), !Task.isCancelled,
+                      !SchoolHostPauses.shared.staysUnreachable(host),
                       !passwordPosts.isUnanswered, policy.passwordPosts().count == passwordPosts.count
                 else {
                     if failures > 0 { await RetryWaits.shared.ended(for: server) }
@@ -78,7 +81,7 @@ enum TransientRetry {
             return connectivityCodes.contains(error.code)
         case let error as MoodleWebserviceError:
             switch error {
-            case .transientNetwork(_, let code): return code.map(connectivityCodes.contains) ?? true
+            case .transientNetwork(_, let code, _): return code.map(connectivityCodes.contains) ?? true
             case .httpStatus(let code): return code >= 500
             default: return false
             }
@@ -91,8 +94,8 @@ enum TransientRetry {
         case let error as CourseServiceError:
             if case .networkError(let underlying) = error { return isTransient(underlying) }
             return false
-        case is SchoolServerError:
-            return true
+        case let error as SchoolServerError:
+            return error.status >= 500
         #if os(iOS)
         case let error as MailClientError:
             return error == .unreachable
@@ -101,6 +104,17 @@ enum TransientRetry {
             return false
         }
     }
+
+    nonisolated private static func unreachedHost(_ error: any Error) -> URL? {
+        switch error {
+        case let error as URLError where unreachedCodes.contains(error.code): error.failingURL
+        case MoodleWebserviceError.transientNetwork(_, let code?, let url) where unreachedCodes.contains(code): url
+        case SSOLoginError.networkError(let underlying), CourseServiceError.networkError(let underlying): unreachedHost(underlying)
+        default: nil
+        }
+    }
+
+    nonisolated private static let unreachedCodes: Set<URLError.Code> = [.timedOut, .cannotConnectToHost, .networkConnectionLost]
 
     /// The device could not reach the server, as opposed to a server that answered no.
     nonisolated static func isOffline(_ error: any Error) -> Bool {

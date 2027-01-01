@@ -609,6 +609,59 @@ struct CourseChangesTests {
         #expect(CourseDetailChanges.changeRows(days, besides: today).map(\.summary) == rows)
     }
 
+    @Test func theChangesListTellsTheNoteOfACancelledOrMovedClassOnce() throws {
+        let sick = ["note_zh": "老師請假", "note_en": "The teacher is away"]
+        let changes = try Self.changes([
+            Self.row(1, "cancelled", values: sick),
+            Self.row(2, "start", periods: ["7", "8"], days: ["2026-11-12"], values: ["start": "14:40"].merging(sick) { $1 }),
+            Self.row(3, "end", periods: ["7", "8"], days: ["2026-11-12"], values: ["end": "16:00"].merging(sick) { $1 }),
+            Self.row(4, "room", periods: ["7", "8"], days: ["2026-11-19"], values: ["room": "TR-313"].merging(sick) { $1 }),
+        ])
+        let days = CourseTimeSlot.upcomingChanges(of: Self.course(), from: Self.thursday, changes: changes)
+        let shown = try #require(CourseTimeSlot.meeting(of: Self.course(), periods: ["2", "3", "4"], on: Self.thursday, changes: changes))
+        let note = Self.local("老師請假", "The teacher is away")
+        let rows = [String(localized: "course_card_cancelled"), TimeRange.text("14:40", "16:00"), "TR-313"].map { "\($0) · \(note)" }
+
+        #expect(CourseDetailChanges.changeRows(days, besides: nil).map(\.summary) == rows)
+        #expect(CourseDetailChanges.changeRows(days, besides: shown).map(\.summary) == rows)
+    }
+
+    @Test func aClassIsAnotherOnceWhatItsCardShowsChanges() throws {
+        let plain = try #require(Self.slots(.empty).first)
+        let renamed = Self.course()
+        renamed.customName = "Comp"
+        let same = CourseTimeSlot.buildSlots(from: [Self.course()], weekday: 4, on: Self.thursday, changes: .empty)[0]
+        let short = CourseTimeSlot.buildSlots(from: [renamed], weekday: 4, on: Self.thursday, changes: .empty)[0]
+        let moved = try #require(Self.slots(Self.changes([Self.row(1, "room", periods: ["2", "3", "4"], values: ["room": "TR-313"])])).first)
+
+        #expect(plain == same)
+        #expect(plain.id == short.id && short.title == "Comp" && plain != short)
+        #expect(plain.id == moved.id && plain != moved)
+    }
+
+    @Test func todaysCardFollowsTheHeldMeetingsAndACancelledClassKeepsItsOwn() throws {
+        let changes = try Self.changes([
+            Self.row(1, "cancelled", periods: ["2", "3", "4"]),
+            Self.row(2, "start", periods: ["7", "8"], values: ["start": "15:00"]),
+        ])
+        let held = Self.slots(changes).heldOrCancelled
+        #expect(held.map(\.periods) == [["7", "8"]])
+        #expect(held.opacity(at: Self.at("14:30")) == 1, "the timetable's start has passed, the moved one has not")
+        #expect(abs(held.opacity(at: Self.at("15:40")) - 0.7) < 0.001)
+        #expect(held.opacity(at: Self.at("16:20")) == 0.35)
+
+        let cancelled = try Self.slots(Self.changes([Self.row(1, "cancelled")])).heldOrCancelled
+        #expect(cancelled.count == 2 && cancelled.allSatisfy(\.isCancelled))
+        #expect([CourseTimeSlot]().opacity(at: Self.thursday) == 1)
+
+        let within = try Self.slots(Self.changes([
+            Self.row(1, "start", periods: ["2", "3", "4"], values: ["start": "14:30"]),
+            Self.row(2, "end", periods: ["2", "3", "4"], values: ["end": "15:00"]),
+        ]))
+        #expect(within.map(\.periods) == [["7", "8"], ["2", "3", "4"]])
+        #expect(within.end == Self.at("16:20"))
+    }
+
     @Test func aClassTableCellIsRedrawnWhenItsMeetingBecomesAnAssessment() throws {
         let note = Self.row(1, "note", periods: ["2"], values: ["note_zh": "帶筆電"])
         func key(_ rows: [[String: Any]]) throws -> String {

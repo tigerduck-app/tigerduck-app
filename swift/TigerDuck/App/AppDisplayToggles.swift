@@ -33,6 +33,10 @@ struct AppDisplayToggles {
         didSet { Defaults[.invertSliderDirection] = invertSliderDirection }
     }
 
+    var showsAssignmentScores: Bool = Defaults[.showsAssignmentScores] {
+        didSet { Defaults[.showsAssignmentScores] = showsAssignmentScores }
+    }
+
     var flipToLibraryEnabled: Bool = Defaults[.flipToLibraryEnabled] {
         didSet { Defaults[.flipToLibraryEnabled] = flipToLibraryEnabled }
     }

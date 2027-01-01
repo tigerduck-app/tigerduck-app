@@ -93,23 +93,35 @@ struct CourseSelectionServiceTests {
         #expect(CourseSelectionService.isCourseNo(text[...]) == isCourseNo)
     }
 
-    @Test("the menu names the next term's list by its term")
-    func nextTermInMenu() {
+    @Test("the menu links the lists there are, and names one by the term in its label")
+    func listsInTheMenu() {
         let menu = """
         <li> <a Style="font-size:18px;" href="/ChooseList/D01/D01">選課清單</a></li>
         <li> <a Style="font-size:18px;" href="/ChooseList/D03/D03">選課清單(1152)</a></li>
         <li> <a Style="font-size:18px;" href="/ChooseList/D02/D02">暑期選課清單</a></li>
         """
-        #expect(CourseSelectionService.nextTerm(inListPage: menu) == "1152")
-        #expect(CourseSelectionService.nextTerm(inListPage: #"<a href="/ChooseList/D01/D01">選課清單</a>"#) == nil)
+        #expect(CourseSelectionService.linkedLists(inListPage: menu) == [.termInSession: nil, .nextTerm: "1152", .summer: nil])
+        #expect(CourseSelectionService.linkedLists(inListPage: #"<a href="/ChooseList/D01/D01">選課清單</a><a href="/Add/D03/D03">加選(1152)</a>"#) == [.termInSession: nil])
+        #expect(CourseSelectionService.linkedLists(inListPage: "").isEmpty)
     }
 
     @Test("the next term reads its own list, the term before it the first one, and another term neither")
     func listPageOfTerm() {
-        #expect(CourseSelectionService.page(for: "1152", nextTerm: "1152") == .nextTerm)
-        #expect(CourseSelectionService.page(for: "1151", nextTerm: "1152") == .termInSession)
-        #expect(CourseSelectionService.page(for: "1152", nextTerm: nil) == .termInSession)
-        #expect(CourseSelectionService.page(for: "1142", nextTerm: "1152") == nil)
+        let linked: [CourseSelectionService.ListPage: String?] = [.termInSession: nil, .summer: nil, .nextTerm: "1152"]
+        #expect(CourseSelectionService.page(for: "1152", linked: linked) == .nextTerm)
+        #expect(CourseSelectionService.page(for: "1151", linked: linked) == .termInSession)
+        #expect(CourseSelectionService.page(for: "1152", linked: [.termInSession: nil]) == .termInSession)
+        #expect(CourseSelectionService.page(for: "1142", linked: linked) == nil)
+    }
+
+    @Test("a summer term reads the summer list, unless the menu names it for another summer or has none beside the next term's")
+    func listPageOfASummerTerm() {
+        #expect(CourseSelectionService.page(for: "115H", linked: [.termInSession: nil, .summer: nil]) == .summer)
+        #expect(CourseSelectionService.page(for: "115H", linked: [.termInSession: nil, .summer: "115H", .nextTerm: "1161"]) == .summer)
+        #expect(CourseSelectionService.page(for: "115H", linked: [.termInSession: nil, .summer: "114H", .nextTerm: "1161"]) == nil)
+        #expect(CourseSelectionService.page(for: "115H", linked: [.termInSession: nil, .nextTerm: "1161"]) == nil)
+        #expect(CourseSelectionService.page(for: "115H", linked: [.termInSession: nil]) == .termInSession)
+        #expect(CourseSelectionService.page(for: "115H", linked: [.termInSession: "1152"]) == nil)
     }
 
     @Test("an answer from the day-long cache is no live answer and keeps when the school gave it")

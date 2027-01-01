@@ -67,7 +67,7 @@ nonisolated extension SettingsRow {
         // The bulletins' rules and Moodle's preferences are the user's own, loaded from their servers.
         case .schoolAccount, .libraryAccount, .mailAccount, .accentColor, .accentGradientOnWidgets,
              .accentGradientOnWatch, .accentGradientOnLiveActivities, .visualPreset, .colorTheme, .bulletinPush,
-             .moodleNotifications, .inboxNotifications, .penPalNotifications, .invertSlider, .classTableList, .classTableExport,
+             .moodleNotifications, .inboxNotifications, .penPalNotifications, .invertSlider, .showAssignmentScores, .classTableList, .classTableExport,
              .pinTodayCourses,
              .showClassroom, .outlineRequiredCourses, .showAllPeriods, .showWithdrawnCourses, .englishCourseNames,
              .englishClassroomNames, .mandarinClassroomNames, .reassignCourseColors, .mailDisplayName, .flipToLibrary,

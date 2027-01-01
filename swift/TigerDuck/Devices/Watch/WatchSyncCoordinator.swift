@@ -224,7 +224,6 @@ extension WatchSyncCoordinator: WCSessionDelegate {
         }
     }
 
-    // iOS-only delegate methods required by the protocol
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
         session.activate()
@@ -285,7 +284,11 @@ extension WatchSyncCoordinator: WCSessionDelegate {
                     WatchWireFormat.LibraryQRKey.remaining: LibraryQRCache.lifetime,
                 ]
             } catch {
-                return [WatchWireFormat.LibraryQRKey.error: error.localizedDescription]
+                return [
+                    WatchWireFormat.LibraryQRKey.error: error.localizedDescription,
+                    WatchWireFormat.LibraryQRKey.askedLibrary: LibraryPasswordRetry.mayHaveReachedLibrary(error)
+                        || LibraryService.storedPasswordRefusals.count > 0,
+                ]
             }
         }
     }

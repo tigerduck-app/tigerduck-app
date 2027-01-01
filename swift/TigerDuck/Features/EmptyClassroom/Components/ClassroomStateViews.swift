@@ -15,7 +15,7 @@ struct ClassroomStateCard<Action: View>: View {
     }
 }
 
-struct NextTeachingDayButton: View {
+struct NextWeekdayButton: View {
     let day: Date
     let onSelect: (Date) -> Void
 

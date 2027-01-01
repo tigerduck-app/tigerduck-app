@@ -526,10 +526,6 @@ struct MoodleHomeworkRegressionTests {
         ]
         #expect(labelled.allSatisfy { $0.badgeLabel?.isEmpty == false })
         #expect(Set(labelled.compactMap(\.badgeLabel)).count == labelled.count)
-
-        #expect(!AssignmentStatus.overdueAcceptable.usesEmphasis)
-        #expect(AssignmentStatus.overdueRejected.usesEmphasis)
-        #expect(!AssignmentStatus.archived.usesEmphasis)
     }
 
     @Test func arrayUpcomingSorted_excludesCompletedAndOrdersByDueDateAscending() {

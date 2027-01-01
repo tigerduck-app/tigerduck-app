@@ -7,8 +7,6 @@ extension View {
     }
 }
 
-/// Quick Look shows a file, except an archive (the archive browser), source code and a file Quick
-/// Look has no viewer for that reads as text (`TextFileViewer`).
 private struct FilePreview: ViewModifier {
     @Binding var url: URL?
     let items: [URL]

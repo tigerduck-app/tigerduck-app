@@ -43,7 +43,7 @@ struct UndatedAssignmentRowScreenTests {
         exposedAccessibilityElements(in: window).first { $0.accessibilityLabel?.contains(title) == true }
     }
 
-    @Test("Home pins an undated assignment still to do first, with a dash for its time that VoiceOver does not read",
+    @Test("Home lists an undated assignment without a publish time last, with a dash for its time that VoiceOver does not read",
           arguments: looks)
     func undatedRowComesLastWithADash(look: ClubScreensTests.Look) async throws {
         try await withAccessibilityAutomation {
@@ -63,11 +63,15 @@ struct UndatedAssignmentRowScreenTests {
             let undated = try #require(Self.row("Reading notes", in: window))
             let shownDated = try #require(Self.row("HW 2", in: window))
             let past = try #require(Self.row("Lab 3", in: window))
-            #expect(undated.accessibilityFrame.maxY <= past.accessibilityFrame.minY + 0.5)
             #expect(past.accessibilityFrame.maxY <= shownDated.accessibilityFrame.minY + 0.5)
+            #expect(shownDated.accessibilityFrame.maxY <= undated.accessibilityFrame.minY + 0.5)
             #expect(undated.accessibilityFrame.maxX <= window.bounds.maxX + 0.5, "\(undated.accessibilityFrame)")
             #expect(undated.accessibilityLabel?.contains("Data Structures") == true)
             #expect(undated.accessibilityLabel?.contains("\u{2014}") == false, "\(undated.accessibilityLabel ?? "")")
+            #expect(
+                undated.accessibilityLabel?.components(separatedBy: ", ").prefix(2) == ["Reading notes for the whole term", "Data Structures"],
+                "\(undated.accessibilityLabel ?? "")"
+            )
             #expect(
                 shownDated.accessibilityLabel?.contains(dated.listedTimeLines(now: Self.now, spoken: true).joined(separator: ", ")) == true,
                 "\(shownDated.accessibilityLabel ?? "")"

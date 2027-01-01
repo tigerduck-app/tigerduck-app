@@ -47,6 +47,7 @@ extension PenPalPairingFailure {
         case .blockedByMe: "pen_pal_blocked_by_me"
         case .requestLimit: "pen_pal_student_id_request_limit"
         case .requestUnavailable: "pen_pal_request_unavailable"
+        case .unavailableInDemo: "demo_account_unavailable"
         }
     }
 }

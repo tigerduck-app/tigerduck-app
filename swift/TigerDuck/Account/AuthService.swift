@@ -31,7 +31,7 @@ final class AuthService {
         schoolSignIn: @escaping (_ studentId: String, _ password: String, _ signIn: SignIn) async throws -> Bool
             = SchoolSignIn.signIn,
         schoolSessionIsLive: @escaping (_ signIn: SignIn) async -> Bool
-            = { await NTUSTSessionManager.shared.probeCookiesValid(for: $0) },
+            = { (try? await NTUSTSessionManager.shared.probeCookiesValid(for: $0)) == true },
         renewSchoolSignIn: @escaping (_ studentId: String, _ password: String, _ signIn: SignIn) async throws -> Bool
             = SchoolSignIn.renew,
         retrySchoolSignIn: @escaping (
@@ -124,10 +124,6 @@ final class AuthService {
         }
         signOutCalls = task
         return task
-    }
-
-    nonisolated static func backendSignInIsDue(lastFailure: Date?, now: Date) -> Bool {
-        BackendSignIn.isDue(lastFailure: lastFailure, now: now)
     }
 
     nonisolated static func asksToSignInAgain(

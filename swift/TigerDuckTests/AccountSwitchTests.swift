@@ -47,6 +47,7 @@ struct AccountSwitchTests {
             keep(.homeLayoutPushPending)
             keep(.ntustStoredPasswordRefusals)
             keep(.ntustStoredPasswordRefusedAt)
+            keep(.ntustStoredPasswordUnansweredAt)
             keep(.libraryStoredPasswordRefusals)
             keep(.libraryStoredPasswordRefusedAt)
             #if os(iOS)

@@ -53,6 +53,7 @@ RULES = {r.name: r for r in (
     Rule("taipei-zone", 0),
     Rule("duplicate-base-name", 0),
     Rule("on-screen-test", 0),
+    Rule("time-limit", 0),
     Rule("migration", 0),
     Rule("calendar-current", 0),
     Rule("timezone-current", 0),
@@ -510,6 +511,12 @@ def unlisted_on_screen_findings(workflow: str, tests: dict[str, str]) -> list[Fi
     return found
 
 
+def time_limit_findings(tests: dict[str, str]) -> list[Finding]:
+    """On CI a test can wait over a minute for its turn."""
+    return [Finding(path, line_of(code, m.start()), "time-limit", "give a `.timeLimit` five minutes or more")
+            for path, code in tests.items() for m in re.finditer(r"\.timeLimit\(\.minutes\([1-4]\)\)", code)]
+
+
 def migration_findings(sources: list[Source]) -> list[Finding]:
     """Migrations/ keeps one migration per file, named for its type, with its own done flag and
     entry point; none refers to another, and only the runner outside the folder refers to any."""
@@ -691,7 +698,8 @@ def findings(root: Path = ROOT) -> list[Finding]:
     return (pattern_findings(sources) + taipei_findings(others) + core_findings(sources + others)
             + shipping_findings(sources + others)
             + base_name_findings(paths) + on_screen_findings(workflow, test_code(root))
-            + unlisted_on_screen_findings(workflow, test_files(root)) + migration_findings(sources)
+            + unlisted_on_screen_findings(workflow, test_files(root)) + time_limit_findings(test_files(root))
+            + migration_findings(sources)
             + size_findings(sources) + layering_findings(sources) + sign_in_findings(sources)
             + account_store_findings(sources, (root / INVENTORY.relative_to(ROOT)).read_text(encoding="utf-8")))
 

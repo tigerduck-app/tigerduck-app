@@ -21,8 +21,6 @@ nonisolated enum MailSchoolDomain {
         return normalizedDomain(String(address[address.index(after: at)...]))
     }
 
-    static var schoolMailDomain: String { MailServerConfig.effective.addressDomain }
-
     private static let maxDomainTypoEdits = 2
 
     /// RFC 5321 §4.5.5: a delivery status notification is sent with the null reverse-path, which

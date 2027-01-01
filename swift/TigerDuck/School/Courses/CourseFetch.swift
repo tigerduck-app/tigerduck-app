@@ -63,15 +63,12 @@ enum CourseFetch {
     static func warmTerms(
         _ semesters: [String],
         shared: () async -> TermAnswers,
-        fetch: @escaping @Sendable (_ semester: String, _ answers: TermAnswers) async -> Void
+        fetch: (_ semester: String, _ answers: TermAnswers) async -> Void
     ) async {
         guard !semesters.isEmpty else { return }
         let answers = await shared()
-        guard answers.signIn.isCurrent else { return }
-        await withTaskGroup(of: Void.self) { group in
-            for semester in semesters {
-                group.addTask { await fetch(semester, answers) }
-            }
+        for semester in semesters where answers.signIn.isCurrent && !Task.isCancelled {
+            await fetch(semester, answers)
         }
     }
 

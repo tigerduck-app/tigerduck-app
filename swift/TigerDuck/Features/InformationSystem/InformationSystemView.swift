@@ -93,7 +93,7 @@ struct InformationSystemPage: View {
         #endif
         .pullToRefresh(pull) { await viewModel.refresh() }
         .sheet(item: $demoLink) { DemoPortalSheet(link: $0) }
-        .task(id: request) { await viewModel.open(request) }
+        .task(id: request) { await pull.loadUncounted { await viewModel.open(request) } }
     }
 
     #if os(iOS)
@@ -110,8 +110,8 @@ struct InformationSystemPage: View {
         if signedIn {
             ToolbarItem(placement: .primaryAction) { statusDot }
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.refresh() }
+                RefreshButton(pull: pull) {
+                    await viewModel.refresh()
                 } label: {
                     Label(String(localized: "desktop_action_refresh"), systemImage: "arrow.clockwise")
                 }

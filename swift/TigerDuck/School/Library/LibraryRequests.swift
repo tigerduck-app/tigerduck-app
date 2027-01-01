@@ -1,31 +1,10 @@
 import Foundation
 
 enum LibraryRequests {
-    static let baseURL = "https://api.lib.ntust.edu.tw/v1"
-
-    static let session: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 15
-        config.timeoutIntervalForResource = 30
-        config.urlCache = nil
-        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        return SchoolSessions.pinned(config)
-    }()
+    static let session = SchoolSessions.pinned(LibraryAPI.sessionConfiguration)
 
     private static func validateHTTP(_ response: URLResponse) throws {
-        guard let http = response as? HTTPURLResponse else {
-            throw LibraryServiceError.networkError(URLError(.badServerResponse))
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            let underlying = URLError(
-                .badServerResponse,
-                userInfo: [
-                    NSLocalizedDescriptionKey: "HTTP \(http.statusCode)",
-                    "statusCode": http.statusCode,
-                ]
-            )
-            throw LibraryServiceError.networkError(underlying)
-        }
+        if let failure = LibraryAPI.httpFailure(response) { throw LibraryServiceError.networkError(failure) }
     }
 
     static func requestToken(username: String, password: String, session: URLSession) async throws -> LibraryLoginData {
@@ -33,13 +12,7 @@ enum LibraryRequests {
             #if DEBUG
             try await ServerFailureSimulator.shared.check(.library)
             #endif
-            let url = URL(string: "\(baseURL)/passport/login")!
-            var request = URLRequest(url: url)
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(
-                LibraryLoginRequest(username: username, password: password)
-            )
+            let request = try LibraryAPI.signIn(username: username, password: password)
 
             let (data, urlResponse) = try await session.data(for: request, delegate: CredentialPostDelegate())
             return try loginAnswer(urlResponse, data: data)
@@ -50,7 +23,8 @@ enum LibraryRequests {
     }
 
     static func loginAnswer(_ response: URLResponse, data: Data) throws -> LibraryLoginData {
-        if let status = (response as? HTTPURLResponse)?.statusCode, (400..<500).contains(status) {
+        if let status = (response as? HTTPURLResponse)?.statusCode, (400..<500).contains(status),
+           !keepsRequestsOut(status: status, data: data) {
             throw LibraryServiceError.loginFailed("HTTP \(status)")
         }
         try validateHTTP(response)
@@ -64,15 +38,16 @@ enum LibraryRequests {
         return loginData
     }
 
+    /// A firewall's 403 has no body of the library's own.
+    private static func keepsRequestsOut(status: Int, data: Data) -> Bool {
+        status == 429 || (status == 403 && (try? JSONDecoder().decode(LibraryLoginResponse.self, from: data))?.error == nil)
+    }
+
     static func requestQRCode(token: String, session: URLSession) async throws -> String {
         #if DEBUG
         try await ServerFailureSimulator.shared.check(.library)
         #endif
-        let url = URL(string: "\(baseURL)/virtual-code/generate")!
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(LibraryQRRequest(token: token))
+        let request = try LibraryAPI.qrCode(token: token)
 
         let (data, urlResponse) = try await session.data(for: request, delegate: CredentialPostDelegate())
         try validateHTTP(urlResponse)

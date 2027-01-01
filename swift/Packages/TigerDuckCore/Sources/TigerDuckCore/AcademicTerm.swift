@@ -54,13 +54,6 @@ public struct AcademicTerm: Hashable, Comparable, Sendable {
         }
     }
 
-    public var nextRegular: AcademicTerm {
-        switch season {
-        case .first: AcademicTerm(year: year, season: .second)
-        case .second, .summer: AcademicTerm(year: year + 1, season: .first)
-        }
-    }
-
     public static func < (lhs: AcademicTerm, rhs: AcademicTerm) -> Bool {
         (lhs.year, lhs.season) < (rhs.year, rhs.season)
     }

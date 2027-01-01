@@ -701,6 +701,20 @@ struct MailListViewModelTests {
         #expect(h.seen.noted.map(\.uidNext) == [5])
     }
 
+    @Test(arguments: [MailClientError.serverBusy, .signInUnanswered])
+    func aMailServerThatTurnsPollsAwayIsAskedLessOftenUntilItAnswers(error: MailClientError) async {
+        let h = Self.harness(inboxCount: 3)
+        await h.model.load()
+        await h.fake.update { $0.statusErrors["INBOX"] = error }
+        for _ in 0..<2 { await h.model.pollOnce() }
+        #expect(h.model.background.pollsTurnedAway == 2)
+        await h.fake.update { $0.statusErrors["INBOX"] = nil }
+        await h.model.pollOnce()
+        #expect(h.model.background.pollsTurnedAway == 0)
+
+        #expect((0...5).map { MailListBackground.pollInterval(afterTurnedAway: $0) } == [60, 120, 240, 480, 900, 900])
+    }
+
     @Test func aPollSuspendedWhenThePageDropsItsListFinishesAndThenLetsTheListGo() async throws {
         let fake: FakeMailClient
         let poll: Task<Void, Never>

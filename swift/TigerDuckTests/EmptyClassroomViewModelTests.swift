@@ -26,11 +26,6 @@ struct EmptyClassroomViewModelTests {
     }
 
     @MainActor
-    private final class Term {
-        var isInSession = true
-    }
-
-    @MainActor
     private struct Harness {
         let url = URL(string: "https://cour01.stub.invalid/\(UUID().uuidString)/classroom_usecondition.aspx")!
         let signIn = Account()
@@ -40,7 +35,7 @@ struct EmptyClassroomViewModelTests {
         let model: EmptyClassroomViewModel
         let newScreen: @MainActor () -> EmptyClassroomViewModel
 
-        init(at time: Date, holiday: Holiday? = nil, isInSession: @escaping @MainActor (Date) -> Bool = { _ in true }) {
+        init(at time: Date, isClassDay: Bool = true, daysAhead: Int = 0) {
             let now = Now(time)
             self.now = now
             let config = URLSessionConfiguration.ephemeral
@@ -49,7 +44,8 @@ struct EmptyClassroomViewModelTests {
                 session: URLSession(configuration: config),
                 queryURL: url,
                 signIn: { _, _ in true },
-                timeouts: (600, 600)
+                timeouts: (600, 600),
+                now: { now.date }
             )
             let classTable = classTable
             let signIn = signIn
@@ -58,13 +54,11 @@ struct EmptyClassroomViewModelTests {
                 let model = EmptyClassroomViewModel(
                     calendar: EmptyClassroomCalendar(
                         clock: { now.date },
-                        holidays: { day in holiday.map { $0.contains(day) ? [$0] : [] } ?? [] },
-                        isInSession: isInSession,
-                        isClassDay: { _ in true },
+                        isClassDay: { _ in isClassDay },
                         courses: { classTable.courses },
                         rawRoom: { $0 }
                     ),
-                    loader: EmptyClassroomLoader(service: service)
+                    loader: EmptyClassroomLoader(service: service, daysAhead: daysAhead)
                 )
                 model.loader.reader = {
                     signIn.reads += 1
@@ -81,10 +75,9 @@ struct EmptyClassroomViewModelTests {
             SettingsAPIStub.enqueue(.init(statusCode: 200, body: Data(html.utf8), gate: gate), for: url)
         }
 
-        func serveDay(_ rows: [String]) {
+        func serveDay(_ rows: [String], gate: SettingsAPIStub.ReplyGate? = nil) {
             serve(Pages.page(campus: ""))
-            serve(Pages.page(viewState: "campus"))
-            serve(Pages.page(rows: rows))
+            serve(Pages.page(rows: rows), gate: gate)
         }
 
         var requestCount: Int { SettingsAPIStub.requests(for: url).count }
@@ -98,7 +91,7 @@ struct EmptyClassroomViewModelTests {
 
     private static func day(_ day: Int) -> Date { time(day, 0) }
 
-    @Test("it opens on the period in progress, and after the last one on the next teaching day")
+    @Test("it opens on the period in progress, and after the last one on the next weekday")
     func opening() {
         let wednesday = Harness(at: Self.time(14, 10, 5))
         wednesday.model.appear()
@@ -118,49 +111,18 @@ struct EmptyClassroomViewModelTests {
 
         #expect(harness.model.content == .noData)
         #expect(harness.requestCount == 0)
-        #expect(harness.model.nextTeachingDay == Self.day(19))
+        #expect(harness.model.nextWeekday == Self.day(19))
     }
 
-    @Test("a holiday shows its name and no rooms, without asking the site")
-    func holiday() {
-        let holiday = Holiday(id: 1, nameZh: "國慶日", nameEn: "National Day", start: Self.day(15), end: Self.day(15))
-        let harness = Harness(at: Self.time(14, 22, 30), holiday: holiday)
-        harness.model.appear()
-        #expect(harness.model.selectedDay == Self.day(16))
-
-        harness.model.select(day: Self.day(15))
-
-        #expect(harness.model.content == .holiday(name: holiday.name()))
-        #expect(harness.requestCount == 0)
-    }
-
-    @Test("a weekday outside the term shows no data without asking the site, and is passed over")
-    func outsideTheTerm() {
-        let harness = Harness(at: Self.time(15, 22, 30), isInSession: { $0 < Self.day(16) || $0 >= Self.day(26) })
-        harness.model.appear()
-        #expect(harness.model.selectedDay == Self.day(26))
-
-        harness.model.select(day: Self.day(19))
-
-        #expect(harness.model.content == .noData)
-        #expect(harness.model.nextTeachingDay == Self.day(26))
-        #expect(harness.requestCount == 0)
-    }
-
-    @Test("a term's dates that arrive after the day was read take its rooms off the screen")
-    func lateCalendar() async throws {
-        let term = Term()
-        let harness = Harness(at: Self.time(14, 10, 5), isInSession: { _ in term.isInSession })
+    @Test("a holiday or a break opens on today and shows the rooms the site has")
+    func dayWithoutClasses() async throws {
+        let harness = Harness(at: Self.time(14, 10, 5), isClassDay: false)
         harness.serveDay([Pages.row("IB-508", "..............")])
         harness.model.appear()
+
+        #expect(harness.model.selectedDay == Self.day(14))
         try await waitUntil { harness.model.usage != nil }
-
-        harness.model.storesDidChange()
         #expect(harness.model.usage?.rooms.map(\.room) == ["IB-508"])
-
-        term.isInSession = false
-        harness.model.storesDidChange()
-        #expect(harness.model.content == .noData)
     }
 
     @Test("the day's rooms show once read, and a day the site has no rooms for is no data")
@@ -170,12 +132,12 @@ struct EmptyClassroomViewModelTests {
         harness.model.appear()
         try await waitUntil { harness.model.usage != nil }
         #expect(harness.model.usage?.rooms.map(\.room) == ["TR-210", "IB-508"])
-        #expect(harness.model.directory?.buildings.map(\.code) == ["IB", "TR"])
+        #expect(harness.model.directory?.buildings.map(\.code) == ["TR", "IB"])
 
         harness.serveDay([])
         harness.model.select(day: Self.day(15))
         try await waitUntil { harness.model.content == .noData }
-        #expect(harness.requestCount == 6)
+        #expect(harness.requestCount == 4)
     }
 
     @Test("a failed read shows the error, and a later pull that fails keeps the rooms on screen")
@@ -292,12 +254,11 @@ struct EmptyClassroomViewModelTests {
     func lastSync() async throws {
         let harness = Harness(at: Self.time(14, 10, 5))
         #expect(harness.model.syncedAt == nil)
-        let before = Date()
         harness.serveDay([Pages.row("IB-508", "..............")])
         harness.model.appear()
         try await waitUntil { harness.model.usage != nil }
         let read = try #require(harness.model.syncedAt)
-        #expect(read >= before && read <= Date())
+        #expect(read == harness.now.date)
 
         harness.serve(Pages.errorPage)
         for _ in 0..<4 { harness.serve(Pages.errorPage) }
@@ -307,7 +268,7 @@ struct EmptyClassroomViewModelTests {
         harness.serveDay([])
         harness.model.select(day: Self.day(15))
         try await waitUntil { harness.model.content == .noData }
-        #expect(try #require(harness.model.syncedAt) >= read)
+        #expect(harness.model.syncedAt == read)
 
         harness.model.select(day: Self.day(17))
         #expect(harness.model.syncedAt == nil)
@@ -322,7 +283,7 @@ struct EmptyClassroomViewModelTests {
         Self.serveHeldWednesday(harness, gate: gate)
         harness.model.appear()
         #expect(harness.model.isReading)
-        try await waitUntil { harness.requestCount == 3 }
+        try await waitUntil { harness.requestCount == 2 }
         gate.open()
         try await waitUntil { harness.model.usage != nil }
         #expect(!harness.model.isReading)
@@ -331,9 +292,7 @@ struct EmptyClassroomViewModelTests {
         #expect(!harness.model.isReading)
 
         let held = SettingsAPIStub.ReplyGate()
-        harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus"))
-        harness.serve(Pages.page(rows: [Pages.row("TR-209", "..............")]), gate: held)
+        harness.serveDay([Pages.row("TR-209", "..............")], gate: held)
         harness.model.select(day: Self.day(15))
         #expect(harness.model.isReading)
         harness.model.disappear()
@@ -376,13 +335,169 @@ struct EmptyClassroomViewModelTests {
         Defaults[.emptyClassroomBuilding, for: testSignIn] = nil
         let harness = Harness(at: Self.time(14, 10, 5))
 
-        harness.model.pick(building: "IB")
-        #expect(harness.model.pickedBuilding == "IB")
-        #expect(Harness(at: Self.time(14, 10, 5)).model.pickedBuilding == "IB")
+        harness.model.buildings.pick("IB")
+        #expect(harness.model.buildings.picked == "IB")
+        #expect(Harness(at: Self.time(14, 10, 5)).model.buildings.picked == "IB")
 
         Defaults[.emptyClassroomBuilding, for: testSignIn] = nil
         harness.model.accountChanged()
-        #expect(harness.model.pickedBuilding == nil)
+        #expect(harness.model.buildings.picked == nil)
+    }
+
+    @Test("the buildings keep the order the user moved them into for the next visit")
+    func movedBuildings() async throws {
+        let saved = Defaults[.emptyClassroomBuildingOrder]
+        defer { Defaults[.emptyClassroomBuildingOrder] = saved }
+        Defaults[.emptyClassroomBuildingOrder] = []
+        let harness = Harness(at: Self.time(14, 10, 5))
+        harness.serveDay([Pages.row("TR-210", ".............."), Pages.row("IB-508", "..............")])
+        harness.model.appear()
+        try await waitUntil { harness.model.usage != nil }
+
+        harness.model.buildings.move(in: ["TR", "IB"], from: [1], to: 0)
+
+        #expect(harness.model.directory?.buildings.map(\.code) == ["IB", "TR"])
+        #expect(harness.newScreen().buildings.order == ["IB", "TR", "T4", "T3", "EE", "E1", "E2"])
+
+        Defaults[.emptyClassroomBuildingOrder] = ["E1", "TR", "MA", "IB"]
+        let choice = harness.newScreen().buildings
+        choice.move(in: ["TR", "IB", "T4"], from: [1], to: 0)
+        #expect(choice.order == ["E1", "IB", "MA", "TR", "T4", "T3", "EE", "E2"])
+    }
+
+    private static func serveTwoPages(_ harness: Harness, second: SettingsAPIStub.ReplyGate) {
+        harness.serve(Pages.page(campus: ""))
+        harness.serve(Pages.page(
+            rows: [Pages.row("E1-306", ".............."), Pages.row("IB-508", "..............")], pager: Pages.firstOfTwoPages
+        ))
+        harness.serve(Pages.page(rows: [Pages.row("TR-617", "..............")], pager: Pages.secondOfTwoPages), gate: second)
+    }
+
+    @Test("the first page's rooms show while the rest are read, and a failure then leaves them")
+    func roomsAsTheyArrive() async throws {
+        let harness = Harness(at: Self.time(14, 10, 5))
+        let gate = SettingsAPIStub.ReplyGate()
+        Self.serveTwoPages(harness, second: gate)
+        harness.model.appear()
+        try await waitUntil { harness.model.usage != nil }
+
+        let directory = try #require(harness.model.directory)
+        #expect(directory.buildings.first { $0.code == "TR" }?.free == nil)
+        #expect(directory.buildings.first { $0.code == "E1" }?.free?.count == 1)
+        #expect(harness.model.isReading)
+        #expect(harness.model.syncedAt == nil)
+        gate.open()
+        try await waitUntil { harness.model.usage?.isComplete == true }
+        #expect(harness.model.usage?.rooms.map(\.room) == ["E1-306", "IB-508", "TR-617"])
+
+        harness.serve(Pages.page(campus: ""))
+        harness.serve(Pages.page(rows: [Pages.row("IB-509", "..............")], pager: Pages.firstOfTwoPages))
+        for _ in 0..<3 { harness.serve(Pages.errorPage) }
+        harness.model.select(day: Self.day(15))
+        try await waitUntil { harness.model.siteStatus == .failed }
+        #expect(harness.model.usage?.rooms.map(\.room) == ["IB-509"])
+        #expect(!harness.model.isReading)
+    }
+
+    @Test("a pull keeps the rooms on screen until all of the new ones are read")
+    func aPullKeepsTheRooms() async throws {
+        let harness = Harness(at: Self.time(14, 10, 5))
+        harness.serveDay([Pages.row("TR-210", "..............")])
+        harness.model.appear()
+        try await waitUntil { harness.model.usage != nil }
+
+        let gate = SettingsAPIStub.ReplyGate()
+        Self.serveTwoPages(harness, second: gate)
+        let pull = Task { await harness.model.refresh() }
+        try await waitUntil { harness.requestCount == 5 }
+        #expect(harness.model.usage?.rooms.map(\.room) == ["TR-210"])
+        gate.open()
+        await pull.value
+        #expect(harness.model.usage?.rooms.map(\.room) == ["E1-306", "IB-508", "TR-617"])
+    }
+
+    @Test("once a day is read the next weekdays are too, while the screen is open")
+    func readsAhead() async throws {
+        let harness = Harness(at: Self.time(15, 10, 5), daysAhead: 2)
+        let monday = SettingsAPIStub.ReplyGate()
+        harness.serveDay([Pages.row("IB-508", "..............")])
+        harness.serveDay([Pages.row("TR-209", "..............")])
+        harness.serveDay([Pages.row("TR-301", "..............")], gate: monday)
+        harness.model.appear()
+        try await waitUntil { harness.requestCount == 6 }
+        #expect(!harness.model.isReading)
+        #expect(harness.model.usage?.rooms.map(\.room) == ["IB-508"])
+
+        harness.model.select(day: Self.day(19))
+        #expect(harness.model.content == .loading)
+        monday.open()
+        try await waitUntil { harness.model.usage?.rooms.map(\.room) == ["TR-301"] }
+        harness.model.select(day: Self.day(16))
+        #expect(harness.model.usage?.rooms.map(\.room) == ["TR-209"])
+        try await waitUntil { !harness.model.isReading }
+        #expect(harness.requestCount == 6)
+    }
+
+    @Test("a pull on the day being read ahead starts its own read at once, and a weekend ends the reading ahead")
+    func aPullEndsTheReadingAhead() async throws {
+        let harness = Harness(at: Self.time(14, 10, 5), daysAhead: 2)
+        let held = SettingsAPIStub.ReplyGate()
+        defer { held.open() }
+        harness.serveDay([Pages.row("IB-508", "..............")])
+        harness.serveDay([Pages.row("TR-209", "..............")], gate: held)
+        harness.model.appear()
+        try await waitUntil { harness.requestCount == 4 }
+        harness.model.select(day: Self.day(15))
+        harness.serveDay([Pages.row("TR-301", "..............")])
+        harness.serveDay([Pages.row("TR-302", "..............")], gate: held)
+        await harness.model.refresh()
+        #expect(harness.model.usage?.rooms.map(\.room) == ["TR-301"])
+        try await waitUntil { harness.requestCount == 8 }
+
+        harness.model.select(day: Self.day(17))
+        held.open()
+        harness.serveDay([Pages.row("TR-303", "..............")])
+        _ = try await harness.service.usage(
+            on: Self.day(19), isToday: false, force: true,
+            credentials: .init(studentId: "B00000000", password: "not-a-password", signIn: harness.signIn.signIn.signIn)
+        )
+        #expect(harness.model.loader.kept(on: Self.day(16)) == nil)
+    }
+
+    @Test("rooms read over 12 hours ago show while they are read again, and not once that fails")
+    func oldRoomsDoNotStandIn() async throws {
+        let harness = Harness(at: Self.time(14, 10, 5))
+        harness.serveDay([Pages.row("IB-508", "..............")])
+        harness.model.select(day: Self.day(16))
+        try await waitUntil { harness.model.usage != nil }
+
+        harness.now.date = Self.time(15, 10, 5)
+        let gate = SettingsAPIStub.ReplyGate()
+        harness.serve(Pages.errorPage, gate: gate)
+        for _ in 0..<3 { harness.serve(Pages.errorPage) }
+        let pull = Task { await harness.model.refresh() }
+        try await waitUntil { harness.requestCount == 3 }
+        #expect(harness.model.usage?.rooms.map(\.room) == ["IB-508"])
+        gate.open()
+        await pull.value
+        #expect(harness.model.content == .failed(offline: false))
+        #expect(harness.model.syncedAt == nil)
+    }
+
+    @Test("leaving the screen ends the reading ahead")
+    func leavingEndsTheReadingAhead() async throws {
+        let harness = Harness(at: Self.time(14, 10, 5), daysAhead: 2)
+        let thursday = SettingsAPIStub.ReplyGate()
+        harness.serveDay([Pages.row("IB-508", "..............")])
+        harness.serveDay([Pages.row("TR-209", "..............")], gate: thursday)
+        harness.model.appear()
+        try await waitUntil { harness.requestCount == 4 }
+
+        harness.model.disappear()
+        thursday.open()
+        try await waitUntil { harness.model.loader.kept(on: Self.day(15)) != nil }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(harness.requestCount == 4)
     }
 
     @Test("an account change off screen reads nothing until the screen shows again")
@@ -402,7 +517,7 @@ struct EmptyClassroomViewModelTests {
         harness.model.appear()
         try await waitUntil { harness.model.usage?.rooms.map(\.room) == ["TR-209"] }
         #expect(harness.signIn.reads == 2)
-        #expect(harness.requestCount == 6)
+        #expect(harness.requestCount == 4)
     }
 
     @Test("an open room's sheet follows each read of the day and closes once a read lacks the room")
@@ -478,9 +593,7 @@ struct EmptyClassroomViewModelTests {
     }
 
     private static func serveHeldWednesday(_ harness: Harness, gate: SettingsAPIStub.ReplyGate) {
-        harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus"))
-        harness.serve(Pages.page(rows: [Pages.row("IB-508", "..............")]), gate: gate)
+        harness.serveDay([Pages.row("IB-508", "..............")], gate: gate)
     }
 
     @Test("leaving the screen lets its read finish, and a return to the day shows it without another")
@@ -489,7 +602,7 @@ struct EmptyClassroomViewModelTests {
         let gate = SettingsAPIStub.ReplyGate()
         Self.serveHeldWednesday(harness, gate: gate)
         harness.model.appear()
-        try await waitUntil { harness.requestCount == 3 }
+        try await waitUntil { harness.requestCount == 2 }
 
         harness.model.disappear()
         harness.model.appear()
@@ -497,7 +610,7 @@ struct EmptyClassroomViewModelTests {
 
         try await waitUntil { harness.model.usage != nil }
         #expect(harness.model.usage?.rooms.map(\.room) == ["IB-508"])
-        #expect(harness.requestCount == 3)
+        #expect(harness.requestCount == 2)
     }
 
     @Test("a new screen while the last one's read runs shows that read instead of starting another")
@@ -506,7 +619,7 @@ struct EmptyClassroomViewModelTests {
         let gate = SettingsAPIStub.ReplyGate()
         Self.serveHeldWednesday(harness, gate: gate)
         harness.model.appear()
-        try await waitUntil { harness.requestCount == 3 }
+        try await waitUntil { harness.requestCount == 2 }
 
         harness.model.disappear()
         let screen = harness.newScreen()
@@ -515,7 +628,7 @@ struct EmptyClassroomViewModelTests {
 
         try await waitUntil { screen.usage != nil }
         #expect(screen.usage?.rooms.map(\.room) == ["IB-508"])
-        #expect(harness.requestCount == 3)
+        #expect(harness.requestCount == 2)
     }
 
     @Test("a second appear while the day loads keeps that load")
@@ -524,14 +637,14 @@ struct EmptyClassroomViewModelTests {
         let gate = SettingsAPIStub.ReplyGate()
         Self.serveHeldWednesday(harness, gate: gate)
         harness.model.appear()
-        try await waitUntil { harness.requestCount == 3 }
+        try await waitUntil { harness.requestCount == 2 }
 
         harness.model.appear()
         gate.open()
 
         try await waitUntil { harness.model.usage != nil }
         #expect(harness.model.usage?.rooms.map(\.room) == ["IB-508"])
-        #expect(harness.requestCount == 3)
+        #expect(harness.requestCount == 2)
     }
 
     @Test("a day chosen while another loads shows its own rooms, and the first day's end changes nothing")
@@ -541,13 +654,11 @@ struct EmptyClassroomViewModelTests {
         let thursday = SettingsAPIStub.ReplyGate()
         Self.serveHeldWednesday(harness, gate: wednesday)
         harness.model.appear()
-        try await waitUntil { harness.requestCount == 3 }
+        try await waitUntil { harness.requestCount == 2 }
 
-        harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus"))
-        harness.serve(Pages.page(rows: [Pages.row("TR-209", "..............")]), gate: thursday)
+        harness.serveDay([Pages.row("TR-209", "..............")], gate: thursday)
         harness.model.select(day: Self.day(15))
-        try await waitUntil { harness.requestCount == 6 }
+        try await waitUntil { harness.requestCount == 4 }
         #expect(harness.model.content == .loading)
 
         thursday.open()
@@ -567,17 +678,13 @@ struct EmptyClassroomViewModelTests {
 
         let thursday = SettingsAPIStub.ReplyGate()
         let friday = SettingsAPIStub.ReplyGate()
-        harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus"))
-        harness.serve(Pages.page(rows: [Pages.row("TR-209", "..............")]), gate: thursday)
+        harness.serveDay([Pages.row("TR-209", "..............")], gate: thursday)
         harness.model.select(day: Self.day(15))
-        try await waitUntil { harness.requestCount == 6 }
+        try await waitUntil { harness.requestCount == 4 }
 
-        harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus"))
-        harness.serve(Pages.page(rows: [Pages.row("TR-209", "..............")]), gate: friday)
+        harness.serveDay([Pages.row("TR-209", "..............")], gate: friday)
         harness.model.select(day: Self.day(16))
-        try await waitUntil { harness.requestCount == 9 }
+        try await waitUntil { harness.requestCount == 6 }
         #expect(harness.service.siteStatus == .ok)
 
         friday.open()
@@ -595,7 +702,7 @@ struct EmptyClassroomViewModelTests {
         harness.now.date = Self.time(15, 8, 30)
         harness.model.returnToApp()
         #expect(harness.model.selectedDay == Self.day(14))
-        #expect(harness.requestCount == 3)
+        #expect(harness.requestCount == 2)
 
         harness.serveDay([Pages.row("TR-209", "..............")])
         harness.model.appear()
@@ -612,7 +719,6 @@ struct EmptyClassroomViewModelTests {
     func buildingNames() async throws {
         let harness = Harness(at: Self.time(14, 10, 5))
         harness.serve(Pages.page(campus: ""))
-        harness.serve(Pages.page(viewState: "campus"))
         harness.serve(Pages.page(
             rows: [Pages.row("TR-214", ".............."), Pages.row("IA-501", "..............")],
             buildings: [("TR", "研揚大樓（舊名）"), ("IA", "醫揚大樓（舊名）"), ("QQ", "測試大樓")]

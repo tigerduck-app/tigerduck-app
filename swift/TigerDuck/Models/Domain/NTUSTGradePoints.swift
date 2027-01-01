@@ -8,31 +8,33 @@ import Foundation
 /// ponytail: students admitted 100–104 had A+ = 4.0. They have long
 /// graduated; if one ever shows up, key the table off the student id year.
 nonisolated enum NTUSTGradePoints {
-    static let byLetter: [String: Double] = [
-        "A+": 4.3, "A": 4.0, "A-": 3.7,
-        "B+": 3.3, "B": 3.0, "B-": 2.7,
-        "C+": 2.3, "C": 2.0, "C-": 1.7,
-        "D": 1.0, "E": 0.0, "X": 0.0,
+    struct Band: Sendable {
+        let letter: String
+        let points: Double
+        let scores: ClosedRange<Int>
+    }
+
+    static let bands = [
+        Band(letter: "A+", points: 4.3, scores: 90...100),
+        Band(letter: "A", points: 4.0, scores: 85...89),
+        Band(letter: "A-", points: 3.7, scores: 80...84),
+        Band(letter: "B+", points: 3.3, scores: 77...79),
+        Band(letter: "B", points: 3.0, scores: 73...76),
+        Band(letter: "B-", points: 2.7, scores: 70...72),
+        Band(letter: "C+", points: 2.3, scores: 67...69),
+        Band(letter: "C", points: 2.0, scores: 63...66),
+        Band(letter: "C-", points: 1.7, scores: 60...62),
+        Band(letter: "D", points: 1.0, scores: 50...59),
+        Band(letter: "E", points: 0.0, scores: 1...49),
+        Band(letter: "X", points: 0.0, scores: 0...0),
     ]
 
     static func points(forGrade raw: String) -> Double? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let grade = (trimmed.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? trimmed).uppercased()
-        if let points = byLetter[grade] { return points }
+        if let band = bands.first(where: { $0.letter == grade }) { return band.points }
         guard let score = Double(grade) else { return nil }
-        switch score {
-        case 90...: return 4.3
-        case 85..<90: return 4.0
-        case 80..<85: return 3.7
-        case 77..<80: return 3.3
-        case 73..<77: return 3.0
-        case 70..<73: return 2.7
-        case 67..<70: return 2.3
-        case 63..<67: return 2.0
-        case 60..<63: return 1.7
-        case 50..<60: return 1.0
-        default: return 0.0
-        }
+        return bands.first { score >= Double($0.scores.lowerBound) }?.points ?? 0
     }
 
     static func gpa(of courses: [CourseGrade]) -> Double? {

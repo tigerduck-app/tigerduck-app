@@ -131,8 +131,7 @@ extension ScheduleStore: WCSessionDelegate {
         Self.route(userInfo, source: "userInfo")
     }
 
-    /// broadcaster prefers `sendMessage` when reachable because
-    /// `transferUserInfo` is unreliable on paired simulators.
+    /// `transferUserInfo` is unreliable on paired simulators, so a reachable phone also sends a message.
     nonisolated func session(_ session: WCSession,
                              didReceiveMessage message: [String: Any]) {
         Self.route(message, source: "message")

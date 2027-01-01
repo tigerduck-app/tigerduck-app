@@ -57,6 +57,8 @@ Each rule below has one home; call it instead of writing the rule again.
 - Taipei dates: `TaipeiTime` in TigerDuckCore.
 - A class time range on any screen, widget, Watch face or Live Activity, and its VoiceOver form:
   `TimeRange` in TigerDuckCore.
+- Dragging an item of a row, column or grid to another place: `UI/SharedUI/Reorder/`. A row is a
+  `ReorderDrag(.row)`, which holds the item in its line; on Home's edit page the items move freely.
 - A course name underlined for an assessment, and the underline's color, in the app, the widgets
   and the Live Activity: `CourseName` and `AssessmentInk` in `Shared/AssessmentMark.swift`.
 - What this device may send or apply: `Backend/Sync/SyncPolicy.swift`.
@@ -91,7 +93,9 @@ Each rule below has one home; call it instead of writing the rule again.
   while a sign-in that posted it was under way, which the school counts toward a lockout, and
   never for the demo account. IMAP answers Mail's sign-in, so only one whose answer was lost
   (`MailClientError.signInUnanswered`) ends the tries. A refresh the user asks
-  for calls `TransientRetry.hurry()` before any guard that would drop it. The library code keeps
+  for calls `TransientRetry.hurry()` before any guard that would drop it, except one over
+  `PullLimit`, which sends nothing: `pullToRefresh`, `RetryButton` and, on the Mac,
+  `RefreshButton` count every refresh by hand. The library code keeps
   its own retry (`LibraryPasswordRetry`, the code cycle's backoff) and is not wrapped.
 - A long-press or right-click menu: `appContextMenu` in `UI/ContextMenu/`, never SwiftUI's
   `.contextMenu` (`docs/decisions/0032-app-context-menu.md`).

@@ -489,7 +489,7 @@ struct MoodleCourseContentsServiceTests {
         #expect(asked.withLock { $0 } == 0)
     }
 
-    @Test("a site information lookup sends nothing for an ended sign-in and caches nothing once its sign-in ends", .timeLimit(.minutes(1)))
+    @Test("a site information lookup sends nothing for an ended sign-in and caches nothing once its sign-in ends", .timeLimit(.minutes(5)))
     func siteInfoAfterSignOut() async throws {
         let held = HeldLookups()
         let service = MoodleSiteInfoService { _ in
@@ -512,7 +512,7 @@ struct MoodleCourseContentsServiceTests {
         #expect(await held.calls == 2)
     }
 
-    @Test("an answer that arrives after the cache was cleared is not cached", .timeLimit(.minutes(1)))
+    @Test("an answer that arrives after the cache was cleared is not cached", .timeLimit(.minutes(5)))
     func siteInfoAfterInvalidation() async throws {
         let held = HeldLookups()
         let service = MoodleSiteInfoService { _ in

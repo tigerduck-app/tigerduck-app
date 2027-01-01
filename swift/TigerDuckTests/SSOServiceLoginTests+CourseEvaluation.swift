@@ -14,7 +14,7 @@ extension SSOServiceLoginTests {
     @Test("a failed sign-in of the evaluation leaves no English for every NTUST site")
     func evaluationSignInLeavesNoEnglishSiteCookie() async throws {
         SSOServerStub.reset()
-        SSOServerStub.enqueue(.failure(.cannotConnectToHost), for: URL.knownGood("https://ssoam2.ntust.edu.tw/"))
+        SSOServerStub.enqueue(.redirect(to: "/account/login?ReturnUrl=%2F"), for: URL.knownGood("https://ssoam2.ntust.edu.tw/"))
         SSOServerStub.enqueue(.failure(.cannotConnectToHost), for: CourseEvaluationSite.entryURL)
         let session = SSOServerStub.session()
         let jar = try #require(session.configuration.httpCookieStorage)

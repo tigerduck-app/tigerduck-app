@@ -26,7 +26,14 @@ code before the campus has been chosen fails `__EVENTVALIDATION`, and the site
 answers with an **HTTP 500 runtime error page** rather than an empty result —
 which parses as "no grid" and looks like a transient failure. Select the
 campus first so the site renders the building options; after that the campus,
-building and date can all ride in one postback.
+building and date can all ride in one postback. A campus with no building
+needs no such step: the date's postback from the fresh query page takes it.
+
+The site answers one session's requests one at a time, 1 to 4 seconds each on
+2027-01-01 with the transfer itself about 0.01 s and no rate limit met. One
+building's grid takes as long as a page of 50 rooms, so the app reads every
+page of the campus rather than building by building. After the term ends the
+site repeats its timetable: a free room is free, a class may not meet.
 
 The ASP.NET Calendar's postback argument is days since 2000-01-01, computed in
 UTC so a DST boundary cannot shift it by a day.
@@ -359,12 +366,14 @@ class ClassroomClient:
             opened = self.open_query_page()
             if opened is None:
                 return None
-            page = self._postback(
-                opened, CAMPUS_SELECT, values={CAMPUS_SELECT: campus_code},
-            )
-            if not is_query_page(page):
-                return None
-            self._campus_page[campus_code] = page
+            page = opened
+            if building_code:
+                page = self._postback(
+                    opened, CAMPUS_SELECT, values={CAMPUS_SELECT: campus_code},
+                )
+                if not is_query_page(page):
+                    return None
+                self._campus_page[campus_code] = page
 
         # Calendar, campus and building go out together: the calendar is the
         # event, the other two ride along as form values.

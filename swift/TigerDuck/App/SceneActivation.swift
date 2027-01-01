@@ -4,7 +4,7 @@ import Foundation
 @MainActor
 final class SceneActivation {
     private unowned let app: AppEnvironment
-    private var refreshTask: Task<Void, Never>?
+    private(set) var refreshTask: Task<Void, Never>?
     private var returnTask: Task<Void, Never>?
     private var launchRefresh = LaunchRefresh()
     private var loadsBehindOnboarding = false
@@ -215,6 +215,9 @@ final class SceneActivation {
 
     /// Not without a backend session: asking for the rollout would sign in for one.
     private func loadCacheList(for signIn: SignIn) async {
+        #if os(iOS)
+        await InboxRefresh.started?.value
+        #endif
         guard await app.authTokenManager.isLoggedIn, await MoodleTokenService.shared.currentToken(for: signIn) != nil,
               offlineRetry.isInFront, signIn.isCurrent, let context = MoodleCacheContext.signedIn(app.authService, for: signIn) else { return }
         CacheList.shared.start(CacheListEntry.moodle(in: context), in: context)

@@ -8,34 +8,33 @@ struct ScoreCourseDetailSheet: View {
     var withdrawn: WithdrawnCourseStore = .shared
     var pickGrade: (ManualGrade?) -> Void = { _ in }
     var lookUp: (_ semester: String, _ courseNo: String) async -> CourseStore.Course? = { _, _ in nil }
+    var loadStore: (SignIn) -> MoodleCourseStore? = { _ in nil }
 
     @State private var rosterCourse: CourseRoster?
     @State private var isLookingUp = true
-    @State private var detent: PresentationDetent = .medium
+    @State private var path: [MoodleCourseRoute] = []
+    @State private var moodle: MoodleCourseStore?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.lg) {
-                headerCard
-                infoRows
-                if rosterCourse == nil {
-                    if isLookingUp {
-                        ProgressView().frame(maxWidth: .infinity)
-                    } else {
-                        unavailableCard
-                    }
-                }
-                if !course.remark.isEmpty {
-                    remarkSection
+        CourseSheet(
+            courseName: course.name, policy: policy, path: $path, moodle: $moodle, courseKey: course.term + course.code,
+            loadStore: loadStore
+        ) {
+            headerCard
+            infoRows
+            if rosterCourse == nil {
+                if isLookingUp {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else {
+                    unavailableCard
                 }
             }
-            .padding(.top, TigerDuckTheme.Spacing.xl)
-            .padding(.bottom, TigerDuckTheme.Spacing.lg)
+            if !course.remark.isEmpty {
+                remarkSection
+            }
+        } nonMoodlePage: { _ in
+            EmptyView()
         }
-        .background(Color.backgroundPrimary)
-        .flickClosesSheet(at: detent)
-        .toastHost()
-        .flickableDetents(selection: $detent)
         .task { await resolveRosterCourse() }
     }
 
@@ -55,7 +54,7 @@ struct ScoreCourseDetailSheet: View {
                     .font(.system(.largeTitle, design: .rounded).weight(.bold).monospacedDigit())
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    .foregroundStyle(gradeColor)
+                    .foregroundStyle(ScoreColor.of(course))
             }
         }
         .padding(TigerDuckTheme.Spacing.md)
@@ -106,7 +105,6 @@ struct ScoreCourseDetailSheet: View {
     private var remarkSection: some View {
         VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.sm) {
             SectionHeader(title: String(localized: "score_info_note"))
-                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             Text(course.remark)
                 .font(TigerDuckTheme.Typography.body)
                 .foregroundStyle(Color.textPrimary)
@@ -131,20 +129,5 @@ struct ScoreCourseDetailSheet: View {
                 ? String(localized: "score_semester_second")
                 : sem
         return "\(year) \(label)"
-    }
-
-    private var gradeColor: Color {
-        switch course.status {
-        case .pending:
-            return course.manualGrade.map(ScoreColor.manual) ?? Color.textSecondary
-        case .withdrew, .unknown:
-            return Color.textSecondary
-        case .exempted:
-            return TigerDuckTheme.Tint.skyBlue
-        case .passed:
-            return course.isPassStatusPassed ? TigerDuckTheme.Tint.teal : TigerDuckTheme.Tint.red
-        case .graded:
-            return ScoreColor.grade(course.grade)
-        }
     }
 }

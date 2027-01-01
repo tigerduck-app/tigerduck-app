@@ -50,12 +50,4 @@ final class BulletinReadStateStore {
         read = merged
         Defaults[.bulletinReadIds] = merged
     }
-
-    func prune(keepingIdsIn ids: some Sequence<Int>) {
-        let alive = Set(ids)
-        let trimmed = read.intersection(alive)
-        guard trimmed.count != read.count else { return }
-        read = trimmed
-        Defaults[.bulletinReadIds] = trimmed
-    }
 }

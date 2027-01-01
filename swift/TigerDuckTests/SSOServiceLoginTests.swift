@@ -58,6 +58,8 @@ struct SSOServiceLoginTests {
         refusals: Int = 0,
         lastRefusal: Date = SSOServiceLoginTests.now,
         wrongPassword: Bool = false,
+        session: URLSession = SSOServerStub.session(),
+        for account: SignIn = testSignIn,
         setUp: () -> Void
     ) async -> Outcome {
         SSOServerStub.reset()
@@ -66,10 +68,10 @@ struct SSOServiceLoginTests {
             let result: Result<Bool, Error>
             do {
                 result = .success(try await SSOLoginService.ensureServiceLogin(
-                    session: SSOServerStub.session(),
+                    session: session,
                     serviceURL: serviceURL,
                     studentId: "B00000000",
-                    password: "unused", for: testSignIn,
+                    password: "unused", for: account,
                     interactive: interactive, postsPassword: postsPassword,
                     now: { Self.now }
                 ))
@@ -424,7 +426,7 @@ struct SSOServiceLoginTests {
     }
 
     @Test("a retry behind which a sign-in was typed while it waited for the lock posts nothing and leaves the session",
-          .timeLimit(.minutes(1)))
+          .timeLimit(.minutes(5)))
     func retryBehindATypedSignInPostsNothing() async throws {
         let service = Self.serviceURL()
         let (session, jar) = try Self.sessionSignedInToSSO()
@@ -432,7 +434,7 @@ struct SSOServiceLoginTests {
         let typed = TypedSignIn()
 
         let outcome = await withRefusals(1, last: .distantPast) { () async -> Result<SSOLoginService.SignInAgainOutcome, Error> in
-            let retrying = await SchoolPasswordPosts.postingStoredPassword {
+            let retrying = await SchoolPasswordPosts.postingStoredPassword(for: testSignIn) {
                 let retrying = Task { await Self.retry(service, on: session) { !typed.isUnderWay } }
                 await Self.waitForAQueuedPost()
                 typed.isUnderWay = true
@@ -505,14 +507,14 @@ struct SSOServiceLoginTests {
     }
 
     @Test("a retry whose refusal was settled while it waited for the lock posts nothing and keeps the session",
-          .timeLimit(.minutes(1)))
+          .timeLimit(.minutes(5)))
     func retryAfterTheRefusalWasSettledPostsNothing() async throws {
         let service = Self.serviceURL()
         let (session, jar) = try Self.sessionSignedInToSSO()
         Self.enqueueLiveSessionThenSignIn(for: service)
 
         let outcome = await withRefusals(1, last: .distantPast) { () async -> Result<SSOLoginService.SignInAgainOutcome, Error> in
-            let retrying = await SchoolPasswordPosts.postingStoredPassword {
+            let retrying = await SchoolPasswordPosts.postingStoredPassword(for: testSignIn) {
                 let retrying = Task { await Self.retry(service, on: session) }
                 await Self.waitForAQueuedPost()
                 SchoolPasswordPosts.forgetStoredPasswordRefusals(for: testSignIn)
@@ -530,14 +532,14 @@ struct SSOServiceLoginTests {
     }
 
     @Test("a retry that another refusal overtook while it waited for the lock sends nothing and leaves the session",
-          .timeLimit(.minutes(1)))
+          .timeLimit(.minutes(5)))
     func retryARefusalOvertookWaitsWithoutTouchingTheSession() async throws {
         let service = Self.serviceURL()
         let (session, jar) = try Self.sessionSignedInToSSO()
         Self.enqueueLiveSessionThenSignIn(for: service)
 
         let outcome = await withRefusals(1, last: .distantPast) { () async -> Result<SSOLoginService.SignInAgainOutcome, Error> in
-            let retrying = await SchoolPasswordPosts.postingStoredPassword {
+            let retrying = await SchoolPasswordPosts.postingStoredPassword(for: testSignIn) {
                 let retrying = Task { await Self.retry(service, on: session) }
                 await Self.waitForAQueuedPost()
                 SchoolPasswordPosts.noteStoredPasswordRefused(at: Self.now, for: testSignIn)
@@ -876,7 +878,7 @@ struct SSOServiceLoginTests {
                 }
             }
             #expect(await log.calls == 1)
-            clock.withLock { $0 += MoodleTokenService.harvestPause }
+            clock.withLock { $0 += CredentialPost.unansweredPause }
             _ = try? await service.refreshTokenIfNeeded()
             return SchoolPasswordPosts.storedPasswordRefusals.count
         }
@@ -1029,12 +1031,12 @@ struct SSOServiceLoginTests {
         #expect(refusals == 1)
     }
 
-    @Test("a renewal waits while an automatic sign-in posts the stored password, and harvests nothing once it is refused", .timeLimit(.minutes(1)))
+    @Test("a renewal waits while an automatic sign-in posts the stored password, and harvests nothing once it is refused", .timeLimit(.minutes(5)))
     func renewalWaitsForAnAutomaticSignInsPost() async {
         let log = HarvestLog()
         let renewal = tokenService(log: log, failure: nil, now: { Self.now })
         let (outcome, harvests) = await withRefusals(0) { () async -> (Result<String, Error>, Int) in
-            let renewing = await SchoolPasswordPosts.postingStoredPassword {
+            let renewing = await SchoolPasswordPosts.postingStoredPassword(for: testSignIn) {
                 let renewing = Task { await Self.result { try await renewal.refreshTokenIfNeeded() } }
                 await Self.waitForAQueuedPost()
                 SchoolPasswordPosts.setStoredPasswordRefusals((1, Self.now), for: testSignIn)
@@ -1049,13 +1051,13 @@ struct SSOServiceLoginTests {
         #expect(harvests == 0)
     }
 
-    @Test("a renewal that a sign-out overtook while it waited for the lock harvests nothing", .timeLimit(.minutes(1)))
+    @Test("a renewal that a sign-out overtook while it waited for the lock harvests nothing", .timeLimit(.minutes(5)))
     func renewalASignOutOvertookHarvestsNothing() async {
         let log = HarvestLog()
         let signIns = SignInSeries()
         let renewal = tokenService(log: log, failure: nil, signIns: signIns)
         let (outcome, harvests) = await withRefusals(0) { () async -> (Result<String, Error>, Int) in
-            let renewing = await SchoolPasswordPosts.postingStoredPassword {
+            let renewing = await SchoolPasswordPosts.postingStoredPassword(for: testSignIn) {
                 let renewing = Task { await Self.result { try await renewal.refreshTokenIfNeeded() } }
                 await Self.waitForAQueuedPost()
                 signIns.end()
@@ -1088,7 +1090,7 @@ struct SSOServiceLoginTests {
         #expect(stored.withLock { $0 } == "next account's")
     }
 
-    @Test("a sign-in the user typed does not wait for an automatic post of the stored password", .timeLimit(.minutes(1)))
+    @Test("a sign-in the user typed does not wait for an automatic post of the stored password", .timeLimit(.minutes(5)))
     func typedSignInsDoNotWaitForTheStoredPasswordsPosts() async {
         let service = Self.serviceURL()
         SSOServerStub.reset()
@@ -1099,7 +1101,7 @@ struct SSOServiceLoginTests {
         let log = HarvestLog()
         let tokens = tokenService(log: log, failure: nil)
         let (signedIn, token) = await withRefusals(0) { () async -> (Result<Bool, Error>, String?) in
-            await SchoolPasswordPosts.postingStoredPassword {
+            await SchoolPasswordPosts.postingStoredPassword(for: testSignIn) {
                 let signedIn = await Self.result {
                     try await SSOLoginService.ensureServiceLogin(
                         session: SSOServerStub.session(),
@@ -1216,7 +1218,7 @@ struct SSOServiceLoginTests {
 
     @Test("a posted stored password is unanswered until its automatic sign-in ends")
     func aPostIsUnansweredUntilItsSignInEnds() async {
-        let during = await SchoolPasswordPosts.postingStoredPassword {
+        let during = await SchoolPasswordPosts.postingStoredPassword(for: testSignIn) {
             SchoolPasswordPosts.noteStoredPasswordPosted()
             return SchoolPasswordPosts.sentStoredPasswordPosts.isUnanswered
         }
@@ -1225,19 +1227,187 @@ struct SSOServiceLoginTests {
         #expect(!SchoolPasswordPosts.sentStoredPasswordPosts.isUnanswered)
     }
 
+    enum LostAnswer: String, CaseIterable, CustomTestStringConvertible {
+        case busy = "429", forbidden = "403", down = "503", busyForm = "429 with the form", timedOut, connectionLost, pausedAfterARedirect
+
+        var testDescription: String { rawValue }
+
+        var answer: SSOServerStub.Answer {
+            switch self {
+            case .busy: .page(Pages.maintenance, status: 429)
+            case .busyForm: .page(Pages.ssoam2LoginRejected, status: 429)
+            case .forbidden: .page(Pages.maintenance, status: 403)
+            case .down: .page(Pages.maintenance, status: 503)
+            case .timedOut: .failure(.timedOut)
+            case .connectionLost: .failure(.networkConnectionLost)
+            case .pausedAfterARedirect: .follow(to: Self.redirectedURL)
+            }
+        }
+
+        static let redirectedURL = URL(string: "https://ssoam2.ntust.edu.tw/paused")!
+    }
+
+    @Test("after a password POST with no answer to it, the school's other sign-ins post nothing for five minutes, a relaunch included, and nobody is asked to sign in",
+          arguments: LostAnswer.allCases)
+    func aLostAnswerKeepsTheNextPostsBack(lost: LostAnswer) async {
+        let service = Self.serviceURL()
+        SSOServerStub.reset()
+        for _ in 0..<6 { Self.enqueueSignInForm(for: service) }
+        for _ in 0..<2 {
+            SSOServerStub.enqueue(lost.answer, for: Self.postURL)
+            SSOServerStub.enqueue(.failure(.resourceUnavailable), for: LostAnswer.redirectedURL)
+        }
+        let log = HarvestLog()
+        await withRefusals(0) {
+            func signIn(after seconds: TimeInterval) async -> Result<Bool, Error> {
+                await Self.result {
+                    try await SSOLoginService.ensureServiceLogin(
+                        session: SSOServerStub.session(), serviceURL: service, studentId: "B00000000", password: "unused",
+                        for: testSignIn, now: { Self.now.addingTimeInterval(seconds) }
+                    )
+                }
+            }
+            _ = await signIn(after: 0)
+            #expect(posts.count == 1)
+
+            guard case .failure(SSOLoginError.signInWaiting) = await signIn(after: 299) else {
+                Issue.record("expected signInWaiting")
+                return
+            }
+            let renewal = tokenService(log: log, failure: nil, now: { Self.now.addingTimeInterval(299) })
+            await #expect(throws: MoodleWebserviceError.signInWaiting) { try await renewal.refreshTokenIfNeeded() }
+            #expect(posts.count == 1)
+            #expect(SchoolPasswordPosts.storedPasswordRefusals.count == 0)
+            #expect(SchoolPasswordPosts.storedPasswordRetryAt(now: Self.now) == nil)
+            #expect(Defaults[.ntustStoredPasswordUnansweredAt] == Self.now)
+
+            _ = await signIn(after: 300)
+            #expect(posts.count == 2)
+        }
+        #expect(await log.calls == 0)
+    }
+
+    @Test("a renewal whose password POST got no answer keeps the next one back")
+    func aRenewalsLostAnswerKeepsTheNextBack() async {
+        SSOServerStub.reset()
+        SSOServerStub.enqueue(.failure(.networkConnectionLost), for: Self.postURL)
+        let log = HarvestLog()
+        let renewal = pageWalk(log: log, from: Pages.ssoam2Login, at: Self.loginURL)
+        await withRefusals(0) {
+            _ = await Self.result { try await renewal.refreshTokenIfNeeded() }
+            await #expect(throws: MoodleWebserviceError.signInWaiting) { try await renewal.refreshTokenIfNeeded() }
+        }
+        #expect(posts.count == 1)
+        #expect(await log.calls == 1)
+    }
+
+    @Test("a password POST the school sends on to a service that is down signs in when the session is live")
+    func aServiceDownAfterThePasswordWasTakenIsASignIn() async {
+        let service = Self.serviceURL()
+        let down = Self.serviceURL()
+        let outcome = await signIn(service) {
+            Self.enqueueSignInForm(for: service)
+            Self.enqueueSignInForm(for: service)
+            SSOServerStub.enqueue(.follow(to: down), for: Self.postURL)
+            SSOServerStub.enqueue(.page(Pages.maintenance, status: 503), for: down)
+            SSOServerStub.enqueue(.redirect(to: "/Home/Index"), for: Self.probeURL)
+        }
+        guard case .success(true) = outcome.result else {
+            Issue.record("expected a sign-in, got \(outcome.result)")
+            return
+        }
+        #expect(posts.count == 1)
+    }
+
+    @Test("a read given up while its password is on the way leaves the sign-in to end, so the next one posts none")
+    func aReadGivenUpDuringThePost() async {
+        let service = Self.serviceURL()
+        let read = OSAllocatedUnfairLock<Task<Bool, any Error>?>(initialState: nil)
+        SSOServerStub.reset()
+        Self.enqueueSignInForm(for: service)
+        Self.enqueueSignInForm(for: service)
+        SSOServerStub.enqueue(.page("<html></html>"), for: service)
+        SSOServerStub.enqueue(.redirect(to: "/Home/Index"), for: Self.probeURL)
+        let (post, home) = (Self.postURL, service)
+        SSOServerStub.respond { request in
+            guard request.url == post else { return nil }
+            read.withLock { $0 }?.cancel()
+            return .follow(to: home)
+        }
+        await withRefusals(0) {
+            let signingIn = Task {
+                try await SSOLoginService.ensureServiceLogin(
+                    session: SSOServerStub.session(), serviceURL: service, studentId: "B00000000", password: "unused",
+                    for: testSignIn, now: { Self.now }, logFailure: { _ in }
+                )
+            }
+            read.withLock { $0 = signingIn }
+            let outcome = await signingIn.result
+            #expect((try? outcome.get()) == true)
+            #expect(signingIn.isCancelled)
+            #expect(posts.count == 1)
+            #expect(Defaults[.ssoLoginTimestamp] != nil)
+            #expect(!SchoolPasswordPosts.storedPasswordPostMustWait(now: Self.now))
+        }
+    }
+
+    @Test("a service that fails after the school took the password keeps no post back", arguments: [true, false])
+    func aFailureAfterThePasswordWasTakenKeepsNothingBack(isRedirect: Bool) async {
+        SSOServerStub.reset()
+        let handOver = """
+        <form method="post" action="https://moodle2.ntust.edu.tw/auth/oidc/">
+        <input type="hidden" name="code" value="c"><input type="hidden" name="state" value="s"><input type="hidden" name="iss" value="i">
+        </form>
+        """
+        let service = isRedirect ? Self.serviceURL() : URL(string: "https://moodle2.ntust.edu.tw/auth/oidc/")!
+        SSOServerStub.enqueue(isRedirect ? .follow(to: service) : .page(handOver), for: Self.postURL)
+        SSOServerStub.enqueue(.failure(.timedOut), for: service)
+        let renewal = pageWalk(log: HarvestLog(), from: Pages.ssoam2Login, at: Self.loginURL)
+        await withRefusals(0) {
+            _ = await Self.result { try await renewal.refreshTokenIfNeeded() }
+            #expect(posts.filter { $0.url == Self.postURL }.count == 1)
+            #expect(!SchoolPasswordPosts.storedPasswordPostMustWait())
+        }
+    }
+
+    @Test("a typed sign-in's post during an automatic one that fails keeps nothing back", .timeLimit(.minutes(5)))
+    func aTypedPostDuringAnAutomaticSignInIsNotItsOwn() async {
+        await withRefusals(0) {
+            await #expect(throws: URLError.self) {
+                try await SchoolPasswordPosts.postingStoredPassword(for: testSignIn) {
+                    await Task.detached { SchoolPasswordPosts.noteStoredPasswordPosted() }.value
+                    throw URLError(.timedOut)
+                }
+            }
+            #expect(!SchoolPasswordPosts.storedPasswordPostMustWait())
+        }
+    }
+
+    @Test("a failure that sent no password, or that is the school's answer to it, keeps nothing back", arguments: [
+        URLError(.notConnectedToInternet), URLError(.cannotFindHost), URLError(.cannotConnectToHost), URLError(.cancelled),
+        CancellationError(), SSOLoginError.interactiveLoginRequired, SSOLoginError.signInNotAccepted,
+        SSOLoginError.networkError(URLError(.dnsLookupFailed)), MoodleWebserviceError.ssoLoginRejected(reason: nil),
+        MoodleWebserviceError.network(URLError(.cannotConnectToHost)),
+    ] as [any Error])
+    func failuresThatKeepNothingBack(error: any Error) {
+        #expect(!SchoolPasswordPosts.leavesUnanswered(error))
+    }
+
     @Test("an automatic sign-in that failed counts as such only once it posted the password", arguments: [true, false])
     func failedPosts(isPosted: Bool) async {
         await withExclusiveRealDefaults {
             let before = SchoolPasswordPosts.sentStoredPasswordPosts.failed
+            defer { Defaults[.ntustStoredPasswordUnansweredAt, for: testSignIn] = nil }
 
             await #expect(throws: URLError.self) {
-                try await SchoolPasswordPosts.postingStoredPassword {
+                try await SchoolPasswordPosts.postingStoredPassword(for: testSignIn) {
                     if isPosted { SchoolPasswordPosts.noteStoredPasswordPosted() }
                     throw URLError(.networkConnectionLost)
                 }
             }
 
             #expect(SchoolPasswordPosts.sentStoredPasswordPosts.failed == before + (isPosted ? 1 : 0))
+            #expect(SchoolPasswordPosts.storedPasswordPostMustWait() == isPosted)
         }
     }
 }

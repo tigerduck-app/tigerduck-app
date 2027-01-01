@@ -68,14 +68,7 @@ struct MacMoreView: View {
                     }
                 }
             }
-            .background(
-                RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg, style: .continuous)
-                    .fill(.background.secondary)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg, style: .continuous)
-                    .stroke(Color.primary.opacity(0.06), lineWidth: 0.5)
-            )
+            .macCard(.background.secondary)
         }
     }
 

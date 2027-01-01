@@ -7,6 +7,7 @@ extension CacheListEntry {
         in context: MoodleCacheContext,
         api: MoodleCourseAPI? = nil,
         downloads: MoodleFileDownloads = .shared,
+        news: [InboxItem] = InboxStore.shared.document.items,
         term: String = CourseSelectionService.currentSemesterCode()
     ) -> [CacheListEntry] {
         let enrolled = context.cache.loadEnrolledMoodleCourseIds()
@@ -20,7 +21,10 @@ extension CacheListEntry {
                 "materials", days: 7, of: current, named: MoodleCourseMaterials.cacheName, feed: \.materials,
                 isKept: { downloads.hasFiles(courseId: $0, account: context.account) }
             ) { await $0.refreshMaterials(removesOutdatedFiles: false) },
-            pages.entry("grades", days: 7, of: current, named: MoodleCourseGrades.cacheName, feed: \.grades) { await $0.refreshGrades() },
+            pages.entry(
+                "grades", days: 7, of: current, named: MoodleCourseGrades.cacheName, feed: \.grades,
+                newsAt: { courseId in news.filter { $0.isAssignmentGrade && $0.course?.moodleId == courseId }.map(\.date).max() }
+            ) { await $0.refreshGrades() },
             pages.entry("summary", days: 30, of: current, named: MoodleCourseSummary.cacheName, feed: \.summary) {
                 await $0.refreshSummary()
             },
@@ -44,13 +48,16 @@ private struct MoodleCachePages {
         named cacheName: @escaping (Int) -> String,
         feed: KeyPath<MoodleCourseStore, MoodleFeed<Value>>,
         isKept: @escaping (Int) -> Bool = { _ in false },
+        newsAt: @escaping (Int) -> Date? = { _ in nil },
         refresh: @escaping (MoodleCourseStore) async -> Void
     ) -> CacheListEntry {
         CacheListEntry(name: name, lifetime: days.map { $0 * 24 * 60 * 60 }, copies: courses.map { courseId in
             CacheListEntry.Copy(
                 id: courseId,
                 fetchedAt: { [context] in
-                    context.cache.moodleDataFetchedAt(name: cacheName(courseId), account: context.account)
+                    let fetchedAt = context.cache.moodleDataFetchedAt(name: cacheName(courseId), account: context.account)
+                    guard let fetchedAt, let news = newsAt(courseId), news > fetchedAt else { return fetchedAt }
+                    return nil
                 },
                 isKept: { isKept(courseId) },
                 load: { try await load(courseId, feed: feed, refresh: refresh) }
@@ -58,8 +65,6 @@ private struct MoodleCachePages {
         })
     }
 
-    /// One list holds the forums of the whole term. A page of another term replaces it, and that
-    /// term's forums stay until they are old too.
     func forums(days: Double) -> CacheListEntry {
         CacheListEntry(name: "forums", lifetime: days * 24 * 60 * 60, copies: term.prefix(1).map { courseId in
             CacheListEntry.Copy(

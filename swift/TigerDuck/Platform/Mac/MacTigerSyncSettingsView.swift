@@ -11,7 +11,6 @@ struct MacTigerSyncSettingsView: View {
 
     var body: some View {
         @Bindable var state = app
-        @Bindable var conflicts = app.conflicts
         let signIn = app.authService.session.currentSignIn
         Form {
             Section {
@@ -66,21 +65,7 @@ struct MacTigerSyncSettingsView: View {
             refreshTimer = nil
             app.conflicts.checkPendingConflicts()
         }
-        .alert(
-            String(localized: "sync_conflict_title"),
-            isPresented: SyncConflicts.reenableAlertIsPresented($conflicts.reenableConflict)
-        ) {
-            Button(String(localized: "sync_conflict_use_server")) {
-                app.conflicts.resolveReenableConflict(keepLocal: false)
-            }
-            Button(String(localized: "sync_conflict_use_local")) {
-                app.conflicts.resolveReenableConflict(keepLocal: true)
-            }
-        } message: {
-            Text(String(localized: "sync_conflict_reenable_message"))
-            + Text("\n")
-            + Text(app.conflicts.reenableConflict?.description ?? "")
-        }
+        .reenableConflictAlert()
         .syncOffQuestion(syncOff) { syncOff.turnOff($0, send: app.pushSchedule.confirmOff) }
         .sheet(isPresented: $showSignIn) {
             MacLoginView(showsSkipButton: false, onSignedIn: { showSignIn = false })

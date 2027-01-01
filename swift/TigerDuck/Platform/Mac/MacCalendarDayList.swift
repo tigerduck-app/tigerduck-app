@@ -23,14 +23,7 @@ struct MacCalendarDayList: View {
             }
         }
         .padding(18)
-        .background(
-            RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg, style: .continuous)
-                .fill(.background.secondary)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg, style: .continuous)
-                .stroke(Color.primary.opacity(0.06), lineWidth: 0.5)
-        )
+        .macCard(.background.secondary)
     }
 
     private var emptyDayState: some View {
@@ -54,7 +47,7 @@ struct MacCalendarDayList: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(event.title)
                     .font(.body)
-                Text(sourceLabel(event.source))
+                Text(event.source.label)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -71,16 +64,6 @@ struct MacCalendarDayList: View {
             RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.md, style: .continuous)
                 .fill(.background.tertiary)
         )
-    }
-
-    private func sourceLabel(_ source: AssignmentStore.CalendarEventSource) -> String {
-        switch source {
-        case .moodle: String(localized: "calendar_source_moodle")
-        case .school: String(localized: "calendar_source_school")
-        case .exam: String(localized: "calendar_source_exam")
-        case .holiday: String(localized: "calendar_source_holiday")
-        case .semester: String(localized: "calendar_source_semester")
-        }
     }
 }
 #endif

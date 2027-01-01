@@ -41,7 +41,7 @@ private struct UpdateNotifySheetHost: ViewModifier {
 
 enum NotifySheet: Identifiable, Equatable {
     case whatsNew(WhatsNewPresentation)
-    case update(UpdateNotifyCoordinator.PendingUpdate)
+    case update(PendingUpdate)
 
     var id: String {
         switch self {
@@ -57,7 +57,7 @@ extension View {
     }
 }
 
-extension UpdateNotifyCoordinator.PendingUpdate: Identifiable {
+extension PendingUpdate: Identifiable {
     var id: String { latestVersion }
 }
 #endif

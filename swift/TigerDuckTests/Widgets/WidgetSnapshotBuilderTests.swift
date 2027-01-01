@@ -185,7 +185,7 @@ struct WidgetSnapshotBuilderTests {
 
     @Test func aCourseWithNoChosenColourGetsTheColourTheAppShows() {
         let courseNos = ["MA2001", "CS1001301", "ZZ9999999"]
-        let app = ColorState(load: { [:] }, save: { _ in }, notePick: { _ in }, forgetPicks: {})
+        let app = ColorState(load: { [:] }, save: { _ in }, notePick: { _ in }, forgetPicks: { _ in })
         let snapshot = WidgetSnapshotBuilder.build(.init(
             courses: courseNos.map { SDCourse(courseNo: $0, courseName: "Synthetic Course") },
             customNames: [:], colorMap: [:], isLoggedIn: true, accentColorHex: 0x007AFF, now: Date()

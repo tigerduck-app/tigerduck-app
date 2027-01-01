@@ -111,9 +111,9 @@ private final class SnowScene: SKScene {
 
     private static func looks(dark: Bool) -> [Look] {
         [
-            Look(scale: 0.1, alpha: dark ? 0.3 : 0.35),
-            Look(scale: 0.15, alpha: dark ? 0.45 : 0.5),
-            Look(scale: 0.21, alpha: 0.6),
+            Look(scale: 0.075, alpha: dark ? 0.3 : 0.35),
+            Look(scale: 0.105, alpha: dark ? 0.45 : 0.5),
+            Look(scale: 0.14, alpha: 0.6),
         ]
     }
 

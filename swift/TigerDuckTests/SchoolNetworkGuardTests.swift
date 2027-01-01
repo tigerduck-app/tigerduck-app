@@ -9,7 +9,12 @@ import Testing
 @Suite("School network guard", .serialized)
 @MainActor
 struct SchoolNetworkGuardTests {
-    @Test("every configuration the app builds its sessions from starts with the guard, after the demo refusal")
+    private static func firstAskedToLoad(_ configuration: URLSessionConfiguration) -> AnyClass? {
+        let refusals = [ObjectIdentifier(DemoRequestRefusal.self), ObjectIdentifier(PausedHostAnswer.self)]
+        return configuration.protocolClasses?.first { !refusals.contains(ObjectIdentifier($0)) }
+    }
+
+    @Test("every configuration the app builds its sessions from starts with the guard, after the app's own refusals")
     func sessionsStartWithTheGuard() {
         let configurations = [
             URLSessionConfiguration.default,
@@ -20,10 +25,8 @@ struct SchoolNetworkGuardTests {
             SemesterCatalog.session.configuration,
         ]
 
-        let refusal = ObjectIdentifier(DemoRequestRefusal.self)
         for configuration in configurations {
-            let asked = configuration.protocolClasses?.drop { ObjectIdentifier($0) == refusal }
-            #expect(asked?.first == SchoolNetworkGuard.self)
+            #expect(Self.firstAskedToLoad(configuration) == SchoolNetworkGuard.self)
         }
     }
 
@@ -84,8 +87,7 @@ struct SchoolNetworkGuardTests {
 
     @Test("the SSO probe and the automatic SSO sign-in stop at the guard")
     func ssoProbeAndAutomaticSignIn() async throws {
-        let asked = NTUSTSessionManager.shared.session.configuration.protocolClasses?.dropFirst()
-        try #require(asked?.first == SchoolNetworkGuard.self)
+        try #require(Self.firstAskedToLoad(NTUSTSessionManager.shared.session.configuration) == SchoolNetworkGuard.self)
         let auth = AuthService(keychainHasCredentials: { false }, notificationCenter: NotificationCenter())
         let keychain = MemoryKeychain.signedIn()
 

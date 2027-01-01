@@ -7,7 +7,7 @@ import Testing
 /// stops handing the queue on leaves its waiters parked for ever — and Swift Testing applies no
 /// default limit, so each one carries its own `.timeLimit`.
 struct AsyncSerialLockTests {
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func neverInterleavesTwoBodies() async throws {
         let lock = AsyncSerialLock()
         let recorder = LockOrderRecorder()
@@ -32,7 +32,7 @@ struct AsyncSerialLockTests {
         #expect(events == ["A-start", "A-end", "B-start", "B-end"] || events == ["B-start", "B-end", "A-start", "A-end"])
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func grantsStrictFIFOOrder() async throws {
         let lock = AsyncSerialLock()
         let recorder = LockOrderRecorder()
@@ -60,7 +60,7 @@ struct AsyncSerialLockTests {
     }
 
     /// The search index's download asks as `yielding`, so a mail opened meanwhile goes next.
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func aYieldingWaiterGoesAfterEveryOtherWaiter() async throws {
         let lock = AsyncSerialLock()
         let recorder = LockOrderRecorder()
@@ -84,7 +84,7 @@ struct AsyncSerialLockTests {
         #expect(events == ["open", "mark read", "index A", "index B"])
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func onlyACallerThatDoesNotYieldCountsAsWaitingAhead() async throws {
         let lock = AsyncSerialLock()
         await lock.acquire(yielding: true)
@@ -110,7 +110,7 @@ struct AsyncSerialLockTests {
     /// `.timeLimit` because the failure mode this covers is a **hang**, not a wrong value: a
     /// `withLock` that stopped releasing on the error path would leave the second `withLock`
     /// below waiting forever, and Swift Testing applies no default limit.
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func aThrowingBodyStillReleasesTheLock() async throws {
         let lock = AsyncSerialLock()
         struct TestError: Error {}

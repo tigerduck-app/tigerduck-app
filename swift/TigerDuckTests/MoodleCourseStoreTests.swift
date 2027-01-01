@@ -121,6 +121,7 @@ struct MoodleCourseStoreTests {
         beforePage: @escaping @Sendable (_ page: Int, _ earlier: Int) async throws -> Void = { _, _ in },
         beforeSummary: @escaping @Sendable () async throws -> Void = {},
         courseCodes: [String] = [],
+        term: String? = nil,
         now: @escaping () -> Date = { Date() },
         beforeGrades: @escaping @Sendable () async throws -> Void = {}
     ) -> MoodleCourseStore {
@@ -128,6 +129,7 @@ struct MoodleCourseStoreTests {
             courseId: courseId,
             termCourseIds: [20103, courseId],
             courseCodes: courseCodes,
+            term: term,
             context: MoodleCacheContext(
                 account: account, cache: folder.cache.moodle, signIn: signedIn.signIn, now: now
             ),
@@ -165,6 +167,23 @@ struct MoodleCourseStoreTests {
         #expect(store.forums.status == .ok)
         #expect(Self.store(folder, site: Site(), account: "B11399002").forums.value == nil)
         #expect(Self.store(folder, site: Site()).newsForum == Self.newsForum)
+    }
+
+    @Test("a course of an earlier term leaves the current term's forums in the cache")
+    func forumsPerTerm() async {
+        let folder = Folder()
+        let current = CourseSelectionService.currentSemesterCode()
+        await Self.store(folder, site: Site(), term: current).refreshForums()
+        let earlier = Self.store(folder, site: Site(), term: "1001")
+        #expect(earlier.forums.value == nil)
+        await earlier.refreshForums()
+
+        #expect(earlier.newsForum == Self.newsForum)
+        let names = [MoodleTermForums.cacheName(term: current), MoodleTermForums.cacheName(term: "1001")]
+        #expect(names == ["forums", "forums-1001"])
+        #expect(names.allSatisfy {
+            folder.cache.moodle.loadMoodleData(MoodleTermForums.self, name: $0, account: "B11399001") != nil
+        })
     }
 
     @Test("an answer that lands after a sign-out is neither shown nor kept")
@@ -801,9 +820,9 @@ struct MoodleCourseStoreTests {
     @Test("the course detail builds its Moodle store again for each sign-in")
     func detailStorePerSignIn() {
         let account = TestSignIn()
-        let key = CourseDetailSheet.MoodleStoreKey(courseNo: "CS3105301", attempt: 0, signIn: account.signIn)
+        let key = MoodleStoreKey(course: "CS3105301", attempt: 0, signIn: account.signIn)
         let next = TestSignIn()
-        #expect(key != CourseDetailSheet.MoodleStoreKey(courseNo: "CS3105301", attempt: 0, signIn: next.signIn))
+        #expect(key != MoodleStoreKey(course: "CS3105301", attempt: 0, signIn: next.signIn))
     }
 
     @Test("signing out deletes the cached summary, and one that lands after a sign-out is not kept")

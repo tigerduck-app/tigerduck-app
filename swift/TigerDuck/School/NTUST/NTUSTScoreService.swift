@@ -38,7 +38,7 @@ enum NTUSTScoreService {
             return cached
         }
 
-        if !(await NTUSTSessionManager.shared.probeCookiesValid(using: session, for: signIn)) {
+        if !(try await NTUSTSessionManager.shared.probeCookiesValid(using: session, for: signIn)) {
             let loggedIn = try await SSOLoginService.ensureServiceLogin(
                 session: session,
                 serviceURL: scoreRootURL,

@@ -44,6 +44,9 @@ env:
     TigerDuckTests/AccentGradientScreenTests
     TigerDuckTests/AppIconSettingsScreenTests
     TigerDuckTests/ArchiveScreensTests
+    TigerDuckTests/GradeScaleScreenTests
+    TigerDuckTests/RetryButtonScreenTests
+    TigerDuckTests/AssignmentRibbonScreenTests
     TigerDuckTests/MailSendHoldScreenTests
     TigerDuckTests/BrowserAddressSheetTests
     TigerDuckTests/BrowserAtRiskTests
@@ -89,6 +92,7 @@ env:
     TigerDuckTests/LibraryWaitLayoutTests
     TigerDuckTests/InboxDestinationTests
     TigerDuckTests/LoadingRevealScreenTests
+    TigerDuckTests/NewItemsScreenTests
     TigerDuckTests/ModalClosingTests
     TigerDuckTests/MoodleAssignmentPageStateTests
     TigerDuckTests/MoodleAssignmentPageTests/fetchesOnReturn()
@@ -100,6 +104,7 @@ env:
     TigerDuckTests/MoodleCourseMembersTests/onlyRowsOnScreenAskForTheirPictures()
     TigerDuckTests/MoodleCourseSearchPageTests
     TigerDuckTests/MoodleFileRowScreenTests
+    TigerDuckTests/MoodleGradeRowTests/feedbackOpensDownward()
     TigerDuckTests/MoodleMaterialsWeekPageTests
     TigerDuckTests/MoodleMemberCommonCoursesScreenTests
     TigerDuckTests/MoodleMembersPinMyselfScreenTests
@@ -134,6 +139,7 @@ env:
     TigerDuckTests/WidgetLayoutTests
     TigerDuckTests/WidgetSnapshotPictureTests
     TigerDuckTests/QueuedSheetTests
+    TigerDuckTests/ReorderDragTests
 
 jobs:
   # Decides on a Linux runner which jobs below have work, so none takes a macOS runner to skip its

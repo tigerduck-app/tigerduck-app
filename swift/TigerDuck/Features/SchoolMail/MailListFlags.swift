@@ -28,7 +28,10 @@ enum MailListFlags {
     }
 
     private static func flagRow(_ row: MailListRow, _ isFlagged: Bool, for signIn: SignIn, list: MailListViewModel) async {
-        mark(.flagged(isFlagged), folder: row.folder, uids: [row.uid], list: list)
+        func show(_ isFlagged: Bool, failure: String? = nil) {
+            list.events.post(.flagged(folder: row.folder, uid: row.uid, isFlagged: isFlagged, failure: failure))
+        }
+        show(isFlagged)
         do {
             try await list.session.use(for: signIn) { client in
                 try await client.setFlag(.flagged, on: isFlagged, folder: row.folder, uids: [row.uid],
@@ -36,11 +39,10 @@ enum MailListFlags {
             }
         } catch where !signIn.isCurrent {
         } catch MailClientError.folderChanged {
-            mark(.flagged(!isFlagged), folder: row.folder, uids: [row.uid], list: list)
+            show(!isFlagged)
             await list.recoverFromFolderChange(row.folder)
         } catch {
-            mark(.flagged(!isFlagged), folder: row.folder, uids: [row.uid], list: list)
-            list.status.actionError = MailAccountManager.LoginError(error).message
+            show(!isFlagged, failure: MailAccountManager.LoginError(error).message)
         }
     }
 

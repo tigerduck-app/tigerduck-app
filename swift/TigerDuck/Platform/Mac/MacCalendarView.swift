@@ -46,14 +46,7 @@ struct MacCalendarView: View {
             daysGrid
         }
         .padding(18)
-        .background(
-            RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg, style: .continuous)
-                .fill(.ultraThinMaterial)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg, style: .continuous)
-                .stroke(Color.primary.opacity(0.06), lineWidth: 0.5)
-        )
+        .macCard(.ultraThinMaterial)
     }
 
     private var monthNavRow: some View {

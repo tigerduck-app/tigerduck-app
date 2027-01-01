@@ -98,6 +98,13 @@ struct MoodleWebserviceClientTests {
         await #expect(throws: MoodleWebserviceError.siteMaintenance) { try await call(token: token) }
     }
 
+    @Test("a 429 is read as nothing else, whatever its body says")
+    func rateLimit() async {
+        let token = UUID().uuidString
+        answer(429, #"{"errorcode":"invalidtoken"}"#, token: token)
+        await #expect(throws: MoodleWebserviceError.httpStatus(code: 429)) { try await call(token: token) }
+    }
+
     @Test("the assignment fetch asks only for courses the user can submit to")
     func assignmentsNeedTheSubmitCapability() async throws {
         let token = UUID().uuidString

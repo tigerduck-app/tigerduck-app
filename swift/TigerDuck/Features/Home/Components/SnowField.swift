@@ -28,9 +28,9 @@ nonisolated struct SnowField {
     }
 
     static let depths = [
-        Depth(flakesPerPhoneWidthPerSecond: 6, pointsPerSecond: 26),
-        Depth(flakesPerPhoneWidthPerSecond: 4, pointsPerSecond: 44),
-        Depth(flakesPerPhoneWidthPerSecond: 1.25, pointsPerSecond: 78),
+        Depth(flakesPerPhoneWidthPerSecond: 3, pointsPerSecond: 26),
+        Depth(flakesPerPhoneWidthPerSecond: 2, pointsPerSecond: 44),
+        Depth(flakesPerPhoneWidthPerSecond: 0.6, pointsPerSecond: 78),
     ]
     static let rockingRadians: CGFloat = 0.35
     static let dragSeconds: CGFloat = 0.9
@@ -132,7 +132,7 @@ nonisolated struct SnowField {
                     swayPointsPerSecond: depth.pointsPerSecond * .random(in: 0.08...0.25, using: &random),
                     swayHertz: .random(in: 0.15...0.45, using: &random),
                     swayPhase: .random(in: 0...(2 * .pi), using: &random),
-                    sizeFactor: .random(in: 0.6...1.4, using: &random),
+                    sizeFactor: .random(in: 0.7...1.3, using: &random),
                     alphaOffset: .random(in: -0.1...0.1, using: &random),
                     shape: .random(in: 0..<1, using: &random),
                     startAngle: .random(in: 0...(2 * .pi), using: &random),

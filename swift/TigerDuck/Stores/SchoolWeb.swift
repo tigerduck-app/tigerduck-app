@@ -20,7 +20,7 @@ enum SchoolWeb {
     static let serviceHosts: Set<String> = {
         let reached: [URL?] = [
             MoodleTokenHarvest.ssoBaseURL,
-            URL(string: LibraryRequests.baseURL),
+            URL(string: LibraryAPI.baseURL),
             ClassroomUsageService.queryURL,
             CourseLookupService.courseSearchAPI,
             CourseSelectionService.courseSelectionRoot,

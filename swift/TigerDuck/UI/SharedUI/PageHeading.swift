@@ -5,16 +5,26 @@ extension View {
     /// The page's title at the leading end of the navigation bar, in the size of the titles other
     /// pages draw above their content. The bar keeps the title for the back button and the search.
     func pageHeading(_ title: String) -> some View {
-        pageHeading(title) { Text(title) }
+        modifier(PlainPageHeading(title: title))
     }
 
-    /// `phoneWidth` is what the heading takes on a phone. The default leaves a 375 pt one room for a
-    /// back button and two trailing items.
-    func pageHeading(_ title: String, phoneWidth: CGFloat = 180, @ViewBuilder heading: () -> some View) -> some View {
+    func pageHeading(_ title: String, phoneWidth: CGFloat, @ViewBuilder heading: () -> some View) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(removing: .title)
             .toolbar { PageHeadingToolbarItem(heading: heading(), phoneWidth: phoneWidth) }
+    }
+}
+
+/// Leaves room for a back button and two trailing items, also on a phone 320 pt wide.
+private struct PlainPageHeading: ViewModifier {
+    let title: String
+    @State private var headingWidth: CGFloat = 180
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { min(180, max($0.size.width, 320) - 195) } action: { headingWidth = $0 }
+            .pageHeading(title, phoneWidth: headingWidth) { Text(title) }
     }
 }
 

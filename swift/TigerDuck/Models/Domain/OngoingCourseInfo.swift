@@ -23,10 +23,6 @@ struct OngoingCourseInfo: Identifiable {
         classroom = slot.room
         self.slot = slot
     }
-
-    var formattedTimeRange: String {
-        TimeRange.text(from: startMinute, to: endMinute)
-    }
 }
 
 extension Array where Element == SDCourse {

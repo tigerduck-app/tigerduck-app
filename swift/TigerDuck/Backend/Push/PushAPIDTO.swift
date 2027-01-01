@@ -43,7 +43,6 @@ enum PushAPI {
 
     struct DeviceRegisterResponse: Decodable, Sendable {
         let device_id: String
-        let push_token_id: Int?
     }
 
     nonisolated struct HolidayOverrideRequest: Encodable, Sendable {
@@ -164,11 +163,9 @@ enum PushAPI {
 
     struct LiveActivityTokenRegisterResponse: Codable, Sendable {
         let tokenId: Int
-        let endJobId: Int?
 
         enum CodingKeys: String, CodingKey {
             case tokenId = "token_id"
-            case endJobId = "end_job_id"
         }
     }
     #endif

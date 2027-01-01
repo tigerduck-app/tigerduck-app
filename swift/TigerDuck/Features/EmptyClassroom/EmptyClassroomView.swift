@@ -21,16 +21,7 @@ struct EmptyClassroomView: View {
         let access = NTUSTProtectedAccessState(signedIn: app.authService.hasStoredCredentials, isEmpty: false)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if let reauthError = app.authService.reauthErrorMessage {
-                    NTUSTReauthErrorBanner(
-                        message: reauthError,
-                        onRetry: {
-                            app.authService.clearReauthError()
-                            app.router.presentNTUSTLogin()
-                        },
-                        onDismiss: { app.authService.clearReauthError() }
-                    )
-                }
+                AutoSignInFailedBanner()
                 switch access {
                 case .loginRequired:
                     LoginRequiredView(
@@ -82,7 +73,7 @@ struct EmptyClassroomView: View {
         .onChange(of: app.authService.session.currentSignIn) { viewModel.accountChanged() }
         .onChange(of: app.authService.hasStoredCredentials) { viewModel.accountChanged() }
         .onChange(of: AppDataRevision.current) {
-            viewModel.storesDidChange()
+            viewModel.reloadCourses()
         }
     }
 
@@ -155,25 +146,27 @@ struct EmptyClassroomContent: View {
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                 .padding(.top, TigerDuckTheme.Spacing.xl)
         case .failed(let offline):
-            LoadFailureView(
-                title: String(localized: "empty_classroom_load_failed"), isOffline: offline, onRetry: viewModel.retry
-            )
-            .presetCard(policy: policy)
-            .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-            .padding(.top, TigerDuckTheme.Spacing.xl)
+            failure(offline: offline)
+                .padding(.horizontal, TigerDuckTheme.Spacing.lg)
+                .padding(.top, TigerDuckTheme.Spacing.xl)
         case .noData:
-            dayOffCard(title: String(localized: "empty_classroom_no_data"))
-        case .holiday(let name):
-            dayOffCard(title: name)
+            noDataCard
         case .rooms:
-            rooms.revealsAfterLoading()
+            VStack(alignment: .leading, spacing: 0) { rooms }.revealsAfterLoading()
         }
     }
 
-    private func dayOffCard(title: String) -> some View {
-        ClassroomStateCard(title: title, policy: policy) {
-            if let next = viewModel.nextTeachingDay {
-                NextTeachingDayButton(day: next, onSelect: viewModel.select(day:))
+    private func failure(offline: Bool) -> some View {
+        LoadFailureView(
+            title: String(localized: "empty_classroom_load_failed"), isOffline: offline, onRetry: viewModel.retry
+        )
+        .presetCard(policy: policy)
+    }
+
+    private var noDataCard: some View {
+        ClassroomStateCard(title: String(localized: "empty_classroom_no_data"), policy: policy) {
+            if let next = viewModel.nextWeekday {
+                NextWeekdayButton(day: next, onSelect: viewModel.select(day:))
             }
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
@@ -182,19 +175,21 @@ struct EmptyClassroomContent: View {
 
     @ViewBuilder
     private var rooms: some View {
-        let suggestion = viewModel.suggestion
-        if let suggestion {
+        let isComplete = viewModel.usage?.isComplete == true
+        if isComplete || viewModel.isReading, let suggestion = viewModel.suggestion {
             SuggestionSection(
                 suggestion: suggestion,
                 ended: viewModel.endedPeriods,
                 policy: policy,
                 onRoom: onRoom
             )
+            .redacted(reason: isComplete ? [] : .placeholder)
+            .disabled(!isComplete)
+            .accessibilityHidden(!isComplete)
             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
             .padding(.top, TigerDuckTheme.Spacing.xl)
         }
-        if let directory = viewModel.directory,
-           let shown = viewModel.shownBuilding(in: directory, suggestion: suggestion) {
+        if let directory = viewModel.directory, let shown = viewModel.shownBuilding(in: directory) {
             let period = viewModel.selectedPeriod
             BuildingSection(
                 directory: directory,
@@ -203,12 +198,19 @@ struct EmptyClassroomContent: View {
                 ended: viewModel.endedPeriods,
                 policy: policy,
                 name: viewModel.buildingName,
-                onPick: viewModel.pick(building:),
+                onPick: viewModel.buildings.pick,
+                onMove: { viewModel.buildings.move(in: directory.buildings.map(\.code), from: $0, to: $1) },
                 onNextPeriod: period + 1 < EmptyClassroomSchedule.periodIDs.count
                     ? { viewModel.select(period: period + 1) }
                     : nil,
                 onRoom: onRoom
-            )
+            ) {
+                if viewModel.isReading {
+                    ClassroomSkeleton(policy: policy)
+                } else {
+                    failure(offline: viewModel.loader.isOffline)
+                }
+            }
             .padding(.top, TigerDuckTheme.Spacing.xxl)
         }
     }

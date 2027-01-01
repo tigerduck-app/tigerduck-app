@@ -8,11 +8,16 @@ school's pages and their parsers, and the TLS pins of the school's hosts.
 - NTUST-protected requests use `NTUSTSessionManager.shared`, the browser-like session whose
   cookie jar lives in the App Group, so the SSO session outlives a relaunch.
 - A reader of a school page calls `SchoolServerError.check` on the answer before it reads the page or
-  signs in again: a 5xx is the server's failure, which `TransientRetry` asks again.
+  signs in again: a 5xx is the server's failure, which `TransientRetry` asks again, and a 429 is not.
+- A session of `SchoolSessions.pinned` sends nothing to a host that answered 429 until its
+  `Retry-After`, or a wait that doubles, has passed (`SchoolHostPauses`): each request fails at once with `URLError.resourceUnavailable`, as one never sent.
 - Sign in lazily. Only a fetch that needs a service's page logs in, and `ensureAuthenticated`
   renews the SSO session alone. SSO logins queue through `SSOLoginService.oneAtATime`, and
   automatic posts of the stored password, an SSO sign-in's or a Moodle token renewal's, through
   `SchoolPasswordPosts.postingStoredPassword`; a sign-in the user typed does not wait for it.
+- A post the school may have got but did not answer (a 429, a 403, a 5xx, a timeout, a dropped
+  connection) is no refusal: the next automatic post waits `CredentialPost.unansweredPause`, and
+  nobody is asked to sign in again. One that never left the device starts no wait.
 - School answers are kept for a while and shared between callers (`SharedAnswers`); a pull
   fetches them again.
 - A Moodle function that takes one id, asked about many, goes through

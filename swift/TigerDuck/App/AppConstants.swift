@@ -14,7 +14,6 @@ nonisolated enum AppConstants {
     static let appName = "TigerDuck"
 
     static let liveActivityPreferencesDidChange = Notification.Name("TigerDuck.liveActivityPreferencesDidChange")
-    ///
     static let liveActivityPreferencesRemoteOriginKey = "TigerDuck.liveActivityPreferencesRemoteOrigin"
     static let liveActivityPreferencesDeviceOnlyKey = "TigerDuck.liveActivityPreferencesDeviceOnly"
     static let languageDidChange = Notification.Name("TigerDuck.languageDidChange")
@@ -60,8 +59,7 @@ nonisolated enum AppConstants {
 
     static let cachedSemesterRelabelDepth = 4
 
-    /// How deep the app follows HTML nesting: far deeper than mail or Moodle nests, and short of
-    /// the depth where WebKit stops nesting elements, so the tree `MailReadableHTML` reads is the
+    /// Short of the depth where WebKit stops nesting elements.
     static let maximumHTMLDepth = 256
 
     static let scenarioBoundarySlackSeconds: TimeInterval = 1
@@ -93,6 +91,7 @@ nonisolated enum AppConstants {
         static let configuredTabs = "configuredTabs"
         static let macConfiguredTabs = "macConfiguredTabs"
         static let invertSliderDirection = "invertSliderDirection"
+        static let showsAssignmentScores = "showsAssignmentScores"
         static let flipToLibraryEnabled = "flipToLibraryEnabled"
         static let courseCardFontScale = "courseCardFontScaleV2"
         static let visualPreset = "visualPreset"
@@ -127,6 +126,7 @@ nonisolated enum AppConstants {
 
         static let skippedUpdateVersion = "skippedUpdateVersion"
         static let lastUpdateCheckAt = "lastUpdateCheckAt"
+        static let internalTestFlightBuild = "internalTestFlightBuild"
         static let lastReportedUnparseableStoreVersion = "lastReportedUnparseableStoreVersion"
         static let lastPromptedUpdateVersion = "lastPromptedUpdateVersion"
         static let lastPromptedUpdateAt = "lastPromptedUpdateAt"

@@ -4,6 +4,7 @@ import Foundation
 struct ClassroomUsagePages {
     struct Scope {
         let check: @MainActor () throws -> Void
+        let progress: @MainActor (CampusUsage) -> Void
     }
 
     private static let campus = "HQ"
@@ -16,16 +17,14 @@ struct ClassroomUsagePages {
     let timeouts: (load: TimeInterval, post: TimeInterval)
 
     func read(_ day: Int, credentials: ClassroomUsageService.Credentials, scope: Scope) async throws -> CampusUsage {
-        var page = try await campusPage(credentials: credentials, scope: scope)
-        // The campus page shows a grid as well, but nothing on it is known to name that grid's
-        // day, which the site may keep from an earlier read, so today's date is posted too
-        // (https://github.com/tigerduck-app/tigerduck-app/issues/475).
+        var page = try await queryPage(credentials: credentials, scope: scope)
         var monthSteps = 0
         while true {
             guard let step = ClassroomUsageParser.calendarStep(
                 toward: day, days: page.calendarDays, monthSteps: page.monthSteps
             ) else { throw ClassroomUsageError.dateUnavailable }
-            page = try await post(step, from: page, scope: scope)
+            // The query page opens on another campus, whose answer would read as a day with no rooms.
+            page = try await post(step, from: page, values: [ClassroomUsageParser.campusField: Self.campus], scope: scope)
             guard step.argument.hasPrefix("V") else { break }
             monthSteps += 1
             if monthSteps >= Self.maxMonthSteps { throw ClassroomUsageError.dateUnavailable }
@@ -40,12 +39,23 @@ struct ClassroomUsagePages {
             rooms[grid.page] = grid.rooms
             guard let next = grid.pageLinks.filter({ rooms[$0.key] == nil }).min(by: { $0.key < $1.key }) else { break }
             guard rooms.count < Self.maxPages else { throw ClassroomUsageError.unreadable }
+            if rooms[1] != nil, rooms.keys.max() == rooms.count {
+                scope.progress(Self.usage(of: rooms, on: page, isComplete: false))
+            }
             page = try await post(next.value, from: page, scope: scope)
         }
-        return CampusUsage(rooms: rooms.keys.sorted().flatMap { rooms[$0] ?? [] }, buildingNames: page.buildingNames)
+        return Self.usage(of: rooms, on: page, isComplete: true)
     }
 
-    private func campusPage(credentials: ClassroomUsageService.Credentials, scope: Scope) async throws -> ClassroomUsageParser.Page {
+    private static func usage(
+        of rooms: [Int: [RoomUsage]], on page: ClassroomUsageParser.Page, isComplete: Bool
+    ) -> CampusUsage {
+        CampusUsage(
+            rooms: rooms.keys.sorted().flatMap { rooms[$0] ?? [] }, buildingNames: page.buildingNames, isComplete: isComplete
+        )
+    }
+
+    private func queryPage(credentials: ClassroomUsageService.Credentials, scope: Scope) async throws -> ClassroomUsageParser.Page {
         var html = try await load(URLRequest(url: queryURL, timeoutInterval: timeouts.load))
         if html.map(ClassroomUsageParser.isQueryPage) != true {
             try scope.check()
@@ -55,16 +65,7 @@ struct ClassroomUsagePages {
             html = try await load(URLRequest(url: queryURL, timeoutInterval: timeouts.load))
         }
         guard let html, ClassroomUsageParser.isQueryPage(html) else { throw ClassroomUsageError.unreadable }
-        let query = await Self.parse(html)
-        let campus = try await post(
-            .init(target: ClassroomUsageParser.campusField, argument: ""),
-            from: query,
-            values: [ClassroomUsageParser.campusField: Self.campus],
-            scope: scope
-        )
-        // The query page opens on another campus, whose answer would read as a day with no rooms.
-        guard campus.campus == Self.campus else { throw ClassroomUsageError.unreadable }
-        return campus
+        return await Self.parse(html)
     }
 
     private func post(

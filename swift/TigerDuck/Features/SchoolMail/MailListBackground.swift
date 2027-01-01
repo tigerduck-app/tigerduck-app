@@ -5,6 +5,7 @@ import Foundation
 final class MailListBackground {
     let indexer: MailIndexer
     private(set) var isPaused = false
+    private(set) var pollsTurnedAway = 0
     private var pollTask: Task<Void, Never>?
     private let noteSeenByPage: (MailboxStatusInfo, SignIn) async -> Void
     private var warmTask: Task<Void, Never>?
@@ -34,12 +35,17 @@ final class MailListBackground {
         pollTask = Task { [weak self] in
             if pollFirst { await self?.pollOnce() }
             while !Task.isCancelled {
-                try? await AppClock.sleep(until: ContinuousClock.now + .seconds(MailConstants.pagePollInterval))
+                let interval = Self.pollInterval(afterTurnedAway: self?.pollsTurnedAway ?? 0)
+                try? await AppClock.sleep(until: ContinuousClock.now + .seconds(interval))
                 guard !Task.isCancelled, let self else { return }
                 await self.pollOnce()
                 self.startIndexIfLoaded()
             }
         }
+    }
+
+    nonisolated static func pollInterval(afterTurnedAway polls: Int) -> TimeInterval {
+        min(MailConstants.pagePollInterval * Double(1 << min(polls, 4)), MailConstants.indexResyncInterval)
     }
 
     func stopPolling() {
@@ -59,6 +65,7 @@ final class MailListBackground {
         cancelWarm()
         indexer.reset()
         warmDone = false
+        pollsTurnedAway = 0
         flagStorage.reset()
     }
 
@@ -74,14 +81,23 @@ final class MailListBackground {
         let signIn = await list.account.startingSignIn
         let inbox = MailConstants.inbox
         let folders = list.targets
-        guard let statuses = try? await list.session.use({ client -> [String: MailboxStatusInfo] in
-                  var result = [inbox: try await client.status(folder: inbox)]
-                  for folder in folders where folder != inbox {
-                      result[folder] = try? await client.status(folder: folder)
-                  }
-                  return result
-              }),
-              let status = statuses[inbox], list.isCurrent(selection, signIn), !list.search.isShowingResults else { return }
+        let statuses: [String: MailboxStatusInfo]
+        do {
+            statuses = try await list.session.use { client in
+                var result = [inbox: try await client.status(folder: inbox)]
+                for folder in folders where folder != inbox {
+                    result[folder] = try? await client.status(folder: folder)
+                }
+                return result
+            }
+            if list.isCurrent(selection, signIn) { pollsTurnedAway = 0 }
+        } catch MailClientError.serverBusy, MailClientError.signInUnanswered {
+            if list.isCurrent(selection, signIn) { pollsTurnedAway += 1 }
+            return
+        } catch {
+            return
+        }
+        guard let status = statuses[inbox], list.isCurrent(selection, signIn), !list.search.isShowingResults else { return }
         let checkedAt = Date()
         let before = list.mailbox[inbox]
         if statuses.contains(where: { Self.hasUnshownMail($0.value, page: list.mailbox[$0.key]) }) {

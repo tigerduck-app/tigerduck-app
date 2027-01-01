@@ -154,6 +154,7 @@ nonisolated struct MoodleGradeItem: Codable, Sendable, Hashable, Identifiable {
 
     var isCourseTotal: Bool { type == "course" }
     var isCategoryTotal: Bool { type == "category" }
+    var isAssignmentGrade: Bool { module == "assign" && itemNumber == 0 }
     var isShown: Bool { grade != nil && !isHidden }
     var shownFeedback: String { isShown ? feedback : "" }
 }

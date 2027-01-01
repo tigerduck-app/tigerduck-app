@@ -1,5 +1,4 @@
 import Foundation
-import os
 import SwiftUI
 
 nonisolated enum CourseCardFontScale {
@@ -33,29 +32,9 @@ nonisolated final class CourseCardFontScaleStore {
     static let legacyStorageKey = "courseCardFontScale"
 
     private let defaults: UserDefaults
-    private let logger = Logger(subsystem: "org.ntust.app.TigerDuck", category: "FontScale")
-
-    /// `UserDefaults(suiteName:)` cannot tell: it returns nil only for reserved
-    /// names and hands back a process-local store for a group the process has no
-    /// entitlement for. See `WidgetSnapshotStore.isAppGroupAvailable(_:)` for the
-    static func isAppGroupAvailable(_ identifier: String) -> Bool {
-        FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: identifier
-        ) != nil
-    }
 
     init(appGroupIdentifier: String = AppUserDefaults.appGroupIdentifier) {
-        let requiresSharedContainer = appGroupIdentifier == AppUserDefaults.appGroupIdentifier
-        if !requiresSharedContainer || Self.isAppGroupAvailable(appGroupIdentifier),
-           let suite = AppUserDefaults.suite(appGroupIdentifier) {
-            self.defaults = suite
-        } else {
-            assertionFailure(
-                "App Group suite '\(appGroupIdentifier)' unavailable — verify `com.apple.security.application-groups` is populated in BOTH the TigerDuck app AND TigerDuckWidgets extension entitlements and that the App Group capability is enabled on each target."
-            )
-            self.defaults = .standard
-            logger.error("App Group suite '\(appGroupIdentifier, privacy: .public)' unavailable — course-name font scale will diverge between main app and widget process")
-        }
+        defaults = AppUserDefaults.sharedSuite(appGroupIdentifier)
     }
 
     func read() -> Double {

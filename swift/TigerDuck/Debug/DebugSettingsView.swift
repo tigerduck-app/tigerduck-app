@@ -8,37 +8,7 @@ struct DebugSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Time override") {
-                Toggle("Use fake time", isOn: Binding(
-                    get: { viewModel.enabled },
-                    set: { viewModel.setEnabled($0) }
-                ))
-
-                DatePicker(
-                    "Date & time",
-                    selection: Binding(
-                        get: { viewModel.draftInstant },
-                        set: { viewModel.setDraftInstant($0) }
-                    ),
-                    displayedComponents: [.date, .hourAndMinute]
-                )
-                .disabled(!viewModel.enabled)
-
-                Picker("Mode", selection: Binding(
-                    get: { viewModel.frozen },
-                    set: { viewModel.setFrozen($0) }
-                )) {
-                    Text("Frozen").tag(true)
-                    Text("Ticking").tag(false)
-                }
-                .pickerStyle(.segmented)
-                .disabled(!viewModel.enabled)
-            }
-
-            Section("Effective now") {
-                Text(viewModel.effectiveNow.formatted(date: .complete, time: .standard))
-                    .font(.system(.body, design: .monospaced))
-            }
+            DebugClockSections(viewModel: viewModel)
         }
         .navigationTitle("Time override")
         .task { await viewModel.observeEffectiveNow() }

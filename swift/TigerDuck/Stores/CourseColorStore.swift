@@ -16,7 +16,7 @@ final class CourseColorStore {
             load: { files.loadCourseColorMapIfReadable() },
             save: { files.saveCourseColorMap($0) },
             notePick: { files.notePickedCourseColor($0) },
-            forgetPicks: { files.savePickedCourseColors([]) }
+            forgetPicks: { files.savePickedCourseColors(files.loadPickedCourseColors().subtracting($0)) }
         )
     }
 
@@ -128,13 +128,13 @@ final class CourseColorStore {
         return changed
     }
 
-    /// Fresh colours for every course, final like a pick: the picks and the Moodle waits go.
     func reassignAll(courses: [SDCourse], ids: [String: Int], palette: [UInt32], for signIn: SignIn) {
         let moodleColors = Self.moodleColors(of: courses, ids: ids)
+        let courseNos = courses.map(\.courseNo)
         let reset = saving(signIn, unchanged: false) {
-            $0.reassignAll(courseNos: courses.map(\.courseNo), moodleColors: moodleColors, palette: palette)
+            $0.reassignAll(courseNos: courseNos, moodleColors: moodleColors, palette: palette)
         }
         guard reset else { return }
-        changingWaits(signIn) { $0 = MoodleColorWaits() }
+        changingWaits(signIn) { $0.forget(courseNos) }
     }
 }

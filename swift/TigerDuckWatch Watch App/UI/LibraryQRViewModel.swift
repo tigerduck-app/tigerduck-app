@@ -32,17 +32,16 @@ final class LibraryQRViewModel {
             .receive(on: RunLoop.main)
             .sink { [weak self] newValue in
                 guard let self else { return }
-                self.hasCredentials = newValue
-                self.username = self.store.currentUsername()
-                if newValue {
-                    self.startRefreshCycle()
-                } else {
-                    self.stopTimers()
+                let username = self.store.currentUsername()
+                if !newValue || username != self.username {
                     self.qrImage = nil
                     self.renderedPayload = nil
                     self.error = nil
                     LibraryQRCache.shared.clear()
                 }
+                self.hasCredentials = newValue
+                self.username = username
+                if newValue { self.startRefreshCycle() } else { self.stopTimers() }
             }
     }
 
@@ -103,6 +102,7 @@ final class LibraryQRViewModel {
                 isLoading = false
                 consecutiveErrors = 0
                 restartCountdown(from: remaining)
+            } catch is CancellationError {
             } catch WatchLibraryServiceError.credentialsNotFound {
                 isLoading = false
                 hasCredentials = false
@@ -118,18 +118,58 @@ final class LibraryQRViewModel {
         }
     }
 
-    private func fetchPayload() async throws -> (payload: String, remaining: Int) {
+    typealias Code = (payload: String, remaining: Int)
+
+    private func fetchPayload() async throws -> Code {
         if let code = store.fixedCode() { return (code, LibraryQRCache.lifetime) }
         let phoneReachable = WCSession.isSupported() && WCSession.default.isReachable
-        var phoneError: Error?
-        if phoneReachable {
-            do { return try await Self.requestFromPhone() } catch { phoneError = error }
-        }
         if !phoneReachable, !(await NetworkMonitor.shared.isReachable()) {
             throw WatchLibraryServiceError.offline
         }
+        return try await Self.fetchCode(
+            asksPhone: phoneReachable, fromPhone: { try await Self.requestFromPhone() },
+            tokenIsValid: { WatchLibraryService.isTokenValid },
+            fromLibrary: { try await WatchLibraryService.generateQRCode() }
+        )
+    }
+
+    /// Throws `CancellationError` when the account changed meanwhile.
+    static func fetchCode(
+        asksPhone: Bool, fromPhone: () async throws -> Code, tokenIsValid: () -> Bool, fromLibrary: () async throws -> String
+    ) async throws -> Code {
+        let account = WatchLibraryService.storedAccount
+        func checkAccount() throws {
+            guard WatchLibraryService.storedAccount == account else { throw CancellationError() }
+        }
         do {
-            return (try await WatchLibraryService.generateQRCode(), LibraryQRCache.lifetime)
+            let code = try await requestCode(
+                for: account, asksPhone: asksPhone, fromPhone: fromPhone, tokenIsValid: tokenIsValid, fromLibrary: fromLibrary
+            )
+            try checkAccount()
+            return code
+        } catch {
+            try checkAccount()
+            throw error
+        }
+    }
+
+    private static func requestCode(
+        for account: [String]?, asksPhone: Bool, fromPhone: () async throws -> Code, tokenIsValid: () -> Bool,
+        fromLibrary: () async throws -> String
+    ) async throws -> Code {
+        var phoneError: Error?
+        if asksPhone {
+            do {
+                return try await fromPhone()
+            } catch WatchLibraryServiceError.phoneAskedInVain where !tokenIsValid() {
+                WatchLibraryService.startPause(WatchLibraryServiceError.phoneAskedInVain, for: account)
+                throw WatchLibraryServiceError.phoneAskedInVain
+            } catch {
+                phoneError = error
+            }
+        }
+        do {
+            return (try await fromLibrary(), LibraryQRCache.lifetime)
         } catch WatchLibraryServiceError.credentialsNotFound {
             throw WatchLibraryServiceError.credentialsNotFound
         } catch WatchLibraryServiceError.pinMismatch {
@@ -139,7 +179,7 @@ final class LibraryQRViewModel {
         }
     }
 
-    private static func requestFromPhone() async throws -> (payload: String, remaining: Int) {
+    private static func requestFromPhone() async throws -> Code {
         try await withCheckedThrowingContinuation { continuation in
             WCSession.default.sendMessage(
                 [WatchWireFormat.MessageKey.kind: WatchWireFormat.MessageKind.libraryQRRequest],
@@ -149,7 +189,10 @@ final class LibraryQRViewModel {
                         continuation.resume(returning: (payload, remaining))
                     } else {
                         let message = reply[WatchWireFormat.LibraryQRKey.error] as? String ?? "no payload"
-                        continuation.resume(throwing: WatchLibraryServiceError.qrGenerationFailed(message))
+                        let askedLibrary = reply[WatchWireFormat.LibraryQRKey.askedLibrary] as? Bool == true
+                        continuation.resume(
+                            throwing: askedLibrary ? WatchLibraryServiceError.phoneAskedInVain : .qrGenerationFailed(message)
+                        )
                     }
                 },
                 errorHandler: { continuation.resume(throwing: $0) }
@@ -198,8 +241,6 @@ final class LibraryQRViewModel {
         return timer
     }
 
-    /// phone's `CIFilter.qrCodeGenerator()` here — CoreImage is unavailable
-    /// on watchOS. `WatchQRCodeGenerator` computes the module matrix in
     private static func makeQRImage(from payload: String) -> UIImage? {
         guard let matrix = WatchQRCodeGenerator.encode(payload, ecc: .medium) else {
             return nil

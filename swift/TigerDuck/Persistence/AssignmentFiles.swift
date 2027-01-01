@@ -116,6 +116,7 @@ private struct CachedAssignment: Codable {
     let originalDueDate: Date?
     let extensionDueDate: Date?
     let semester: String?
+    let publishedAt: Date?
 
     init(from assignment: SDAssignment) {
         assignmentId = assignment.assignmentId
@@ -130,6 +131,7 @@ private struct CachedAssignment: Codable {
         originalDueDate = assignment.originalDueDate
         extensionDueDate = assignment.extensionDueDate
         semester = assignment.semester
+        publishedAt = assignment.publishedAt
     }
 
     func toSDAssignment() -> SDAssignment {
@@ -145,7 +147,8 @@ private struct CachedAssignment: Codable {
             cutoffDate: cutoffDate,
             submittedAt: submittedAt,
             extensionDueDate: extensionDueDate,
-            semester: semester
+            semester: semester,
+            publishedAt: publishedAt
         )
     }
 }

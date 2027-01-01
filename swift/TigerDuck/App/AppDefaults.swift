@@ -80,6 +80,7 @@ nonisolated extension Defaults.Keys {
         AppConstants.UserDefaultsKeys.invertSliderDirection,
         default: false
     )
+    static let showsAssignmentScores = Key<Bool>(AppConstants.UserDefaultsKeys.showsAssignmentScores, default: false)
     static let flipToLibraryEnabled = Key<Bool>(
         AppConstants.UserDefaultsKeys.flipToLibraryEnabled,
         default: false
@@ -94,6 +95,7 @@ nonisolated extension Defaults.Keys {
     /// The icon the Default choice shows, the first of the portal's order this build ships.
     static let defaultAppIcon = Key<AppIcon?>("defaultAppIcon")
     static let appHome = Key<AppHomeCopy?>("appHome")
+    static let emptyClassroomBuildingOrder = Key<[String]>("emptyClassroomBuildingOrder", default: [])
     static let courseEvaluationRules = Key<CourseEvaluationRulesStore.Copy?>("courseEvaluationRules")
     /// SHA-256 of each evaluation page `CourseEvaluationReports` sent, the latest 200.
     static let courseEvaluationReportedPages = Key<[String]>("courseEvaluationReportedPages", default: [])
@@ -200,6 +202,7 @@ nonisolated extension Defaults.Keys {
     static let lastUpdateCheckAt = Key<Date?>(
         AppConstants.UserDefaultsKeys.lastUpdateCheckAt
     )
+    static let internalTestFlightBuild = Key<String?>(AppConstants.UserDefaultsKeys.internalTestFlightBuild)
     static let lastReportedUnparseableStoreVersion = Key<String?>(
         AppConstants.UserDefaultsKeys.lastReportedUnparseableStoreVersion
     )
@@ -272,6 +275,7 @@ nonisolated extension AccountKeys {
     )
     static let ntustStoredPasswordRefusals = AccountKey<Int>("ntustStoredPasswordRefusals", default: 0)
     static let ntustStoredPasswordRefusedAt = AccountKey<Date?>("ntustStoredPasswordRefusedAt")
+    static let ntustStoredPasswordUnansweredAt = AccountKey<Date?>("ntustStoredPasswordUnansweredAt")
     static let ntustStoredPasswordWrong = AccountKey<Bool>("ntustStoredPasswordWrong", default: false)
     /// The account's `home_layout` document as this device holds it (`HomeLayoutDocument`).
     static let homeLayoutDocument = AccountKey<Data?>("homeLayoutDocument")

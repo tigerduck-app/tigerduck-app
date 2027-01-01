@@ -27,6 +27,7 @@ struct MoodleGradesView: View {
                             itemsCard(items)
                         }
                     }
+                    .growsFromItsTop()
                     .revealsAfterLoading()
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -55,6 +56,8 @@ struct MoodleGradesView: View {
         .moodleListChrome(
             title: String(localized: "course_detail_moodle_grades_label"),
             page: .gradeReport(courseId: store.courseId),
+            showsSettings: false,
+            showsGradeScale: true,
             load: store.grades.load,
             refresh: { await store.refreshGrades() }
         )
@@ -93,7 +96,7 @@ struct MoodleGradesView: View {
     }
 
     private func assignment(of item: MoodleGradeItem) -> MoodleCourseAssignments.Entry? {
-        guard item.module == "assign", let cmid = item.cmid, item.itemNumber == 0 else { return nil }
+        guard item.isAssignmentGrade, let cmid = item.cmid else { return nil }
         return store.assignments.list.first { $0.record.cmId == cmid }
     }
 
@@ -109,6 +112,13 @@ struct MoodleGradesView: View {
                 if isOn { expanded.insert(id) } else { expanded.remove(id) }
             }
         )
+    }
+}
+
+extension View {
+    /// A `List` gives a row its new height at once and centers the content, still growing, in it.
+    func growsFromItsTop() -> some View {
+        frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
     }
 }
 
@@ -178,6 +188,7 @@ struct MoodleGradeRow: View {
                     feedback
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 

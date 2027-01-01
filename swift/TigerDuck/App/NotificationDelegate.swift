@@ -2,12 +2,9 @@ import Foundation
 import UserNotifications
 import os
 
-/// Lifetime: `UNUserNotificationCenter` holds its delegate weakly, so
-/// `PushAppDelegate` keeps the strong reference. The delegate itself
+/// `UNUserNotificationCenter` holds its delegate weakly, so `PushAppDelegate` keeps the strong reference.
 final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
-    /// any responses buffered while the closure was still nil — covers
-    /// the cold-launch case where iOS delivers `didReceive` before
-    /// SwiftUI's `.onAppear` runs to wire this closure.
+    /// A tap that launches the app can reach `didReceive` before any view appears.
     var routeTap: ((UNNotificationResponse) -> Void)? {
         didSet {
             guard routeTap != nil, !pendingResponses.isEmpty else { return }

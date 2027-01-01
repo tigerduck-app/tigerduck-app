@@ -1,10 +1,29 @@
 import Foundation
 
+@MainActor
+final class DemoPenPalBlocks {
+    static let shared = DemoPenPalBlocks()
+
+    private var held = SignInBound<[PenPalAPI.Block]>(empty: [])
+
+    /// Newest first, as the backend lists them.
+    var blocks: [PenPalAPI.Block] { held.value }
+
+    func add(_ student: PenPalAPI.Block, for signIn: SignIn) {
+        held.set([student] + blocks.filter { $0.id != student.id }, for: signIn)
+    }
+
+    func remove(_ studentId: String, for signIn: SignIn) {
+        held.set(blocks.filter { $0.id != studentId }, for: signIn)
+    }
+}
+
 /// The list takes a change to a pen pal only after the backend did.
 @MainActor
 struct PenPalChanges {
     var list: ImportedClassTableStore = .shared
     var client = PenPalClient()
+    var demoBlocks = DemoPenPalBlocks.shared
     var readListAgain: @MainActor (SignIn) -> Void = { SchoolRefresh.penPals(for: $0) }
 
     /// The demo account's pen pal is on no backend, so its changes are the list's alone.
@@ -41,8 +60,12 @@ struct PenPalChanges {
             // The other student or another device ended it first.
         }
         // The backend says nothing of a block it passed over, as the other student had ended the pairing.
-        if blocking, !signIn.isDemo, let studentId = person.studentId {
-            try await client.refuseRequest(from: studentId, blocking: true, for: signIn)
+        if blocking, let studentId = person.studentId {
+            if signIn.isDemo {
+                demoBlocks.add(PenPalAPI.Block(studentId: studentId, name: person.penPal?.name), for: signIn)
+            } else {
+                try await client.refuseRequest(from: studentId, blocking: true, for: signIn)
+            }
         }
         remove(person.id, for: signIn)
     }

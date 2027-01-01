@@ -81,8 +81,8 @@ struct LockScreenView: View {
 
     private var banner: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // all the slack between them. Do not apply .fixedSize() to the timer or its
-            // container: it breaks the widget reservation of Text(timerInterval:).
+            // `.fixedSize()` on the timer or its container breaks the width WidgetKit reserves for
+            // `Text(timerInterval:)`.
             HStack(spacing: 12) {
                 HStack(spacing: 6) {
                     Circle()
@@ -257,9 +257,8 @@ func countdownLabel(_ snapshot: LiveActivitySnapshot, in language: AppLanguage) 
     }
 }
 
-/// The activity can outlive its target: an end push is the only remote
-/// removal (ActivityKit has no expire-at-date API, and `staleDate` does not
-/// dismiss; see `LiveActivityCoordinator`), and the local end timer and the
+/// An activity can outlive its target: ActivityKit has no expire-at-date API, and `staleDate` does not
+/// dismiss it.
 private func terminalLabel(for scenario: LiveActivityScenarioKind, in language: AppLanguage) -> String {
     switch scenario {
     case .inClass:

@@ -13,17 +13,12 @@ final class CacheList {
         var waitForIdle: @Sendable () async -> Void = { await MoodleTraffic.shared.waitUntilIdle(for: .seconds(10)) }
     }
 
-    private static let rollout = SharedAnswers<SignIn, Bool>()
-
     private let conditions: Conditions
     private var running: Task<Void, Never>?
 
     init(conditions: Conditions? = nil) {
         self.conditions = conditions ?? Conditions(isAllowed: { signIn in
-            let answer = try? await Self.rollout.answer(for: signIn, under: FreshnessPolicy(lifetime: 30 * 60)) {
-                try await FeatureFlag.backgroundCache.isOn(for: signIn)
-            }
-            return answer == true
+            (try? await FeatureFlag.backgroundCache.isOn(for: signIn)) == true
         })
     }
 
@@ -91,7 +86,7 @@ final class CacheList {
         case refused
         /// Moodle was asked and gave nothing usable, which can be this copy's fault or Moodle's.
         case failed
-        /// No network, an ended sign-in or a round that ended.
+        /// No network, a pause after a 429, an ended sign-in or a round that ended.
         case notAsked
     }
 
@@ -102,7 +97,8 @@ final class CacheList {
         } catch {
             switch error as? MoodleWebserviceError {
             case .accessDenied: return .refused
-            case .transientNetwork(_, .notConnectedToInternet?), .transientNetwork(_, .cancelled?): return .notAsked
+            case .transientNetwork(_, .notConnectedToInternet?, _), .transientNetwork(_, .cancelled?, _),
+                 .transientNetwork(_, .resourceUnavailable?, _): return .notAsked
             case .malformedResponse, .httpStatus, .transientNetwork, .siteMaintenance, .invalidToken: return .failed
             default: return .notAsked
             }

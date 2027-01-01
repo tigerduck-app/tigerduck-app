@@ -155,6 +155,30 @@ struct PenPalsOwnSyncOffTests {
         }
     }
 
+    @Test("a pen pal who shares only their clubs gets an empty room as tall as the term picker, and no credits")
+    func noTermToPick() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "PenPalsOwnSyncOffTests.\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ImportedClassTableStore(fileURL: root.appending(path: "imported.json"), signedInStudentId: { "B11300000" })
+        let allows = PenPalAPI.Allows(latestClassTable: false, clubs: true, assignments: false)
+        let record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
+        let penPal = ImportedPerson(id: UUID(), studentId: "B11300009", nickname: "Pal", importedAt: Date(), sharedAt: nil, terms: [], penPal: record)
+        store.update(for: testSignIn) { $0 = [penPal] }
+        let model = ClassTableViewModel(courses: CourseStore(folders: CacheFolders(root: root)), importedTables: store)
+        func height() -> CGFloat {
+            UIHostingController(rootView: ClassTableTermPicker(viewModel: model) { _ in })
+                .sizeThatFits(in: CGSize(width: 200, height: CGFloat.greatestFiniteMagnitude)).height
+        }
+        let own = height()
+
+        store.show(penPal.id)
+        model.showShownTable()
+
+        #expect(model.availableSemesters.isEmpty)
+        #expect(own > 20 && height() == own)
+        #expect(ClassTableOwnerLabel(owner: "Pal", credits: nil).spoken == "Pal")
+    }
+
     private static func asking(hasPenPals: Bool = true, isLast: Bool? = true) -> SyncOffQuestion {
         SyncOffQuestion(hasPenPals: { hasPenPals }, isLastSharingDevice: { _ in isLast })
     }

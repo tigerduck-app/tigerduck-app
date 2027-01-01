@@ -59,6 +59,7 @@ extension LibrarySignInTests {
             #expect(LibraryService.storedPasswordRetry == nil)
             #expect(LibraryService.canSignInWithStoredCredentials)
             #expect(Self.watchEpoch == epoch)
+            LibraryPasswordRetry.endPauseForTryByHand()
             _ = try await LibraryService.ensureToken { _, _ in Self.answer() }
         }
     }

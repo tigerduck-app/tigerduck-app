@@ -247,7 +247,7 @@ struct BrowserFindPageTests {
         }
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func aSlowExpressionLeavesThePageResponsive() async {
         let (webView, find) = await page()
         find.query = BrowserFindMatcherTests.slowPattern

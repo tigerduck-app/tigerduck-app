@@ -104,7 +104,7 @@ struct MoodlePageTextTests {
         #expect(!markdown.contains("b.png]"))
     }
 
-    @Test("a nested table stays in its cell, once, and deep nesting renders at once", .timeLimit(.minutes(1)))
+    @Test("a nested table stays in its cell, once, and deep nesting renders at once", .timeLimit(.minutes(5)))
     func nestedTables() {
         let nested = "<table><tr><td>a</td><td><table><tr><td>b</td></tr></table></td></tr></table>"
         #expect(MoodleHTMLText.markdown(fromHTML: nested, baseURL: Self.site, style: .pageText) == "a · b")

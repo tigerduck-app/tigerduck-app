@@ -1,5 +1,6 @@
 import Foundation
 import Defaults
+import os
 #if os(iOS)
 import UIKit
 #else
@@ -22,46 +23,37 @@ final class UpdateNotifyCoordinator {
 
     var lastManualCheckResult: ManualCheckResult?
 
-    struct PendingUpdate: Equatable {
-        let latestVersion: String
-        let appStoreURL: URL
-    }
-
-    enum ManualCheckResult: Equatable {
+    private enum Finding {
+        case newer(PendingUpdate)
         case upToDate
-        case offered(PendingUpdate)
+        case unreadable
         case failed
     }
 
     typealias ErrorReporter = AppStoreLookup.ErrorReporter
 
     private let appStore: AppStoreLookup
+    private let testFlight: TestFlightLookup
     private let repository: WhatsNewRepository
 
     nonisolated init(
         bundleId: String = Bundle.main.bundleIdentifier ?? "org.ntust.app.TigerDuck",
         session: URLSession = .shared,
+        testFlight: TestFlightLookup = TestFlightLookup(),
         repository: WhatsNewRepository? = nil,
         reportError: @escaping ErrorReporter = { AppLogger.captureError($0, context: $1) }
     ) {
         appStore = AppStoreLookup(bundleId: bundleId, session: session, reportError: reportError)
+        self.testFlight = testFlight
         self.repository = repository ?? WhatsNewRepository()
     }
 
-    func hasWhatsNewContent(in app: AppEnvironment) -> Bool {
-        latestWhatsNew(in: app) != nil
-    }
-
-    func latestWhatsNew(in app: AppEnvironment) -> WhatsNewPresentation? {
+    func whatsNewHistory() -> WhatsNewPresentation? {
         let languageTag = WhatsNewLanguage.currentLanguageTag
-        let current = AppVersion.current
-        return WhatsNewFlowBuilder.replay(
+        return WhatsNewFlowBuilder.history(
+            upTo: AppVersion.current,
             language: WhatsNewLanguage(languageTag: languageTag),
-            upTo: current,
-            releases: WhatsNewCatalog.releases,
-            latestSummary: repository.latestEntry(languageTag: languageTag, upTo: current),
-            summaryFor: { repository.entry(forVersion: $0, languageTag: languageTag) },
-            isApplicable: { $0.isApplicable(app) }
+            summaries: repository.entries(languageTag: languageTag)
         )
     }
 
@@ -103,19 +95,20 @@ final class UpdateNotifyCoordinator {
             return
         }
         #endif
-        if let last = Defaults[.lastUpdateCheckAt] {
+        let last = Defaults[.lastUpdateCheckAt]
+        if let last {
             let delta = Date().timeIntervalSince(last)
             if delta >= 0 && delta < AppConstants.updateCheckThrottle {
                 return
             }
         }
-        Task { await performCheck(manual: false) }
+        Task { await performCheck(manual: false, isFirst: last == nil) }
     }
 
     #if DEBUG
     private func surfaceSyntheticUpdatePrompt() async {
         let appStoreURL = await appStore.anyStoreLink() ?? URL(string: "https://apps.apple.com/")!
-        pendingUpdate = PendingUpdate(latestVersion: "99.0.0", appStoreURL: appStoreURL)
+        pendingUpdate = PendingUpdate(latestVersion: "99.0.0", url: appStoreURL, source: .appStore)
     }
     #endif
 
@@ -128,9 +121,9 @@ final class UpdateNotifyCoordinator {
         switch action {
         case .updateNow:
             #if os(iOS)
-            UIApplication.shared.open(pending.appStoreURL, options: [:], completionHandler: nil)
+            UIApplication.shared.open(pending.url, options: [:], completionHandler: nil)
             #else
-            NSWorkspace.shared.open(pending.appStoreURL)
+            NSWorkspace.shared.open(pending.url)
             #endif
             pendingUpdate = nil
         case .later:
@@ -175,63 +168,72 @@ final class UpdateNotifyCoordinator {
     }
     #endif
 
-    private func performCheck(manual: Bool) async {
+    private func performCheck(manual: Bool, isFirst: Bool = false) async {
         if manual {
             isCheckingForUpdate = true
             lastManualCheckResult = nil
         }
         defer { if manual { isCheckingForUpdate = false } }
 
-        let result = await appStore.latest()
-        switch result {
-        case .found, .noRecord:
+        let source: UpdateSource = await testFlight.isInstalledFromTestFlight() ? .testFlight : .appStore
+        if source == .testFlight, isFirst {
+            // App Review runs in the sandbox too, on a new install, and has no TestFlight to go to.
             Defaults[.lastUpdateCheckAt] = Date()
-        case .failed:
-            if manual { Defaults[.lastUpdateCheckAt] = Date() }
-        }
-
-        switch result {
-        case .failed:
-            if manual { lastManualCheckResult = .failed }
             return
+        }
+        let finding = await source == .testFlight ? checkTestFlight() : checkAppStore()
+        if case .failed = finding, !manual { return }
+        Defaults[.lastUpdateCheckAt] = Date()
+
+        switch finding {
+        case .failed, .unreadable:
+            if manual { lastManualCheckResult = .failed(source) }
+        case .upToDate:
+            if manual { lastManualCheckResult = .upToDate }
+        case .newer(let pending):
+            guard manual || !isHeldBack(pending.latestVersion) else { return }
+            pendingUpdate = pending
+            if manual { lastManualCheckResult = .offered(pending) }
+        }
+    }
+
+    private func checkTestFlight() async -> Finding {
+        do {
+            guard let build = try await testFlight.newerBuild() else { return .upToDate }
+            return .newer(PendingUpdate(
+                latestVersion: build.label, url: TestFlightLookup.appPage, source: .testFlight
+            ))
+        } catch {
+            AppLogger.network.info("TestFlight builds fetch failed: \(error, privacy: .private)")
+            return .failed
+        }
+    }
+
+    private func checkAppStore() async -> Finding {
+        switch await appStore.latest() {
+        case .failed:
+            return .failed
         case .noRecord:
-            // Apple has no public record (TestFlight, or an unlisted region), so nothing newer is
-            // public: a manual check reports up to date and a background check does nothing.
-            if manual { lastManualCheckResult = .upToDate }
-            return
-        case .found:
-            break
-        }
-
-        guard case let .found(lookup) = result else { return }
-
-        guard let latest = AppVersion(lookup.version) else {
-            appStore.reportUnparseableVersion(lookup.version)
-            if manual { lastManualCheckResult = .failed }
-            return
-        }
-
-        guard latest > AppVersion.current else {
-            if manual { lastManualCheckResult = .upToDate }
-            return
-        }
-
-        if !manual, Defaults[.skippedUpdateVersion] == lookup.version {
-            return
-        }
-
-        if !manual,
-           Defaults[.lastPromptedUpdateVersion] == lookup.version,
-           let lastPromptedAt = Defaults[.lastPromptedUpdateAt] {
-            let delta = Date().timeIntervalSince(lastPromptedAt)
-            if delta >= 0 && delta < AppConstants.updatePromptCooldown {
-                return
+            // Apple has no public record (an unlisted region), so nothing newer is public.
+            return .upToDate
+        case .found(let lookup):
+            guard let latest = AppVersion(lookup.version) else {
+                appStore.reportUnparseableVersion(lookup.version)
+                return .unreadable
             }
+            guard latest > AppVersion.current else { return .upToDate }
+            return .newer(PendingUpdate(
+                latestVersion: lookup.version, url: AppStoreLookup.storeLink(trackId: lookup.trackId), source: .appStore
+            ))
         }
+    }
 
-        let pending = PendingUpdate(latestVersion: lookup.version, appStoreURL: AppStoreLookup.storeLink(trackId: lookup.trackId))
-        pendingUpdate = pending
-        if manual { lastManualCheckResult = .offered(pending) }
+    private func isHeldBack(_ version: String) -> Bool {
+        if Defaults[.skippedUpdateVersion] == version { return true }
+        guard Defaults[.lastPromptedUpdateVersion] == version, let lastPromptedAt = Defaults[.lastPromptedUpdateAt] else {
+            return false
+        }
+        return (0..<AppConstants.updatePromptCooldown).contains(Date().timeIntervalSince(lastPromptedAt))
     }
 
     nonisolated static var bundleVersionString: String {

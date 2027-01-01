@@ -22,6 +22,7 @@ struct PenPalRequestStoreTests {
         var blocked: PenPalPairingFailure?
         var refreshes = 0
         var noted: [[UUID]] = []
+        let demoBlocks = DemoPenPalBlocks()
         private(set) var store = PenPalRequestStore()
 
         init(signIns: SignInSeries = testSignIns) {
@@ -30,7 +31,7 @@ struct PenPalRequestStoreTests {
             let base = base
             store = PenPalRequestStore(
                 client: PenPalClient(baseURL: { base }, session: URLSession(configuration: config), auth: .signedIn(in: signIns) { "Bearer session" }),
-                blocked: { [weak self] _ in self?.blocked }, refreshPenPals: { [weak self] _ in self?.refreshes += 1 },
+                demoBlocks: demoBlocks, blocked: { [weak self] _ in self?.blocked }, refreshPenPals: { [weak self] _ in self?.refreshes += 1 },
                 noteReceived: { [weak self] requests, _ in self?.noted.append(requests.map(\.id)) }
             )
         }
@@ -265,8 +266,15 @@ struct PenPalRequestStoreTests {
                 id: Self.ming, student: .init(studentId: "B11300009", name: "王小明"), receivedAt: Date(), withdrawn: false
             )
             world.store.show(.init(received: [request]), for: demo)
+            #expect(await world.store.accept(request, for: demo) == .unavailableInDemo)
             #expect(await world.store.refuse(request, for: demo) == nil)
             #expect(world.received == [])
+            #expect(world.demoBlocks.blocks.isEmpty)
+
+            world.store.show(.init(received: [request]), for: demo)
+            #expect(await world.store.refuse(request, blocking: true, for: demo) == nil)
+            #expect(world.received == [])
+            #expect(world.demoBlocks.blocks == [.init(studentId: "B11300009", name: "王小明")])
             #expect(SettingsAPIStub.requests(under: world.base).isEmpty)
         }
     }

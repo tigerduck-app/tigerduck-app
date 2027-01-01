@@ -19,9 +19,10 @@ struct TextFileTests {
         ("slides.pdf", .quickLook),
         ("photo.jpg", .quickLook),
         ("report.docx", .quickLook),
-        ("readme.txt", .quickLook),
+        ("scores.csv", .quickLook),
         ("archive.zip", .quickLook),
         ("output", .textIfReadable),
+        ("README.TXT", .textIfReadable),
         ("data.zzzq", .textIfReadable),
     ])
     func routes(_ name: String, _ route: TextFile.Route) {

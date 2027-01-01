@@ -26,6 +26,22 @@ protocol PushTokenSource: AnyObject {
     var onSyncTrigger: (() async -> FullSyncOutcome)? { get set }
 }
 
+/// APNs can deliver a token or an error before the coordinator asks for it.
+final class HeldUntilForwarded<Value> {
+    private var held: Value?
+    var forward: ((Value) -> Void)? {
+        didSet {
+            guard let held, forward != nil else { return }
+            self.held = nil
+            send(held)
+        }
+    }
+
+    func send(_ value: Value) {
+        if let forward { forward(value) } else { held = value }
+    }
+}
+
 struct PushDiagnostic: Sendable {
     let isStarted: Bool
     let liveActivitiesEnabled: Bool

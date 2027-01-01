@@ -4,43 +4,13 @@ import SwiftUI
 #if DEBUG
 struct MacDeveloperSettingsView: View {
     @Environment(AppEnvironment.self) private var app
-    @State private var viewModel = MacDebugClockViewModel()
+    @State private var viewModel = DebugSettingsViewModel()
     @State private var snapshot: PushDiagnostic?
     @State private var refreshTimer: Timer?
 
     var body: some View {
         Form {
-            Section("Time override") {
-                Toggle("Use fake time", isOn: Binding(
-                    get: { viewModel.enabled },
-                    set: { viewModel.setEnabled($0) }
-                ))
-
-                DatePicker(
-                    "Date & time",
-                    selection: Binding(
-                        get: { viewModel.draftInstant },
-                        set: { viewModel.setDraftInstant($0) }
-                    ),
-                    displayedComponents: [.date, .hourAndMinute]
-                )
-                .disabled(!viewModel.enabled)
-
-                Picker("Mode", selection: Binding(
-                    get: { viewModel.frozen },
-                    set: { viewModel.setFrozen($0) }
-                )) {
-                    Text("Frozen").tag(true)
-                    Text("Ticking").tag(false)
-                }
-                .pickerStyle(.segmented)
-                .disabled(!viewModel.enabled)
-            }
-
-            Section("Effective now") {
-                Text(viewModel.effectiveNow.formatted(date: .complete, time: .standard))
-                    .font(.system(.body, design: .monospaced))
-            }
+            DebugClockSections(viewModel: viewModel)
 
             Section {
                 Text("Time override is mirrored across Home, Class Table, and Calendar. Notifications are disabled on macOS — there is no equivalent of the iPhone fake-push button here.")
@@ -114,59 +84,6 @@ struct MacDeveloperSettingsView: View {
 
     private func refreshSnapshot() async {
         snapshot = await app.pushCoordinator.currentSnapshot()
-    }
-}
-
-@MainActor
-@Observable
-private final class MacDebugClockViewModel {
-    var enabled: Bool
-    var draftInstant: Date
-    var frozen: Bool
-    private(set) var effectiveNow: Date
-
-    init() {
-        let current = DebugClockController.shared.currentOverride()
-        self.enabled = current != nil
-        self.draftInstant = current?.instant ?? Date()
-        self.frozen = current?.frozen ?? true
-        self.effectiveNow = AppClock.now()
-    }
-
-    func observeEffectiveNow() async {
-        effectiveNow = AppClock.now()
-        while !Task.isCancelled {
-            try? await AppClock.sleep(until: ContinuousClock.now + .seconds(1))
-            effectiveNow = AppClock.now()
-        }
-    }
-
-    func setEnabled(_ newValue: Bool) {
-        enabled = newValue
-        if newValue {
-            pushOverride()
-        } else {
-            DebugClockController.shared.setOverride(nil)
-        }
-    }
-
-    func setDraftInstant(_ newValue: Date) {
-        draftInstant = newValue
-        if enabled { pushOverride() }
-    }
-
-    func setFrozen(_ newValue: Bool) {
-        frozen = newValue
-        if enabled { pushOverride() }
-    }
-
-    private func pushOverride() {
-        let override = ClockOverride(
-            instant: draftInstant,
-            frozen: frozen,
-            savedAtReal: Date()
-        )
-        DebugClockController.shared.setOverride(override)
     }
 }
 #endif

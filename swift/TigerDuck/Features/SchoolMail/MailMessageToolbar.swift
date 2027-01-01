@@ -7,6 +7,7 @@ enum MailDeleteConfirmation { case toTrash, permanent }
 struct MailMessageToolbar: ToolbarContent {
     @Bindable var viewModel: MailMessageViewModel
     let onCompose: (MailComposeMode) -> Void
+    let onFlag: (() -> Void)?
     let onMove: () -> Void
     let onDelete: (MailDeleteConfirmation) -> Void
 
@@ -42,6 +43,7 @@ struct MailMessageToolbar: ToolbarContent {
                     }
                 }
                 Section {
+                    if let onFlag { Button(action: onFlag) { label(.toggleFlag) } }
                     Button { Task { await viewModel.toggleSeen() } } label: { label(.toggleRead) }
                     Button { onMove() } label: { label(.move) }
                         .disabled(viewModel.isMoving)

@@ -7,6 +7,8 @@ struct HomeDisplayToggles: View {
         #if os(iOS)
         Toggle(SettingsRow.invertSlider.label, isOn: $preferences.invertSliderDirection)
             .settingsRow(.invertSlider)
+        Toggle(SettingsRow.showAssignmentScores.label, isOn: $preferences.showsAssignmentScores)
+            .settingsRow(.showAssignmentScores)
         #endif
     }
 }

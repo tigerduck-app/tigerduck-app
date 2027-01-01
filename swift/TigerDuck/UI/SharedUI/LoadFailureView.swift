@@ -4,6 +4,7 @@ struct LoadFailureView: View {
     let title: String
     var message: String? = nil
     var isOffline = false
+    var countsRetry = true
     let onRetry: () -> Void
     @ScaledMetric(relativeTo: .largeTitle) private var heroIconSize: CGFloat = 36
 
@@ -23,8 +24,14 @@ struct LoadFailureView: View {
                     .foregroundStyle(Color.textSecondary)
                     .multilineTextAlignment(.center)
             }
-            Button(String(localized: "action_retry"), action: onRetry)
-                .buttonStyle(.bordered)
+            Group {
+                if countsRetry {
+                    RetryButton(action: onRetry)
+                } else {
+                    Button(String(localized: "action_retry"), action: onRetry)
+                }
+            }
+            .buttonStyle(.bordered)
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         .frame(maxWidth: .infinity)

@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import TigerDuck
 
-@Suite("App Store update check")
+@Suite("Update check")
 @MainActor
 struct UpdateCheckTests {
 
@@ -104,7 +104,7 @@ struct UpdateCheckTests {
 
         await Self.checkManually(coordinator)
 
-        #expect(coordinator.lastManualCheckResult == .failed)
+        #expect(coordinator.lastManualCheckResult == .failed(.appStore))
         #expect(coordinator.pendingUpdate == nil)
         #expect(reports.errors.count == 1)
     }
@@ -116,7 +116,130 @@ struct UpdateCheckTests {
 
         await Self.checkManually(coordinator, times: 3)
 
-        #expect(coordinator.lastManualCheckResult == .failed)
+        #expect(coordinator.lastManualCheckResult == .failed(.appStore))
         #expect(reports.errors.count == 1)
+    }
+
+    private static let backend = URL.knownGood("https://builds.test/v4")
+
+    private static func testFlightCoordinator(
+        installed: Int, version: String = "4.3.0", answer: String, status: Int = 200
+    ) -> UpdateNotifyCoordinator {
+        let base = backend.appending(path: UUID().uuidString)
+        let platform = PushDeviceClass.platform(for: PushDeviceClass.resolvedForBuild)
+        SettingsAPIStub.enqueue(
+            .init(statusCode: status, body: Data(answer.utf8)),
+            for: base.appending(path: "app-builds/testflight").appending(queryItems: [URLQueryItem(name: "platform", value: platform)])
+        )
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [SettingsAPIStub.self]
+        let session = URLSession(configuration: config)
+        var lookup = TestFlightLookup()
+        lookup.installed = .init(version: version, build: "\(installed)")
+        lookup.client = BackendClient(baseURL: { base }, session: session)
+        lookup.isInstalledFromTestFlight = { true }
+        return UpdateNotifyCoordinator(bundleId: "test.testflight", session: session, testFlight: lookup)
+    }
+
+    private static func withTestFlightDefaults(_ body: () async throws -> Void) async rethrows {
+        try await withExclusiveRealDefaults {
+            let saved = (Defaults[.lastUpdateCheckAt], Defaults[.internalTestFlightBuild])
+            defer { (Defaults[.lastUpdateCheckAt], Defaults[.internalTestFlightBuild]) = saved }
+            Defaults[.internalTestFlightBuild] = nil
+            try await body()
+        }
+    }
+
+    private static func builds(internal: Int, external: Int?) -> String {
+        let external = external.map { build in "{\"version\": \"4.3.0\", \"build\": \"\(build)\"}" } ?? "null"
+        return "{\"internal\": {\"version\": \"4.3.1\", \"build\": \"\(`internal`)\"}, \"external\": \(external)}"
+    }
+
+    @Test("a TestFlight install is offered its audience's newest build, in TestFlight", arguments: [
+        (155, 158, 156, "4.3.0 (156)"), (156, 158, 156, nil), (157, 158, 156, "4.3.1 (158)"), (158, 158, 156, nil),
+        (99, 100, nil, "4.3.1 (100)"),
+    ] as [(Int, Int, Int?, String?)])
+    func testFlightOffer(installed: Int, internalBuild: Int, externalBuild: Int?, offered: String?) async throws {
+        try await Self.withTestFlightDefaults {
+            let coordinator = Self.testFlightCoordinator(
+                installed: installed, version: installed == internalBuild ? "4.3.1" : "4.3.0",
+                answer: Self.builds(internal: internalBuild, external: externalBuild)
+            )
+            await coordinator.checkManually()
+
+            #expect(coordinator.pendingUpdate?.latestVersion == offered)
+            if let pending = coordinator.pendingUpdate {
+                #expect(pending.url.scheme == "itms-beta" && pending.url.lastPathComponent == "\(AppStoreLookup.appID)")
+                #expect(pending.message == offered)
+            }
+            if offered == nil { #expect(coordinator.lastManualCheckResult == .upToDate) }
+        }
+    }
+
+    @Test("a newer version is offered though its build numbers started over, and makes no internal tester of who waits for it")
+    func buildNumbersThatStartOver() async throws {
+        try await Self.withTestFlightDefaults {
+            let coordinator = Self.testFlightCoordinator(
+                installed: 158,
+                answer: #"{"internal": {"version": "4.4.0", "build": "2"}, "external": {"version": "4.3.1", "build": "1"}}"#
+            )
+            await coordinator.checkManually()
+
+            #expect(coordinator.pendingUpdate?.latestVersion == "4.3.1 (1)")
+            #expect(Defaults[.internalTestFlightBuild] == nil)
+        }
+    }
+
+    @Test("an internal tester stays one after the build they run is also released to external testers")
+    func internalTesterIsRemembered() async throws {
+        try await Self.withTestFlightDefaults {
+            await Self.testFlightCoordinator(installed: 157, answer: Self.builds(internal: 157, external: 156)).checkManually()
+            let later = Self.testFlightCoordinator(installed: 157, answer: Self.builds(internal: 158, external: 157))
+            await later.checkManually()
+
+            #expect(later.pendingUpdate?.latestVersion == "4.3.1 (158)")
+        }
+    }
+
+    @Test("a build once newer than the external one makes no internal tester of who runs a later external build")
+    func internalTesterIsForgotten() async throws {
+        try await Self.withTestFlightDefaults {
+            await Self.testFlightCoordinator(installed: 157, answer: Self.builds(internal: 157, external: 156)).checkManually()
+            let later = Self.testFlightCoordinator(installed: 160, answer: Self.builds(internal: 161, external: 160))
+            await later.checkManually()
+
+            #expect(later.lastManualCheckResult == .upToDate)
+        }
+    }
+
+    @Test("the first background check of a new install, as App Review makes, offers nothing from TestFlight")
+    func firstBackgroundCheckOnlyStartsTheClock() async throws {
+        try await Self.withTestFlightDefaults {
+            let coordinator = Self.testFlightCoordinator(installed: 157, answer: Self.builds(internal: 158, external: 156))
+            Defaults[.lastUpdateCheckAt] = nil
+            let wasOnboarded = Defaults[.hasCompletedOnboarding]
+            defer { Defaults[.hasCompletedOnboarding] = wasOnboarded }
+            Defaults[.hasCompletedOnboarding] = true
+            for _ in 0..<2 { coordinator.checkInBackground() }
+            try await waitUntil { Defaults[.lastUpdateCheckAt] != nil }
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(coordinator.pendingUpdate == nil)
+
+            Defaults[.lastUpdateCheckAt] = .distantPast
+            coordinator.checkInBackground()
+            try await waitUntil { coordinator.pendingUpdate != nil }
+            #expect(coordinator.pendingUpdate?.latestVersion == "4.3.1 (158)")
+        }
+    }
+
+    @Test("a backend that knows no builds is a failed check that does not name the App Store")
+    func testFlightFailure() async throws {
+        try await Self.withTestFlightDefaults {
+            let coordinator = Self.testFlightCoordinator(installed: 1, answer: #"{"error": "testflight_builds_not_found"}"#, status: 404)
+            await coordinator.checkManually()
+
+            #expect(coordinator.lastManualCheckResult == .failed(.testFlight))
+            #expect(coordinator.lastManualCheckResult?.message.isEmpty == true)
+        }
     }
 }

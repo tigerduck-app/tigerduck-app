@@ -1,7 +1,6 @@
 #if os(iOS)
 import SwiftUI
 
-///
 struct SchoolMailView: View {
     var embedded: Bool = false
 
@@ -34,13 +33,7 @@ struct SchoolMailView: View {
             if account.isLoggedIn { mailList } else { signedOut }
         }
         .modifier(MailMessageDestination(session: account.session, opened: $openMessage) { route in
-            MailMessageView(
-                route: route,
-                session: viewModel.session,
-                folderRoles: viewModel.folderRoles,
-                otherFolders: viewModel.otherFolders,
-                events: viewModel.events
-            )
+            MailMessageView(route: route, list: viewModel, rowActions: rowActions)
             // The browser opens as the link confirmation closes, from the view that showed it.
             .linkRouting()
         })
@@ -126,6 +119,7 @@ struct SchoolMailView: View {
         .scrollContentBackground(.hidden)
         .background(Color.backgroundPrimary)
         .loadingReveal()
+        .revealsNewItems(viewModel.rows.map(\.id)) { $0.arrived(after: $1) }
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .safeAreaInset(edge: .bottom, alignment: .trailing) {
             MailListBottomBar(hold: sendHold, showsCompose: !isSearchFocused) {
