@@ -7,7 +7,7 @@ import SwiftUI
 @Observable
 final class PullRefresh {
     static let distance: CGFloat = 110
-    static let steps = 100
+    static let steps = 50
 
     fileprivate(set) var progress: CGFloat = 0
     fileprivate(set) var step = 0
