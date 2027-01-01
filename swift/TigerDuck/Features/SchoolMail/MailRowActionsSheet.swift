@@ -42,7 +42,7 @@ struct MailRowActionsSheet: View {
                     .foregroundStyle(Color.textSecondary)
             }
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             SheetCloseButton()
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
