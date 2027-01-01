@@ -151,12 +151,11 @@ final class MailMessageViewModel: Identifiable {
             }
             pageUIDValidity = freshValidity
             let fresh = session.seenQueue.applied(to: answered, folder: folder, uidValidity: freshValidity)
-            let flagBefore = summary?.isFlagged
+            if signIn.isCurrent, fresh.summary.isFlagged != summary?.isFlagged, content.flagSinceServerRead == nil {
+                events.post(.flagged(folder: folder, uid: uid, isFlagged: fresh.summary.isFlagged, failure: nil))
+            }
             await apply(fresh)
             if let validity, signIn.isCurrent {
-                if fresh.summary.isFlagged != flagBefore, content.flagSinceServerRead == nil {
-                    events.post(.flagged(folder: folder, uid: uid, isFlagged: fresh.summary.isFlagged, failure: nil))
-                }
                 await Task.detached { cache.saveDetail(fresh, folder: folder, uidValidity: validity, unlessWipedSince: wipeCount) }.value
             }
             if marksRead, !fresh.summary.isSeen, content.markSinceServerRead == nil, detail != nil {
