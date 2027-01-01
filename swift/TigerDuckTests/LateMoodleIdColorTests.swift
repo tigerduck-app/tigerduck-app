@@ -26,8 +26,7 @@ struct LateMoodleIdColorTests {
 
         func giveColours(_ courseNos: [String], for signIn: SignIn = testSignIn) {
             colors.ensureAssignments(
-                courses: courseNos.map(LateMoodleIdColorTests.course), ids: { self.cache.moodle.loadMoodleCourseIdMap() },
-                palette: TigerDuckTheme.coursePaletteHexes, for: signIn
+                courses: courseNos.map(LateMoodleIdColorTests.course), ids: { self.cache.moodle.loadMoodleCourseIdMap() }, for: signIn
             )
         }
 
@@ -44,11 +43,11 @@ struct LateMoodleIdColorTests {
     }
 
     @Test("A Moodle id that arrives after the course's colour moves it to Moodle's colour and asks for a sync")
-    func aLateMoodleIdMovesAnAutomaticColour() throws {
+    func aLateMoodleIdMovesAnAutomaticColour() {
         let folder = Folder()
         folder.storeIds(["CS2": 5332])
         folder.giveColours(["CS1", "CS2"])
-        #expect(Self.palette.contains(try #require(folder.colors.map["CS1"])))
+        #expect(folder.colors.map["CS1"] == TigerDuckTheme.moodleCourseColor(forCourseNo: "CS1"))
 
         folder.storeIds(["CS1": 4127, "CS2": 5332])
         folder.giveColours(["CS1", "CS2"])
@@ -58,18 +57,20 @@ struct LateMoodleIdColorTests {
         #expect(folder.syncsAsked == 1)
     }
 
-    @Test("A course first loaded with no Moodle id number moves once a later load gives it one the map holds")
-    func aCourseLoadedWithoutAnIdNumberMovesLater() throws {
+    @Test("A course with no Moodle id number moves once the map holds its term and number")
+    func aCourseWithoutAnIdNumberMovesLater() {
         let folder = Folder()
-        folder.storeIds(["CS1": 4127])
-        let fromTranscript = SDCourse(courseNo: "CS1", courseName: "CS1", semester: "1151")
-        folder.colors.ensureAssignments(
-            courses: [fromTranscript], ids: { folder.cache.moodle.loadMoodleCourseIdMap() },
-            palette: Self.palette, for: testSignIn
-        )
-        #expect(Self.palette.contains(try #require(folder.colors.map["CS1"])))
+        let withoutNumber = SDCourse(courseNo: "CS1", courseName: "CS1", semester: "1151")
+        let giveColour = {
+            folder.colors.ensureAssignments(
+                courses: [withoutNumber], ids: { folder.cache.moodle.loadMoodleCourseIdMap() }, for: testSignIn
+            )
+        }
+        giveColour()
+        #expect(folder.colors.map == ["CS1": TigerDuckTheme.moodleCourseColor(forCourseNo: "CS1")])
 
-        folder.giveColours(["CS1"])
+        folder.storeIds(["CS1": 4127])
+        giveColour()
 
         #expect(folder.colors.map == ["CS1": Self.moodle[7]])
         #expect(folder.colors.lateMoodleColors == ["CS1": Self.moodle[7]])
@@ -93,7 +94,7 @@ struct LateMoodleIdColorTests {
         let folder = Folder()
         folder.giveColours(["CS1"])
 
-        folder.colors.reassignAll(courses: [Self.course("CS1")], ids: [:], palette: Self.palette, for: testSignIn)
+        folder.colors.reassignAll(courses: [Self.course("CS1")], ids: [:], for: testSignIn)
         let reset = try #require(folder.colors.map["CS1"])
         folder.storeIds(["CS1": 4127])
         folder.giveColours(["CS1"])
@@ -111,7 +112,7 @@ struct LateMoodleIdColorTests {
         folder.giveColours(["CS1", "CS2"])
         #expect(folder.colors.lateMoodleColors == ["CS2": Self.moodle[2]])
 
-        folder.colors.reassignAll(courses: [Self.course("CS1"), Self.course("CS2")], ids: [:], palette: Self.palette, for: testSignIn)
+        folder.colors.reassignAll(courses: [Self.course("CS1"), Self.course("CS2")], ids: [:], for: testSignIn)
         let reset = try #require(folder.colors.map["CS1"])
         let echo = Self.serverColour(reset, at: Self.resetClock + 60_000_000)
         #expect(Self.late(echo, folder.colors.lateMoodleColors).holding.isEmpty)
@@ -128,7 +129,7 @@ struct LateMoodleIdColorTests {
         let folder = Folder()
         folder.giveColours(["CS1", "CS2"])
 
-        folder.colors.reassignAll(courses: [Self.course("CS1")], ids: [:], palette: Self.palette, for: testSignIn)
+        folder.colors.reassignAll(courses: [Self.course("CS1")], ids: [:], for: testSignIn)
 
         #expect(folder.cache.colors.loadMoodleColorWaits().awaiting == ["CS2"])
     }

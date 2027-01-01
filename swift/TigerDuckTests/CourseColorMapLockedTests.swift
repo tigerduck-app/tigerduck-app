@@ -42,7 +42,7 @@ struct CourseColorMapLockedTests {
         let disk = Disk(stored: ["CS1010001": 0x123456])
         let state = Self.makeState(disk, clock: TestClock(), unlocked: false)
 
-        state.ensureAssignments(courseNos: ["CS1010001", "CS1010002"], palette: Self.palette)
+        state.ensureAssignments(courseNos: ["CS1010001", "CS1010002"])
         _ = state.setColor(hex: 0x654321, for: "CS1010002", palette: Self.palette)
         #expect(!state.applyColors([("CS1010001", 0x777777)], palette: Self.palette))
         #expect(disk.writes == 0)
@@ -91,7 +91,7 @@ struct CourseColorMapLockedTests {
         }
 
         state.reload()
-        state.ensureAssignments(courseNos: ["CS1010002"], palette: Self.palette)
+        state.ensureAssignments(courseNos: ["CS1010002"])
 
         #expect(disk.contents.keys.sorted() == ["CS1010002"])
     }
@@ -128,7 +128,7 @@ struct CourseColorMapLockedTests {
 
         state.reload()
         clock.advance()
-        state.ensureAssignments(courseNos: ["CS1010003"], palette: Self.palette)
+        state.ensureAssignments(courseNos: ["CS1010003"])
 
         #expect(disk.writes == 1)
     }
