@@ -160,6 +160,46 @@ struct WatchLibraryCodeTests {
         #expect(posts == 0)
     }
 
+    @Test("the code of the account before is gone once another one is sent")
+    func anotherAccountClearsTheCode() async throws {
+        let defaults = UserDefaults.standard, store = WatchLibraryCredentialsStore(defaults: defaults)
+        store._resetForTests()
+        defer {
+            store._resetForTests()
+            LibraryQRCache.shared.clear()
+        }
+        #expect(store.apply(Self.credential(epoch: 1, code: nil)) == .applied)
+        let model = LibraryQRViewModel(store: store)
+        LibraryQRCache.shared.store(Self.code, remaining: 30)
+        #expect(store.apply(Self.credential(epoch: 2, username: "B11000001", code: nil)) == .applied)
+        defer { model.onDisappear() }
+        for _ in 0..<100 where model.username != "B11000001" { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(model.username == "B11000001")
+        #expect(model.qrImage == nil)
+        #expect(LibraryQRCache.shared.reusable() == nil)
+    }
+
+    @Test("an answer to a request made before the account changed or signed out is dropped, a failure too", arguments: [
+        (nil, false), ("B11000001", false), ("B11000001", true),
+    ] as [(String?, Bool)])
+    func aLateAnswerIsDropped(nextUsername: String?, fails: Bool) async throws {
+        let store = WatchLibraryCredentialsStore.shared
+        store._resetForTests()
+        defer { store._resetForTests() }
+        #expect(store.apply(Self.credential(epoch: 1, code: nil)) == .applied)
+        await #expect(throws: CancellationError.self) {
+            try await LibraryQRViewModel.fetchCode(
+                asksPhone: false, fromPhone: { ("phone", 30) }, tokenIsValid: { true },
+                fromLibrary: {
+                    store._resetForTests()
+                    if let nextUsername { _ = store.apply(Self.credential(epoch: 2, username: nextUsername, code: nil)) }
+                    if fails { throw URLError(.timedOut) }
+                    return "code"
+                }
+            )
+        }
+    }
+
     @Test("a failure of the account before pauses neither the new account nor ends its pause")
     func anEarlierAccountsFailurePausesNothing() async throws {
         let store = WatchLibraryCredentialsStore.shared
