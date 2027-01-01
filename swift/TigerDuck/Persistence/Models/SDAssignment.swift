@@ -18,6 +18,7 @@ final class SDAssignment {
     var extensionDueDate: Date?
     @Transient var isIgnoredByCourse = false
     @Transient var semester: String? = nil
+    @Transient var publishedAt: Date? = nil
 
     init(
         assignmentId: String,
@@ -31,7 +32,8 @@ final class SDAssignment {
         cutoffDate: Date? = nil,
         submittedAt: Date? = nil,
         extensionDueDate: Date? = nil,
-        semester: String? = nil
+        semester: String? = nil,
+        publishedAt: Date? = nil
     ) {
         self.assignmentId = assignmentId
         self.courseNo = courseNo
@@ -46,6 +48,7 @@ final class SDAssignment {
         self.originalDueDate = dueDate
         self.extensionDueDate = extensionDueDate
         self.semester = semester
+        self.publishedAt = publishedAt
         extend(to: extensionDueDate)
     }
 
@@ -90,6 +93,11 @@ final class SDAssignment {
 
         let redirectTarget = targetURL.path + (targetURL.query.map { "?\($0)" } ?? "")
         return AppConstants.moodleDeepLink(redirectingTo: redirectTarget)
+    }
+
+    var moodleCmId: Int? {
+        let items = moodleUrl.flatMap { URLComponents(string: $0) }?.queryItems
+        return items?.first { $0.name == "id" }?.value.flatMap(Int.init)
     }
 
     var moodleWebURL: URL? {
