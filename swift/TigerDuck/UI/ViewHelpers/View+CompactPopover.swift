@@ -1,13 +1,42 @@
 import SwiftUI
 
+/// A popover takes about a second to close, most of it after the card is out of sight, and an open
+/// asked for in that time is dropped.
+struct CompactPopoverState: Equatable {
+    fileprivate var isPresented = false
+    fileprivate var isOnScreen = false
+    fileprivate(set) var opensAgain = false
+
+    var isShown: Bool { isPresented || isOnScreen }
+
+    mutating func open() {
+        if isShown { opensAgain = true } else { isPresented = true }
+    }
+
+    mutating func appeared() {
+        isOnScreen = true
+        opensAgain = false
+    }
+
+    mutating func close() {
+        isPresented = false
+        opensAgain = false
+    }
+}
+
 extension View {
-    func compactPopover(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> some View) -> some View {
-        popover(isPresented: isPresented, arrowEdge: .top) {
+    func compactPopover(_ state: Binding<CompactPopoverState>, @ViewBuilder content: @escaping () -> some View) -> some View {
+        popover(isPresented: state.isPresented, arrowEdge: .top) {
             content()
+                .onAppear { state.wrappedValue.appeared() }
+                .onDisappear { state.wrappedValue.isOnScreen = false }
                 #if os(iOS)
-                .background { ClosesWhileOpening { isPresented.wrappedValue = false } }
+                .background { ClosesWhileOpening { state.wrappedValue.close() } }
                 #endif
                 .presentationCompactAdaptation(.popover)
+        }
+        .onChange(of: state.wrappedValue) { _, now in
+            if now.opensAgain, !now.isShown { state.wrappedValue = CompactPopoverState(isPresented: true) }
         }
     }
 }

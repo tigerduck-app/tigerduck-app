@@ -14,7 +14,7 @@ struct PasswordField<Field: Hashable>: View {
     /// `UIScreen.main` is deprecated on iOS 16+ and returns the wrong
     /// screen in multi-scene / Stage Manager / Sidecar configurations.
     @State private var isScreenCaptured = false
-    @State private var showsCaptureExplanation = false
+    @State private var captureExplanation = CompactPopoverState()
     @State private var captureExplanationGen = 0
 
     var body: some View {
@@ -40,7 +40,7 @@ struct PasswordField<Field: Hashable>: View {
 
             Button {
                 if isScreenCaptured {
-                    showsCaptureExplanation = true
+                    captureExplanation.open()
                 } else {
                     handleEyeTap()
                 }
@@ -54,7 +54,7 @@ struct PasswordField<Field: Hashable>: View {
             .accessibilityLabel(isVisible
                 ? String(localized: "password_hide")
                 : String(localized: "password_show"))
-            .compactPopover(isPresented: $showsCaptureExplanation) {
+            .compactPopover($captureExplanation) {
                 Text(String(localized: "password_eye_unavailable_during_capture"))
                     .font(.callout)
                     .multilineTextAlignment(.leading)
@@ -73,17 +73,17 @@ struct PasswordField<Field: Hashable>: View {
                 if captured {
                     forceMask()
                 } else if wasCaptured {
-                    showsCaptureExplanation = false
+                    captureExplanation.close()
                 }
             }
         )
-        .onChange(of: showsCaptureExplanation) { _, isShown in
+        .onChange(of: captureExplanation.isShown) { _, isShown in
             guard isShown else { return }
             captureExplanationGen &+= 1
             let gen = captureExplanationGen
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
                 guard gen == captureExplanationGen else { return }
-                showsCaptureExplanation = false
+                captureExplanation.close()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in

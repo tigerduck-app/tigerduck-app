@@ -59,16 +59,60 @@ struct GradeScaleScreenTests {
         }
     }
 
-    @Test("a tap outside closes the scale while it still opens, and a tap on it does not", arguments: [false, true])
-    func aTapWhileOpeningCloses(inToolbar: Bool) async throws {
+    private static func showButton(_ placement: GradeScaleButton.Placement) throws -> UIWindow {
+        try ClubScreensTests.show(
+            NavigationStack {
+                Color.clear.toolbar {
+                    switch placement {
+                    case .header: HeaderToolbarItem { GradeScaleButton() }
+                    case .toolbar: ToolbarItem(placement: .topBarTrailing) { GradeScaleButton(placement: .toolbar) }
+                    }
+                }
+            },
+            look: looks[0], width: 375, height: 812
+        )
+    }
+
+    @Test("a tap on the button while the scale still closes opens it again", arguments: [GradeScaleButton.Placement.header, .toolbar], [false, true])
+    func aTapWhileClosingOpensAgain(placement: GradeScaleButton.Placement, closedWhileOpening: Bool) async throws {
         try await withAccessibilityAutomation {
-            let window = try ClubScreensTests.show(
-                NavigationStack {
-                    VStack { HStack { Spacer(); if !inToolbar { GradeScaleButton() } }; Spacer() }
-                        .toolbar { if inToolbar { HeaderToolbarItem { GradeScaleButton() } } }
-                },
-                look: Self.looks[0], width: 375, height: 812
-            )
+            let window = try Self.showButton(placement)
+            let host = try #require(window.rootViewController)
+            defer {
+                host.dismiss(animated: false)
+                window.isHidden = true
+            }
+            let button = String(localized: "score_grade_scale")
+            try await waitUntil { accessibilityElement(labeled: button, in: host.view) != nil }
+            let circle = Self.frame(try #require(accessibilityElement(labeled: button, in: host.view)), in: window)
+            let center = CGPoint(x: circle.midX, y: circle.midY)
+            try await fingerTap(at: center, in: window)
+            try await waitUntil {
+                host.presentedViewController.map { closedWhileOpening || !$0.isBeingPresented } == true
+            }
+            let first = try #require(host.presentedViewController)
+            try await fingerTap(at: CGPoint(x: 40, y: 600), in: window)
+            try await waitUntil { first.isBeingDismissed }
+            // UIKit drops a touch in the first frames of a dismissal.
+            try await Task.sleep(for: .milliseconds(150))
+            try await fingerTap(at: center, in: window)
+            try await waitUntil { host.presentedViewController.map { $0 !== first && !$0.isBeingPresented } == true }
+        }
+    }
+
+    @Test("a second tap before the scale appears does not bring it back once it closes")
+    func aSecondTapIsNotKept() {
+        var scale = CompactPopoverState()
+        scale.open()
+        scale.open()
+        scale.appeared()
+        #expect(scale.isShown && !scale.opensAgain)
+    }
+
+    @Test("a tap outside closes the scale while it still opens, and a tap on it does not", arguments: [GradeScaleButton.Placement.header, .toolbar])
+    func aTapWhileOpeningCloses(placement: GradeScaleButton.Placement) async throws {
+        try await withAccessibilityAutomation {
+            let window = try Self.showButton(placement)
             let host = try #require(window.rootViewController)
             defer {
                 host.dismiss(animated: false)
