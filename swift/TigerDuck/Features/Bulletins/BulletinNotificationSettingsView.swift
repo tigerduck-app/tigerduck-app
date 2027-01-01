@@ -42,6 +42,7 @@ struct BulletinNotificationSettingsView: View {
         .listStyle(.insetGrouped)
         .navigationTitle(SettingsRow.bulletinPush.label)
         .navigationBarTitleDisplayMode(.inline)
+        .toastHost()
         .task {
             let signIn = await app.authService.session.startingSignIn
             store.configure(authTokenManager: app.authTokenManager, for: signIn)

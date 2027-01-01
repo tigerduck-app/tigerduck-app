@@ -4,6 +4,7 @@ struct SyncStatusMark: View {
     let status: ServerStatus
     let isLoading: Bool
     var pullProgress: CGFloat = 0
+    var heldBackUntil: ContinuousClock.Instant?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
@@ -19,6 +20,8 @@ struct SyncStatusMark: View {
                     .stroke(Color(.systemGray), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .frame(width: 18, height: 18)
+            } else if let heldBackUntil {
+                WaitRing(until: heldBackUntil).transition(.opacity)
             } else {
                 mark.transition(.scale.combined(with: .opacity))
             }
@@ -54,6 +57,24 @@ struct SyncStatusMark: View {
                 .animation(.linear(duration: 0.6).repeatForever(autoreverses: false), value: spinning)
                 .onAppear { spinning = true }
                 .onDisappear { spinning = false }
+        }
+    }
+}
+
+private struct WaitRing: View {
+    let until: ContinuousClock.Instant
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            let left = max(0, (until - .now) / PullLimit.window)
+            Circle()
+                .trim(from: 0, to: left)
+                .stroke(.orange, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .frame(width: 18, height: 18)
+                .animation(reduceMotion ? nil : .linear(duration: 1), value: left)
         }
     }
 }

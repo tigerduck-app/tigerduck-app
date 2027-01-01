@@ -45,7 +45,6 @@ struct MoodleDiscussionView: View {
         }
         .moodleRefreshFailureNote(thread, hasContent: thread.value != nil)
         .moodleArticleChrome(refresh: { await refresh() })
-        .moodleRefreshShortcut { await refresh() }
         .moodleAutoRefresh(every: thread.ttl, fetchedAt: { thread.fetchedAt }) {
             await refresh()
         }
@@ -76,9 +75,7 @@ struct MoodleDiscussionView: View {
                     .font(TigerDuckTheme.Typography.caption)
                     .foregroundStyle(Color.textSecondary)
                     .multilineTextAlignment(.center)
-                Button(String(localized: "action_retry")) {
-                    Task { await refresh() }
-                }
+                RetryButton { Task { await refresh() } }
                 .buttonStyle(.bordered)
             }
             .frame(maxWidth: .infinity)

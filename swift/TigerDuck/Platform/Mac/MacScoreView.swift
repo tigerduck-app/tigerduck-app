@@ -5,6 +5,7 @@ import TigerDuckCore
 struct MacScoreView: View {
     @Environment(AppEnvironment.self) private var app
     @State private var viewModel = ScoreViewModel()
+    @State private var pull = PullRefresh()
 
     var body: some View {
         ScrollView {
@@ -38,9 +39,9 @@ struct MacScoreView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 HStack(spacing: 8) {
-                    SyncStatusDot(servers: ServerKind.transcriptSources, lastSynced: .at(viewModel.cachedAt))
-                    Button {
-                        viewModel.triggerRefresh(authService: app.authService)
+                    SyncStatusDot(servers: ServerKind.transcriptSources, lastSynced: .at(viewModel.cachedAt), pull: pull)
+                    RefreshButton(pull: pull) {
+                        await viewModel.triggerRefresh(authService: app.authService).value
                     } label: {
                         if viewModel.isRefreshing {
                             ProgressView().controlSize(.small)

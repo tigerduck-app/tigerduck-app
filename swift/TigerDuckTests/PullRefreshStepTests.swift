@@ -4,17 +4,25 @@ import Testing
 
 @MainActor
 struct PullRefreshStepTests {
-    @Test("a pull taps once per new step and not again on the way back")
-    func stepsOnlyGrow() {
+    private static func taps(_ pull: [CGFloat]) -> [Int] {
         var step = 0
-        var taps: [Int] = []
-        for progress in [0.05, 0.12, 0.19, 0.35, 0.28, 0.31, 0.5, 1] as [CGFloat] {
+        return pull.compactMap { progress in
             let next = PullRefresh.step(after: step, at: progress)
-            if next > step, next < PullRefresh.steps { taps.append(next) }
-            step = next
+            defer { step = next }
+            return next > step ? next : nil
         }
-        #expect(taps == [1, 3, 5])
-        #expect(step == PullRefresh.steps)
+    }
+
+    @Test("a pull taps every twentieth of the way, and again when it is eased off and pulled back")
+    func everyStepTaps() {
+        #expect(Self.taps([0.04, 0.06, 0.11, 0.16, 0.9]) == [1, 2, 3, 18])
+        #expect(Self.taps([0.9, 0.1, 0.9]) == [18, 18])
+        #expect(Self.taps([0.51, 0.46, 0.51, 1, 0.94, 1]) == [10, 10, 20, 20])
+    }
+
+    @Test("a finger resting on a step's edge does not tap over and over")
+    func aTremblingFingerTapsOnce() {
+        #expect(Self.taps([0.501, 0.499, 0.501, 0.48, 0.502, 1, 0.99, 1]) == [10, 20])
     }
 
     @Test("a pull let go starts from no step")

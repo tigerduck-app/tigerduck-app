@@ -144,6 +144,7 @@ struct MacFeatureDetail: View {
     let feature: AppFeature
 
     @State private var refreshShortcutClaimed = false
+    @State private var pull = PullRefresh()
 
     var body: some View {
         content
@@ -152,12 +153,13 @@ struct MacFeatureDetail: View {
                 if ![.gpa, .announcements, .informationSystem].contains(feature) {
                     ToolbarItem(placement: .primaryAction) {
                         HStack(spacing: 8) {
-                            SyncStatusDot(servers: serversForFeature, lastSynced: .schoolData)
-                            MacGlobalRefreshButton(takesShortcut: !refreshShortcutClaimed)
+                            SyncStatusDot(servers: serversForFeature, lastSynced: .schoolData, pull: pull)
+                            MacGlobalRefreshButton(pull: pull, takesShortcut: !refreshShortcutClaimed)
                         }
                     }
                 }
             }
+            .toastHost()
     }
 
     private var serversForFeature: [ServerKind] {
@@ -202,14 +204,16 @@ struct MacRefreshShortcutClaimKey: PreferenceKey {
 }
 
 struct MacGlobalRefreshButton: View {
+    let pull: PullRefresh
     var takesShortcut = true
 
     @Environment(AppEnvironment.self) private var app
 
     var body: some View {
         ZStack {
-            Button {
+            RefreshButton(pull: pull) {
                 app.activation.refresh(recheckSubmissions: true)
+                await app.activation.refreshTask?.value
             } label: {
                 Label(String(localized: "desktop_action_refresh"), systemImage: "arrow.clockwise")
             }

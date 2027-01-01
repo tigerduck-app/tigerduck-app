@@ -137,6 +137,51 @@ struct MoreHomeLayoutTests {
         }
     }
 
+    @Test("the pen pals page's bar holds its title, the turning dot and every button, the requests on ⋯ where a phone is narrow",
+          arguments: [320, 375, 390, 402] as [CGFloat])
+    func penPalsHeaderFits(width: CGFloat) async throws {
+        try await withAccessibilityAutomation {
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: width, height: 812)
+            let pull = PullRefresh(limit: PullLimit()), title = String(localized: "feature_pen_pals")
+            #expect(pull.start() == .started)
+            let fits = PenPalsToolbar.fitsRequestsButton(on: width)
+            window.rootViewController = UIHostingController(rootView: NavigationStack(path: .constant([0])) {
+                Text(verbatim: "root").navigationDestination(for: Int.self) { _ in
+                    List { Text(verbatim: "Row") }.pageHeading(
+                        title, phoneWidth: PenPalsToolbar.headingWidth(on: width, waiting: 2)
+                    ) { Text(title) }.toolbar {
+                        PenPalsToolbar(
+                            pull: pull, waiting: 2, width: width, open: { _ in }, showCode: {},
+                            askForStudentId: {}, resetLink: {},
+                            link: { PenPalLinkModel(signIn: DemoAccountTests.demoSignIn(), studentId: nil) }
+                        )
+                    }
+                }
+            })
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            let header = { MoreScreen.top(in: window) }
+            try await waitUntil { header().contains { $0.accessibilityLabel == title } }
+            try await Task.sleep(for: .milliseconds(500))
+            window.saveSnapshot(as: "pen-pals-header-\(Int(width))")
+
+            let heading = try #require(header().first { $0.accessibilityLabel == title }).accessibilityFrame
+            let requests = fits ? [String(localized: "pen_pal_requests_title")] : []
+            let radius = HeaderMenuButton<EmptyView>.height / 2
+            var edge = heading.maxX
+            for label in [String(localized: "sync_status_syncing")] + requests
+                + [String(localized: "pen_pal_add_title"), String(localized: "action_more_actions")] {
+                let frame = try #require(header().first { $0.accessibilityLabel == label }, "\(label)").accessibilityFrame
+                let drawn = (frame.midX - radius, frame.midX + radius)
+                #expect(edge <= drawn.0 && drawn.1 <= width, "\(label) \(edge) \(drawn)")
+                edge = drawn.1
+            }
+            #expect(header().contains { $0.accessibilityLabel == String(localized: "pen_pal_requests_title") } == fits)
+        }
+    }
+
     @Test("the longest greeting the portal takes gets two lines clear of Home's own trailing items",
           arguments: [
               (.light, 375, false), (.dark, 375, false), (.largestText, 375, false), (.light, 320, false),

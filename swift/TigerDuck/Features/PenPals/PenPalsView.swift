@@ -13,6 +13,7 @@ struct PenPalsView: View {
     @State private var code: PenPalLinkModel?
     @State private var asksForStudentId = false
     @State private var linkToReset: PenPalLinkModel?
+    @State private var width: CGFloat = 402
 
     private let store = ImportedClassTableStore.shared
     private let order = PenPalsPageOrder.shared
@@ -30,8 +31,19 @@ struct PenPalsView: View {
         }
         .background(Color.backgroundPrimary)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
-        .pageHeading(String(localized: "feature_pen_pals"), phoneWidth: 90) { Text("feature_pen_pals") }
-        .toolbar { if isSignedIn { toolbar } }
+        .pageHeading(
+            String(localized: "feature_pen_pals"), phoneWidth: PenPalsToolbar.headingWidth(on: width, waiting: waiting.count)
+        ) { Text("feature_pen_pals") }
+        .toolbar {
+            if isSignedIn {
+                PenPalsToolbar(
+                    pull: pull, waiting: waiting.count, width: width, open: { page = $0 },
+                    showCode: { code = link() }, askForStudentId: { asksForStudentId = true },
+                    resetLink: { linkToReset = link() }, link: link
+                )
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .linkedDestination($page, router: app.router, isSignedIn: isSignedIn) { link in
             guard case .penPals(let page) = link else { return nil }
             return .some(page)
@@ -78,7 +90,7 @@ struct PenPalsView: View {
         .overlay {
             if penPals.isEmpty { EmptyStateView(icon: "person.2", title: String(localized: "pen_pal_list_empty")) }
         }
-        .pullToRefresh(pull) { await PenPalRefresh.shared.refresh(for: signIn) }
+        .pullToRefresh(pull, hostsToast: false) { await PenPalRefresh.shared.refresh(for: signIn) }
     }
 
     private func row(_ person: ImportedPerson, _ penPal: ImportedPerson.PenPal) -> some View {
@@ -101,32 +113,62 @@ struct PenPalsView: View {
         }
     }
 
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        if !waiting.isEmpty {
+    private func link() -> PenPalLinkModel {
+        PenPalLinkModel(signIn: signIn, studentId: app.authService.storedStudentId)
+    }
+}
+
+struct PenPalsToolbar: ToolbarContent {
+    let pull: PullRefresh
+    let waiting: Int
+    let width: CGFloat
+    let open: (PenPalsPage) -> Void
+    let showCode: () -> Void
+    let askForStudentId: () -> Void
+    let resetLink: () -> Void
+    let link: () -> PenPalLinkModel
+
+    private var fitsRequestsButton: Bool { Self.fitsRequestsButton(on: width) }
+
+    static func fitsRequestsButton(on width: CGFloat) -> Bool { width >= 390 }
+
+    /// iOS 26 puts a bar's items further apart than the versions before and after it, and folds the ones that do not fit.
+    static func headingWidth(on width: CGFloat, waiting: Int) -> CGFloat {
+        let taken: CGFloat
+        if #available(iOS 27, *) {
+            taken = 232
+        } else if #available(iOS 26, *) {
+            taken = waiting > 0 && fitsRequestsButton(on: width) ? 320 : 264
+        } else {
+            taken = 232
+        }
+        return min(90, width - taken)
+    }
+
+    var body: some ToolbarContent {
+        HeaderToolbarItem { SyncStatusDot(servers: [.backend], lastSynced: .hidden, pull: pull) }
+        if waiting > 0, fitsRequestsButton {
             HeaderToolbarItem {
-                HeaderIconButton(symbol: "tray", labelKey: "pen_pal_requests_title", hasDot: true) { page = .requests }
-                    .accessibilityValue(Text(waiting.count, format: .number))
+                HeaderIconButton(symbol: "tray", labelKey: "pen_pal_requests_title", hasDot: true) { open(.requests) }
+                    .accessibilityValue(Text(waiting, format: .number))
             }
         }
+        HeaderToolbarItem { AddPenPalMenu(showCode: showCode, askForStudentId: askForStudentId, link: link) }
         HeaderToolbarItem {
-            AddPenPalMenu(showCode: { code = link() }, askForStudentId: { asksForStudentId = true }, link: link)
-        }
-        HeaderToolbarItem {
-            HeaderMenuButton {
-                Button { page = .requests } label: { Label("pen_pal_requests_title", systemImage: "tray") }
-                Button { page = .blocked } label: { Label("pen_pal_blocked_title", systemImage: "hand.raised") }
+            HeaderMenuButton(hasDot: waiting > 0 && !fitsRequestsButton) {
+                Button { open(.requests) } label: {
+                    Label("pen_pal_requests_title", systemImage: "tray")
+                    if waiting > 0, !fitsRequestsButton { Text(waiting, format: .number) }
+                }
+                Button { open(.blocked) } label: { Label("pen_pal_blocked_title", systemImage: "hand.raised") }
                 Divider()
-                Button(role: .destructive) { linkToReset = link() } label: {
+                Button(role: .destructive, action: resetLink) {
                     Label("pen_pal_link_reset", systemImage: "arrow.triangle.2.circlepath")
                 }
                 .destructiveTint()
             }
+            .accessibilityValue(waiting > 0 && !fitsRequestsButton ? Text("pen_pal_requests_title") : Text(verbatim: ""))
         }
-    }
-
-    private func link() -> PenPalLinkModel {
-        PenPalLinkModel(signIn: signIn, studentId: app.authService.storedStudentId)
     }
 }
 

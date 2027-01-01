@@ -93,7 +93,9 @@ Each rule below has one home; call it instead of writing the rule again.
   while a sign-in that posted it was under way, which the school counts toward a lockout, and
   never for the demo account. IMAP answers Mail's sign-in, so only one whose answer was lost
   (`MailClientError.signInUnanswered`) ends the tries. A refresh the user asks
-  for calls `TransientRetry.hurry()` before any guard that would drop it. The library code keeps
+  for calls `TransientRetry.hurry()` before any guard that would drop it, except one over
+  `PullLimit`, which sends nothing: `pullToRefresh`, `RetryButton` and, on the Mac,
+  `RefreshButton` count every refresh by hand. The library code keeps
   its own retry (`LibraryPasswordRetry`, the code cycle's backoff) and is not wrapped.
 - A long-press or right-click menu: `appContextMenu` in `UI/ContextMenu/`, never SwiftUI's
   `.contextMenu` (`docs/decisions/0032-app-context-menu.md`).

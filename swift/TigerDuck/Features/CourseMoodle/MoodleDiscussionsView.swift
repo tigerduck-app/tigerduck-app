@@ -130,9 +130,7 @@ struct MoodleDiscussionsView: View {
                 .font(TigerDuckTheme.Typography.caption)
                 .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
-            Button(String(localized: "action_retry")) {
-                Task { await pages.loadMore(after: lastId) }
-            }
+            RetryButton { Task { await pages.loadMore(after: lastId) } }
             .buttonStyle(.bordered)
         }
         .frame(maxWidth: .infinity)

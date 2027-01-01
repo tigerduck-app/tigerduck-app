@@ -22,6 +22,7 @@ struct MoodleNotificationSettingsView: View {
         .loadingReveal()
         .navigationTitle(String(localized: "moodle_notification_settings_title"))
         .inlineNavigationTitle()
+        .toastHost()
         .task(id: account.currentSignIn) { await settings.load() }
         .onChange(of: settings.signInEnded) { if settings.signInEnded { dismiss() } }
         .alert(settings.saveFailure ?? "", isPresented: Binding(

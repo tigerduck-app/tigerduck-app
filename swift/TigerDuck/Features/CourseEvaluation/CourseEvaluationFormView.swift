@@ -56,6 +56,7 @@ struct CourseEvaluationFormView: View {
         case .failed:
             LoadFailureView(title: String(localized: "course_evaluation_load_failed")) { Task { await model.load() } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .toastHost()
         case .ready(let form):
             Form {
                 ForEach(groups(of: form), id: \.offset) { group in
