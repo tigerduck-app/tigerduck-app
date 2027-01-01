@@ -28,6 +28,11 @@ final class HomeViewModel {
         }
     }
 
+    func shownSections(timeMachineHasContent: Bool) -> [HomeSection] {
+        if isEditingHome || timeMachineHasContent { return layout.sections }
+        return layout.sections.filter { $0.type != .todayCourses }
+    }
+
     private func followGrades(authService: AuthService) {
         let load = { [weak self] in
             let signIn = authService.session.currentSignIn
