@@ -8,34 +8,33 @@ struct ScoreCourseDetailSheet: View {
     var withdrawn: WithdrawnCourseStore = .shared
     var pickGrade: (ManualGrade?) -> Void = { _ in }
     var lookUp: (_ semester: String, _ courseNo: String) async -> CourseStore.Course? = { _, _ in nil }
+    var loadStore: (SignIn) -> MoodleCourseStore? = { _ in nil }
 
     @State private var rosterCourse: CourseRoster?
     @State private var isLookingUp = true
-    @State private var detent: PresentationDetent = .medium
+    @State private var path: [MoodleCourseRoute] = []
+    @State private var moodle: MoodleCourseStore?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: TigerDuckTheme.Spacing.lg) {
-                headerCard
-                infoRows
-                if rosterCourse == nil {
-                    if isLookingUp {
-                        ProgressView().frame(maxWidth: .infinity)
-                    } else {
-                        unavailableCard
-                    }
-                }
-                if !course.remark.isEmpty {
-                    remarkSection
+        CourseSheet(
+            courseName: course.name, policy: policy, path: $path, moodle: $moodle, courseKey: course.term + course.code,
+            loadStore: loadStore
+        ) {
+            headerCard
+            infoRows
+            if rosterCourse == nil {
+                if isLookingUp {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else {
+                    unavailableCard
                 }
             }
-            .padding(.top, TigerDuckTheme.Spacing.xl)
-            .padding(.bottom, TigerDuckTheme.Spacing.lg)
+            if !course.remark.isEmpty {
+                remarkSection
+            }
+        } nonMoodlePage: { _ in
+            EmptyView()
         }
-        .background(Color.backgroundPrimary)
-        .flickClosesSheet(at: detent)
-        .toastHost()
-        .flickableDetents(selection: $detent)
         .task { await resolveRosterCourse() }
     }
 

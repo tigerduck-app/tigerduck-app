@@ -44,6 +44,7 @@ env:
     TigerDuckTests/AccentGradientScreenTests
     TigerDuckTests/AppIconSettingsScreenTests
     TigerDuckTests/ArchiveScreensTests
+    TigerDuckTests/GradeScaleScreenTests
     TigerDuckTests/MailSendHoldScreenTests
     TigerDuckTests/BrowserAddressSheetTests
     TigerDuckTests/BrowserAtRiskTests

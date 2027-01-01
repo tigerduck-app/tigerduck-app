@@ -246,6 +246,7 @@ ForwardPagingLock.swift
 # Features/Score — iOS score surfaces
 CreditSummaryBento.swift
 CreditTypeBadge.swift
+GradeScaleButton.swift
 RankingsTrendCard.swift
 ScoreColor.swift
 ScoreCourseDetailSheet.swift

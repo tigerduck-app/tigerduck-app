@@ -41,14 +41,15 @@ struct ScoreCourseSheetScreenTests {
     }
 
     static func sheet(
-        _ grade: CourseGrade, roster: SDCourse?, in folder: Folder, listed: SDCourse? = nil
+        _ grade: CourseGrade, roster: SDCourse?, in folder: Folder, listed: SDCourse? = nil, moodle: MoodleCourseStore? = nil
     ) -> ScoreCourseDetailSheet {
         let folders = CacheFolders(root: folder.url)
         let courses = CourseStore(folders: folders)
         if let roster { courses.apply(.addByHand(roster, semester: term), for: testSignIn) }
         return ScoreCourseDetailSheet(
             course: grade, policy: Copy.policy, courses: courses, withdrawn: WithdrawnCourseStore(folders: folders, courses: courses),
-            lookUp: { semester, courseNo in listed.flatMap { $0.semester == semester && $0.courseNo == courseNo ? $0 : nil } }
+            lookUp: { semester, courseNo in listed.flatMap { $0.semester == semester && $0.courseNo == courseNo ? $0 : nil } },
+            loadStore: { _ in moodle }
         )
     }
 
@@ -114,6 +115,38 @@ struct ScoreCourseSheetScreenTests {
         #expect(ScoreColor.of(grade) == TigerDuckTheme.Tint.green)
     }
 
+    @Test("a course Moodle has lists its Moodle pages under the transcript's rows, and another lists none", arguments: [true, false])
+    func moodleRows(isOnMoodle: Bool) async throws {
+        try await withAccessibilityAutomation {
+            let folder = Folder()
+            defer { folder.remove() }
+            let context = MoodleCacheContext(
+                account: "B11399001", cache: TestCache(folders: CacheFolders(root: folder.url)).moodle, signIn: testSignIn
+            )
+            let item = MoodleGradeItem(
+                id: 1, name: "Lab", type: "mod", module: "assign", cmid: 1, grade: "92.00", maxGrade: 100, isHidden: false, feedback: "",
+                itemNumber: 0
+            )
+            context.save(MoodleCourseGrades(items: [item]), fetchedAt: .now, name: MoodleCourseGrades.cacheName(courseId: 11))
+            let api = MoodleCourseAPI(functions: { [] }, forums: { _ in [] }, discussions: { _, _ in [] }, markViewed: { _, _ in })
+            let store = MoodleCourseStore(courseId: 11, termCourseIds: [11], context: context, api: api)
+            let sheet = Self.sheet(Self.grade(), roster: nil, in: folder, moodle: isOnMoodle ? store : nil)
+            let window = try ClubScreensTests.show(sheet, look: ClubScreensTests.looks[0], height: 874)
+            defer { window.isHidden = true }
+
+            let credits = try await Copy.element(Self.creditsLabel, in: window)
+            let label = String(localized: "course_detail_moodle_grades_label")
+            @MainActor func row() -> NSObject? { exposedAccessibilityElements(in: window).first { $0.accessibilityLabel?.hasPrefix(label) == true } }
+            if isOnMoodle {
+                try await waitUntil { row() != nil }
+                #expect(try #require(row()).accessibilityFrame.minY > credits.accessibilityFrame.maxY)
+            } else {
+                try await Task.sleep(for: .milliseconds(300))
+                #expect(row() == nil)
+            }
+        }
+    }
+
     @Test("the remark's heading starts where its card does")
     func remarkHeading() async throws {
         try await withAccessibilityAutomation {
@@ -174,7 +207,7 @@ struct ScoreCourseSheetScreenTests {
         return labels.map { shown.firstIndex(of: $0) }
     }
 
-    @Test("the sheet has no navigation bar, and its header shows the course name and the term")
+    @Test("the sheet's bar is empty, and its header shows the course name and the term")
     func header() async throws {
         try await withAccessibilityAutomation {
             let folder = Folder()
@@ -184,7 +217,6 @@ struct ScoreCourseSheetScreenTests {
             defer { window.isHidden = true }
 
             _ = try await Copy.element(Self.termText, in: window)
-            #expect(window.descendants(ofType: UINavigationBar.self).isEmpty)
             let labels = exposedAccessibilityLabels(in: window)
             #expect(Array(labels.prefix(3)) == [grade.name, Self.termText, grade.grade], "\(labels)")
             #expect(!labels.contains(grade.code))

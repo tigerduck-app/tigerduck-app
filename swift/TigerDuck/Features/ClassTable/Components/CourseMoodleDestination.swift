@@ -6,10 +6,9 @@ struct CourseMoodleDestination: View {
     let store: MoodleCourseStore
     let courseName: String
     @Binding var path: [MoodleCourseRoute]
-    let refresh: () async -> Void
-    let openAssignment: (MoodleCourseAssignments.Entry) -> Void
 
     @Environment(AppEnvironment.self) private var app
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         switch route {
@@ -35,7 +34,7 @@ struct CourseMoodleDestination: View {
             MoodleDiscussionView(store: store, discussion: discussion, forum: forum)
         case .assignments:
             MoodleAssignmentsView(
-                store: store, policy: app.preferences.visualStylePolicy, refresh: refresh, open: openAssignment
+                store: store, policy: app.preferences.visualStylePolicy, refresh: refreshAssignments, open: openAssignment
             )
         case .assignment(let entry):
             #if os(iOS)
@@ -52,11 +51,25 @@ struct CourseMoodleDestination: View {
         }
     }
 
-    static func store(for course: CourseStore.Course, authService: AuthService, signIn: SignIn) -> MoodleCourseStore? {
-        guard let idnumber = course.moodleIdNumber, !idnumber.isEmpty,
+    private func refreshAssignments() async {
+        await app.authService.session.withSignIn { await SchoolRefresh.assignments(authService: app.authService, for: $0) }
+    }
+
+    private func openAssignment(_ entry: MoodleCourseAssignments.Entry) {
+        #if os(iOS)
+        path.append(.assignment(entry))
+        #else
+        Task { await openURL(MoodlePage.module("assign", cmid: entry.record.cmId)) }
+        #endif
+    }
+
+    static func store(
+        idnumber: String?, courseNo: String, authService: AuthService, signIn: SignIn
+    ) -> MoodleCourseStore? {
+        guard let idnumber, !idnumber.isEmpty,
               let courseId = CourseLookup.moodleCourseId(idnumber: idnumber),
               let context = MoodleCacheContext.signedIn(authService, for: signIn) else { return nil }
-        return store(courseId: courseId, idnumber: idnumber, courseNo: course.courseNo, context: context)
+        return store(courseId: courseId, idnumber: idnumber, courseNo: courseNo, context: context)
     }
 
     static func store(courseId: Int, authService: AuthService, signIn: SignIn) -> MoodleCourseStore? {
@@ -81,6 +94,7 @@ struct CourseMoodleDestination: View {
             courseId: courseId,
             termCourseIds: termCourseIds,
             courseCodes: courseCodes(idnumber: idnumber, courseNo: courseNo, courseId: courseId, idMap: idMap),
+            term: term,
             context: context
         )
     }
