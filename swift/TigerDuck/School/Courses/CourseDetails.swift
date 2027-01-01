@@ -95,21 +95,7 @@ enum CourseDetails {
             fallbackMoodleIdNumber: fallbackMoodleIdNumber,
             rooms: rooms
         )
-        var data = CourseData(
-            courseNo: course.courseNo,
-            courseName: course.courseName,
-            instructor: course.instructor,
-            credits: course.credits,
-            classroom: course.classroom,
-            enrolledCount: course.enrolledCount,
-            maxCount: course.maxCount,
-            schedule: course.schedule,
-            moodleIdNumber: course.moodleIdNumber,
-            classroomMap: course.classroomMap,
-            dimension: course.dimension,
-            allYear: course.allYear,
-            requireOption: course.requireOption
-        )
+        var data = CourseData(course)
         if recordsRawLabels {
             NameAbbrService.shared.storeRawName(courseNo: data.courseNo, name: data.courseName)
             NameAbbrService.shared.storeRawClassroom(

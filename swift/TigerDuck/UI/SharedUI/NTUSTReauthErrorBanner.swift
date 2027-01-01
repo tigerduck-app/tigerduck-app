@@ -13,3 +13,20 @@ struct NTUSTReauthErrorBanner: View {
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
     }
 }
+
+struct AutoSignInFailedBanner: View {
+    @Environment(AppEnvironment.self) private var app
+
+    var body: some View {
+        if let message = app.authService.reauthErrorMessage {
+            NTUSTReauthErrorBanner(
+                message: message,
+                onRetry: {
+                    app.authService.clearReauthError()
+                    app.router.presentNTUSTLogin()
+                },
+                onDismiss: { app.authService.clearReauthError() }
+            )
+        }
+    }
+}
