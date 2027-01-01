@@ -56,7 +56,8 @@ enum AssignmentRecords {
                 cutoffDate: record.noSubmissions ? nil : record.cutoffDate,
                 submittedAt: status?.doneAt ?? confirmedAt,
                 extensionDueDate: extensionDate,
-                semester: marks.semester
+                semester: marks.semester,
+                publishedAt: record.allowSubmissionsFromDate ?? record.modified
             ))
         }
     }

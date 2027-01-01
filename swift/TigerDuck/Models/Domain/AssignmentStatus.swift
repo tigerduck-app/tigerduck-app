@@ -39,8 +39,4 @@ extension AssignmentStatus {
         case .overdueAcceptable, .overdueRejected: .badgeRedText
         }
     }
-
-    var usesEmphasis: Bool {
-        self == .overdueRejected
-    }
 }

@@ -5,28 +5,39 @@ struct UpcomingAssignmentRow: View {
     let course: CourseStore.Course?
     let now: Date
     let policy: VisualStylePolicy
+    var isGraded = false
+    var shownGrade: MoodleGradeItem?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let status = assignment.status(now: now)
-        let stacked = dynamicTypeSize.isAccessibilitySize
-        let layout = dynamicTypeSize.rowLayout
         let times = assignment.listedTimeLines(now: now)
+        let timeLeft = times.count == 2 ? times.first : nil
+        let time = times.last ?? "\u{2014}"
         HStack(spacing: TigerDuckTheme.Spacing.md) {
-            if !stacked, times.count == 2 {
-                pairedTimes(times, status: status)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    title(status: status, lines: nil)
+                    courseName(lines: nil)
+                    if let timeLeft { timeText(timeLeft, color: policy.primaryTextColor) }
+                    timeText(time, color: policy.secondaryTextColor)
+                    score(status: status, lines: nil)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                layout {
-                    VStack(alignment: .leading, spacing: 2) {
-                        title(status: status, stacked: stacked)
-                        courseName(stacked: stacked)
-                    }
-                    .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
-                    if !stacked {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: TigerDuckTheme.Spacing.xs) {
+                        title(status: status, lines: 2)
                         Spacer(minLength: TigerDuckTheme.Spacing.xs)
+                        if let timeLeft { timeText(timeLeft, color: policy.primaryTextColor).lineLimit(1).fixedSize() }
                     }
-                    trailingStatus(times, status: status, stacked: stacked)
+                    HStack(alignment: .firstTextBaseline, spacing: TigerDuckTheme.Spacing.sm) {
+                        courseName(lines: 1)
+                        Spacer(minLength: 0)
+                        score(status: status, lines: 1).layoutPriority(1)
+                        timeText(time, color: policy.secondaryTextColor).lineLimit(1).fixedSize()
+                    }
                 }
             }
 
@@ -38,68 +49,49 @@ struct UpcomingAssignmentRow: View {
         .accessibilityLabel(
             ([assignment.displayTitle, assignment.displayCourseName(matching: course)]
                 + assignment.listedTimeLines(now: now, spoken: true)
-                + [status.badgeLabel, pastDueLabel(assignment, status: status, now: now)].compactMap(\.self))
+                + [status.badgeLabel, pastDueLabel(assignment, status: status, now: now), gradedLabel, shownGrade?.spokenGrade]
+                .compactMap(\.self))
                 .filter { !$0.isEmpty }
                 .joined(separator: ", ")
         )
     }
 
-    private func title(status: AssignmentStatus, stacked: Bool) -> some View {
+    private var gradedLabel: String? {
+        isGraded ? String(localized: "assignment_status_graded") : nil
+    }
+
+    private func title(status: AssignmentStatus, lines: Int?) -> some View {
         Text(assignment.displayTitle)
             .font(TigerDuckTheme.Typography.body)
             .foregroundStyle(status == .archived ? policy.secondaryTextColor : policy.primaryTextColor)
-            .lineLimit(stacked ? nil : 2)
+            .lineLimit(lines)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func courseName(stacked: Bool) -> some View {
+    private func courseName(lines: Int?) -> some View {
         Text(assignment.displayCourseName(matching: course))
             .font(TigerDuckTheme.Typography.caption)
             .foregroundStyle(policy.secondaryTextColor)
-            .lineLimit(stacked ? nil : 1)
+            .lineLimit(lines)
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func pairedTimes(_ times: [String], status: AssignmentStatus) -> some View {
-        let mark = userMark(status)
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: TigerDuckTheme.Spacing.xs) {
-                title(status: status, stacked: false)
-                Spacer(minLength: TigerDuckTheme.Spacing.xs)
-                Text(times[0] + mark)
-                    .font(timeFont(status: status))
-                    .foregroundStyle(timeColor(status: status, policy: policy))
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            HStack(alignment: .firstTextBaseline, spacing: TigerDuckTheme.Spacing.xs) {
-                courseName(stacked: false)
-                Spacer(minLength: TigerDuckTheme.Spacing.xs)
-                Text(times[1] + mark)
-                    .font(TigerDuckTheme.Typography.caption)
-                    .foregroundStyle(policy.secondaryTextColor)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-        }
+    private func timeText(_ time: String, color: Color) -> some View {
+        Text(time).font(TigerDuckTheme.Typography.caption).foregroundStyle(color)
     }
 
-    private func userMark(_ status: AssignmentStatus) -> String {
-        status == .archived ? "*" : ""
-    }
-
-    private func trailingStatus(_ times: [String], status: AssignmentStatus, stacked: Bool) -> some View {
-        let userMark = userMark(status)
-        return VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
-            ForEach(times.isEmpty ? ["\u{2014}"] : times, id: \.self) { line in
-                Text(line + userMark)
-                    .font(timeFont(status: status))
-                    .foregroundStyle(timeColor(status: status, policy: policy))
-                    .lineLimit(stacked ? nil : 1)
-            }
+    @ViewBuilder
+    private func score(status: AssignmentStatus, lines: Int?) -> some View {
+        if let grade = shownGrade?.shownGrade {
+            let color = status == .pending || status == .archived ? AssignmentStatus.submitted.textColor : status.textColor
+            Text(verbatim: grade)
+                .font(TigerDuckTheme.Typography.caption.weight(.bold).monospacedDigit())
+                .foregroundStyle(color)
+                .lineLimit(lines)
+                .padding(.horizontal, 6)
+                .overlay { Capsule().strokeBorder(color, lineWidth: 1).padding(.vertical, -1) }
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// An ignored row is drawn without the overdue color, so VoiceOver says it is overdue.
@@ -107,18 +99,5 @@ struct UpcomingAssignmentRow: View {
         guard status == .archived, assignment.isPastDue(now: now) else { return nil }
         let closed = assignment.cutoffDate.map { now > $0 } ?? false
         return (closed ? AssignmentStatus.overdueRejected : .overdueAcceptable).badgeLabel
-    }
-
-    private func timeFont(status: AssignmentStatus) -> Font {
-        let base = TigerDuckTheme.Typography.caption
-        return status.usesEmphasis ? base.weight(.bold) : base
-    }
-
-    private func timeColor(status: AssignmentStatus, policy: VisualStylePolicy) -> Color {
-        switch status {
-        case .pending: policy.primaryTextColor
-        case .submitted, .submittedLate, .overdueAcceptable, .overdueRejected: status.textColor
-        case .archived: policy.secondaryTextColor
-        }
     }
 }

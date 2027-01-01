@@ -68,6 +68,10 @@ final class AppPreferences {
         get { toggles.invertSliderDirection }
         set { toggles.invertSliderDirection = newValue }
     }
+    var showsAssignmentScores: Bool {
+        get { toggles.showsAssignmentScores }
+        set { toggles.showsAssignmentScores = newValue }
+    }
     var showClassroomInClassTable: Bool { ScheduleDisplay.shared.isOn(.room) }
     var flipToLibraryEnabled: Bool {
         get { toggles.flipToLibraryEnabled }

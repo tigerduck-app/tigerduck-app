@@ -80,6 +80,7 @@ nonisolated extension Defaults.Keys {
         AppConstants.UserDefaultsKeys.invertSliderDirection,
         default: false
     )
+    static let showsAssignmentScores = Key<Bool>(AppConstants.UserDefaultsKeys.showsAssignmentScores, default: false)
     static let flipToLibraryEnabled = Key<Bool>(
         AppConstants.UserDefaultsKeys.flipToLibraryEnabled,
         default: false

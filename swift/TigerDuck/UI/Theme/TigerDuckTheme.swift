@@ -54,9 +54,15 @@ enum TigerDuckTheme {
         static let orange = adaptive(light: 0x9C4900, dark: 0xE67E22)
         static let purple = adaptive(light: 0x824B99, dark: 0xBB8FCE)
 
-        private static func adaptive(light: UInt, dark: UInt) -> Color {
+        fileprivate static func adaptive(light: UInt, dark: UInt) -> Color {
             Color.adaptive(light: Color(hex: light), dark: Color(hex: dark))
         }
+    }
+
+    enum Ribbon {
+        static let done = Tint.adaptive(light: 0x7CC49A, dark: 0x5FA97F)
+        static let late = Tint.adaptive(light: 0xF2BE5C, dark: 0xD6A347)
+        static let overdue = Tint.adaptive(light: 0xE88B82, dark: 0xCF7067)
     }
 
     nonisolated static let coursePaletteHexes: [UInt32] = [

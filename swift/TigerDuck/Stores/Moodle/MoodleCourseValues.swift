@@ -72,6 +72,6 @@ nonisolated struct MoodleCourseGrades: Codable, Sendable, Equatable {
     }
 
     func assignmentGrade(cmId: Int) -> MoodleGradeItem? {
-        items.first { $0.module == "assign" && $0.cmid == cmId && $0.itemNumber == 0 && $0.isShown }
+        items.first { $0.isAssignmentGrade && $0.cmid == cmId && $0.isShown }
     }
 }

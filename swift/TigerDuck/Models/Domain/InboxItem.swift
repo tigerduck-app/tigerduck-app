@@ -32,6 +32,10 @@ nonisolated struct InboxItem: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
+    var isAssignmentGrade: Bool {
+        if case .graded = content { true } else { false }
+    }
+
     var isTermGrade: Bool {
         if case .termGrade = content { true } else { false }
     }

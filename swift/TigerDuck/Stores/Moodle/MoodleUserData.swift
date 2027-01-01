@@ -20,6 +20,7 @@ nonisolated struct MoodleUserData: Sendable {
         await Task.detached { [self] in
             for folder in folders() { try? FileManager.default.removeItem(at: folder) }
         }.value
+        await AssignmentGradeRevision.shared.gradesChanged()
     }
 
     private func folders() -> [URL] {

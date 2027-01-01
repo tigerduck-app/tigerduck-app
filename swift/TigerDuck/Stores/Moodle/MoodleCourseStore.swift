@@ -5,9 +5,7 @@ import Observation
 @Observable
 @MainActor
 final class MoodleCourseStore {
-    nonisolated static let forumFunctions: Set<String> = [
-        MoodleForumService.forumsFunction, MoodleForumService.discussionsFunction,
-    ]
+    nonisolated static let forumFunctions: Set = [MoodleForumService.forumsFunction, MoodleForumService.discussionsFunction]
 
     let forums: MoodleFeed<MoodleTermForums>
     let materials: MoodleFeed<MoodleCourseMaterials>
@@ -155,7 +153,9 @@ final class MoodleCourseStore {
     func removeDownload(of file: MoodleFile, in owner: MoodleFileOwner) { downloads.remove(location(of: file, in: owner)) }
 
     func refreshGrades() async {
+        let earlier = grades.fetchedAt
         await grades.refresh { [api, courseId] in try await api.grades(of: courseId) }
+        if grades.fetchedAt != earlier { AssignmentGradeRevision.shared.gradesChanged() }
     }
 
     func discussions(of forum: MoodleForum) -> MoodleDiscussionPages { forumStore.discussions(of: forum) }

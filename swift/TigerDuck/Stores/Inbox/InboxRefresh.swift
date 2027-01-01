@@ -16,9 +16,11 @@ enum InboxRefresh {
         }
     }
 
+    private(set) static var started: Task<Void, Never>?
+
     static func start(auth: AuthService, for signIn: SignIn, force: Bool = false) {
         InboxStore.shared.holdNews()
-        Task {
+        started = Task {
             await run(auth: auth, for: signIn, force: force)
             InboxStore.shared.releaseNews()
         }

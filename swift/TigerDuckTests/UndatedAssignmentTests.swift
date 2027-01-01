@@ -8,10 +8,12 @@ struct UndatedAssignmentTests {
     private static let now = Date(timeIntervalSince1970: 1_790_600_000)
     private static let hour: TimeInterval = 3_600
 
-    private static func assignment(_ id: String, due offset: TimeInterval?) -> SDAssignment {
+    private static func assignment(
+        _ id: String, due offset: TimeInterval?, published: TimeInterval? = nil
+    ) -> SDAssignment {
         SDAssignment(
             assignmentId: id, courseNo: "CS3105301", courseName: "Data Structures", title: "HW \(id)",
-            dueDate: offset.map { now + $0 }
+            dueDate: offset.map { now + $0 }, publishedAt: published.map { now + $0 }
         )
     }
 
@@ -59,10 +61,9 @@ struct UndatedAssignmentTests {
         #expect(past.listedTimeLines(now: Self.now) == [past.dueDate!.dateTimeString(now: Self.now)])
     }
 
-    @Test("Home pins undated work still to do by title, dates a submission by its time, and puts other undated rows last",
-          arguments: [AssignmentFilter.all, .incomplete])
-    func homeOrder(filter: AssignmentFilter) {
-        let pinnedB = Self.assignment("B", due: nil)
+    @Test("the unfinished filter pins undated work by title, dates a submission by its time, and puts other undated rows last")
+    func unfinishedOrder() {
+        let pinnedB = Self.assignment("B", due: nil, published: -Self.hour)
         let pinnedA = Self.assignment("A", due: nil)
         let handedIn = Self.assignment("handedIn", due: nil)
         handedIn.isCompleted = true
@@ -74,11 +75,67 @@ struct UndatedAssignmentTests {
         let future = Self.assignment("future", due: 2 * Self.hour)
 
         let order = [future, ignored, pinnedB, ignoredPast, handedIn, pinnedA]
-            .homeOrdered(now: Self.now, filter: filter)
+            .homeOrdered(now: Self.now, filter: .incomplete)
             .map(\.assignmentId)
-        #expect(order == (filter == .all
-            ? ["A", "B", "future", "handedIn", "ignoredPast", "ignored"]
-            : ["A", "B", "ignoredPast", "handedIn", "future", "ignored"]))
+        #expect(order == ["A", "B", "ignoredPast", "handedIn", "future", "ignored"])
+    }
+
+    @Test("the filter for all lists undated work among the rest by when it was published, and ends with what has no date at all")
+    func everythingByDate() {
+        let handedIn = Self.assignment("handedIn", due: nil, published: -9 * Self.hour)
+        handedIn.isCompleted = true
+        handedIn.submittedAt = Self.now - Self.hour
+        let ignored = Self.assignment("ignored", due: nil, published: -4 * Self.hour)
+        ignored.isArchived = true
+
+        let order = [
+            Self.assignment("B", due: nil), Self.assignment("open", due: nil, published: -2 * Self.hour), ignored,
+            Self.assignment("past", due: -3 * Self.hour), handedIn, Self.assignment("future", due: 2 * Self.hour),
+            Self.assignment("A", due: nil),
+        ]
+        .homeOrdered(now: Self.now, filter: .all)
+        #expect(order.map(\.assignmentId) == ["future", "handedIn", "open", "past", "ignored", "A", "B"])
+        #expect(order[2].listedTimeLines(now: Self.now).isEmpty)
+    }
+
+    @Test("an assignment counts as published when it opens for submissions, or else when it was last edited, and a stored one keeps that")
+    func publishedAt() throws {
+        func record(from: Date?, modified: Date?) -> MoodleAssignmentRecord {
+            MoodleAssignmentRecord(
+                assignId: 1, cmId: 77, courseId: 1, name: "Essay", dueDate: nil, cutoffDate: nil,
+                allowSubmissionsFromDate: from, intro: "", noSubmissions: false, modified: modified
+            )
+        }
+        let opens = Self.now - 5 * Self.hour, edited = Self.now - Self.hour
+        let marks = AssignmentMarks(archivedIds: [], ignoredCourses: [], semester: "1151")
+        func listed(_ record: MoodleAssignmentRecord) throws -> SDAssignment {
+            try #require(AssignmentRecords.assignments(
+                from: [record], moodleCoursesById: [:], courseNoByMoodleId: [:], statuses: [:], confirmed: [:], marks: marks
+            ).first)
+        }
+        #expect(try listed(record(from: opens, modified: edited)).publishedAt == opens)
+        #expect(try listed(record(from: nil, modified: edited)).publishedAt == edited)
+        #expect(try listed(record(from: nil, modified: nil)).publishedAt == nil)
+        #expect(try listed(record(from: opens, modified: nil)).moodleCmId == 77)
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folders = CacheFolders(root: root)
+        let files = AssignmentFiles(folders: folders)
+        files.saveAssignments([try listed(record(from: opens, modified: nil))])
+        #expect(files.loadAssignments().first?.publishedAt == opens)
+
+        folders.cacheFiles.save([CopyWithoutPublishTime(title: "Old")], to: "assignments.json")
+        #expect(files.loadAssignments().map(\.title) == ["Old"])
+        #expect(files.loadAssignments().first?.publishedAt == nil)
+    }
+
+    private struct CopyWithoutPublishTime: Codable {
+        var assignmentId = "9"
+        var courseNo = ""
+        var courseName = ""
+        let title: String
+        var isCompleted = false
     }
 
     @Test("an extension gives an undated assignment its due date, and taking it back leaves none")
