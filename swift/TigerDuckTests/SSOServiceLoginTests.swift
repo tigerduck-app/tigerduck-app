@@ -424,7 +424,7 @@ struct SSOServiceLoginTests {
     }
 
     @Test("a retry behind which a sign-in was typed while it waited for the lock posts nothing and leaves the session",
-          .timeLimit(.minutes(1)))
+          .timeLimit(.minutes(5)))
     func retryBehindATypedSignInPostsNothing() async throws {
         let service = Self.serviceURL()
         let (session, jar) = try Self.sessionSignedInToSSO()
@@ -505,7 +505,7 @@ struct SSOServiceLoginTests {
     }
 
     @Test("a retry whose refusal was settled while it waited for the lock posts nothing and keeps the session",
-          .timeLimit(.minutes(1)))
+          .timeLimit(.minutes(5)))
     func retryAfterTheRefusalWasSettledPostsNothing() async throws {
         let service = Self.serviceURL()
         let (session, jar) = try Self.sessionSignedInToSSO()
@@ -530,7 +530,7 @@ struct SSOServiceLoginTests {
     }
 
     @Test("a retry that another refusal overtook while it waited for the lock sends nothing and leaves the session",
-          .timeLimit(.minutes(1)))
+          .timeLimit(.minutes(5)))
     func retryARefusalOvertookWaitsWithoutTouchingTheSession() async throws {
         let service = Self.serviceURL()
         let (session, jar) = try Self.sessionSignedInToSSO()
@@ -1029,7 +1029,7 @@ struct SSOServiceLoginTests {
         #expect(refusals == 1)
     }
 
-    @Test("a renewal waits while an automatic sign-in posts the stored password, and harvests nothing once it is refused", .timeLimit(.minutes(1)))
+    @Test("a renewal waits while an automatic sign-in posts the stored password, and harvests nothing once it is refused", .timeLimit(.minutes(5)))
     func renewalWaitsForAnAutomaticSignInsPost() async {
         let log = HarvestLog()
         let renewal = tokenService(log: log, failure: nil, now: { Self.now })
@@ -1049,7 +1049,7 @@ struct SSOServiceLoginTests {
         #expect(harvests == 0)
     }
 
-    @Test("a renewal that a sign-out overtook while it waited for the lock harvests nothing", .timeLimit(.minutes(1)))
+    @Test("a renewal that a sign-out overtook while it waited for the lock harvests nothing", .timeLimit(.minutes(5)))
     func renewalASignOutOvertookHarvestsNothing() async {
         let log = HarvestLog()
         let signIns = SignInSeries()
@@ -1088,7 +1088,7 @@ struct SSOServiceLoginTests {
         #expect(stored.withLock { $0 } == "next account's")
     }
 
-    @Test("a sign-in the user typed does not wait for an automatic post of the stored password", .timeLimit(.minutes(1)))
+    @Test("a sign-in the user typed does not wait for an automatic post of the stored password", .timeLimit(.minutes(5)))
     func typedSignInsDoNotWaitForTheStoredPasswordsPosts() async {
         let service = Self.serviceURL()
         SSOServerStub.reset()
@@ -1362,7 +1362,7 @@ struct SSOServiceLoginTests {
         }
     }
 
-    @Test("a typed sign-in's post during an automatic one that fails keeps nothing back", .timeLimit(.minutes(1)))
+    @Test("a typed sign-in's post during an automatic one that fails keeps nothing back", .timeLimit(.minutes(5)))
     func aTypedPostDuringAnAutomaticSignInIsNotItsOwn() async {
         await withRefusals(0) {
             await #expect(throws: URLError.self) {

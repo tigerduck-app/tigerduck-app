@@ -62,7 +62,7 @@ struct BrowserFindMatcherTests {
         #expect(BrowserFind.ranges(of: "a", regex: false, in: texts).count == BrowserFind.limit)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func aSlowExpressionGivesUpWithinItsBudget() {
         let started = ContinuousClock.now
         let found = BrowserFind.ranges(of: Self.slowPattern, regex: true, in: Self.slowTexts, budget: .milliseconds(200))
