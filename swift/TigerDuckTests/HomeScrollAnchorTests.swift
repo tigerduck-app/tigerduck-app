@@ -113,7 +113,7 @@ struct HomeScrollAnchorTests {
         probe.target = "\(Self.ids[0])-15"
         try await waitUntil(timeout: .seconds(10)) { anchor.section(in: Self.ids) == Self.ids[0] }
         anchor.keepPlace(in: Self.ids)
-        #expect(anchor.takeTarget(in: Self.ids) == nil, "the first section starts the page, which opens at its top")
+        #expect(anchor.takeTarget(in: ["hidden while browsing"] + Self.ids) == nil, "the page opens at its top")
     }
 
     @Test func thePlaceIsTakenOnceAndOnlyForASectionStillThere() async throws {
@@ -135,6 +135,7 @@ struct HomeScrollAnchorTests {
 
         probe.target = Self.ids[6]
         try await waitUntil { anchor.section(in: Self.ids) == Self.ids[6] }
+        anchor.keepPlace(in: Self.ids)
         anchor.forgetPlace()
         #expect(anchor.takeTarget(in: Self.ids) == nil)
     }

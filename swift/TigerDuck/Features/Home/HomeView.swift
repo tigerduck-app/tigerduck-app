@@ -20,9 +20,10 @@ struct HomeView: View {
 
     private var visibleSections: [HomeSection] {
         _ = termTicker.tick
-        guard !SchoolCalendar.isInSession(), !TimeSliderSchedule.hasClubActivities(from: AppClock.now(), in: .shared)
-        else { return viewModel.layout.sections }
-        return viewModel.layout.sections.filter { $0.type != .todayCourses }
+        return viewModel.shownSections(
+            timeMachineHasContent: SchoolCalendar.isInSession()
+                || TimeSliderSchedule.hasClubActivities(from: AppClock.now(), in: .shared)
+        )
     }
 
     var body: some View {

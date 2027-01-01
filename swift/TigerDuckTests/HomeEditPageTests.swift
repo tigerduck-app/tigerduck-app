@@ -130,6 +130,17 @@ struct HomeEditPageTests {
         }
     }
 
+    @Test func editingShowsTheTimeMachineAHolidayHides() {
+        let viewModel = HomeViewModel()
+        viewModel.layout.sections = [Self.section(.todayCourses), Self.section(.upcomingAssignments)]
+
+        #expect(viewModel.shownSections(timeMachineHasContent: false).map(\.type) == [.upcomingAssignments])
+        #expect(viewModel.shownSections(timeMachineHasContent: true).map(\.type) == [.todayCourses, .upcomingAssignments])
+
+        viewModel.isEditingHome = true
+        #expect(viewModel.shownSections(timeMachineHasContent: false).map(\.type) == [.todayCourses, .upcomingAssignments])
+    }
+
     @Test func aMoveOfAnIDTheLayoutDoesNotHoldMovesNothing() {
         var ids = ["stale", "upcomingAssignments", "quickWidgets"]
         let shown = ["upcomingAssignments", "gone", "quickWidgets"]
