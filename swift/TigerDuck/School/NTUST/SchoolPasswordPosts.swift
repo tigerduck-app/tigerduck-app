@@ -37,13 +37,13 @@ nonisolated enum SchoolPasswordPosts {
     }
 
     /// Only for an error that ended a sign-in which posted the password.
-    static func leavesUnanswered(_ error: any Error) -> Bool {
+    static func leavesUnanswered(_ error: any Error, wasRedirected: Bool = false) -> Bool {
         switch error {
         case is CancellationError, SSOLoginError.interactiveLoginRequired: false
-        case let error as URLError: CredentialPost.mayHaveArrived(error)
-        case SSOLoginError.networkError(let underlying): leavesUnanswered(underlying)
+        case let error as URLError: wasRedirected || CredentialPost.mayHaveArrived(error)
+        case SSOLoginError.networkError(let underlying): leavesUnanswered(underlying, wasRedirected: wasRedirected)
         case let error as SSOLoginError: !error.isSchoolAnswer
-        case MoodleWebserviceError.transientNetwork(_, let code?, _): CredentialPost.mayHaveArrived(URLError(code))
+        case MoodleWebserviceError.transientNetwork(_, let code?, _): wasRedirected || CredentialPost.mayHaveArrived(URLError(code))
         default: !MoodleWebserviceError.isRefusal(error)
         }
     }
@@ -76,7 +76,7 @@ nonisolated enum SchoolPasswordPosts {
         var failed = 0
     }
 
-    private static let storedPasswordPostsSent = OSAllocatedUnfairLock(initialState: (sent: Sent(), wasTaken: false))
+    private static let storedPasswordPostsSent = OSAllocatedUnfairLock(initialState: (sent: Sent(), wasRedirected: false, wasTaken: false))
     @TaskLocal private static var isSigningInAutomatically = false
 
     static var sentStoredPasswordPosts: Sent { storedPasswordPostsSent.withLock { $0.sent } }
@@ -86,7 +86,7 @@ nonisolated enum SchoolPasswordPosts {
             $0.sent.count += 1
             guard isSigningInAutomatically else { return }
             $0.sent.isUnanswered = true
-            $0.wasTaken = false
+            ($0.wasRedirected, $0.wasTaken) = (false, false)
         }
     }
 
@@ -107,7 +107,10 @@ nonisolated enum SchoolPasswordPosts {
     static func postDelegate() -> CredentialPostDelegate {
         guard isSigningInAutomatically else { return CredentialPostDelegate() }
         return CredentialPostDelegate { url in
-            if !CredentialPost.isSignInTarget(url) { storedPasswordPostsSent.withLock { $0.wasTaken = true } }
+            storedPasswordPostsSent.withLock {
+                $0.wasRedirected = true
+                if !CredentialPost.isSignInTarget(url) { $0.wasTaken = true }
+            }
         }
     }
 
@@ -115,13 +118,13 @@ nonisolated enum SchoolPasswordPosts {
         storedPasswordPostsSent.withLock { $0.sent.isUnanswered = false }
     }
 
-    private static func noteAutomaticSignInFailedAfterPostNotTaken() -> Bool {
-        storedPasswordPostsSent.withLock {
-            guard $0.sent.isUnanswered else { return false }
-            $0.sent.failed += 1
-            $0.sent.isUnanswered = false
-            return !$0.wasTaken
+    private static func automaticSignInLeftPostUnanswered(_ error: any Error) -> Bool {
+        let post = storedPasswordPostsSent.withLock {
+            defer { if $0.sent.isUnanswered { ($0.sent.failed, $0.sent.isUnanswered) = ($0.sent.failed + 1, false) } }
+            return $0
         }
+        guard post.sent.isUnanswered, !post.wasTaken else { return false }
+        return leavesUnanswered(error, wasRedirected: post.wasRedirected)
     }
 
     private static let storedPasswordPosts = AsyncSerialLock()
@@ -144,7 +147,7 @@ nonisolated enum SchoolPasswordPosts {
             await storedPasswordPosts.release()
             return result
         } catch {
-            if noteAutomaticSignInFailedAfterPostNotTaken(), leavesUnanswered(error) {
+            if automaticSignInLeftPostUnanswered(error) {
                 noteStoredPasswordUnanswered(at: now(), for: signIn)
             }
             await storedPasswordPosts.release()

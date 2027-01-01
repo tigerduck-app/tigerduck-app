@@ -23,7 +23,7 @@ extension SSOServiceLoginTests {
         for url in [base, other] {
             let error = await #expect(throws: URLError.self) { try await session.data(from: url, delegate: delegate) }
             #expect(error?.code == .resourceUnavailable)
-            #expect(error.map(SchoolPasswordPosts.leavesUnanswered) == false)
+            #expect(error.map { SchoolPasswordPosts.leavesUnanswered($0) } == false)
             #expect(error.map(TransientRetry.isTransient) == false)
         }
         #expect(SSOServerStub.requests.filter { $0.url == base }.count == 1)
