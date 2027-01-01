@@ -92,6 +92,7 @@ nonisolated enum AppConstants {
         static let macConfiguredTabs = "macConfiguredTabs"
         static let invertSliderDirection = "invertSliderDirection"
         static let showsAssignmentScores = "showsAssignmentScores"
+        static let marksNowOnClassTable = "marksNowOnClassTable"
         static let flipToLibraryEnabled = "flipToLibraryEnabled"
         static let courseCardFontScale = "courseCardFontScaleV2"
         static let visualPreset = "visualPreset"

@@ -29,7 +29,7 @@ struct ClassTablePageSettingsView: View {
                 }
             }
             Section {
-                ClassTableDisplayToggles()
+                ClassTableDisplayToggles(preferences: preferences)
             }
             Section {
                 NavigationLink {

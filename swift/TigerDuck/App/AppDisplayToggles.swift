@@ -37,6 +37,10 @@ struct AppDisplayToggles {
         didSet { Defaults[.showsAssignmentScores] = showsAssignmentScores }
     }
 
+    var marksNowOnClassTable: Bool = Defaults[.marksNowOnClassTable] {
+        didSet { Defaults[.marksNowOnClassTable] = marksNowOnClassTable }
+    }
+
     var flipToLibraryEnabled: Bool = Defaults[.flipToLibraryEnabled] {
         didSet { Defaults[.flipToLibraryEnabled] = flipToLibraryEnabled }
     }
