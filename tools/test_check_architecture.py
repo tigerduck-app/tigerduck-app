@@ -113,6 +113,10 @@ class ArchitectureTests(unittest.TestCase):
         self.assertEqual([(f.path, f.message.split("`")[1]) for f in found],
                          [("C.swift", "MissingTests/shows"), ("D.swift", "WebTests")])
 
+    def test_a_time_limit_under_five_minutes_fails(self) -> None:
+        found = ca.time_limit_findings({"A.swift": "@Test(.timeLimit(.minutes(5)))\n@Test(.timeLimit(.minutes(1)))\n"})
+        self.assertEqual([(f.path, f.line) for f in found], [("A.swift", 2)])
+
     def test_a_well_formed_migration_passes(self) -> None:
         good = ('enum ADoneMigration {\n    private static let doneKey = "ADoneMigration.v1.done"\n'
                 '    static func runIfNeeded() {}\n}\n')

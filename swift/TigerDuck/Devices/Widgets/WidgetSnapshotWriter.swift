@@ -135,8 +135,7 @@ final class WidgetSnapshotWriter {
         coordinator.requestReload()
     }
 
-    /// this one asked for it or an earlier change did. A sync trigger's handler calls it before it
-    /// answers the push, after which iOS may suspend the app before the debounce ends.
+    /// Once a sync trigger's push is answered, iOS may suspend the app before the reload's debounce ends.
     func regenerateAndReloadNow() {
         regenerate()
         coordinator.reloadNowIfPending()

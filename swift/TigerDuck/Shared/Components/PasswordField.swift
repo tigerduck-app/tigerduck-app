@@ -1,8 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// locked and undone while the screen is captured (recording, mirroring, AirPlay),
-/// and a screenshot re-masks it for later glances: iOS reports one only afterwards.
+/// iOS reports a screenshot only after it was taken, so masking then covers later glances only.
 struct PasswordField<Field: Hashable>: View {
     let placeholder: String
     @Binding var text: String
@@ -110,8 +109,7 @@ struct PasswordField<Field: Hashable>: View {
     }
 }
 
-/// `UIScreen.main.isCaptured` reads, which are deprecated on iOS 16+ and
-/// undefined on multi-scene iPad / Stage Manager.
+/// `UIScreen.main` is deprecated, and undefined with several scenes or Stage Manager.
 private struct CapturedScreenReader: UIViewRepresentable {
     let onChange: (Bool) -> Void
 

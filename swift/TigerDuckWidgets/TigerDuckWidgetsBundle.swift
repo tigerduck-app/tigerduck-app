@@ -1,9 +1,7 @@
 import WidgetKit
 import SwiftUI
 
-/// underlying Library feature isn't surfaced in the Mac app; accessory
-/// widgets are absent because lock-screen widget families don't exist
-/// on macOS.
+/// macOS has no Lock Screen widget families.
 @main
 struct TigerDuckWidgetsBundle: WidgetBundle {
     var body: some Widget {

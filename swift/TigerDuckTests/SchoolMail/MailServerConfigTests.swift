@@ -140,7 +140,6 @@ struct MailServerConfigTests {
         #expect(!MailSchoolDomain.isSchoolDomain("gmail.com", config: school))
         #expect(!MailSchoolDomain.isSchoolDomain("notntust.edu.tw", config: school))
         #expect(!MailSchoolDomain.isSchoolDomain("", config: school))
-        #expect(MailSchoolDomain.schoolMailDomain == "mail.ntust.edu.tw")
     }
 
     @Test func anOverriddenDomainIsWhatCountsAsInside() {

@@ -63,9 +63,6 @@ struct AcademicTermTests {
         #expect(AcademicTerm(code: "1142")!.previousRegular.code == "1141")
         #expect(AcademicTerm(code: "114H")!.previousRegular.code == "1142")
         #expect(AcademicTerm(code: "1001")!.previousRegular.code == "992")
-        #expect(AcademicTerm(code: "1141")!.nextRegular.code == "1142")
-        #expect(AcademicTerm(code: "1142")!.nextRegular.code == "1151")
-        #expect(AcademicTerm(code: "114H")!.nextRegular.code == "1151")
     }
 
     @Test func theCachedTermWalkLeavesASummerOrUnreadableCodeAlone() {

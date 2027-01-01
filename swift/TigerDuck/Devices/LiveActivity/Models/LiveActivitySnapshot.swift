@@ -8,9 +8,8 @@ nonisolated struct LiveActivitySnapshot: Codable, Equatable, Hashable, Sendable 
     let locationText: String?
     let instructor: String?
     let countdownTarget: Date?
-    /// Start date for progress bars. When paired with `countdownTarget` the
-    /// widget renders `ProgressView(timerInterval:)`, which the system animates
-    /// on-device for free. `nil` hides the bar. Must satisfy
+    /// With `countdownTarget` the widget renders `ProgressView(timerInterval:)`, which the system animates on
+    /// the device.
     let progressStart: Date?
     let accentHex: Int
     let deepLink: URL?
@@ -23,10 +22,8 @@ nonisolated struct LiveActivitySnapshot: Codable, Equatable, Hashable, Sendable 
     var assessment: Bool? = nil
     var accentGradient: AccentGradient? = nil
 
-    /// activity and the follow-up inClass activity are distinct as far as
-    /// ActivityKit is concerned — PTS cannot update an existing activity, so
-    /// sharing the id would make iOS silently drop the second push. The same
-    /// format MUST be used on the server (`{scenario}::{source_id}`).
+    /// A push to start cannot update a running activity, so each scenario has an id of its own. The server
+    /// builds the same `{scenario}::{source_id}`.
     var composedActivityId: String {
         "\(scenario.rawValue)::\(sourceId)"
     }

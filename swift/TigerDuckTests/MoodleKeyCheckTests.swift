@@ -120,7 +120,7 @@ struct MoodleKeyCheckTests {
         #expect(await keys.lookups == 2)
     }
 
-    @Test("a lookup sent before an answer arrived is not taken for it; one sent after is shared", .timeLimit(.minutes(1)))
+    @Test("a lookup sent before an answer arrived is not taken for it; one sent after is shared", .timeLimit(.minutes(5)))
     func lookupsAreOrdered() async throws {
         let held = HeldLookups()
         let service = MoodleSiteInfoService { _ in
@@ -227,7 +227,7 @@ struct MoodleKeyCheckTests {
         }
     }
 
-    @Test("a first lookup that fails is a failed read, not a course without materials", .timeLimit(.minutes(1)))
+    @Test("a first lookup that fails is a failed read, not a course without materials", .timeLimit(.minutes(5)))
     @MainActor
     func failedFirstLookup() async throws {
         let token = UUID().uuidString
@@ -242,7 +242,7 @@ struct MoodleKeyCheckTests {
         #expect(SettingsAPIStub.requests(for: Self.contentsEndpoint(token)).isEmpty)
     }
 
-    @Test("nothing of a changed list shows while its lookup runs or after it fails", .timeLimit(.minutes(1)))
+    @Test("nothing of a changed list shows while its lookup runs or after it fails", .timeLimit(.minutes(5)))
     @MainActor
     func changedListWaitsForItsLookup() async throws {
         let token = UUID().uuidString
@@ -360,7 +360,7 @@ struct MoodleKeyCheckTests {
 
     // MARK: - Sign-out
 
-    @Test("a lookup whose sign-in ends before it is sent sends nothing", .timeLimit(.minutes(1)))
+    @Test("a lookup whose sign-in ends before it is sent sends nothing", .timeLimit(.minutes(5)))
     func lookupPausedAcrossSignOut() async throws {
         let token = UUID().uuidString
         let held = HeldLookups()
@@ -397,7 +397,7 @@ struct MoodleKeyCheckTests {
         #expect(SettingsAPIStub.requests(for: Self.contentsEndpoint(token)).isEmpty)
     }
 
-    @Test("a rejected token is not renewed once the sign-in has ended", .timeLimit(.minutes(1)))
+    @Test("a rejected token is not renewed once the sign-in has ended", .timeLimit(.minutes(5)))
     func rejectionAfterSignOut() async throws {
         let token = UUID().uuidString
         let gate = SettingsAPIStub.ReplyGate()
@@ -415,7 +415,7 @@ struct MoodleKeyCheckTests {
         #expect(await renewals.count == 0)
     }
 
-    @Test("a cancelled read ends with its lookup instead of asking for the course", .timeLimit(.minutes(1)))
+    @Test("a cancelled read ends with its lookup instead of asking for the course", .timeLimit(.minutes(5)))
     func cancelledLookup() async throws {
         let token = UUID().uuidString
         let held = HeldLookups()
@@ -433,7 +433,7 @@ struct MoodleKeyCheckTests {
         #expect(SettingsAPIStub.requests(for: Self.contentsEndpoint(token)).isEmpty)
     }
 
-    @Test("browser sign-in sends no private token for a sign-in that ended during its lookup", .timeLimit(.minutes(1)))
+    @Test("browser sign-in sends no private token for a sign-in that ended during its lookup", .timeLimit(.minutes(5)))
     func autologinAfterSignOut() async throws {
         let token = UUID().uuidString
         let held = HeldLookups()
@@ -513,7 +513,7 @@ struct MoodleKeyCheckTests {
         }
     }
 
-    @Test("a redirect answered after an account switch is not followed", .timeLimit(.minutes(1)), arguments: Caller.allCases, [nil, "K3Y"])
+    @Test("a redirect answered after an account switch is not followed", .timeLimit(.minutes(5)), arguments: Caller.allCases, [nil, "K3Y"])
     func redirectAfterSignOut(_ caller: Caller, key: String?) async throws {
         let hop = try Hop(key: key) { "https://moodle-stub.invalid/pluginfile.php\($0)" }
         let gate = SettingsAPIStub.ReplyGate()

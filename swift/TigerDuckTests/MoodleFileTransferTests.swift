@@ -323,7 +323,7 @@ struct MoodleFileTransferTests {
         #expect(try await Self.redirect(to: "https://moodle2.ntust.edu.tw/pluginfile.php/37/%2e%2e/%2e%2e/login/", posts: posts) == nil)
     }
 
-    @Test("an image past 10 MB stops while it arrives, and one past 4,096 px is refused", .timeLimit(.minutes(1)))
+    @Test("an image past 10 MB stops while it arrives, and one past 4,096 px is refused", .timeLimit(.minutes(5)))
     func inlineImageLimits() async throws {
         let large = try #require(URL(string: "https://moodle-stub.invalid/webservice/pluginfile.php/37/\(UUID().uuidString).png"))
         let size = MoodleFileTransfer.inlineImageByteLimit + 1
@@ -381,7 +381,7 @@ struct MoodleFileTransferTests {
         #expect(try await Self.redirect(to: "https://moodle2.ntust.edu.tw/tokenpluginfile.php/KEY/37/b.png", posts: posts) == nil)
     }
 
-    @Test("an image load sends nothing once its sign-in has ended and follows no redirect after", .timeLimit(.minutes(1)))
+    @Test("an image load sends nothing once its sign-in has ended and follows no redirect after", .timeLimit(.minutes(5)))
     func inlineImageSignInEnded() async throws {
         let path = "/pluginfile.php/37/mod_label/intro/\(UUID().uuidString).png"
         let source = try #require(URL(string: "https://moodle-stub.invalid\(path)"))

@@ -38,7 +38,6 @@ ShownAppIcon.swift
 # Debug — iOS-only debug surfaces
 DebugServerFailureView.swift
 DebugSettingsView.swift
-DebugSettingsViewModel.swift
 DevMailConnectionProbe.swift
 DevMailNetworkProbe.swift
 DevMailProbeDraft.swift

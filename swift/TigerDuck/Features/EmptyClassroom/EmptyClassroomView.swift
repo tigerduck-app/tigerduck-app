@@ -21,16 +21,7 @@ struct EmptyClassroomView: View {
         let access = NTUSTProtectedAccessState(signedIn: app.authService.hasStoredCredentials, isEmpty: false)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if let reauthError = app.authService.reauthErrorMessage {
-                    NTUSTReauthErrorBanner(
-                        message: reauthError,
-                        onRetry: {
-                            app.authService.clearReauthError()
-                            app.router.presentNTUSTLogin()
-                        },
-                        onDismiss: { app.authService.clearReauthError() }
-                    )
-                }
+                AutoSignInFailedBanner()
                 switch access {
                 case .loginRequired:
                     LoginRequiredView(

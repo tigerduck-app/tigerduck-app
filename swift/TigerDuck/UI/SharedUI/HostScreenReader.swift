@@ -2,11 +2,8 @@
 import SwiftUI
 import UIKit
 
-///
-/// `UIScreen.main` is deprecated on iOS 16+, and on a foldable it keeps naming
-/// the panel the window just left. The library QR pins its screen bright to stay
-/// scannable, so the wrong panel leaves the code dim. A fold is just a screen
-/// change to the app, so this needs no hinge API and works back to iOS 18.
+/// `UIScreen.main` is deprecated, and on a foldable it keeps naming the panel the window just left. The
+/// library QR pins its screen bright to stay scannable, so the wrong panel leaves the code dim.
 struct HostScreenReader: UIViewRepresentable {
     let onChange: (UIScreen?) -> Void
 

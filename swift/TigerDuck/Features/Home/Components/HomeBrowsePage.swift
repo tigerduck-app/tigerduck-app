@@ -15,17 +15,8 @@ struct HomeBrowsePage: View {
 
     var body: some View {
         List {
-            if let reauthError = app.authService.reauthErrorMessage {
-                NTUSTReauthErrorBanner(
-                    message: reauthError,
-                    onRetry: {
-                        app.authService.clearReauthError()
-                        app.router.presentNTUSTLogin()
-                    },
-                    onDismiss: { app.authService.clearReauthError() }
-                )
-                    .homeListRow(top: TigerDuckTheme.Spacing.lg)
-            }
+            AutoSignInFailedBanner()
+                .homeListRow(top: TigerDuckTheme.Spacing.lg)
 
             ForEach(sections) { section in
                 if section.type == .upcomingAssignments {

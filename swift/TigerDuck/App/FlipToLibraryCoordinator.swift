@@ -78,8 +78,8 @@ private struct FlipToLibraryModifier: ViewModifier {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
-    /// signed in. A sheet already up, such as the sign-in's own, is waited out for a few seconds,
-    /// since SwiftUI rejects the root-level prompt sheet over it; past that the next return asks.
+    /// SwiftUI drops the root-level prompt sheet while another sheet is up, so that one is waited out for
+    /// a few seconds; past that the next return asks.
     private static func offerGesture(app: AppEnvironment, host: HostWindow, attemptsLeft: Int = 10, waitFirst: Bool = false) {
         guard FlipDetector.isSupported,
               FlipToLibraryGate.offersGesture(

@@ -2,35 +2,15 @@ import UIKit
 import UserNotifications
 import os
 
-/// SwiftUI's `@main App` doesn't expose `didRegisterForRemoteNotifications`
-/// directly, so we bolt on a tiny `UIApplicationDelegate` via
-/// `@UIApplicationDelegateAdaptor`. The single responsibility is to forward
+/// SwiftUI's `App` has no callback of its own for APNs registration.
 final class PushAppDelegate: NSObject, UIApplicationDelegate, PushTokenSource {
-    /// closure's weak capture of the coordinator never drops a token. APNs can deliver a token
-    /// or error before it is set; `bufferedToken` and `bufferedError` hold it until the
-    /// `didSet`s below replay it.
-    var forwardToken: ((Data) -> Void)? {
-        didSet {
-            guard let forward = forwardToken, let token = bufferedToken else { return }
-            bufferedToken = nil
-            forward(token)
-        }
-    }
-    var forwardError: ((Error) -> Void)? {
-        didSet {
-            guard let forward = forwardError, let error = bufferedError else { return }
-            bufferedError = nil
-            forward(error)
-        }
-    }
+    var forwardToken: ((Data) -> Void)? { get { tokens.forward } set { tokens.forward = newValue } }
+    var forwardError: ((Error) -> Void)? { get { errors.forward } set { errors.forward = newValue } }
 
-    private var bufferedToken: Data?
-    private var bufferedError: Error?
+    private let tokens = HeldUntilForwarded<Data>()
+    private let errors = HeldUntilForwarded<Error>()
 
-    /// app. `UNUserNotificationCenter` retains the delegate weakly, so this
-    /// strong reference is what keeps it alive — without it the singleton
-    /// would silently drop taps the moment ARC reclaimed the local variable
-    /// set in `didFinishLaunchingWithOptions`.
+    /// `UNUserNotificationCenter` retains its delegate weakly.
     var notificationDelegate: NotificationDelegate?
 
     private let logger = Logger(subsystem: "org.ntust.app.TigerDuck", category: "Push.Delegate")
@@ -75,11 +55,7 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, PushTokenSource {
         didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
     ) {
         logger.info("APNs registered (len=\(deviceToken.count, privacy: .public))")
-        if let forward = forwardToken {
-            forward(deviceToken)
-        } else {
-            bufferedToken = deviceToken
-        }
+        tokens.send(deviceToken)
     }
 
     func application(
@@ -87,11 +63,7 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, PushTokenSource {
         didFailToRegisterForRemoteNotificationsWithError error: Error
     ) {
         logger.error("APNs registration failed: \(error.localizedDescription, privacy: .private)")
-        if let forward = forwardError {
-            forward(error)
-        } else {
-            bufferedError = error
-        }
+        errors.send(error)
     }
 
     var onSyncTrigger: (() async -> FullSyncOutcome)?

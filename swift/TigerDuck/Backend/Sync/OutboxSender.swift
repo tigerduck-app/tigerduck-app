@@ -30,8 +30,6 @@ final class OutboxSender {
         self.kept = kept ?? KeptValues()
     }
 
-    var sendsMembershipEdits: Bool { isProtectedDataAvailable() && uploadsCourses() }
-
     func send(
         _ op: SyncOp, madeAt: EditTime? = nil, for signIn: SignIn, hasNewerQueuedEdit: @MainActor (SyncOp) async -> Bool
     ) async throws {

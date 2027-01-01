@@ -7,8 +7,6 @@ nonisolated struct MailAddress: Codable, Hashable, Sendable {
 
     var displayName: String { name?.mailNonEmpty ?? address }
 
-    var isPlausible: Bool { Self.hasAddressShape(address) }
-
     private static let addressShapePattern = try! NSRegularExpression(
         pattern: #"^[^\s@<>()",;:\p{Cc}]+@[^\s@<>()",;:\p{Cc}]+\.[^\s@<>()",;:\p{Cc}]+$"#
     )

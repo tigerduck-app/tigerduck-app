@@ -4,24 +4,12 @@ import UserNotifications
 import os
 
 final class MacPushAppDelegate: NSObject, NSApplicationDelegate, PushTokenSource {
-    var forwardToken: ((Data) -> Void)? {
-        didSet {
-            guard let forward = forwardToken, let token = bufferedToken else { return }
-            bufferedToken = nil
-            forward(token)
-        }
-    }
-    var forwardError: ((Error) -> Void)? {
-        didSet {
-            guard let forward = forwardError, let error = bufferedError else { return }
-            bufferedError = nil
-            forward(error)
-        }
-    }
+    var forwardToken: ((Data) -> Void)? { get { tokens.forward } set { tokens.forward = newValue } }
+    var forwardError: ((Error) -> Void)? { get { errors.forward } set { errors.forward = newValue } }
     var onSyncTrigger: (() async -> FullSyncOutcome)?
 
-    private var bufferedToken: Data?
-    private var bufferedError: Error?
+    private let tokens = HeldUntilForwarded<Data>()
+    private let errors = HeldUntilForwarded<Error>()
 
     var notificationDelegate: NotificationDelegate?
 
@@ -36,21 +24,13 @@ final class MacPushAppDelegate: NSObject, NSApplicationDelegate, PushTokenSource
     func application(_ application: NSApplication,
                      didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         logger.info("APNs registered (len=\(deviceToken.count, privacy: .public))")
-        if let forward = forwardToken {
-            forward(deviceToken)
-        } else {
-            bufferedToken = deviceToken
-        }
+        tokens.send(deviceToken)
     }
 
     func application(_ application: NSApplication,
                      didFailToRegisterForRemoteNotificationsWithError error: Error) {
         logger.error("APNs registration failed: \(error.localizedDescription, privacy: .private)")
-        if let forward = forwardError {
-            forward(error)
-        } else {
-            bufferedError = error
-        }
+        errors.send(error)
     }
 
     func application(_ application: NSApplication,

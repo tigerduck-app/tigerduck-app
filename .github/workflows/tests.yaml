@@ -91,6 +91,7 @@ env:
     TigerDuckTests/LibraryWaitLayoutTests
     TigerDuckTests/InboxDestinationTests
     TigerDuckTests/LoadingRevealScreenTests
+    TigerDuckTests/NewItemsScreenTests
     TigerDuckTests/ModalClosingTests
     TigerDuckTests/MoodleAssignmentPageStateTests
     TigerDuckTests/MoodleAssignmentPageTests/fetchesOnReturn()

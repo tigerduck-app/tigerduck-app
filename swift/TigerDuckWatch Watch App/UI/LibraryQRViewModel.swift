@@ -221,8 +221,6 @@ final class LibraryQRViewModel {
         return timer
     }
 
-    /// phone's `CIFilter.qrCodeGenerator()` here — CoreImage is unavailable
-    /// on watchOS. `WatchQRCodeGenerator` computes the module matrix in
     private static func makeQRImage(from payload: String) -> UIImage? {
         guard let matrix = WatchQRCodeGenerator.encode(payload, ecc: .medium) else {
             return nil

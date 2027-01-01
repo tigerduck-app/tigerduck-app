@@ -25,8 +25,7 @@ struct TodayProvider: AppIntentTimelineProvider {
         let snap = WidgetSnapshotStore().readSnapshot(of: configuration.personID) ?? Self.emptySnapshot
         let now = AppClock.now()
         let dates = WidgetDayLayout.timelineDates(snapshot: snap, after: now)
-        // `entryDates` are app-clock boundaries, but WidgetKit schedules entries on the real
-        // clock. Stamp each entry with the real-time equivalent and carry the app-clock boundary
+        // WidgetKit schedules entries on the real clock, not the app's.
         let entries = dates.map { appDate in
             TodayEntry(
                 date: AppClock.realTime(forApp: appDate),

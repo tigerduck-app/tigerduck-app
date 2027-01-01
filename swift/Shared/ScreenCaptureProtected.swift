@@ -11,7 +11,6 @@ enum ScreenCaptureProtectionDebugFlag {
 }
 
 extension View {
-    ///
     func screenCaptureProtected(_ active: Bool = true) -> some View {
         modifier(ScreenCaptureProtectedModifier(active: active))
     }
