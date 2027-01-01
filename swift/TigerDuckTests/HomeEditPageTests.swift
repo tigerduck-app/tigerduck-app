@@ -135,12 +135,12 @@ struct HomeEditPageTests {
         let shown = ["upcomingAssignments", "gone", "quickWidgets"]
         let move = { (offsets: IndexSet, destination: Int) in ids.move(fromOffsets: offsets, toOffset: destination) }
 
-        #expect(ReorderDropSupport.step("gone", by: 1, among: shown, in: ids, moveAction: move)?.position == nil)
-        #expect(ReorderDropSupport.step("gone", by: -1, among: shown, in: ids, moveAction: move)?.position == nil)
-        #expect(ReorderDropSupport.step("upcomingAssignments", by: -1, among: shown, in: ids, moveAction: move)?.position == nil)
+        #expect(ReorderMove.step("gone", by: 1, among: shown, in: ids, moveAction: move)?.position == nil)
+        #expect(ReorderMove.step("gone", by: -1, among: shown, in: ids, moveAction: move)?.position == nil)
+        #expect(ReorderMove.step("upcomingAssignments", by: -1, among: shown, in: ids, moveAction: move)?.position == nil)
         #expect(ids == ["stale", "upcomingAssignments", "quickWidgets"])
 
-        let landed = ReorderDropSupport.step("quickWidgets", by: -1, among: shown, in: ids, moveAction: move)
+        let landed = ReorderMove.step("quickWidgets", by: -1, among: shown, in: ids, moveAction: move)
         #expect(landed?.position == 1 && landed?.count == 2)
         #expect(ids == ["stale", "quickWidgets", "upcomingAssignments"])
     }
@@ -150,9 +150,9 @@ struct HomeEditPageTests {
         let drawn = ids
         let move = { (offsets: IndexSet, destination: Int) in ids.move(fromOffsets: offsets, toOffset: destination) }
 
-        let first = ReorderDropSupport.step("library", by: 1, among: drawn, in: ids, moveAction: move)
-        let second = ReorderDropSupport.step("library", by: 1, among: drawn, in: ids, moveAction: move)
-        let third = ReorderDropSupport.step("library", by: 1, among: drawn, in: ids, moveAction: move)
+        let first = ReorderMove.step("library", by: 1, among: drawn, in: ids, moveAction: move)
+        let second = ReorderMove.step("library", by: 1, among: drawn, in: ids, moveAction: move)
+        let third = ReorderMove.step("library", by: 1, among: drawn, in: ids, moveAction: move)
 
         #expect(first?.position == 2 && second?.position == 3 && third?.position == nil)
         #expect(ids == ["calendar", "gpa", "library"])
@@ -194,7 +194,7 @@ struct HomeEditPageTests {
     }
 
     static func dragged(_ ids: [String], _ id: String, onto target: String) throws -> [String] {
-        let (offsets, destination) = try #require(ReorderDropSupport.moveDestination(in: ids, draggedID: id, targetID: target))
+        let (offsets, destination) = try #require(ReorderMove.moveDestination(in: ids, draggedID: id, targetID: target))
         var moved = ids
         moved.move(fromOffsets: offsets, toOffset: destination)
         return moved

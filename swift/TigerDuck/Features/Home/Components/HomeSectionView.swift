@@ -140,7 +140,6 @@ struct HomeSectionView: View {
                         }
                     ),
                     isEditing: false,
-                    dragContainerID: section.id,
                     onTap: { feature in
                         onFeatureTap?(feature)
                     }

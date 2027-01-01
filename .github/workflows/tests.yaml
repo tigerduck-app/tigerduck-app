@@ -135,6 +135,7 @@ env:
     TigerDuckTests/WidgetLayoutTests
     TigerDuckTests/WidgetSnapshotPictureTests
     TigerDuckTests/QueuedSheetTests
+    TigerDuckTests/ReorderDragTests
 
 jobs:
   # Decides on a Linux runner which jobs below have work, so none takes a macOS runner to skip its

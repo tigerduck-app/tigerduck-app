@@ -6,10 +6,7 @@ struct TabEditorView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tabs: [AppFeature] = []
     @State private var tabsWhenOpened: [AppFeature] = []
-    @State private var draggingTab: AppFeature?
-    @State private var tabDragLocation: CGPoint = .zero
-    @State private var tabFingerOffset: CGSize = .zero
-    @State private var tabFrames: [String: CGRect] = [:]
+    @State private var drag = ReorderDrag(.row)
 
     static var addableTitle: String { String(localized: "tab_editor_section_available_tabs") }
 
@@ -30,42 +27,12 @@ struct TabEditorView: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: TigerDuckTheme.Spacing.md) {
                                 ForEach(tabs, id: \.self) { feature in
-                                    TabPreviewItem(feature: feature, isDragging: draggingTab == feature, tabs: $tabs) {
+                                    TabPreviewItem(feature: feature, tabs: $tabs, drag: drag) {
                                         withAnimation(reduceMotion ? nil : .smoothSpring) {
                                             tabs.removeAll { $0 == feature }
                                         }
                                     }
-                                    .opacity(draggingTab == feature ? 0 : 1)
                                     .settingsItem(feature.displayName, tile: true)
-                                    .background(
-                                        GeometryReader { geo in
-                                            Color.clear.preference(
-                                                key: TabFrameKey.self,
-                                                value: [feature.rawValue: geo.frame(in: .named("tabList"))]
-                                            )
-                                        }
-                                    )
-                                    .gesture(
-                                        DragGesture(minimumDistance: 1, coordinateSpace: .named("tabList"))
-                                            .onChanged { value in
-                                                if draggingTab == nil {
-                                                    draggingTab = feature
-                                                    if let frame = tabFrames[feature.rawValue] {
-                                                        tabFingerOffset = CGSize(
-                                                            width: value.startLocation.x - frame.midX,
-                                                            height: value.startLocation.y - frame.midY
-                                                        )
-                                                    }
-                                                }
-                                                tabDragLocation = value.location
-                                                reorderTabsIfNeeded(at: value.location)
-                                            }
-                                            .onEnded { _ in
-                                                withAnimation(reduceMotion ? nil : .smoothSpring) {
-                                                    draggingTab = nil
-                                                }
-                                            }
-                                    )
                                 }
 
                                 VStack(spacing: 4) {
@@ -80,32 +47,13 @@ struct TabEditorView: View {
                             }
                             .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                             .padding(.vertical, TigerDuckTheme.Spacing.md)
-                            .coordinateSpace(name: "tabList")
-                            .onPreferenceChange(TabFrameKey.self) { tabFrames = $0 }
-                            .overlay {
-                                if let dragging = draggingTab {
-                                    VStack(spacing: 4) {
-                                        Image(systemName: dragging.iconName)
-                                            .font(.title3)
-                                        Text(dragging.displayName)
-                                            .font(.caption2)
-                                            .lineLimit(1)
-                                    }
-                                    .foregroundStyle(.tint)
-                                    .frame(width: 56)
-                                    .scaleEffect(1.1)
-                                    .shadow(color: .black.opacity(0.3), radius: 8, x: 0, y: 4)
-                                    .position(
-                                        x: tabDragLocation.x - tabFingerOffset.width,
-                                        y: tabDragLocation.y - tabFingerOffset.height
-                                    )
-                                    .allowsHitTesting(false)
-                                }
-                            }
                         }
+                        .scrollClipDisabled(drag.liftedID != nil)
+                        .reorderArea(drag, ids: tabs.map(\.rawValue))
                         .presetCard()
                         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
                     }
+                    .zIndex(1)
 
                     let addable = Self.addableFeatures(besides: tabs)
                     if !addable.isEmpty {
@@ -150,6 +98,7 @@ struct TabEditorView: View {
 
                     let reset = String(localized: "tab_editor_reset_default")
                     Button(reset) {
+                        drag.finish()
                         withAnimation(reduceMotion ? nil : .smoothSpring) {
                             tabs = AppFeature.defaultTabs
                         }
@@ -170,6 +119,7 @@ struct TabEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "tab_editor_apply_action")) {
+                        drag.finish()
                         if tabs != tabsWhenOpened { app.preferences.setConfiguredTabs(tabs, for: app.authService.session.currentSignIn) }
                         dismiss()
                     }
@@ -181,38 +131,15 @@ struct TabEditorView: View {
             tabs = tabsWhenOpened
         }
     }
-
-    private func reorderTabsIfNeeded(at point: CGPoint) {
-        guard let dragging = draggingTab,
-              let fromIndex = tabs.firstIndex(of: dragging) else { return }
-
-        for (rawValue, frame) in tabFrames where rawValue != dragging.rawValue {
-            if frame.contains(point),
-               let feature = AppFeature(rawValue: rawValue),
-               let toIndex = tabs.firstIndex(of: feature) {
-                // onChanged fires on every gesture tick, and animating here stacks
-                // animations that shimmer. Move without animation during the drag;
-                // the gesture itself gives visual continuity.
-                tabs.move(fromOffsets: IndexSet(integer: fromIndex),
-                          toOffset: toIndex > fromIndex ? toIndex + 1 : toIndex)
-                return
-            }
-        }
-    }
-}
-
-private struct TabFrameKey: PreferenceKey {
-    static var defaultValue: [String: CGRect] = [:]
-    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
-        value.merge(nextValue(), uniquingKeysWith: { $1 })
-    }
 }
 
 private struct TabPreviewItem: View {
     let feature: AppFeature
-    let isDragging: Bool
     @Binding var tabs: [AppFeature]
+    let drag: ReorderDrag
     let onRemove: () -> Void
+
+    private var ids: [String] { tabs.map(\.rawValue) }
 
     var body: some View {
         VStack(spacing: 4) {
@@ -224,16 +151,26 @@ private struct TabPreviewItem: View {
         }
         .foregroundStyle(.tint)
         .frame(width: 56)
+        .contentShape(Rectangle())
+        .reorderHandle(feature.rawValue, among: ids, in: drag, hold: 0.15) { id, target in
+            ReorderMove.move(id, onto: target, in: ids, moveAction: move)
+        }
         .overlay(alignment: .topTrailing) {
             Button(action: onRemove) {
                 RemoveBadge(touchSide: 32)
             }
             .accessibilityLabel(String(localized: "action_remove"))
             .offset(x: 8, y: -8)
+            .opacity(drag.heldID == feature.rawValue ? 0 : 1)
         }
-        .reorderAccessibilityActions(
-            feature.rawValue, shown: tabs.map(\.rawValue), currentIDs: { tabs.map(\.rawValue) },
-            moveAction: { tabs.move(fromOffsets: $0, toOffset: $1) }, onPersist: {}
-        )
+        .reorderAccessibilityActions(feature.rawValue, shown: ids, currentIDs: { ids }, moveAction: move, onPersist: {})
+        .reorderItem(feature.rawValue, in: drag, plate: ReorderPlate(
+            shape: AnyShape(RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.md, style: .continuous)),
+            color: .secondarySystemGroupedBackgroundCompat, outset: 6
+        ))
+    }
+
+    private func move(_ offsets: IndexSet, to destination: Int) {
+        tabs.move(fromOffsets: offsets, toOffset: destination)
     }
 }

@@ -3,51 +3,26 @@ import SwiftUI
 struct WidgetGridView: View {
     @Binding var widgets: [WidgetItem]
     let isEditing: Bool
-    let dragContainerID: String
     var onRemove: ((WidgetItem) -> Void)? = nil
     var onTap: ((AppFeature) -> Void)? = nil
     var onAdd: (() -> Void)? = nil
     var onReorder: (() -> Void)? = nil
 
-    @State private var activeWidgetDrag: ReorderDragPayload?
-    @State private var didReorder = false
-
-    private let columns = [
-        GridItem(.flexible(), spacing: TigerDuckTheme.Spacing.md),
-        GridItem(.flexible(), spacing: TigerDuckTheme.Spacing.md),
-    ]
+    @State private var drag = ReorderDrag(.grid)
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: TigerDuckTheme.Spacing.md) {
+        TwoColumns(spacing: TigerDuckTheme.Spacing.md) {
             ForEach(widgets) { widget in
                 widgetCell(widget)
             }
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
-        .onDrop(
-            of: [.tigerDuckReorderPayload],
-            delegate: ReorderContainerDropDelegate(
-                expectedKind: .widget,
-                containerID: dragContainerID,
-                activePayload: $activeWidgetDrag,
-                didReorder: $didReorder,
-                onPersist: { onReorder?() }
-            )
-        )
-        .onChange(of: isEditing) { _, editing in
-            if !editing {
-                finishWidgetDrag()
-            }
-        }
-        .onDisappear {
-            finishWidgetDrag()
-        }
+        .reorderArea(drag, ids: widgetIDs())
     }
 
     @ViewBuilder
     private func widgetCell(_ widget: WidgetItem) -> some View {
         if isEditing {
-            let payload = widgetDragPayload(for: widget)
             cardContent(widget)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(widget.feature.displayName)
@@ -58,6 +33,10 @@ struct WidgetGridView: View {
                     moveAction: moveWidgets,
                     onPersist: { onReorder?() }
                 )
+                .reorderHandle(widget.id, among: widgetIDs(), in: drag) { id, target in
+                    ReorderMove.move(id, onto: target, in: widgetIDs(), moveAction: moveWidgets)
+                    onReorder?()
+                }
                 .overlay(alignment: .topLeading) {
                     Button { onRemove?(widget) } label: {
                         RemoveBadge()
@@ -65,25 +44,12 @@ struct WidgetGridView: View {
                     .accessibilityLabel(String(localized: "action_remove"))
                     .accessibilityValue(widget.feature.displayName)
                     .offset(x: -6, y: -6)
+                    .opacity(drag.heldID == widget.id ? 0 : 1)
                 }
-                .opacity(activeWidgetDrag?.id == widget.id ? 0.35 : 1)
-                .draggable(payload) {
-                    WidgetDragPreview(widget: widget)
-                        .onAppear { activeWidgetDrag = payload }
-                }
-                .onDrop(
-                    of: [.tigerDuckReorderPayload],
-                    delegate: ReorderDropDelegate(
-                        targetID: widget.id,
-                        expectedKind: .widget,
-                        containerID: dragContainerID,
-                        activePayload: $activeWidgetDrag,
-                        didReorder: $didReorder,
-                        currentIDs: widgetIDs,
-                        moveAction: moveWidgets,
-                        onPersist: { onReorder?() }
-                    )
-                )
+                .reorderItem(widget.id, in: drag, plate: ReorderPlate(
+                    shape: AnyShape(RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg, style: .continuous)),
+                    color: .secondarySystemGroupedBackgroundCompat
+                ))
         } else {
             // A real `Button` wins the first press against the enclosing scroll view on
             // iOS 18. See View+ScrollSafeGesture.
@@ -105,47 +71,36 @@ struct WidgetGridView: View {
     private func moveWidgets(_ offsets: IndexSet, to destination: Int) {
         widgets.move(fromOffsets: offsets, toOffset: destination)
     }
-
-    private func widgetDragPayload(for widget: WidgetItem) -> ReorderDragPayload {
-        ReorderDragPayload(
-            id: widget.id,
-            kind: .widget,
-            containerID: dragContainerID
-        )
-    }
-
-    private func finishWidgetDrag() {
-        ReorderDropSupport.finalizeDrop(
-            activePayload: $activeWidgetDrag,
-            didReorder: $didReorder,
-            onPersist: { onReorder?() }
-        )
-    }
 }
 
-private struct WidgetDragPreview: View {
-    let widget: WidgetItem
+/// A `LazyVGrid` drops a cell scrolled off the screen, and with it the gesture of the finger on it.
+private struct TwoColumns: Layout {
+    let spacing: CGFloat
 
-    var body: some View {
-        HStack(spacing: TigerDuckTheme.Spacing.sm) {
-            Image(systemName: widget.feature.iconName)
-                .font(.title3)
-                .foregroundStyle(.tint)
-                .frame(width: 28, height: 28)
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let heights = rowHeights(subviews, width: width)
+        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(heights.count - 1, 0)))
+    }
 
-            Text(widget.feature.displayName)
-                .font(TigerDuckTheme.Typography.headline)
-                .foregroundStyle(Color.textPrimary)
-                .lineLimit(1)
-
-            Spacer(minLength: 0)
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        let cell = ProposedViewSize(width: cellWidth(bounds.width), height: nil)
+        var y = bounds.minY
+        for (row, height) in rowHeights(subviews, width: bounds.width).enumerated() {
+            for column in 0..<2 where row * 2 + column < subviews.count {
+                let x = bounds.minX + CGFloat(column) * (cellWidth(bounds.width) + spacing)
+                subviews[row * 2 + column].place(at: CGPoint(x: x, y: y), proposal: cell)
+            }
+            y += height + spacing
         }
-        .padding(TigerDuckTheme.Spacing.lg)
-        .frame(width: 220, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: TigerDuckTheme.CornerRadius.lg)
-                .fill(Color(.secondarySystemGroupedBackground))
-                .shadow(color: .black.opacity(0.18), radius: 10, x: 0, y: 4)
-        )
+    }
+
+    private func cellWidth(_ width: CGFloat) -> CGFloat { max((width - spacing) / 2, 0) }
+
+    private func rowHeights(_ subviews: Subviews, width: CGFloat) -> [CGFloat] {
+        let cell = ProposedViewSize(width: cellWidth(width), height: nil)
+        return stride(from: 0, to: subviews.count, by: 2).map { first in
+            subviews[first..<min(first + 2, subviews.count)].map { $0.sizeThatFits(cell).height }.max() ?? 0
+        }
     }
 }

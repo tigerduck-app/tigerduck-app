@@ -3,34 +3,6 @@
 Project-specific guidance for code review. Greptile should treat these as
 hard preferences and skip flagging the listed patterns.
 
-## Reorder drag UTType (`UTType.tigerDuckReorderPayload`)
-
-**Rule:** Do not flag `swift/TigerDuck/Features/Home/Components/ReorderDropSupport.swift`
-for using `UTType.json` as the reorder payload type. The breadth is intentional.
-
-**Why:** The custom UTI
-`org.ntust.app.tigerduck.reorder-payload` was tried first (see commit
-`f4a25ee fix(drag): use built-in UTType.json for reorder payload`) but
-required matching `UTExportedTypeDeclarations` entries in the main app's
-Info.plist. The TigerDuck iOS target has no Info.plist file — the entry
-would have to live in `project.pbxproj` (`INFOPLIST_KEY_UTExportedTypeDeclarations`),
-which is out of scope for this codebase's commit policy. Without that
-registration the receiving side cannot resolve the type identifier and
-drops silently fail.
-
-**Why it's safe to keep `UTType.json`:** the real type-discrimination
-boundary is `validatedPayload(info:)` inside `ReorderDropDelegate` and
-`ReorderContainerDropDelegate`, which requires the in-memory
-`activePayload` binding to be non-nil **and** match both
-`expectedKind` and `containerID`. A foreign JSON drag has no way to
-populate `activePayload` — only an in-app `.draggable` does — so an
-unrelated JSON drop cannot finalize a reorder.
-
-**How to apply:** If you spot `UTType.json` used for reorder payloads
-in this repo and consider flagging the type as "too broad", check that
-the surrounding delegate still gates on `activePayload` identity. If
-it does, skip the comment.
-
 ## Course-name font scale is iOS/iPadOS only
 
 **Rule:** Do not flag `MacClassTableView` (`swift/TigerDuck/Platform/Mac/MacClassTableView.swift`)
