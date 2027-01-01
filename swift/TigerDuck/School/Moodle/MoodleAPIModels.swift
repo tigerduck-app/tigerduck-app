@@ -122,6 +122,7 @@ nonisolated enum MoodleWebserviceClient {
             throw MoodleWebserviceError.malformedResponse(detail: "No HTTP response")
         }
         let status = http.statusCode
+        guard status != 429 else { throw MoodleWebserviceError.httpStatus(code: status) }
         let underMaintenance = status == 503 && http.value(forHTTPHeaderField: "Retry-After") != nil
         return try await Task.detached(priority: .userInitiated) {
             if let moodleError = MoodleWebserviceError.from(jsonData: data) { throw moodleError }

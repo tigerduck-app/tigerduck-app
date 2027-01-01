@@ -58,6 +58,7 @@ struct SSOServiceLoginTests {
         refusals: Int = 0,
         lastRefusal: Date = SSOServiceLoginTests.now,
         wrongPassword: Bool = false,
+        session: URLSession = SSOServerStub.session(),
         setUp: () -> Void
     ) async -> Outcome {
         SSOServerStub.reset()
@@ -66,7 +67,7 @@ struct SSOServiceLoginTests {
             let result: Result<Bool, Error>
             do {
                 result = .success(try await SSOLoginService.ensureServiceLogin(
-                    session: SSOServerStub.session(),
+                    session: session,
                     serviceURL: serviceURL,
                     studentId: "B00000000",
                     password: "unused", for: testSignIn,

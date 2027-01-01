@@ -268,7 +268,7 @@ enum SSOLoginService {
         if HTMLParser.isNetIQLoginPage(html: html, url: url) {
             throw SSOLoginError.interactiveLoginRequired
         }
-        guard await NTUSTSessionManager.shared.probeCookiesValid(using: session, for: signIn) else { return false }
+        guard try await NTUSTSessionManager.shared.probeCookiesValid(using: session, for: signIn) else { return false }
         NTUSTSessionManager.shared.markLoginSuccess(for: signIn)
         return true
     }
@@ -308,16 +308,19 @@ private struct ServiceVisit {
 
     func endSSOSessionAndVisit() async throws -> (String, URL) {
         let jar = session.configuration.httpCookieStorage
-        jar?.cookies?
-            .filter(Self.belongsToSSOSession)
-            .forEach { jar?.deleteCookie($0) }
-
-        let (data, response) = try await session.data(from: serviceURL)
-        try SchoolServerError.check(response)
-        guard let http = response as? HTTPURLResponse,
-              let html = SSOForms.decodeHTML(data, response: http) else {
-            throw SSOLoginError.invalidResponse
+        let ended = jar?.cookies?.filter(Self.belongsToSSOSession) ?? []
+        ended.forEach { jar?.deleteCookie($0) }
+        do {
+            let (data, response) = try await session.data(from: serviceURL)
+            try SchoolServerError.check(response)
+            guard let http = response as? HTTPURLResponse,
+                  let html = SSOForms.decodeHTML(data, response: http) else {
+                throw SSOLoginError.invalidResponse
+            }
+            return (html, http.url ?? serviceURL)
+        } catch {
+            ended.forEach { jar?.setCookie($0) }
+            throw error
         }
-        return (html, http.url ?? serviceURL)
     }
 }

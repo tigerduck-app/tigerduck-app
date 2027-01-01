@@ -43,7 +43,7 @@ nonisolated enum SchoolPasswordPosts {
         case let error as URLError: CredentialPost.mayHaveArrived(error)
         case SSOLoginError.networkError(let underlying): leavesUnanswered(underlying)
         case let error as SSOLoginError: !error.isSchoolAnswer
-        case MoodleWebserviceError.transientNetwork(_, let code?): CredentialPost.mayHaveArrived(URLError(code))
+        case MoodleWebserviceError.transientNetwork(_, let code?, _): CredentialPost.mayHaveArrived(URLError(code))
         default: !MoodleWebserviceError.isRefusal(error)
         }
     }

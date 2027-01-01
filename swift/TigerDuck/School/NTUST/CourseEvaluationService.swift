@@ -21,7 +21,7 @@ struct CourseEvaluationSite {
     /// The open evaluation's list, or nil while none is open.
     func openList() async throws -> CourseEvaluationList? {
         guard signIn.isCurrent else { throw CourseEvaluationError.notAuthenticated }
-        if !(await NTUSTSessionManager.shared.probeCookiesValid(using: session, for: signIn)) {
+        if !(try await NTUSTSessionManager.shared.probeCookiesValid(using: session, for: signIn)) {
             guard signIn.isCurrent else { throw CourseEvaluationError.notAuthenticated }
             try await signInToService()
         }

@@ -175,7 +175,7 @@ struct CacheListTests {
     }
 
     @Test("no network or a cancelled request ends the round, and the copy is asked for in the next",
-          arguments: [URLError.Code.notConnectedToInternet, .cancelled])
+          arguments: [URLError.Code.notConnectedToInternet, .cancelled, .resourceUnavailable])
     func notAsked(code: URLError.Code) async {
         let bench = Bench()
         bench.failures = ["a/1": MoodleWebserviceError.network(URLError(code))]
