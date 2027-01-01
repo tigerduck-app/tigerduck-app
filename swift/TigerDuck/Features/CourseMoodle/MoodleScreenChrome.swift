@@ -100,18 +100,18 @@ extension View {
         modifier(MoodleArticleChrome(page: page, load: load, refresh: refresh)).loadingReveal()
     }
 
-    func moodleRefreshShortcut(_ refresh: (() async -> Void)?) -> some View {
-        #if os(macOS)
-        return background {
-            Button("") { Task { await refresh?() } }
-                .keyboardShortcut("r", modifiers: .command)
-                .opacity(0)
-                .accessibilityHidden(true)
+    #if os(macOS)
+    fileprivate func moodleRefreshShortcut(_ pull: PullRefresh, refresh: (() async -> Void)?) -> some View {
+        background {
+            if let refresh {
+                RefreshButton(pull: pull, action: refresh) { Text(verbatim: "") }
+                    .keyboardShortcut("r", modifiers: .command)
+                    .opacity(0)
+                    .accessibilityHidden(true)
+            }
         }
-        #else
-        return self
-        #endif
     }
+    #endif
 
     @ViewBuilder
     fileprivate func moodlePullToRefresh(_ pull: PullRefresh, refresh: (() async -> Void)?) -> some View {
@@ -167,7 +167,7 @@ private struct MoodleListChrome<MenuItems: View>: ViewModifier {
                     if let page { MoodleOpenButton(page: page, willOpen: willOpenPage) }
                 }
             }
-            .moodleRefreshShortcut(refresh)
+            .moodleRefreshShortcut(pull, refresh: refresh)
         #endif
     }
 }
@@ -203,6 +203,7 @@ private struct MoodleArticleChrome: ViewModifier {
                     if let page { MoodleOpenButton(page: page) }
                 }
             }
+            .moodleRefreshShortcut(pull, refresh: refresh)
         #endif
     }
 }

@@ -45,7 +45,6 @@ struct MoodleDiscussionView: View {
         }
         .moodleRefreshFailureNote(thread, hasContent: thread.value != nil)
         .moodleArticleChrome(refresh: { await refresh() })
-        .moodleRefreshShortcut { await refresh() }
         .moodleAutoRefresh(every: thread.ttl, fetchedAt: { thread.fetchedAt }) {
             await refresh()
         }

@@ -110,8 +110,8 @@ struct InformationSystemPage: View {
         if signedIn {
             ToolbarItem(placement: .primaryAction) { statusDot }
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await viewModel.refresh() }
+                RefreshButton(pull: pull) {
+                    await viewModel.refresh()
                 } label: {
                     Label(String(localized: "desktop_action_refresh"), systemImage: "arrow.clockwise")
                 }

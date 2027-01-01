@@ -7,6 +7,7 @@ import os
 struct MacBulletinsView: View {
     @Environment(AppEnvironment.self) private var app
     @State private var viewModel = BulletinsViewModel()
+    @State private var pull = PullRefresh()
     @AccountDefault(.bulletinsSyncedAt) private var bulletinsSyncedAt
     @State private var readStore = BulletinReadStateStore()
     private let taxonomy = BulletinTaxonomyStore.shared
@@ -43,9 +44,9 @@ struct MacBulletinsView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 HStack(spacing: 8) {
-                    SyncStatusDot(servers: [.backend], lastSynced: .at(bulletinsSyncedAt))
-                    Button {
-                        Task { await viewModel.refresh() }
+                    SyncStatusDot(servers: [.backend], lastSynced: .at(bulletinsSyncedAt), pull: pull)
+                    RefreshButton(pull: pull) {
+                        await viewModel.refresh()
                     } label: {
                         if viewModel.loadState == .loading {
                             ProgressView().controlSize(.small)

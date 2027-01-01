@@ -19,8 +19,7 @@ enum MoodleCourseRoute: Hashable {
     var refreshesOnItsOwn: Bool {
         switch self {
         case .announcements, .materials, .grades, .members, .forums, .forum, .discussion, .assignments: true
-        case .syllabus: true
-        case .announcement, .pageText, .member, .assignment, .sharedAssignment: false
+        case .syllabus, .announcement, .pageText, .member, .assignment, .sharedAssignment: false
         }
     }
 }

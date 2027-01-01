@@ -78,7 +78,7 @@ struct PenPalsView: View {
         .overlay {
             if penPals.isEmpty { EmptyStateView(icon: "person.2", title: String(localized: "pen_pal_list_empty")) }
         }
-        .pullToRefresh(pull) { await PenPalRefresh.shared.refresh(for: signIn) }
+        .pullToRefresh(pull, hostsToast: false) { await PenPalRefresh.shared.refresh(for: signIn) }
     }
 
     private func row(_ person: ImportedPerson, _ penPal: ImportedPerson.PenPal) -> some View {

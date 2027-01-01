@@ -4,7 +4,7 @@ import Foundation
 @MainActor
 final class SceneActivation {
     private unowned let app: AppEnvironment
-    private var refreshTask: Task<Void, Never>?
+    private(set) var refreshTask: Task<Void, Never>?
     private var returnTask: Task<Void, Never>?
     private var launchRefresh = LaunchRefresh()
     private var loadsBehindOnboarding = false
