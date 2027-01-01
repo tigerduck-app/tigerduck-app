@@ -28,11 +28,11 @@ struct TabEditorScreenTests {
     private static let added = TabEditorView.addableFeatures(besides: four)[0]
 
     private func onScreen(
-        _ tabs: [AppFeature], look: ClubScreensTests.Look = ClubScreensTests.looks[0], _ check: (Model, UIWindow) async throws -> Void
+        _ tabs: [AppFeature], look: ClubScreensTests.Look = ClubScreensTests.looks[0], height: CGFloat = 812, _ check: (Model, UIWindow) async throws -> Void
     ) async throws {
         try await withAccessibilityAutomation {
             let model = Model(tabs)
-            let window = try ClubScreensTests.show(Host(model: model), look: look)
+            let window = try ClubScreensTests.show(Host(model: model), look: look, height: height)
             defer { window.isHidden = true }
             try await waitUntil { model.drag.frames.count == tabs.count && model.adding.frames[Self.added.rawValue] != nil }
             try await check(model, window)
@@ -100,6 +100,31 @@ struct TabEditorScreenTests {
 
             try await fingerTap(at: start, in: window)
             try await waitUntil { model.tabs == three + [Self.added] }
+        }
+    }
+
+    @Test("the last card reaches the bar although its own place scrolls far off the screen")
+    func draggedFromTheEnd() async throws {
+        let three = Array(Self.four.prefix(3))
+        try await onScreen(three, look: ClubScreensTests.looks[2], height: 420) { model, window in
+            let last = try #require(TabEditorView.addableFeatures(besides: three).last)
+            let page = try #require(window.descendants(ofType: UIScrollView.self).max { $0.contentSize.height < $1.contentSize.height })
+            try await waitUntil { page.contentSize.height > 2 * page.bounds.height }
+            page.contentOffset.y = page.contentSize.height - page.bounds.height
+            try await waitUntil(timeout: .seconds(10)) { (model.adding.frames[last.rawValue]?.maxY ?? .infinity) < window.bounds.maxY }
+            let start = try Self.centre(last, in: model.adding)
+            let edge = CGPoint(x: start.x, y: page.adjustedContentInset.top + 4)
+            let finger = try Finger(in: window)
+            try finger.down(at: start)
+            try await Task.sleep(for: .milliseconds(450))
+            try await finger.slide(from: start, to: edge, steps: 16)
+            try await waitUntil(timeout: .seconds(10)) { (model.drag.frames[three[1].rawValue]?.minY ?? 0) > page.adjustedContentInset.top }
+            let bar = try Self.centre(three[1], in: model.drag)
+            try await finger.slide(from: edge, to: bar, steps: 8)
+            try await Task.sleep(for: .milliseconds(300))
+            try finger.up(at: bar)
+            try await waitUntil(timeout: .seconds(10)) { model.tabs.count == 4 }
+            #expect(model.tabs.contains(last))
         }
     }
 }

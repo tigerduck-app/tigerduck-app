@@ -139,7 +139,7 @@ struct TabEditorPage: View {
                 .foregroundStyle(Color.textPrimary)
                 .padding(.horizontal, TigerDuckTheme.Spacing.lg)
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: TigerDuckTheme.Spacing.md) {
+            TwoColumns(spacing: TigerDuckTheme.Spacing.md) {
                 ForEach(listed) { feature in
                     AddableTab(feature: feature, isFull: isFull, drag: adding, isOverRow: gap != nil) {
                         withAnimation(motion) { tabs.append(feature) }

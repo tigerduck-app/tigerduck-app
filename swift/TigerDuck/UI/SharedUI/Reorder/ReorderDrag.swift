@@ -3,7 +3,6 @@ import UIKit
 
 @Observable
 final class ReorderDrag {
-    /// A place outside the item's own row, column or grid that takes what is let go over it.
     struct Place {
         let centre: CGPoint
         let take: () -> Void
@@ -35,7 +34,6 @@ final class ReorderDrag {
         return true
     }
 
-    /// Where the finger holds an item, until the item is on its way back to its own place.
     var point: CGPoint? { lift == nil ? nil : finger }
 
     func move(to point: CGPoint) {
