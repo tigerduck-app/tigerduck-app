@@ -1,9 +1,11 @@
 """Tests for tools/generate_app_icon_previews.py: python3 -m unittest discover -s tools -p 'test_*.py'"""
 import json
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import generate_app_icon_previews as previews
 
@@ -94,6 +96,35 @@ class CheckTests(unittest.TestCase):
         (previews.sources(self.icons) / "Cow.icon").rename(self.icons / "Cow.icon")
         (previews.imageset(self.icons, "Cow") / "Cow-dark.png").write_bytes(b"png")
         self.assertEqual(self.problems(), ["Cow: a flat picture beside the glass icon of the same name"])
+
+    @unittest.skipIf(previews.resvg_py is None, "needs pillow and resvg-py: uv run --with pillow --with resvg-py")
+    def test_a_flat_picture_is_its_layers_front_first_cut_to_the_canvas(self):
+        self.document("Cow", "AppIconSources")
+        document = previews.sources(self.icons) / "Cow.icon"
+        drawn = {
+            "back.svg": '<rect x="-80" y="-80" width="1184" height="1184" fill="#00f"/><rect width="1024" height="1024" fill="#f00"/>',
+            "front.svg": '<rect width="512" height="1024" fill="#0f0"/>',
+        }
+        for name, shapes in drawn.items():
+            svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="1184" height="1184" viewBox="-80 -80 1184 1184">{shapes}</svg>'
+            (document / "Assets" / name).write_text(svg)
+        groups = [{"layers": [{"image-name": name}]} for name in ("front.svg", "back.svg")]
+        (document / "icon.json").write_text(json.dumps({"groups": groups}))
+
+        picture = previews.flat_picture(document)
+
+        self.assertEqual((picture.size, picture.mode), ((1024, 1024), "RGB"))
+        places = [(0, 0), (500, 1023), (524, 0), (1023, 1023)]
+        self.assertEqual([picture.getpixel(place) for place in places], [(0, 255, 0), (0, 255, 0), (255, 0, 0), (255, 0, 0)])
+
+    def test_a_render_that_fails_leaves_the_pictures_alone(self):
+        before = sorted(path for path in self.icons.rglob("*"))
+        with mock.patch.multiple(previews, resvg_py=object(), ictool=lambda: "ictool"):
+            with mock.patch.object(previews, "render", side_effect=subprocess.CalledProcessError(1, "ictool")):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    previews.generate(self.icons, self.digests)
+        self.assertEqual(sorted(path for path in self.icons.rglob("*")), before)
+        self.assertEqual(self.problems(), [])
 
     def test_the_committed_previews_are_current(self):
         self.assertEqual(previews.problems(), [])

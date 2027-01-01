@@ -205,24 +205,28 @@ def generate(icons: Path = ICONS, digests: Path = DIGESTS) -> None:
         sys.exit("error: run this with `uv run`, which installs the packages it draws with")
     tool = ictool()
     docs = documents(icons)
-    flat = {name: flat_picture(document) for name, document in docs.items() if is_flat(icons, document)}
-    for root in (catalog(icons), icons / "Flat.xcassets"):
-        shutil.rmtree(root, ignore_errors=True)
-        root.mkdir()
-        (root / "Contents.json").write_text(xcode_json({"info": XCODE_INFO}), encoding="utf-8")
-    for name, document in docs.items():
-        for folder, contents in pictures(icons, name, document).items():
-            folder.mkdir()
-            (folder / "Contents.json").write_text(contents, encoding="utf-8")
-        if name in flat:
-            picture = appiconset(icons, name) / f"{name}.png"
-            flat[name].save(picture, optimize=True)
-            with tempfile.TemporaryDirectory() as folder:
-                render(tool, wrapped(picture, Path(folder)), imageset(icons, name) / f"{name}.png", "Default")
-        else:
-            for suffix, rendition in RENDITIONS.items():
-                render(tool, document, imageset(icons, name) / f"{name}{suffix}.png", rendition)
-        print(f"rendered {name}")
+    with tempfile.TemporaryDirectory() as folder:
+        made = Path(folder) / "AppIcons"
+        catalogs = [catalog(made), made / "Flat.xcassets"]
+        for root in catalogs:
+            root.mkdir(parents=True)
+            (root / "Contents.json").write_text(xcode_json({"info": XCODE_INFO}), encoding="utf-8")
+        for name, document in docs.items():
+            for target, contents in pictures(icons, name, document).items():
+                target = made / target.relative_to(icons)
+                target.mkdir()
+                (target / "Contents.json").write_text(contents, encoding="utf-8")
+            if is_flat(icons, document):
+                picture = appiconset(made, name) / f"{name}.png"
+                flat_picture(document).save(picture, optimize=True)
+                render(tool, wrapped(picture, Path(folder) / name), imageset(made, name) / f"{name}.png", "Default")
+            else:
+                for suffix, rendition in RENDITIONS.items():
+                    render(tool, document, imageset(made, name) / f"{name}{suffix}.png", rendition)
+            print(f"rendered {name}")
+        for root in catalogs:
+            shutil.rmtree(icons / root.name, ignore_errors=True)
+            shutil.move(root, icons / root.name)
     digests.write_text(xcode_json({name: digest(doc) for name, doc in docs.items()}), encoding="utf-8")
 
 
