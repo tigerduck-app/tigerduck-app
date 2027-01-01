@@ -119,9 +119,9 @@ nonisolated enum SchoolPasswordPosts {
     }
 
     private static func automaticSignInLeftPostUnanswered(_ error: any Error) -> Bool {
-        let post = storedPasswordPostsSent.withLock {
-            defer { if $0.sent.isUnanswered { ($0.sent.failed, $0.sent.isUnanswered) = ($0.sent.failed + 1, false) } }
-            return $0
+        let post = storedPasswordPostsSent.withLock { post in
+            defer { if post.sent.isUnanswered { (post.sent.failed, post.sent.isUnanswered) = (post.sent.failed + 1, false) } }
+            return post
         }
         guard post.sent.isUnanswered, !post.wasTaken else { return false }
         return leavesUnanswered(error, wasRedirected: post.wasRedirected)

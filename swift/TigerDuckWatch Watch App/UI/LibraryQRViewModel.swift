@@ -32,17 +32,16 @@ final class LibraryQRViewModel {
             .receive(on: RunLoop.main)
             .sink { [weak self] newValue in
                 guard let self else { return }
-                self.hasCredentials = newValue
-                self.username = self.store.currentUsername()
-                if newValue {
-                    self.startRefreshCycle()
-                } else {
-                    self.stopTimers()
+                let username = self.store.currentUsername()
+                if !newValue || username != self.username {
                     self.qrImage = nil
                     self.renderedPayload = nil
                     self.error = nil
                     LibraryQRCache.shared.clear()
                 }
+                self.hasCredentials = newValue
+                self.username = username
+                if newValue { self.startRefreshCycle() } else { self.stopTimers() }
             }
     }
 
@@ -103,6 +102,7 @@ final class LibraryQRViewModel {
                 isLoading = false
                 consecutiveErrors = 0
                 restartCountdown(from: remaining)
+            } catch is CancellationError {
             } catch WatchLibraryServiceError.credentialsNotFound {
                 isLoading = false
                 hasCredentials = false
@@ -133,12 +133,32 @@ final class LibraryQRViewModel {
         )
     }
 
+    /// Throws `CancellationError` when the account changed meanwhile.
     static func fetchCode(
         asksPhone: Bool, fromPhone: () async throws -> Code, tokenIsValid: () -> Bool, fromLibrary: () async throws -> String
     ) async throws -> Code {
+        let account = WatchLibraryService.storedAccount
+        func checkAccount() throws {
+            guard WatchLibraryService.storedAccount == account else { throw CancellationError() }
+        }
+        do {
+            let code = try await requestCode(
+                for: account, asksPhone: asksPhone, fromPhone: fromPhone, tokenIsValid: tokenIsValid, fromLibrary: fromLibrary
+            )
+            try checkAccount()
+            return code
+        } catch {
+            try checkAccount()
+            throw error
+        }
+    }
+
+    private static func requestCode(
+        for account: [String]?, asksPhone: Bool, fromPhone: () async throws -> Code, tokenIsValid: () -> Bool,
+        fromLibrary: () async throws -> String
+    ) async throws -> Code {
         var phoneError: Error?
         if asksPhone {
-            let account = WatchLibraryService.storedAccount
             do {
                 return try await fromPhone()
             } catch WatchLibraryServiceError.phoneAskedInVain where !tokenIsValid() {
