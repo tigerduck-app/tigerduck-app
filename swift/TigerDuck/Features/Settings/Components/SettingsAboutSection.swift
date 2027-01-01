@@ -74,7 +74,7 @@ struct SettingsAboutSection: View {
 
     private var whatsNewRow: some View {
         Button {
-            sheets.manualWhatsNewItem = app.flatMap { $0.updateNotifyCoordinator.latestWhatsNew(in: $0) }
+            sheets.manualWhatsNewItem = app?.updateNotifyCoordinator.whatsNewHistory()
         } label: {
             HStack {
                 Text(SettingsRow.whatsNew.label)

@@ -7,10 +7,17 @@ struct WhatsNewFlowView: View {
 
     @Environment(AppEnvironment.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var index = 0
+    @State private var index: Int
     @State private var isRequesting = false
     @State private var requestTask: Task<Void, Never>?
-    @State private var position = PagerPosition()
+    @State private var position: PagerPosition
+
+    init(presentation: WhatsNewPresentation, onFinish: @escaping () -> Void) {
+        self.presentation = presentation
+        self.onFinish = onFinish
+        _index = State(initialValue: presentation.firstStep)
+        _position = State(initialValue: PagerPosition(page: presentation.firstStep))
+    }
 
     private var pageTurn: Animation? {
         reduceMotion ? nil : .pageTurn

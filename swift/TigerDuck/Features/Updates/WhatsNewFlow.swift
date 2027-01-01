@@ -16,6 +16,7 @@ struct WhatsNewPresentation: Identifiable, Equatable {
     let version: String
     let language: WhatsNewLanguage
     let steps: [WhatsNewStep]
+    var firstStep = 0
 
     var id: String {
         ([version, "\(language)"] + steps.map(\.id)).joined(separator: "|")
@@ -55,37 +56,24 @@ enum WhatsNewFlowBuilder {
         let steps = (pageGroups + summaryGroups)
             .sorted { ($0.version, $0.withinVersion) < ($1.version, $1.withinVersion) }
             .flatMap(\.steps)
-        return make(version: version, language: language, steps: steps)
+        guard !steps.isEmpty else { return nil }
+        return WhatsNewPresentation(version: version, language: language, steps: steps)
     }
 
-    static func replay(
-        language: WhatsNewLanguage,
+    static func history(
         upTo current: AppVersion,
-        releases: [String: [WhatsNewPage]],
-        latestSummary: WhatsNewRepository.ResolvedWhatsNew?,
-        summaryFor: (String) -> WhatsNewRepository.ResolvedWhatsNew?,
-        isApplicable: (WhatsNewPage) -> Bool
+        language: WhatsNewLanguage,
+        summaries: [WhatsNewRepository.ResolvedWhatsNew]
     ) -> WhatsNewPresentation? {
-        let reached = parsed(releases)
+        let reached = summaries
+            .compactMap { summary in AppVersion(summary.version).map { (version: $0, summary: summary) } }
             .filter { $0.version <= current }
-            .map { Release(key: $0.key, version: $0.version, pages: $0.pages.filter(isApplicable)) }
-            .filter { !$0.pages.isEmpty }
-        let newestPages = reached.last
-        let summaryVersion = latestSummary.flatMap { AppVersion($0.version) }
-
-        if let newestPages, summaryVersion.map({ $0 < newestPages.version }) ?? true {
-            return make(
-                version: newestPages.key,
-                language: language,
-                pages: newestPages.pages,
-                summary: summaryFor(newestPages.key)
-            )
-        }
-        guard let latestSummary, let summaryVersion else { return nil }
-        let pages = reached
-            .filter { $0.version == summaryVersion }
-            .flatMap(\.pages)
-        return make(version: latestSummary.version, language: language, pages: pages, summary: latestSummary)
+            .sorted { $0.version < $1.version }
+            .map(\.summary)
+        guard let newest = reached.last else { return nil }
+        return WhatsNewPresentation(
+            version: newest.version, language: language, steps: reached.map(WhatsNewStep.summary), firstStep: reached.count - 1
+        )
     }
 
     private struct Release {
@@ -101,24 +89,5 @@ enum WhatsNewFlowBuilder {
                 return Release(key: key, version: version, pages: pages)
             }
             .sorted { $0.version < $1.version }
-    }
-
-    private static func make(
-        version: String,
-        language: WhatsNewLanguage,
-        pages: [WhatsNewPage],
-        summary: WhatsNewRepository.ResolvedWhatsNew?
-    ) -> WhatsNewPresentation? {
-        let summaryStep = summary.map { [WhatsNewStep.summary($0)] } ?? []
-        return make(version: version, language: language, steps: pages.map(WhatsNewStep.page) + summaryStep)
-    }
-
-    private static func make(
-        version: String,
-        language: WhatsNewLanguage,
-        steps: [WhatsNewStep]
-    ) -> WhatsNewPresentation? {
-        guard !steps.isEmpty else { return nil }
-        return WhatsNewPresentation(version: version, language: language, steps: steps)
     }
 }

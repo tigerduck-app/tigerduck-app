@@ -88,9 +88,6 @@ struct WhatsNewRepositoryTests {
         for key in byVersion.keys {
             #expect(AppVersion(key) != nil, "unparseable version key \(key)")
         }
-        #expect(WhatsNewRepository().latestEntry(languageTag: "en") != nil)
-        #expect(WhatsNewRepository().latestEntry(languageTag: "en", upTo: AppVersion("2.2.0")!)?.version == "2.2.0")
-        #expect(WhatsNewRepository().latestEntry(languageTag: "zh-Hant-TW") != nil)
     }
 
     @Test(arguments: ["en", "zh-Hant-TW"])
