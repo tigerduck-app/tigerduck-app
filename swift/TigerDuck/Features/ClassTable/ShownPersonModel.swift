@@ -35,6 +35,10 @@ final class ShownPersonModel {
         displayedPerson = store.shownPerson
     }
 
+    func showNobody() {
+        displayedPerson = nil
+    }
+
     private var typedNickname: String { nicknameDraft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var nicknamePlaceholder: String { personInAlert?.defaultNickname ?? "" }

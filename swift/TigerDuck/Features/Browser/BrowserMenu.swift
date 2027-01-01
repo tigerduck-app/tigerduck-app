@@ -160,33 +160,11 @@ struct BrowserZoomButtons: View {
     let page: BrowserPage
 
     var body: some View {
-        HStack(spacing: 4) {
-            button("textformat.size.smaller", String(localized: "browser_zoom_out"),
-                   enabled: !page.isAtRisk && PageZoom.browser.smaller(than: page.zoom) != nil, page.zoomOut)
-            Button { page.zoomPeek.zoom(page.resetZoom) } label: {
-                Text(PageZoom.text(page.zoom))
-                    .monospacedDigit()
-                    .frame(minWidth: 52)
-            }
-            .buttonStyle(.plain)
-            .disabled(page.isAtRisk)
-            button("textformat.size.larger", String(localized: "browser_zoom_in"),
-                   enabled: !page.isAtRisk && PageZoom.browser.larger(than: page.zoom) != nil, page.zoomIn)
+        ZoomButtons(percent: page.zoom, zoom: .browser, smaller: "browser_zoom_out", larger: "browser_zoom_in") { percent in
+            page.zoomPeek.zoom { page.setZoom(percent) }
         }
-        .padding(3)
+        .disabled(page.isAtRisk)
         .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
-    }
-
-    private func button(_ symbol: String, _ label: String, enabled: Bool, _ change: @escaping () -> Void) -> some View {
-        Button { page.zoomPeek.zoom(change) } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .medium))
-                .frame(width: 40, height: 32)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .accessibilityLabel(label)
     }
 }
 

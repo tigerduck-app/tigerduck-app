@@ -24,16 +24,3 @@ nonisolated struct BrowserChromeCollapse: Equatable {
         isCollapsed = false
     }
 }
-
-extension View {
-    /// Liquid glass over the page on iOS 26, a material below it; nothing opaque under the chrome.
-    @ViewBuilder
-    func browserGlass<S: Shape>(in shape: S) -> some View {
-        if #available(iOS 26, *) {
-            glassEffect(.regular.interactive(), in: shape)
-        } else {
-            background(.regularMaterial, in: shape)
-                .shadow(color: .black.opacity(0.14), radius: 11, y: 6)
-        }
-    }
-}

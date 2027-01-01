@@ -52,14 +52,14 @@ final class CourseColorStore {
 
     /// Gives each new course a colour and moves each course awaiting its Moodle colour whose id
     /// `ids` now holds. `ids` is read only when a course needs it.
-    func ensureAssignments(courses: [SDCourse], ids: () -> [String: Int], palette: [UInt32], for signIn: SignIn) {
+    func ensureAssignments(courses: [SDCourse], ids: () -> [String: Int], for signIn: SignIn) {
         let before = state.snapshot()
         let awaiting = files.loadMoodleColorWaits().awaiting
         let looksUp = courses.contains { before[$0.courseNo] == nil || awaiting.contains($0.courseNo) }
         let moodleColors = looksUp ? Self.moodleColors(of: courses, ids: ids()) : [:]
         let arrived = moodleColors.filter { awaiting.contains($0.key) }
         saving(signIn, unchanged: ()) {
-            $0.ensureAssignments(courseNos: courses.map(\.courseNo), moodleColors: moodleColors, palette: palette)
+            $0.ensureAssignments(courseNos: courses.map(\.courseNo), moodleColors: moodleColors)
             $0.takeMoodleColors(arrived)
         }
         let after = state.snapshot()
@@ -75,7 +75,8 @@ final class CourseColorStore {
     static func moodleColors(of courses: [SDCourse], ids: [String: Int]) -> [String: UInt32] {
         var colors: [String: UInt32] = [:]
         for course in courses {
-            guard let id = CourseLookup.moodleCourseId(idnumber: course.moodleIdNumber, in: ids) else { continue }
+            let idnumber = EditSender.colorIdentity(of: course, semester: course.semester)
+            guard let id = CourseLookup.moodleCourseId(idnumber: idnumber, in: ids) else { continue }
             colors[course.courseNo] = TigerDuckTheme.moodleCourseColor(forCourseId: id)
         }
         return colors
@@ -128,11 +129,11 @@ final class CourseColorStore {
         return changed
     }
 
-    func reassignAll(courses: [SDCourse], ids: [String: Int], palette: [UInt32], for signIn: SignIn) {
+    func reassignAll(courses: [SDCourse], ids: [String: Int], for signIn: SignIn) {
         let moodleColors = Self.moodleColors(of: courses, ids: ids)
         let courseNos = courses.map(\.courseNo)
         let reset = saving(signIn, unchanged: false) {
-            $0.reassignAll(courseNos: courseNos, moodleColors: moodleColors, palette: palette)
+            $0.reassignAll(courseNos: courseNos, moodleColors: moodleColors)
         }
         guard reset else { return }
         changingWaits(signIn) { $0.forget(courseNos) }

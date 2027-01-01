@@ -28,7 +28,7 @@ struct MailAttachMenu: View {
         }
         .menuOrder(.fixed)
         .tint(Color.textPrimary)
-        .browserGlass(in: .circle)
+        .floatingGlass(in: .circle)
         .accessibilityLabel(String(localized: "school_mail_attachments"))
     }
 

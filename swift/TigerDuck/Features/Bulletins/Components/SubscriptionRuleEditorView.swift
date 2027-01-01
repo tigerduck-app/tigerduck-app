@@ -126,6 +126,7 @@ struct SubscriptionRuleEditorView: View {
                     commit()
                     dismiss()
                 }
+                .disabled(original.id != nil && !isChanged)
             }
         }
     }
@@ -150,13 +151,18 @@ struct SubscriptionRuleEditorView: View {
         return labels.joined(separator: String(localized: "bulletin_rule_filter_separator"))
     }
 
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var isChanged: Bool {
+        trimmedName != original.name ?? "" || orgs != Set(original.orgs) || tags != Set(original.tags)
+            || mode != original.mode || enabled != original.enabled
+    }
+
     private func commit() {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let sanitizedName = trimmed.isEmpty ? nil : trimmed
         let updated = BulletinAPI.SubscriptionRule(
             id: original.id,
             clientId: original.clientId,
-            name: sanitizedName,
+            name: trimmedName.isEmpty ? nil : trimmedName,
             orgs: Array(orgs).sorted(),
             tags: Array(tags).sorted(),
             mode: mode,

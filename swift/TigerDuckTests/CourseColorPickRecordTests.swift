@@ -39,11 +39,10 @@ struct CourseColorPickRecordTests {
     }
 
     @Test("a pick is noted for its course, not for the course it moves off that colour")
-    func aPickIsNotedForItsCourseOnly() throws {
-        let store = Store(map: [:])
+    func aPickIsNotedForItsCourseOnly() {
+        let taken = Self.palette[0]
+        let store = Store(map: ["CS1010001": 0x123456, "CS1010002": taken])
         let state = Self.makeState(store)
-        state.ensureAssignments(courseNos: ["CS1010001", "CS1010002"], palette: Self.palette)
-        let taken = try #require(store.read()?["CS1010002"])
 
         let changed = state.setColor(hex: taken, for: "CS1010001", palette: Self.palette)
 
@@ -55,7 +54,7 @@ struct CourseColorPickRecordTests {
     func onlyAPickThatChangesAColourIsNoted() {
         let store = Store(map: [:])
         let state = Self.makeState(store)
-        state.ensureAssignments(courseNos: ["CS1010001"], palette: Self.palette)
+        state.ensureAssignments(courseNos: ["CS1010001"])
         _ = state.applyColors([("CS1010002", 0x123456)], palette: Self.palette)
 
         _ = state.setColor(hex: state.hex(for: "CS1010001", palette: Self.palette), for: "CS1010001", palette: Self.palette)
@@ -73,34 +72,12 @@ struct CourseColorPickRecordTests {
         #expect(store.picked == ["CS1010001", "CS0990001"])
 
         let current = (1...Self.palette.count - 1).map { "CS101\(1000 + $0)" }
-        state.reassignAll(courseNos: ["CS1010001"] + current.dropLast(), palette: Self.palette)
+        state.reassignAll(courseNos: ["CS1010001"] + current.dropLast())
 
         #expect(store.picked == ["CS0990001"])
         let map = state.snapshot()
         #expect(map["CS0990001"] == 0x654322 && map["CS0990002"] == taken)
-        #expect(map["CS1010001"].map(Self.palette.contains) == true)
-        #expect(Set(map.values).count == map.count, "no course takes a colour another term's holds")
-    }
-
-    @Test("with every palette colour held by other terms, a reset still gives a term colours that look like the palette's")
-    func resetWithATakenPalette() {
-        let others = Dictionary(uniqueKeysWithValues: Self.palette.enumerated().map { ("CS09\(1000 + $0)", $1) })
-        let store = Store(map: others)
-        let state = Self.makeState(store)
-        let current = (0..<8).map { "CS10\(1000 + $0)" }
-        let looks = Set(Self.palette.map { $0 | 0b111 })
-
-        for _ in 0..<3 { state.reassignAll(courseNos: current, palette: Self.palette) }
-        let map = state.snapshot()
-        let given = current.compactMap { map[$0] }
-
-        #expect(Set(given.map { $0 | 0b111 }).count == current.count && looks.isSuperset(of: given.map { $0 | 0b111 }))
-        #expect(Set(map.values).count == map.count)
-        #expect(map.filter { others[$0.key] != nil } == others)
-        state.ensureAssignments(courseNos: current + others.keys, palette: Self.palette)
-        #expect(state.snapshot() == map)
-        _ = state.applyColors(map.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }, palette: Self.palette)
-        #expect(state.snapshot() == map, "the colours another device sends stay as they are")
+        #expect(map["CS1010001"] == TigerDuckTheme.moodleCourseColor(forCourseNo: "CS1010001"))
     }
 
     @Test("a pick moves whatever looks like it to another of the palette's colours, however many terms hold them all")

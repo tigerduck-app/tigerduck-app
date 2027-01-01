@@ -61,7 +61,7 @@ struct BrowserBar: View {
             toolbarButton("ellipsis", String(localized: "browser_more"), enabled: true) { sheet = .more }
         }
         .frame(height: Self.toolbarHeight)
-        .browserGlass(in: Capsule())
+        .floatingGlass(in: Capsule())
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         .hiddenWhenCollapsed(collapsed, toward: CGSize(width: 0, height: 120), moving: !reduceMotion)
     }
@@ -131,7 +131,7 @@ struct BrowserBar: View {
     private func circle(@ViewBuilder _ content: () -> some View) -> some View {
         content()
             .foregroundStyle(.primary)
-            .browserGlass(in: Circle())
+            .floatingGlass(in: Circle())
     }
 
     private func address(subtitle: String = "", @ViewBuilder _ label: () -> some View) -> some View {
@@ -149,7 +149,7 @@ struct BrowserBar: View {
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .browserGlass(in: Capsule())
+        .floatingGlass(in: Capsule())
         .contextMenu { BrowserAddressMenu(page: page, sheet: $sheet, onCopy: onCopy) }
         .accessibilityLabel(String(format: String(localized: "browser_address"), page.host))
         .accessibilityValue(addressMarkSpoken)

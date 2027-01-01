@@ -35,37 +35,37 @@ struct MoodleCourseColorTests {
     func aNewCourseWithAMoodleIdGetsItsMoodleColour() {
         let folder = Folder()
 
-        folder.store.ensureAssignments(courses: [Self.course("CS1")], ids: { Self.ids }, palette: Self.palette, for: testSignIn)
+        folder.store.ensureAssignments(courses: [Self.course("CS1")], ids: { Self.ids }, for: testSignIn)
 
         #expect(folder.store.map == ["CS1": Self.moodle[7]])
     }
 
-    @Test("A course with no known Moodle id gets the colour it got before")
-    func aCourseWithoutAMoodleIdKeepsTodaysColour() {
-        let without = Folder()
-        let with = Folder()
-        let courses = [Self.course("CS4"), Self.course("CS5", moodle: false)]
+    @Test("A course Moodle does not list gets one of Moodle's ten by its number, the same on the device that added it and one it synced to")
+    func aCourseMoodleDoesNotList() {
+        let here = Folder()
+        let synced = Folder()
+        let courseNos = ["CS5", "CS6", "CS7"]
+        let byNumber = Dictionary(uniqueKeysWithValues: courseNos.map { ($0, TigerDuckTheme.moodleCourseColor(forCourseNo: $0)) })
 
-        without.store.ensureAssignments(courses: courses, ids: { [:] }, palette: Self.palette, for: testSignIn)
-        with.store.ensureAssignments(courses: courses + [Self.course("CS1")], ids: { Self.ids }, palette: Self.palette, for: testSignIn)
+        here.store.ensureAssignments(courses: courseNos.map { Self.course($0, moodle: false) }, ids: { Self.ids }, for: testSignIn)
+        synced.store.ensureAssignments(courses: courseNos.map { Self.course($0) }, ids: { Self.ids }, for: testSignIn)
 
-        #expect(with.store.map["CS4"] == without.store.map["CS4"])
-        #expect(with.store.map["CS5"] == without.store.map["CS5"])
-        #expect(courses.allSatisfy { with.store.map[$0.courseNo].map(Self.palette.contains) == true })
+        #expect(here.store.map == byNumber && synced.store.map == byNumber)
+        #expect(byNumber.values.allSatisfy(Self.moodle.contains))
     }
 
-    @Test("Reassigning every colour replaces a pick with Moodle's colour, and the rest with the app's")
+    @Test("Reassigning every colour replaces a pick with Moodle's colour, and a course Moodle does not list gets its own back")
     func aResetReplacesAPick() {
         let folder = Folder()
         let courses = [Self.course("CS1"), Self.course("CS3"), Self.course("CS5", moodle: false)]
-        folder.store.ensureAssignments(courses: courses, ids: { [:] }, palette: Self.palette, for: testSignIn)
+        folder.store.ensureAssignments(courses: courses, ids: { [:] }, for: testSignIn)
         folder.store.pick(0x123456, courseNo: "CS1", palette: Self.palette, for: testSignIn)
 
-        folder.store.reassignAll(courses: courses, ids: Self.ids, palette: Self.palette, for: testSignIn)
+        folder.store.reassignAll(courses: courses, ids: Self.ids, for: testSignIn)
 
         #expect(folder.store.map["CS1"] == Self.moodle[7])
         #expect(folder.store.map["CS3"] == Self.moodle[2])
-        #expect(folder.store.map["CS5"].map(Self.palette.contains) == true)
+        #expect(folder.store.map["CS5"] == TigerDuckTheme.moodleCourseColor(forCourseNo: "CS5"))
         #expect(folder.files.loadPickedCourseColors().isEmpty)
     }
 
@@ -85,11 +85,11 @@ struct MoodleCourseColorTests {
         let folder = Folder()
         let courses = [Self.course("CS1"), Self.course("CS2")]
 
-        folder.store.ensureAssignments(courses: courses, ids: { Self.ids }, palette: Self.palette, for: testSignIn)
-        folder.store.ensureAssignments(courses: courses, ids: { Self.ids }, palette: Self.palette, for: testSignIn)
+        folder.store.ensureAssignments(courses: courses, ids: { Self.ids }, for: testSignIn)
+        folder.store.ensureAssignments(courses: courses, ids: { Self.ids }, for: testSignIn)
         folder.store.applyColors([("CS9", Self.moodle[7])], palette: Self.palette, for: testSignIn)
         #expect(folder.store.map == ["CS1": Self.moodle[7], "CS2": Self.moodle[7], "CS9": Self.moodle[7]])
-        folder.store.reassignAll(courses: courses, ids: Self.ids, palette: Self.palette, for: testSignIn)
+        folder.store.reassignAll(courses: courses, ids: Self.ids, for: testSignIn)
 
         #expect(folder.store.map == ["CS1": Self.moodle[7], "CS2": Self.moodle[7], "CS9": Self.moodle[7]])
         let pulled = Folder()
@@ -102,8 +102,8 @@ struct MoodleCourseColorTests {
         let folder = Folder()
         let courses = [Self.course("CS1")]
 
-        folder.store.ensureAssignments(courses: courses, ids: { Self.ids }, palette: Self.palette, for: endedTestSignIn)
-        folder.store.reassignAll(courses: courses, ids: Self.ids, palette: Self.palette, for: endedTestSignIn)
+        folder.store.ensureAssignments(courses: courses, ids: { Self.ids }, for: endedTestSignIn)
+        folder.store.reassignAll(courses: courses, ids: Self.ids, for: endedTestSignIn)
 
         #expect(folder.store.map.isEmpty)
     }
