@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "TigerDuckNight.png",
+      "idiom" : "universal",
+      "platform" : "ios"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

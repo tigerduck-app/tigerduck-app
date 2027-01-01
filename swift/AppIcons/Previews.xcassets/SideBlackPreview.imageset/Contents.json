@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "SideBlack.png",
+      "idiom" : "universal",
+      "platform" : "ios"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

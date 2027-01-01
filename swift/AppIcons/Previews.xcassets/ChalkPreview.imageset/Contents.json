@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "Chalk.png",
+      "idiom" : "universal",
+      "platform" : "ios"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

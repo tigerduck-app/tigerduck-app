@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 1
-          # No submodules: this reads swift/AppIcons/ and tools/app-icon-previews.json only.
+          # No submodules: this reads the icons and tools/app-icon-previews.json only.
 
       # Offline and without Xcode: rendering needs ictool, so the check compares digests of the
       # Icon Composer documents with the ones recorded when their previews were rendered.

@@ -122,6 +122,24 @@ struct SettingsSearchScreenTests {
         }
     }
 
+    @Test("a result for an icon far down the App Icon page brings it on screen")
+    func anIconResultScrollsToItsTile() async throws {
+        try await withAccessibilityAutomation {
+            let jump = SettingsJump()
+            let last = String(localized: try #require(AppIcon.allCases.last).titleKey)
+            jump.target = SettingsSearchResult(
+                row: .appIcon, path: [], route: [.appIcon], mark: .item(last, section: nil, on: .appIcon)
+            )
+            let page = AppIconSettingsView(host: FakeAlternateIconHost()).settingsDestination(.appIcon).environment(jump)
+            let (window, host) = try Screen.show(page, state: Screen.closed, height: 874)
+            defer { window.isHidden = true }
+
+            try await waitUntil {
+                Self.flashing(in: host).contains { $0.accessibilityLabel == last && Self.isOnScreen($0, in: window) }
+            }
+        }
+    }
+
     static let listedScreens: [SettingsDestination] = [
         .notificationPermissions, .storage, .appIcon, .page(.mail), .page(.browser), .page(.moodle),
     ]
