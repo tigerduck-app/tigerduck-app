@@ -3,10 +3,17 @@ import UIKit
 
 @Observable
 final class ReorderDrag {
+    /// A place outside the item's own row, column or grid that takes what is let go over it.
+    struct Place {
+        let centre: CGPoint
+        let take: () -> Void
+    }
+
     let layout: ReorderLift.Layout
     private(set) var lift: ReorderLift?
     private(set) var heldID: String?
     private(set) var liftedID: String?
+    private(set) var grabFromCentre = CGSize.zero
     @ObservationIgnored var frames: [String: CGRect] = [:]
     @ObservationIgnored private var grab = CGPoint.zero
     @ObservationIgnored private var finger = CGPoint.zero
@@ -20,11 +27,16 @@ final class ReorderDrag {
     func pickUp(_ id: String, among ids: [String], at point: CGPoint) -> Bool {
         guard lift == nil, let lift = ReorderLift(id, among: ids, frames: frames, layout: layout) else { return false }
         (grab, finger, scrolled) = (point, point, .zero)
+        let frame = frames[id] ?? .zero
+        grabFromCentre = CGSize(width: point.x - frame.midX, height: point.y - frame.midY)
         self.lift = lift
         liftedID = id
         withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .snappy(duration: 0.2)) { heldID = id }
         return true
     }
+
+    /// Where the finger holds an item, until the item is on its way back to its own place.
+    var point: CGPoint? { lift == nil ? nil : finger }
 
     func move(to point: CGPoint) {
         finger = point
@@ -45,18 +57,28 @@ final class ReorderDrag {
     func putBack() {
         guard lift?.isLanding == false else { return }
         lift?.goBack()
+        finger = grab
         land()
     }
 
-    func drop(onMove: @escaping (_ id: String, _ target: String) -> Void) {
+    func drop(elsewhere place: Place? = nil, onMove: @escaping (_ id: String, _ target: String) -> Void) {
         guard let lift, !lift.isLanding else { return }
+        if let place {
+            handOver = place.take
+            return land(at: place.centre)
+        }
         if lift.target != lift.id { handOver = { onMove(lift.id, lift.target) } }
+        finger = grab
         land()
     }
 
-    private func land() {
+    private func land(at centre: CGPoint? = nil) {
         var landed = lift
-        landed?.land()
+        if let centre {
+            landed?.land(by: CGSize(width: centre.x - finger.x, height: centre.y - finger.y))
+        } else {
+            landed?.land()
+        }
         withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .snappy(duration: 0.28)) {
             lift = landed
             heldID = nil
@@ -98,9 +120,10 @@ extension View {
         among ids: [String],
         in drag: ReorderDrag,
         hold: TimeInterval = 0.3,
+        elsewhere: @escaping () -> ReorderDrag.Place? = { nil },
         onMove: @escaping (_ id: String, _ target: String) -> Void
     ) -> some View {
-        gesture(HoldAndDrag(id: id, ids: ids, drag: drag, hold: hold, onMove: onMove))
+        gesture(HoldAndDrag(id: id, ids: ids, drag: drag, hold: hold, elsewhere: elsewhere, onMove: onMove))
     }
 
     /// On the whole item, outside its handle.
@@ -177,6 +200,7 @@ private struct HoldAndDrag: UIGestureRecognizerRepresentable {
     let ids: [String]
     let drag: ReorderDrag
     let hold: TimeInterval
+    let elsewhere: () -> ReorderDrag.Place?
     let onMove: (String, String) -> Void
 
     func makeCoordinator(converter _: CoordinateSpaceConverter) -> EdgeScroll { EdgeScroll(drag: drag) }
@@ -200,7 +224,7 @@ private struct HoldAndDrag: UIGestureRecognizerRepresentable {
             drag.move(to: point)
         case .ended:
             context.coordinator.stop()
-            drag.drop(onMove: onMove)
+            drag.drop(elsewhere: elsewhere(), onMove: onMove)
         case .cancelled, .failed:
             context.coordinator.stop()
             drag.putBack()
