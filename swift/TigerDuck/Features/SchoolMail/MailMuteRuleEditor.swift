@@ -55,16 +55,24 @@ struct MailMuteRuleSheet: View {
     @State private var rule: MailMuteRule
     /// Kept from the opening, so a saved new rule keeps its title while the sheet closes.
     @State private var isNew: Bool
+    @State private var opened: MailMuteRule
     @Environment(\.dismiss) private var dismiss
 
     init(rule: MailMuteRule, isNew: Bool, onSave: @escaping (MailMuteRule) -> Void) {
         self.onSave = onSave
         _rule = State(initialValue: rule)
         _isNew = State(initialValue: isNew)
+        _opened = State(initialValue: rule)
     }
 
     static func canSave(_ rule: MailMuteRule) -> Bool {
         !rule.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var edited: MailMuteRule {
+        var edited = rule
+        edited.value = rule.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return edited
     }
 
     var body: some View {
@@ -100,12 +108,10 @@ struct MailMuteRuleSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isNew ? String(localized: "action_add") : String(localized: "action_done")) {
-                        var saved = rule
-                        saved.value = rule.value.trimmingCharacters(in: .whitespacesAndNewlines)
-                        onSave(saved)
+                        onSave(edited)
                         dismiss()
                     }
-                    .disabled(!Self.canSave(rule))
+                    .disabled(!Self.canSave(rule) || !isNew && edited == opened)
                 }
             }
         }
