@@ -13,16 +13,16 @@ struct PullRefreshStepTests {
         }
     }
 
-    @Test("a pull taps every hundredth of the way, and again when it is eased off and pulled back")
+    @Test("a pull taps every fiftieth of the way, and again when it is eased off and pulled back")
     func everyStepTaps() {
-        #expect(Self.taps([0.005, 0.015, 0.025, 0.105]) == [1, 2, 10])
-        #expect(Self.taps([0.905, 0.105, 0.905]) == [90, 90])
-        #expect(Self.taps([0.505, 0.485, 0.505, 1, 0.985, 1]) == [50, 50, 100, 100])
+        #expect(Self.taps([0.01, 0.03, 0.05, 0.21]) == [1, 2, 10])
+        #expect(Self.taps([0.91, 0.11, 0.91]) == [45, 45])
+        #expect(Self.taps([0.51, 0.47, 0.51, 1, 0.97, 1]) == [25, 25, 50, 50])
     }
 
     @Test("a finger resting on a step's edge does not tap over and over")
     func aTremblingFingerTapsOnce() {
-        #expect(Self.taps([0.5005, 0.4995, 0.5005, 0.496, 0.502, 1, 0.996, 1]) == [50, 100])
+        #expect(Self.taps([0.501, 0.499, 0.501, 0.492, 0.504, 1, 0.992, 1]) == [25, 50])
     }
 
     @Test("a pull let go starts from no step")
