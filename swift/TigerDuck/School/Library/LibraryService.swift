@@ -36,6 +36,7 @@ enum LibraryService: AccountScoped {
         KeychainManager.saveString(key: AppConstants.KeychainKeys.libraryPassword, value: password)
         setStoredPasswordRefusals((0, nil), for: AccountSession.library.currentSignIn)
         cancelStoredPasswordRetry()
+        LibraryPasswordRetry.unansweredPost = nil
         if accountChanged {
             LibraryQRCache.shared.clear()
             #if os(iOS)
@@ -154,14 +155,6 @@ enum LibraryService: AccountScoped {
     }
 
     @MainActor private static var pendingSignIns: [String: Task<String, Error>] = [:]
-    @MainActor private static var storedSignInFailedAt: Date?
-    nonisolated static let signInPause: TimeInterval = 5 * 60
-
-    nonisolated static func signInIsDue(lastFailure: Date?, now: Date) -> Bool {
-        guard let lastFailure else { return true }
-        let age = now.timeIntervalSince(lastFailure)
-        return age >= signInPause || age < 0
-    }
 
     @MainActor static var canSignInWithStoredCredentials: Bool {
         storedUsername != nil && storedPassword != nil && storedPasswordRefusals.count == 0
@@ -181,8 +174,7 @@ enum LibraryService: AccountScoped {
             LibraryPasswordRetry.retryStoredPasswordWhenWaitEnds(signIn: signIn, retrySleep: retrySleep)
             return false
         }
-        guard signInIsDue(lastFailure: storedSignInFailedAt, now: Date()),
-              await NetworkMonitor.shared.isReachable() else { return false }
+        guard await NetworkMonitor.shared.isReachable() else { return false }
         return (try? await ensureToken(signIn: signIn, retrySleep: retrySleep)) != nil
     }
 
@@ -211,6 +203,7 @@ enum LibraryService: AccountScoped {
         if let pending = pendingSignIns[username] {
             return try await pending.value
         }
+        try LibraryPasswordRetry.checkPause()
 
         let librarySignIn = AccountSession.library.signIns.currentSignIn
         let typedSignInsBefore = typedSignIns
@@ -230,14 +223,14 @@ enum LibraryService: AccountScoped {
                         #endif
                         NotificationCenter.default.post(name: signInDidChange, object: nil)
                     } else {
-                        storedSignInFailedAt = Date()
+                        LibraryPasswordRetry.noteUnanswered(error)
                     }
                 }
                 throw error
             }
             guard librarySignIn.isCurrent else { throw LibraryServiceError.credentialsNotFound }
             saveToken(answer.token, expirationMs: answer.expirationTimeStamp)
-            storedSignInFailedAt = nil
+            LibraryPasswordRetry.unansweredPost = nil
             if storedPasswordRefusals.count > 0, storedPassword == password {
                 setStoredPasswordRefusals((0, nil), for: librarySignIn)
                 #if os(iOS)

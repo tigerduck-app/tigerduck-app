@@ -31,6 +31,7 @@ struct LibrarySignInTests {
             LibraryService.setStoredPasswordRefusals((0, nil), for: testSignIn)
             defer {
                 LibraryService.cancelStoredPasswordRetry()
+                LibraryPasswordRetry.unansweredPost = nil
                 LibraryService.setStoredPasswordRefusals(saved, for: testSignIn)
             }
             let keychain = MemoryKeychain.locked()
@@ -40,11 +41,11 @@ struct LibrarySignInTests {
         }
     }
 
-    private static func refusesAnswer(withStatus status: Int) -> Bool {
+    private static func refusesAnswer(withStatus status: Int, body: String = "") -> Bool {
         let url = URL(string: "https://api.lib.ntust.edu.tw/v1/passport/login")!
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
         do {
-            _ = try LibraryRequests.loginAnswer(response, data: Data())
+            _ = try LibraryRequests.loginAnswer(response, data: Data(body.utf8))
             return false
         } catch LibraryServiceError.loginFailed {
             return true
@@ -251,7 +252,59 @@ struct LibrarySignInTests {
             }
             #expect(!signedIn)
             #expect(calls.count == 0)
-            _ = try? await LibraryService.ensureToken { _, _ in Self.answer() }
+        }
+    }
+
+    private static func answered(_ status: Int) -> any Error {
+        let url = URL(string: "https://api.lib.ntust.edu.tw/v1/passport/login")!
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
+        do {
+            _ = try LibraryRequests.loginAnswer(response, data: Data())
+            return CancellationError()
+        } catch {
+            return error
+        }
+    }
+
+    @Test(arguments: [403, 429, 503])
+    func aPostTheLibraryDidNotAnswerKeepsTheNextOnesBack(status: Int) async throws {
+        let calls = Calls()
+        try await Self.withStoredAccount { _ in
+            for _ in 0..<3 {
+                await #expect(throws: LibraryServiceError.self) {
+                    try await LibraryService.ensureToken { _, _ in
+                        calls.count += 1
+                        throw Self.answered(status)
+                    }
+                }
+            }
+            #expect(calls.count == 1)
+            #expect(LibraryService.storedPasswordRefusals.count == 0)
+            #expect(LibraryService.canSignInWithStoredCredentials)
+
+            LibraryPasswordRetry.unansweredPost?.at -= CredentialPost.unansweredPause
+            let token = try await LibraryService.ensureToken { _, _ in Self.answer() }
+            #expect(token == "token")
+        }
+    }
+
+    @Test(arguments: [(503, true), (429, false)])
+    func aTryByHandPostsDuringThePauseUnlessTheLibraryAskedForFewerRequests(status: Int, posts: Bool) async throws {
+        try await Self.withStoredAccount { _ in
+            _ = try? await LibraryService.ensureToken { _, _ in throw Self.answered(status) }
+            LibraryQRCache.shared.clear()
+            let model = LibraryViewModel()
+            defer { model.stopTimers() }
+            model.backoffSchedule = [300]
+            model.fetchCode = { try await LibraryService.ensureToken { _, _ in Self.answer() } }
+            model.load()
+            model.onAppear()
+            try await waitUntil { model.isWaitingToRetry }
+
+            model.retryNow()
+
+            try await waitUntil { posts ? model.qrPayload == "token" : model.isWaitingToRetry }
+            #expect(LibraryService.isTokenValid == posts)
         }
     }
 
@@ -777,16 +830,18 @@ struct LibrarySignInTests {
 
     @Test func thePauseRunsFromTheFailure() {
         let failure = Date(timeIntervalSince1970: 1_000_000)
-        #expect(LibraryService.signInIsDue(lastFailure: nil, now: failure))
-        #expect(!LibraryService.signInIsDue(lastFailure: failure, now: failure.addingTimeInterval(60)))
-        #expect(LibraryService.signInIsDue(lastFailure: failure, now: failure.addingTimeInterval(LibraryService.signInPause)))
-        #expect(LibraryService.signInIsDue(lastFailure: failure, now: failure.addingTimeInterval(-60)))
+        #expect(!CredentialPost.unansweredPauseLasts(since: nil, now: failure))
+        #expect(CredentialPost.unansweredPauseLasts(since: failure, now: failure.addingTimeInterval(60)))
+        #expect(!CredentialPost.unansweredPauseLasts(since: failure, now: failure.addingTimeInterval(CredentialPost.unansweredPause)))
+        #expect(!CredentialPost.unansweredPauseLasts(since: failure, now: failure.addingTimeInterval(-60)))
     }
 
-    /// What a wrong password gets is unchecked, so any 4xx counts as a refusal; a 5xx does not.
+    /// What the library answers to a wrong password is unverified.
     @Test func aClientErrorAnswerIsARefusal() {
         #expect(Self.refusesAnswer(withStatus: 401))
-        #expect(Self.refusesAnswer(withStatus: 429))
+        #expect(!Self.refusesAnswer(withStatus: 403))
+        #expect(Self.refusesAnswer(withStatus: 403, body: #"{"error": {"code": 1, "message": "wrong password"}}"#))
+        #expect(!Self.refusesAnswer(withStatus: 429))
         #expect(!Self.refusesAnswer(withStatus: 503))
     }
 }

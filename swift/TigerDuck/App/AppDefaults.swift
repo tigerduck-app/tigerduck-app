@@ -274,6 +274,7 @@ nonisolated extension AccountKeys {
     )
     static let ntustStoredPasswordRefusals = AccountKey<Int>("ntustStoredPasswordRefusals", default: 0)
     static let ntustStoredPasswordRefusedAt = AccountKey<Date?>("ntustStoredPasswordRefusedAt")
+    static let ntustStoredPasswordUnansweredAt = AccountKey<Date?>("ntustStoredPasswordUnansweredAt")
     static let ntustStoredPasswordWrong = AccountKey<Bool>("ntustStoredPasswordWrong", default: false)
     /// The account's `home_layout` document as this device holds it (`HomeLayoutDocument`).
     static let homeLayoutDocument = AccountKey<Data?>("homeLayoutDocument")

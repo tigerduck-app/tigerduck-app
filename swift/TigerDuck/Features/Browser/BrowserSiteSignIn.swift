@@ -116,7 +116,10 @@ struct BrowserSiteSignIn {
       try {
         const users = await fetch('api/users', { headers: { Authorization: 'Bearer ' + decodeURIComponent(saved.slice(6)) } });
         if (users.ok) return 'signedIn';
-      } catch (error) {}
+        if (users.status === 429 || users.status >= 500) return 'unavailable';
+      } catch (error) {
+        if (!(error instanceof URIError)) return 'unavailable';
+      }
     }
     try {
       return sessionStorage.getItem('tigerduck.tokenPosted') ? 'posted' : 'signedOut';
@@ -127,10 +130,9 @@ struct BrowserSiteSignIn {
 
     nonisolated static let postedBefore = "postedBefore"
 
-    /// Posts the account as the popup does. Answers the HTTP status and the token, `postedBefore`
-    /// when this tab posted already, or null when no answer came; a redirect fails rather than send
-    /// the password on. A tab posts once, so a token the site then turns away cannot start a
-    /// reload loop.
+    /// Answers the HTTP status, 0 when no answer came, and the token; `postedBefore` when this tab
+    /// posted already, and null when nothing was posted. A 307 or 308 redirect would send the
+    /// password on, so a redirect fails.
     nonisolated static let postToken = """
     if (location.origin !== origin || location.pathname !== path) return null;
     try {
@@ -143,10 +145,10 @@ struct BrowserSiteSignIn {
     try {
       answer = await fetch('api/tokens', {
         method: 'post', redirect: 'error', body: JSON.stringify({ AccountId: studentId, Password: password }),
-        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        headers: { 'Content-Type': 'application/json; charset=utf-8' }, signal: AbortSignal.timeout(15000),
       });
     } catch (error) {
-      return null;
+      return navigator.onLine ? { status: 0 } : null;
     }
     if (!answer.ok) return { status: answer.status };
     const token = await answer.json().then((body) => body.Token, () => null);

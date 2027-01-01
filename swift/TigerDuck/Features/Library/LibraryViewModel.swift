@@ -109,6 +109,7 @@ final class LibraryViewModel {
 
     func retryNow() {
         guard isWaitingToRetry else { return }
+        LibraryAccount.endPauseForTryByHand()
         failure = nil
         startQRRefreshCycle()
     }

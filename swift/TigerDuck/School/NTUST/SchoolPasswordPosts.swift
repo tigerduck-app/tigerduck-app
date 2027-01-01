@@ -10,6 +10,7 @@ nonisolated enum SchoolPasswordPosts {
     ) {
         StoredPasswordLockoutBackoff.ntust.setRefusals(refusals, for: signIn)
         Defaults[.ntustStoredPasswordWrong, for: signIn] = wrongPassword
+        Defaults[.ntustStoredPasswordUnansweredAt, for: signIn] = nil
     }
 
     /// A wait after the school said the stored password is wrong still asks for it again; a wait
@@ -24,9 +25,27 @@ nonisolated enum SchoolPasswordPosts {
     }
 
     static func storedPasswordPostMustWait(now: Date = Date()) -> Bool {
-        guard let retryAt = storedPasswordRetryAt(now: now), retryAt > now else { return false }
+        guard let retryAt = storedPasswordRetryAt(now: now), retryAt > now else {
+            return CredentialPost.unansweredPauseLasts(since: Defaults[.ntustStoredPasswordUnansweredAt], now: now)
+        }
         announceStoredPasswordWait(until: retryAt)
         return true
+    }
+
+    static func noteStoredPasswordUnanswered(at now: Date = Date(), for signIn: SignIn) {
+        Defaults[.ntustStoredPasswordUnansweredAt, for: signIn] = now
+    }
+
+    /// Only for an error that ended a sign-in which posted the password.
+    static func leavesUnanswered(_ error: any Error) -> Bool {
+        switch error {
+        case is CancellationError, SSOLoginError.interactiveLoginRequired: false
+        case let error as URLError: CredentialPost.mayHaveArrived(error)
+        case SSOLoginError.networkError(let underlying): leavesUnanswered(underlying)
+        case let error as SSOLoginError: !error.isSchoolAnswer
+        case MoodleWebserviceError.transientNetwork(_, let code?): CredentialPost.mayHaveArrived(URLError(code))
+        default: !MoodleWebserviceError.isRefusal(error)
+        }
     }
 
     /// `wrongPassword` is nil for a site whose refusal does not say why, which leaves what the
@@ -57,22 +76,51 @@ nonisolated enum SchoolPasswordPosts {
         var failed = 0
     }
 
-    private static let storedPasswordPostsSent = OSAllocatedUnfairLock(initialState: (sent: Sent(), isSigningIn: false))
+    private static let storedPasswordPostsSent = OSAllocatedUnfairLock(initialState: (sent: Sent(), wasTaken: false))
+    @TaskLocal private static var isSigningInAutomatically = false
 
     static var sentStoredPasswordPosts: Sent { storedPasswordPostsSent.withLock { $0.sent } }
 
     static func noteStoredPasswordPosted() {
         storedPasswordPostsSent.withLock {
             $0.sent.count += 1
-            $0.sent.isUnanswered = $0.isSigningIn
+            guard isSigningInAutomatically else { return }
+            $0.sent.isUnanswered = true
+            $0.wasTaken = false
         }
     }
 
-    private static func noteAutomaticSignIn(began: Bool, failed: Bool = false) {
+    /// `response` is the one after redirects: the school sends the browser on from its sign-in host,
+    /// by a redirect or by a page with a form for the service, only once it took the password.
+    static func tookPassword(_ response: URLResponse, page: String?) -> Bool {
+        guard let url = response.url else { return false }
+        guard CredentialPost.isSignInTarget(url) else { return true }
+        guard let page, !HTMLParser.looksLikeSSOLoginBody(page) else { return false }
+        return HTMLParser.findOIDCBridgeForm(page) != nil
+    }
+
+    static func noteTaken() {
+        guard isSigningInAutomatically else { return }
+        storedPasswordPostsSent.withLock { $0.wasTaken = true }
+    }
+
+    static func postDelegate() -> CredentialPostDelegate {
+        guard isSigningInAutomatically else { return CredentialPostDelegate() }
+        return CredentialPostDelegate { url in
+            if !CredentialPost.isSignInTarget(url) { storedPasswordPostsSent.withLock { $0.wasTaken = true } }
+        }
+    }
+
+    private static func noteAutomaticSignInSucceeded() {
+        storedPasswordPostsSent.withLock { $0.sent.isUnanswered = false }
+    }
+
+    private static func noteAutomaticSignInFailedAfterPostNotTaken() -> Bool {
         storedPasswordPostsSent.withLock {
-            $0.isSigningIn = began
-            if failed, $0.sent.isUnanswered { $0.sent.failed += 1 }
+            guard $0.sent.isUnanswered else { return false }
+            $0.sent.failed += 1
             $0.sent.isUnanswered = false
+            return !$0.wasTaken
         }
     }
 
@@ -85,17 +133,20 @@ nonisolated enum SchoolPasswordPosts {
     /// Two automatic posts at once would each post a password the school refused before either
     /// counted the refusal, and the school counts both toward the lockout.
     nonisolated(nonsending) static func postingStoredPassword<T>(
+        for signIn: SignIn,
+        now: () -> Date = { Date() },
         _ body: nonisolated(nonsending) () async throws -> T
     ) async rethrows -> T {
         await storedPasswordPosts.acquire()
-        noteAutomaticSignIn(began: true)
         do {
-            let result = try await body()
-            noteAutomaticSignIn(began: false)
+            let result = try await $isSigningInAutomatically.withValue(true) { try await body() }
+            noteAutomaticSignInSucceeded()
             await storedPasswordPosts.release()
             return result
         } catch {
-            noteAutomaticSignIn(began: false, failed: true)
+            if noteAutomaticSignInFailedAfterPostNotTaken(), leavesUnanswered(error) {
+                noteStoredPasswordUnanswered(at: now(), for: signIn)
+            }
             await storedPasswordPosts.release()
             throw error
         }

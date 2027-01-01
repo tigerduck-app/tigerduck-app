@@ -27,5 +27,16 @@ struct WatchLibraryQRReplyTests {
         #expect(reply[WatchWireFormat.LibraryQRKey.payload] as? String == "code")
         #expect(cache.reusable() == "code")
     }
+
+    @Test("a reply with an error says whether the phone asked the library", arguments: [
+        (LibraryServiceError.credentialsNotFound, false), (.networkError(URLError(.notConnectedToInternet)), false),
+        (.networkError(URLError(.timedOut)), true), (.loginFailed("no"), true), (.qrGenerationFailed("no"), true),
+    ])
+    func errorsSayWhoWasAsked(error: LibraryServiceError, asked: Bool) async {
+        let cache = LibraryQRCache()
+        let reply = await WatchSyncCoordinator.libraryQRReply(cache: cache, account: AccountSession()) { throw error }
+        #expect(reply[WatchWireFormat.LibraryQRKey.askedLibrary] as? Bool == asked)
+        #expect(reply[WatchWireFormat.LibraryQRKey.error] != nil)
+    }
 }
 #endif

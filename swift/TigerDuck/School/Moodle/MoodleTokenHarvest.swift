@@ -214,15 +214,14 @@ nonisolated enum MoodleTokenHarvest {
             ])
             SchoolPasswordPosts.noteStoredPasswordPosted()
             let (nextData, nextResp) = try await dataTask(
-                session: session,
-                request: postReq,
-                delegate: CredentialPostDelegate(),
+                session: session, request: postReq, delegate: SchoolPasswordPosts.postDelegate()
             )
+            let nextHTML = String(data: nextData, encoding: .utf8) ?? ""
+            if SchoolPasswordPosts.tookPassword(nextResp, page: nextHTML) { SchoolPasswordPosts.noteTaken() }
             try assertOK(response: nextResp, data: nextData)
             guard let nextURL = (nextResp as? HTTPURLResponse)?.url else {
                 throw MoodleWebserviceError.malformedResponse(detail: "missing login response URL")
             }
-            let nextHTML = String(data: nextData, encoding: .utf8) ?? ""
             // The school refuses a password at /account/login, or with a redirect to / that shows the
             // form again with its error.
             if nextURL.absoluteString.contains("/account/login") || HTMLParser.isSSOLoginPage(html: nextHTML, url: nextURL),
