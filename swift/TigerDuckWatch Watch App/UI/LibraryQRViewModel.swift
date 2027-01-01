@@ -118,18 +118,36 @@ final class LibraryQRViewModel {
         }
     }
 
-    private func fetchPayload() async throws -> (payload: String, remaining: Int) {
+    typealias Code = (payload: String, remaining: Int)
+
+    private func fetchPayload() async throws -> Code {
         if let code = store.fixedCode() { return (code, LibraryQRCache.lifetime) }
         let phoneReachable = WCSession.isSupported() && WCSession.default.isReachable
-        var phoneError: Error?
-        if phoneReachable {
-            do { return try await Self.requestFromPhone() } catch { phoneError = error }
-        }
         if !phoneReachable, !(await NetworkMonitor.shared.isReachable()) {
             throw WatchLibraryServiceError.offline
         }
+        let fromPhone: (() async throws -> Code)? = phoneReachable ? { try await Self.requestFromPhone() } : nil
+        return try await Self.fetchCode(
+            fromPhone: fromPhone, tokenIsValid: { WatchLibraryService.isTokenValid },
+            fromLibrary: { try await WatchLibraryService.generateQRCode() }
+        )
+    }
+
+    static func fetchCode(
+        fromPhone: (() async throws -> Code)?, tokenIsValid: () -> Bool, fromLibrary: () async throws -> String
+    ) async throws -> Code {
+        var phoneError: Error?
+        if let fromPhone {
+            do {
+                return try await fromPhone()
+            } catch WatchLibraryServiceError.phoneAskedInVain where !tokenIsValid() {
+                throw WatchLibraryServiceError.phoneAskedInVain
+            } catch {
+                phoneError = error
+            }
+        }
         do {
-            return (try await WatchLibraryService.generateQRCode(), LibraryQRCache.lifetime)
+            return (try await fromLibrary(), LibraryQRCache.lifetime)
         } catch WatchLibraryServiceError.credentialsNotFound {
             throw WatchLibraryServiceError.credentialsNotFound
         } catch WatchLibraryServiceError.pinMismatch {
@@ -139,7 +157,7 @@ final class LibraryQRViewModel {
         }
     }
 
-    private static func requestFromPhone() async throws -> (payload: String, remaining: Int) {
+    private static func requestFromPhone() async throws -> Code {
         try await withCheckedThrowingContinuation { continuation in
             WCSession.default.sendMessage(
                 [WatchWireFormat.MessageKey.kind: WatchWireFormat.MessageKind.libraryQRRequest],
@@ -149,7 +167,10 @@ final class LibraryQRViewModel {
                         continuation.resume(returning: (payload, remaining))
                     } else {
                         let message = reply[WatchWireFormat.LibraryQRKey.error] as? String ?? "no payload"
-                        continuation.resume(throwing: WatchLibraryServiceError.qrGenerationFailed(message))
+                        let askedLibrary = reply[WatchWireFormat.LibraryQRKey.askedLibrary] as? Bool == true
+                        continuation.resume(
+                            throwing: askedLibrary ? WatchLibraryServiceError.phoneAskedInVain : .qrGenerationFailed(message)
+                        )
                     }
                 },
                 errorHandler: { continuation.resume(throwing: $0) }

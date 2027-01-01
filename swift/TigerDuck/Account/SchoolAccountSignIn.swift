@@ -92,16 +92,18 @@ enum SchoolAccountSignIn {
         return success
     }
 
-    /// A school site's own post of the stored password, under the rules of the app's automatic
-    /// posts: none while refusals have the app waiting, one at a time with SSO renewals, and a
-    /// refusal counted. `post` answers the HTTP status; nil when nothing was posted or answered.
+    /// `post` answers the HTTP status, 0 when no answer came; nil when nothing was posted.
     static func postStoredPassword(for signIn: SignIn, _ post: @MainActor () async -> Int?) async -> Int? {
         guard !SchoolPasswordPosts.storedPasswordPostMustWait() else { return nil }
-        return await SchoolPasswordPosts.postingStoredPassword {
+        return await SchoolPasswordPosts.postingStoredPassword(for: signIn) {
             guard signIn.isCurrent, !SchoolPasswordPosts.storedPasswordPostMustWait() else { return nil }
-            let status = await post()
-            if let status, [400, 401, 403].contains(status), signIn.isCurrent {
-                SchoolPasswordPosts.noteStoredPasswordRefused(for: signIn)
+            guard let status = await post() else { return nil }
+            switch status {
+            case 400, 401:
+                if signIn.isCurrent { SchoolPasswordPosts.noteStoredPasswordRefused(for: signIn) }
+            case 0, 403, 429, 500...:
+                SchoolPasswordPosts.noteStoredPasswordUnanswered(for: signIn)
+            default: break
             }
             return status
         }

@@ -52,7 +52,6 @@ actor MoodleTokenService {
     private var inFlightRefreshTask: Task<String, Error>?
     private let signIns: SignInSeries
     private var lastHarvestFailure: (at: Date, error: any Error)?
-    nonisolated static let harvestPause: TimeInterval = 5 * 60
 
     init(
         storedCredentials: @escaping @Sendable () -> (studentId: String, password: String)?,
@@ -130,19 +129,19 @@ actor MoodleTokenService {
         guard !SchoolPasswordPosts.storedPasswordPostMustWait(now: now()) else {
             throw MoodleWebserviceError.storedPasswordWait
         }
-        if let failure = lastHarvestFailure,
-           case let age = now().timeIntervalSince(failure.at), age >= 0, age < Self.harvestPause {
+        if let failure = lastHarvestFailure, CredentialPost.unansweredPauseLasts(since: failure.at, now: now()) {
             throw failure.error
         }
         let signIn = expected ?? signIns.currentSignIn
         let task = Task<String, Error> {
-            let triple = try await SchoolPasswordPosts.postingStoredPassword {
-                try await harvestWithStoredCredentials(for: signIn)
+            let triple = try await SchoolPasswordPosts.postingStoredPassword(for: signIn, now: now) {
+                let triple = try await harvestWithStoredCredentials(for: signIn)
+                if triple.postedPassword { SchoolPasswordPosts.forgetStoredPasswordRefusals(for: signIn) }
+                return triple
             }
             guard signIn.isCurrent else { throw CancellationError() }
             tokens.save(triple)
             lastHarvestFailure = nil
-            if triple.postedPassword { SchoolPasswordPosts.forgetStoredPasswordRefusals(for: signIn) }
             return triple.wstoken
         }
         inFlightRefreshTask = task

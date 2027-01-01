@@ -348,6 +348,28 @@ struct BrowserSiteSignInPageTests {
         #expect(loader.refused.isEmpty)
     }
 
+    @Test(arguments: [429, 503])
+    func aSavedTokenTheSiteCannotCheckNowPostsNothing(status: Int) async {
+        let loader = Loader(), posts = Posts()
+        let webView = await creditProgramPage(
+            answers: "answers['api/users'] = [\(status), {}];", cookie: "document.cookie = 'token=a.b-c; path=/';", loader: loader
+        )
+        await creditProgramSignIn(posts).pageFinished(in: webView)
+
+        #expect(await read(webView, "requests.map((request) => request[0])", in: .defaultClient) == #"["api/users"]"#)
+        #expect(posts.statuses.isEmpty)
+        #expect(posts.sessionChecks == 0)
+    }
+
+    @Test func aPostWithNoAnswerCountsAsOneAndOpensThePopup() async {
+        let posts = Posts()
+        let webView = await creditProgramPage(answers: "answers['api/tokens'] = null;")
+        await creditProgramSignIn(posts).pageFinished(in: webView)
+
+        #expect(posts.statuses == [0])
+        #expect(await read(webView, "commits") == #"[["setShowLogin",true]]"#)
+    }
+
     @Test func aRefusedSignInOpensThePopupForTheStudent() async {
         let loader = Loader(), posts = Posts()
         let webView = await creditProgramPage(answers: "answers['api/tokens'] = [400, {}];", loader: loader)

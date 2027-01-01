@@ -83,7 +83,7 @@ enum SSOLoginService {
                 signIn: signIn, interactive: true, now: now, logFailure: logFailure
             )
         }
-        return try await SchoolPasswordPosts.postingStoredPassword {
+        return try await SchoolPasswordPosts.postingStoredPassword(for: signIn, now: now) {
             try await Self.signIn(
                 session: session, serviceURL: serviceURL, studentId: studentId, password: password,
                 signIn: signIn, interactive: false, postsPassword: postsPassword, now: now, logFailure: logFailure
@@ -100,7 +100,7 @@ enum SSOLoginService {
         now: () -> Date = { Date() },
         mayPost: () -> Bool
     ) async throws -> SignInAgainOutcome {
-        try await SchoolPasswordPosts.postingStoredPassword {
+        try await SchoolPasswordPosts.postingStoredPassword(for: signIn, now: now) {
             try await oneAtATime {
                 try checkSignedIn(signIn)
                 if let outcome = try outcomeWithoutPosting(mayPost: mayPost, now: now()) { return outcome }
@@ -223,8 +223,10 @@ enum SSOLoginService {
             session: session, url: actionURL, fields: payload, signIn: signIn,
             delegate: CredentialPostDelegate()
         )
+        SchoolPasswordPosts.noteAnswer(loginResponse)
         guard let loginResp = loginResponse as? HTTPURLResponse,
               !(300..<400).contains(loginResp.statusCode),
+              SchoolPasswordPosts.tookPassword(loginResp) || ![403, 429].contains(loginResp.statusCode) && loginResp.statusCode < 500,
               let loginHTML = SSOForms.decodeHTML(loginData, response: loginResp) else {
             throw SSOLoginError.invalidResponse
         }

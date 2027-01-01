@@ -56,6 +56,8 @@ enum LibraryAccount {
         try await LibraryService.login(username: username, password: password)
     }
 
+    static func endPauseForTryByHand() { LibraryPasswordRetry.endPauseForTryByHand() }
+
     static func code() async throws -> String {
         try await LibraryService.generateQRCode()
     }

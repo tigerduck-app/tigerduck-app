@@ -5,6 +5,31 @@ enum LibraryPasswordRetry {
     private(set) static var task: Task<Void, Never>?
     private static var misses = 0
 
+    static var unansweredPost: (at: Date, error: any Error)?
+
+    static func noteUnanswered(_ error: any Error) {
+        if mayHaveReachedLibrary(error) { unansweredPost = (Date(), error) }
+    }
+
+    static func mayHaveReachedLibrary(_ error: any Error) -> Bool {
+        switch error {
+        case LibraryServiceError.credentialsNotFound: false
+        case LibraryServiceError.networkError(let underlying): SchoolPasswordPosts.leavesUnanswered(underlying)
+        case is LibraryServiceError: true
+        default: SchoolPasswordPosts.leavesUnanswered(error)
+        }
+    }
+
+    static func checkPause() throws {
+        if let post = unansweredPost, CredentialPost.unansweredPauseLasts(since: post.at, now: Date()) { throw post.error }
+    }
+
+    static func endPauseForTryByHand() {
+        if case LibraryServiceError.networkError(let underlying as URLError)? = unansweredPost?.error,
+           underlying.userInfo["statusCode"] as? Int == 429 { return }
+        unansweredPost = nil
+    }
+
     static func retryStoredPasswordWhenWaitEnds(
         signIn: @escaping @MainActor (String, String) async throws -> LibraryLoginData,
         retrySleep: @escaping @Sendable (Duration) async -> Void

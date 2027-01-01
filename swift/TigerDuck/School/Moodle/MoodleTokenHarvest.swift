@@ -214,10 +214,9 @@ nonisolated enum MoodleTokenHarvest {
             ])
             SchoolPasswordPosts.noteStoredPasswordPosted()
             let (nextData, nextResp) = try await dataTask(
-                session: session,
-                request: postReq,
-                delegate: CredentialPostDelegate(),
+                session: session, request: postReq, delegate: CredentialPostDelegate()
             )
+            SchoolPasswordPosts.noteAnswer(nextResp)
             try assertOK(response: nextResp, data: nextData)
             guard let nextURL = (nextResp as? HTTPURLResponse)?.url else {
                 throw MoodleWebserviceError.malformedResponse(detail: "missing login response URL")

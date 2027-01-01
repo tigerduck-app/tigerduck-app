@@ -50,7 +50,8 @@ enum LibraryRequests {
     }
 
     static func loginAnswer(_ response: URLResponse, data: Data) throws -> LibraryLoginData {
-        if let status = (response as? HTTPURLResponse)?.statusCode, (400..<500).contains(status) {
+        if let status = (response as? HTTPURLResponse)?.statusCode, (400..<500).contains(status),
+           !keepsRequestsOut(status: status, data: data) {
             throw LibraryServiceError.loginFailed("HTTP \(status)")
         }
         try validateHTTP(response)
@@ -62,6 +63,11 @@ enum LibraryRequests {
             throw LibraryServiceError.loginFailed("missing data")
         }
         return loginData
+    }
+
+    /// A firewall's 403 has no body of the library's own.
+    private static func keepsRequestsOut(status: Int, data: Data) -> Bool {
+        status == 429 || (status == 403 && (try? JSONDecoder().decode(LibraryLoginResponse.self, from: data))?.error == nil)
     }
 
     static func requestQRCode(token: String, session: URLSession) async throws -> String {

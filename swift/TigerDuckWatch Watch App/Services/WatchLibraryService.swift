@@ -6,6 +6,7 @@ enum WatchLibraryServiceError: LocalizedError {
     case credentialsNotFound
     case loginFailed(String)
     case qrGenerationFailed(String)
+    case phoneAskedInVain
     case networkError(Error)
     case offline
     case pinMismatch
@@ -27,7 +28,7 @@ enum WatchLibraryServiceError: LocalizedError {
             return language.string("library_sign_in_qr_prompt")
         case .loginFailed(let m):
             return language.format("error_library_sign_in_failed_format", m)
-        case .qrGenerationFailed:
+        case .qrGenerationFailed, .phoneAskedInVain:
             return language.string("library_qr_generate_failed")
         case .networkError(let e):
             return language.format("error_network_format", e.localizedDescription)
@@ -77,8 +78,11 @@ enum WatchLibraryService {
         return safeNowMs < expiryMs
     }
 
+    @MainActor static var unansweredPost: (at: Date, account: [String], error: any Error)?
+    @MainActor private static var pendingSignIn: (account: [String], task: Task<String, Error>)?
+
     @MainActor
-    static func ensureToken() async throws -> String {
+    static func ensureToken(send: @escaping Send = sendOnPinnedSession) async throws -> String {
         guard let creds = WatchLibraryCredentialsStore.shared.loadCredentialsRespectingTTL() else {
             throw WatchLibraryServiceError.credentialsNotFound
         }
@@ -87,7 +91,36 @@ enum WatchLibraryService {
             return token
         }
 
-        return try await login(username: creds.username, password: creds.password)
+        let account = [creds.username, creds.password]
+        if let pending = pendingSignIn, pending.account == account { return try await pending.task.value }
+        if let post = unansweredPost, post.account == account,
+           CredentialPost.unansweredPauseLasts(since: post.at, now: Date()) {
+            throw post.error
+        }
+        let signIn = Task {
+            let answer: LibraryLoginData
+            do {
+                answer = try await requestToken(username: creds.username, password: creds.password, send: send)
+            } catch {
+                if mayHaveArrived(error) { unansweredPost = (Date(), account, error) }
+                throw error
+            }
+            let current = WatchLibraryCredentialsStore.shared.loadCredentialsRespectingTTL()
+            guard let current, [current.username, current.password] == account else { return try await ensureToken(send: send) }
+            WatchLibraryCredentialsStore.shared.storeToken(answer.token, expiryMs: answer.expirationTimeStamp)
+            return answer.token
+        }
+        pendingSignIn = (account, signIn)
+        defer { if pendingSignIn?.account == account { pendingSignIn = nil } }
+        return try await signIn.value
+    }
+
+    private static func mayHaveArrived(_ error: any Error) -> Bool {
+        switch error {
+        case WatchLibraryServiceError.pinMismatch, is CancellationError: false
+        case let error as URLError: CredentialPost.mayHaveArrived(error)
+        default: true
+        }
     }
 
     typealias Send = (URLRequest, (any URLSessionTaskDelegate)?) async throws -> (Data, URLResponse)
@@ -147,17 +180,6 @@ enum WatchLibraryService {
             throw WatchLibraryServiceError.qrGenerationFailed("missing data")
         }
         return payload
-    }
-
-    @discardableResult
-    @MainActor
-    private static func login(username: String, password: String) async throws -> String {
-        let loginData = try await requestToken(username: username, password: password)
-        WatchLibraryCredentialsStore.shared.storeToken(
-            loginData.token,
-            expiryMs: loginData.expirationTimeStamp
-        )
-        return loginData.token
     }
 
     static func requestToken(

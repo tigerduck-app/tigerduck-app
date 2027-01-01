@@ -25,6 +25,7 @@ nonisolated public enum WatchWireFormat {
         public static let payload = "payload"
         public static let remaining = "remaining"
         public static let error = "error"
+        public static let askedLibrary = "askedLibrary"
     }
 
     public enum MessageKey {
