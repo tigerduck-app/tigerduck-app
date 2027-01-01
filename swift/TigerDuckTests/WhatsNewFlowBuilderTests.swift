@@ -129,103 +129,14 @@ struct WhatsNewFlowBuilderTests {
         #expect(flow.steps.map(\.id) == ["ok"])
     }
 
-    @Test func replayShowsTheNewestReleaseWithItsSummary() throws {
-        let flow = try #require(WhatsNewFlowBuilder.replay(
-            language: .en,
-            upTo: AppVersion("9.9.9")!,
-            releases: ["2.2.0": [page("old")], "2.3.0": [page("new")]],
-            latestSummary: summary("2.3.0"),
-            summaryFor: { _ in nil },
-            isApplicable: { _ in true }
+    @Test func theHistoryIsEveryReachedSummaryOldestFirstOpenedAtTheNewest() throws {
+        let history = try #require(WhatsNewFlowBuilder.history(
+            upTo: AppVersion("2.10.0")!, language: .en, summaries: ["2.9.0", "2.11.0", "2.10.0", "beta", "2.2.0"].map(summary)
         ))
-        #expect(flow.version == "2.3.0")
-        #expect(flow.steps.map(\.id) == ["new", "summary:2.3.0"])
-    }
-
-    @Test func replayFollowsTheCatalogWhenItIsAheadOfTheJSON() throws {
-        let flow = try #require(WhatsNewFlowBuilder.replay(
-            language: .en,
-            upTo: AppVersion("9.9.9")!,
-            releases: ["2.3.0": [page("new")]],
-            latestSummary: summary("2.2.0"),
-            summaryFor: { $0 == "2.3.0" ? summary("2.3.0") : nil },
-            isApplicable: { _ in true }
-        ))
-        #expect(flow.version == "2.3.0")
-        #expect(flow.steps.map(\.id) == ["new", "summary:2.3.0"])
-    }
-
-    @Test func replayFollowsTheJSONWhenItIsAheadOfTheCatalog() throws {
-        let flow = try #require(WhatsNewFlowBuilder.replay(
-            language: .en,
-            upTo: AppVersion("9.9.9")!,
-            releases: ["2.2.0": [page("old")]],
-            latestSummary: summary("2.3.0"),
-            summaryFor: { _ in nil },
-            isApplicable: { _ in true }
-        ))
-        #expect(flow.version == "2.3.0")
-        #expect(flow.steps.map(\.id) == ["summary:2.3.0"])
-    }
-
-    @Test func replayLeavesOutPagesThatDoNotApply() throws {
-        let flow = try #require(WhatsNewFlowBuilder.replay(
-            language: .en,
-            upTo: AppVersion("9.9.9")!,
-            releases: ["2.3.0": [page("skip"), page("keep")]],
-            latestSummary: nil,
-            summaryFor: { _ in nil },
-            isApplicable: { $0.id != "skip" }
-        ))
-        #expect(flow.steps.map(\.id) == ["keep"])
-    }
-
-    @Test func replayFallsBackPastAReleaseWhosePagesAllDropOut() throws {
-        let flow = try #require(WhatsNewFlowBuilder.replay(
-            language: .en,
-            upTo: AppVersion("9.9.9")!,
-            releases: ["2.2.0": [page("old")], "2.3.0": [page("skip")]],
-            latestSummary: summary("2.2.0"),
-            summaryFor: { _ in nil },
-            isApplicable: { $0.id != "skip" }
-        ))
-        #expect(flow.version == "2.2.0")
-        #expect(flow.steps.map(\.id) == ["old", "summary:2.2.0"])
-    }
-
-    @Test func replayWithNothingAuthoredIsNoFlow() {
-        #expect(WhatsNewFlowBuilder.replay(
-            language: .en,
-            upTo: AppVersion("9.9.9")!,
-            releases: [:],
-            latestSummary: nil,
-            summaryFor: { _ in nil },
-            isApplicable: { _ in true }
-        ) == nil)
-    }
-
-    @Test func replayLeavesOutPagesAheadOfTheInstalledVersion() throws {
-        let flow = try #require(WhatsNewFlowBuilder.replay(
-            language: .en,
-            upTo: AppVersion("2.2.0")!,
-            releases: ["2.2.0": [page("installed")], "2.3.0": [page("ahead")]],
-            latestSummary: summary("2.2.0"),
-            summaryFor: { _ in nil },
-            isApplicable: { _ in true }
-        ))
-        #expect(flow.version == "2.2.0")
-        #expect(flow.steps.map(\.id) == ["installed", "summary:2.2.0"])
-    }
-
-    @Test func replayWithOnlyFuturePagesAndNoSummaryIsNoFlow() {
-        #expect(WhatsNewFlowBuilder.replay(
-            language: .en,
-            upTo: AppVersion("2.2.0")!,
-            releases: ["2.3.0": [page("ahead")]],
-            latestSummary: nil,
-            summaryFor: { _ in nil },
-            isApplicable: { _ in true }
-        ) == nil)
+        #expect(history.steps.map(\.id) == ["summary:2.2.0", "summary:2.9.0", "summary:2.10.0"])
+        #expect(history.firstStep == 2)
+        #expect(history.version == "2.10.0")
+        #expect(WhatsNewFlowBuilder.history(upTo: AppVersion("2.1.0")!, language: .en, summaries: [summary("2.2.0")]) == nil)
     }
 
     private func upgrade(

@@ -22,37 +22,10 @@ struct WhatsNewRepository {
         self.resourceName = resourceName
     }
 
-    func entry(forVersion version: String, languageTag: String) -> ResolvedWhatsNew? {
-        guard let byVersion = loadByVersion() else { return nil }
-        return Self.select(
-            versionEntry: byVersion[version],
-            version: version,
-            languageTag: languageTag
-        )
-    }
-
     func entries(languageTag: String) -> [ResolvedWhatsNew] {
         (loadByVersion() ?? [:]).compactMap { version, versionEntry in
             Self.select(versionEntry: versionEntry, version: version, languageTag: languageTag)
         }
-    }
-
-    func latestEntry(languageTag: String, upTo: AppVersion? = nil) -> ResolvedWhatsNew? {
-        guard let byVersion = loadByVersion(), !byVersion.isEmpty else { return nil }
-        let pairs = byVersion.keys.compactMap { key -> (String, AppVersion)? in
-            guard let v = AppVersion(key) else { return nil }
-            if let upTo, upTo < v { return nil }
-            return (key, v)
-        }
-        let latestKey: String? = pairs
-            .max(by: { $0.1 < $1.1 })?
-            .0 ?? (upTo == nil ? byVersion.keys.sorted().last : nil)
-        guard let latestKey else { return nil }
-        return Self.select(
-            versionEntry: byVersion[latestKey],
-            version: latestKey,
-            languageTag: languageTag
-        )
     }
 
     private typealias ByVersion = [String: [String: WhatsNewEntry]]

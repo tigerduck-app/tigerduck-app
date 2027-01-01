@@ -48,20 +48,12 @@ final class UpdateNotifyCoordinator {
         self.repository = repository ?? WhatsNewRepository()
     }
 
-    func hasWhatsNewContent(in app: AppEnvironment) -> Bool {
-        latestWhatsNew(in: app) != nil
-    }
-
-    func latestWhatsNew(in app: AppEnvironment) -> WhatsNewPresentation? {
+    func whatsNewHistory() -> WhatsNewPresentation? {
         let languageTag = WhatsNewLanguage.currentLanguageTag
-        let current = AppVersion.current
-        return WhatsNewFlowBuilder.replay(
+        return WhatsNewFlowBuilder.history(
+            upTo: AppVersion.current,
             language: WhatsNewLanguage(languageTag: languageTag),
-            upTo: current,
-            releases: WhatsNewCatalog.releases,
-            latestSummary: repository.latestEntry(languageTag: languageTag, upTo: current),
-            summaryFor: { repository.entry(forVersion: $0, languageTag: languageTag) },
-            isApplicable: { $0.isApplicable(app) }
+            summaries: repository.entries(languageTag: languageTag)
         )
     }
 
