@@ -83,8 +83,10 @@ the same build folder.
   ships `ASSETCATALOG_COMPILER_APPICON_NAME`'s as the primary and every other one as an
   alternate. A document's PascalCase name is its asset name and the alternate icon name devices
   store, so a released one is never renamed; its layer images are snake_case with a two-digit
-  back-to-front index (`00_background.png`). A new one also takes an `AppIcon` case, an
-  `app_icon_name_*` key, `uv run tools/reduce_icon_layers.py` and then
+  back-to-front index (`00_tiger_suit.svg`). Layers are SVG without filters, text as outlines; one
+  SVG cannot draw is a PNG, reduced with `uv run tools/reduce_icon_layers.py`. Art that reaches the
+  edge goes on past the 1024-point canvas, as the Watch's circle shows more. A new icon also takes
+  an `AppIcon` case, an `app_icon_name_*` key and then
   `tools/run_python.sh tools/generate_app_icon_previews.py`.
 - The primary icon, the one the App Store shows, is the icon the portal's iOS icon order makes
   Default: its first one the build ships. A release bump runs
