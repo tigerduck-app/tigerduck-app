@@ -126,10 +126,6 @@ final class AuthService {
         return task
     }
 
-    nonisolated static func backendSignInIsDue(lastFailure: Date?, now: Date) -> Bool {
-        BackendSignIn.isDue(lastFailure: lastFailure, now: now)
-    }
-
     nonisolated static func asksToSignInAgain(
         syncEnabled: Bool,
         credentialsReadable: Bool,

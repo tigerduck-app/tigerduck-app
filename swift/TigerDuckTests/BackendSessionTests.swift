@@ -2237,10 +2237,10 @@ struct BackendSignInTests {
     @Test("an automatic sign-in waits five minutes after one that failed")
     func failedSignInPauses() {
         let failed = Date()
-        #expect(AuthService.backendSignInIsDue(lastFailure: nil, now: failed))
-        #expect(!AuthService.backendSignInIsDue(lastFailure: failed, now: failed.addingTimeInterval(299)))
-        #expect(AuthService.backendSignInIsDue(lastFailure: failed, now: failed.addingTimeInterval(300)))
-        #expect(AuthService.backendSignInIsDue(lastFailure: failed, now: failed.addingTimeInterval(-1)))
+        #expect(BackendSignIn.isDue(lastFailure: nil, now: failed))
+        #expect(!BackendSignIn.isDue(lastFailure: failed, now: failed.addingTimeInterval(299)))
+        #expect(BackendSignIn.isDue(lastFailure: failed, now: failed.addingTimeInterval(300)))
+        #expect(BackendSignIn.isDue(lastFailure: failed, now: failed.addingTimeInterval(-1)))
     }
 
     @Test("after a sign-in that failed, the next one sends nothing")
