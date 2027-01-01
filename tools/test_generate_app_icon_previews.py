@@ -17,20 +17,21 @@ class CheckTests(unittest.TestCase):
         self.document("Duck")
         self.render("Duck")
 
-    def document(self, name):
-        assets = self.icons / f"{name}.icon" / "Assets"
+    def document(self, name, root="AppIcons"):
+        assets = self.root / root / f"{name}.icon" / "Assets"
         assets.mkdir(parents=True)
         (assets / "00_duck.png").write_bytes(b"duck")
-        (self.icons / f"{name}.icon" / "icon.json").write_text('{"groups": []}')
+        (self.root / root / f"{name}.icon" / "icon.json").write_text('{"groups": []}')
 
     def render(self, name):
-        folder = previews.imageset(self.icons, name)
-        folder.mkdir(parents=True)
-        for suffix in previews.RENDITIONS:
-            (folder / f"{name}{suffix}.png").write_bytes(b"png")
-        (folder / "Contents.json").write_text(previews.imageset_contents(name))
+        document = previews.documents(self.icons)[name]
+        for folder, contents in previews.pictures(self.icons, name, document).items():
+            folder.mkdir(parents=True)
+            for image in json.loads(contents)["images"]:
+                (folder / image["filename"]).write_bytes(b"png")
+            (folder / "Contents.json").write_text(contents)
         recorded = previews.read_digests(self.digests)
-        recorded[name] = previews.digest(self.icons / f"{name}.icon")
+        recorded[name] = previews.digest(document)
         self.digests.write_text(json.dumps(recorded))
 
     def problems(self):
@@ -41,12 +42,12 @@ class CheckTests(unittest.TestCase):
 
     def test_a_changed_layer_makes_the_previews_stale(self):
         (self.icons / "Duck.icon" / "Assets" / "00_duck.png").write_bytes(b"santa duck")
-        self.assertEqual(self.problems(), ["Duck: previews older than Duck.icon"])
+        self.assertEqual(self.problems(), ["Duck: pictures older than Duck.icon"])
 
     def test_a_renamed_layer_makes_the_previews_stale(self):
         assets = self.icons / "Duck.icon" / "Assets"
         (assets / "00_duck.png").rename(assets / "00_tiger_duck.png")
-        self.assertEqual(self.problems(), ["Duck: previews older than Duck.icon"])
+        self.assertEqual(self.problems(), ["Duck: pictures older than Duck.icon"])
 
     def test_finder_metadata_is_not_a_change(self):
         (self.icons / "Duck.icon" / ".DS_Store").write_bytes(b"finder")
@@ -54,11 +55,11 @@ class CheckTests(unittest.TestCase):
 
     def test_a_new_document_needs_previews(self):
         self.document("Tiger")
-        self.assertEqual(self.problems(), ["Tiger: no previews"])
+        self.assertEqual(self.problems(), ["Tiger: pictures missing or left over"])
 
     def test_a_document_in_a_subfolder_needs_previews(self):
         self.document("Seasonal/Tiger")
-        self.assertEqual(self.problems(), ["Tiger: no previews"])
+        self.assertEqual(self.problems(), ["Tiger: pictures missing or left over"])
 
     def test_two_documents_with_one_name_fail(self):
         self.document("Seasonal/Duck")
@@ -67,11 +68,32 @@ class CheckTests(unittest.TestCase):
 
     def test_a_missing_dark_preview_fails(self):
         (previews.imageset(self.icons, "Duck") / "Duck-dark.png").unlink()
-        self.assertEqual(self.problems(), ["Duck: no previews"])
+        self.assertEqual(self.problems(), ["Duck: pictures missing or left over"])
 
     def test_previews_of_a_deleted_document_fail(self):
         shutil.rmtree(self.icons / "Duck.icon")
-        self.assertEqual(self.problems(), ["Duck: previews or a digest of a document swift/AppIcons/ no longer has"])
+        self.assertEqual(self.problems(), ["Duck: previews, a picture or a digest of a document that is gone"])
+
+    def test_a_flat_icon_needs_its_picture_and_one_preview(self):
+        self.document("Cow", "AppIconSources")
+        self.assertEqual(self.problems(), ["Cow: pictures missing or left over"])
+        self.render("Cow")
+        self.assertEqual(self.problems(), [])
+        (previews.appiconset(self.icons, "Cow") / "Cow.png").unlink()
+        self.assertEqual(self.problems(), ["Cow: pictures missing or left over"])
+
+    def test_an_icon_made_flat_drops_its_dark_preview(self):
+        sources = previews.sources(self.icons)
+        sources.mkdir()
+        (self.icons / "Duck.icon").rename(sources / "Duck.icon")
+        self.assertEqual(self.problems(), ["Duck: pictures missing or left over"])
+
+    def test_an_icon_made_glass_drops_its_flat_picture(self):
+        self.document("Cow", "AppIconSources")
+        self.render("Cow")
+        (previews.sources(self.icons) / "Cow.icon").rename(self.icons / "Cow.icon")
+        (previews.imageset(self.icons, "Cow") / "Cow-dark.png").write_bytes(b"png")
+        self.assertEqual(self.problems(), ["Cow: a flat picture beside the glass icon of the same name"])
 
     def test_the_committed_previews_are_current(self):
         self.assertEqual(previews.problems(), [])

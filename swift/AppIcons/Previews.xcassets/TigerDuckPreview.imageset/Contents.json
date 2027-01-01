@@ -2,7 +2,8 @@
   "images" : [
     {
       "filename" : "TigerDuck.png",
-      "idiom" : "universal"
+      "idiom" : "universal",
+      "platform" : "ios"
     },
     {
       "appearances" : [
@@ -12,7 +13,8 @@
         }
       ],
       "filename" : "TigerDuck-dark.png",
-      "idiom" : "universal"
+      "idiom" : "universal",
+      "platform" : "ios"
     }
   ],
   "info" : {
