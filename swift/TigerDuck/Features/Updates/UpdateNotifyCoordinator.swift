@@ -209,7 +209,7 @@ final class UpdateNotifyCoordinator {
         do {
             guard let build = try await testFlight.newerBuild() else { return .upToDate }
             return .newer(PendingUpdate(
-                latestVersion: "\(build.version) (\(build.build))", url: TestFlightLookup.appPage, source: .testFlight
+                latestVersion: build.label, url: TestFlightLookup.appPage, source: .testFlight
             ))
         } catch {
             AppLogger.network.info("TestFlight builds fetch failed: \(error, privacy: .private)")

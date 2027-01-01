@@ -122,7 +122,9 @@ struct UpdateCheckTests {
 
     private static let backend = URL.knownGood("https://builds.test/v4")
 
-    private static func testFlightCoordinator(installed: Int, answer: String, status: Int = 200) -> UpdateNotifyCoordinator {
+    private static func testFlightCoordinator(
+        installed: Int, version: String = "4.3.0", answer: String, status: Int = 200
+    ) -> UpdateNotifyCoordinator {
         let base = backend.appending(path: UUID().uuidString)
         let platform = PushDeviceClass.platform(for: PushDeviceClass.resolvedForBuild)
         SettingsAPIStub.enqueue(
@@ -133,7 +135,7 @@ struct UpdateCheckTests {
         config.protocolClasses = [SettingsAPIStub.self]
         let session = URLSession(configuration: config)
         var lookup = TestFlightLookup()
-        lookup.installedBuild = installed
+        lookup.installed = .init(version: version, build: "\(installed)")
         lookup.client = BackendClient(baseURL: { base }, session: session)
         lookup.isInstalledFromTestFlight = { true }
         return UpdateNotifyCoordinator(bundleId: "test.testflight", session: session, testFlight: lookup)
@@ -160,7 +162,8 @@ struct UpdateCheckTests {
     func testFlightOffer(installed: Int, internalBuild: Int, externalBuild: Int?, offered: String?) async throws {
         try await Self.withTestFlightDefaults {
             let coordinator = Self.testFlightCoordinator(
-                installed: installed, answer: Self.builds(internal: internalBuild, external: externalBuild)
+                installed: installed, version: installed == internalBuild ? "4.3.1" : "4.3.0",
+                answer: Self.builds(internal: internalBuild, external: externalBuild)
             )
             await coordinator.checkManually()
 
@@ -170,6 +173,20 @@ struct UpdateCheckTests {
                 #expect(pending.message == offered)
             }
             if offered == nil { #expect(coordinator.lastManualCheckResult == .upToDate) }
+        }
+    }
+
+    @Test("a newer version is offered though its build numbers started over, and makes no internal tester of who waits for it")
+    func buildNumbersThatStartOver() async throws {
+        try await Self.withTestFlightDefaults {
+            let coordinator = Self.testFlightCoordinator(
+                installed: 158,
+                answer: #"{"internal": {"version": "4.4.0", "build": "2"}, "external": {"version": "4.3.1", "build": "1"}}"#
+            )
+            await coordinator.checkManually()
+
+            #expect(coordinator.pendingUpdate?.latestVersion == "4.3.1 (1)")
+            #expect(Defaults[.internalTestFlightBuild] == nil)
         }
     }
 

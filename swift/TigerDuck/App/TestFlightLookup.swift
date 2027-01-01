@@ -8,7 +8,7 @@ nonisolated struct TestFlightBuilds: Decodable, Equatable, Sendable {
         let version: String
         let build: String
 
-        var number: Int { Int(build) ?? 0 }
+        var label: String { "\(version) (\(build))" }
     }
 
     let `internal`: Build?
@@ -21,7 +21,7 @@ struct TestFlightLookup {
     nonisolated static let appPage = URL.knownGood("itms-beta://beta.itunes.apple.com/v1/app")
         .appending(path: "\(AppStoreLookup.appID)")
 
-    var installedBuild = AppVersion.bundleBuild.flatMap(Int.init) ?? 0
+    var installed = TestFlightBuilds.Build(version: AppVersion.bundleShortVersion ?? "", build: AppVersion.bundleBuild ?? "")
     var client = BackendClient()
     var isInstalledFromTestFlight: () async -> Bool = Self.runsInSandbox
 
@@ -34,10 +34,18 @@ struct TestFlightLookup {
             URLQueryItem(name: "platform", value: PushDeviceClass.platform(for: PushDeviceClass.resolvedForBuild)),
         ]
         let builds = try await client.send(request, as: TestFlightBuilds.self)
-        if installedBuild > builds.external?.number ?? 0 { Defaults[.internalTestFlightBuild] = installedBuild }
-        let isInternalTester = Defaults[.internalTestFlightBuild] == installedBuild
+        if builds.external.map({ Self.isNewer(installed, than: $0) }) ?? true { Defaults[.internalTestFlightBuild] = installed.label }
+        let isInternalTester = Defaults[.internalTestFlightBuild] == installed.label
         let newest = isInternalTester ? builds.internal ?? builds.external : builds.external
-        return newest.flatMap { $0.number > installedBuild ? $0 : nil }
+        return newest.flatMap { Self.isNewer($0, than: installed) ? $0 : nil }
+    }
+
+    /// App Store Connect lets a new version start its build numbers over.
+    private static func isNewer(_ build: TestFlightBuilds.Build, than other: TestFlightBuilds.Build) -> Bool {
+        if let version = AppVersion(build.version), let otherVersion = AppVersion(other.version), version != otherVersion {
+            return version > otherVersion
+        }
+        return Int(build.build) ?? 0 > Int(other.build) ?? 0
     }
 
     private static func runsInSandbox() async -> Bool {
