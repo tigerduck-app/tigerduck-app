@@ -16,6 +16,7 @@ nonisolated struct ReorderLift: Equatable {
     private var targetIndex: Int
     private(set) var offset = CGSize.zero
     private(set) var isLanding = false
+    private(set) var isLeaving = false
 
     var target: String { ids[targetIndex] }
 
@@ -30,12 +31,14 @@ nonisolated struct ReorderLift: Equatable {
         targetIndex = index
     }
 
-    mutating func move(by travel: CGSize) {
+    mutating func move(by travel: CGSize, isLeaving: Bool = false) {
         offset = layout == .row ? CGSize(width: withinRow(travel.width), height: Self.give(travel.height)) : travel
-        targetIndex = nearestIndex
+        self.isLeaving = isLeaving
+        targetIndex = isLeaving ? slots.count - 1 : nearestIndex
     }
 
     mutating func goBack() {
+        isLeaving = false
         targetIndex = index
     }
 
