@@ -87,11 +87,11 @@ final class ClassTableViewModel {
         terms.options = Self.semesterOptions(including: currentSemester)
     }
 
-    /// A pick of the term now in session is dropped, so the table moves on when that term ends.
+    /// A pick of the current term is dropped, so the table moves on when that term ends.
     @discardableResult
     func followSelectedSemester() -> Bool {
-        if let confirmed = SchoolTerms.confirmedCurrent, Defaults[.classTableSelectedSemester] == confirmed {
-            SchoolAccountKeys.pickSemester(confirmed, for: AccountSession.school.currentSignIn)
+        if Defaults[.classTableSelectedSemester] == SchoolTerms.byDate {
+            SchoolAccountKeys.pickSemester(SchoolTerms.byDate, for: AccountSession.school.currentSignIn)
         }
         let selected = SchoolTerms.selected(storedPick: Defaults[.classTableSelectedSemester])
         guard shownPerson == nil, selected != currentSemester else { return false }
@@ -145,7 +145,7 @@ final class ClassTableViewModel {
         if shownPerson?.id != shown { selection = ClassTableSelection() }
         if shownPerson != nil { editor.closeDialogs() }
         let picked = Defaults[.classTableSelectedSemester]
-        let semester = shownPerson?.semester(nearest: picked ?? SchoolTerms.current) ?? SchoolTerms.selected(storedPick: picked)
+        let semester = shownPerson?.semester(nearest: picked ?? SchoolTerms.byDate) ?? SchoolTerms.selected(storedPick: picked)
         guard semester != currentSemester else {
             reloadFromCache()
             return
@@ -155,7 +155,7 @@ final class ClassTableViewModel {
 
     var showsClubs: Bool {
         #if os(iOS)
-        shownPerson == nil && currentSemester == SchoolTerms.current
+        shownPerson == nil && currentSemester == SchoolTerms.byDate
         #else
         false
         #endif
@@ -199,11 +199,11 @@ final class ClassTableViewModel {
     }
 
     func hasAssignment(for courseNo: String) -> Bool {
-        shownPerson == nil ? assignments.hasUnfinished(for: courseNo) : people.hasAssignment(courseNo: courseNo, semester: currentSemester)
+        shownPerson == nil ? assignments.hasUnfinished(for: courseNo, in: currentSemester) : people.hasAssignment(courseNo: courseNo, semester: currentSemester)
     }
 
-    func assignmentsFor(courseNo: String) -> [AssignmentStore.Assignment] {
-        shownPerson == nil ? assignments.unfinished(for: courseNo) : people.assignments(courseNo: courseNo, semester: currentSemester)
+    func assignmentsFor(courseNo: String, in term: String) -> [AssignmentStore.Assignment] {
+        shownPerson == nil ? assignments.unfinished(for: courseNo, in: term) : people.assignments(courseNo: courseNo, semester: currentSemester)
     }
 
     func presentConflictPicker(courseA: CourseStore.Course, courseB: CourseStore.Course, weekday: Int, periodId: String) {
@@ -232,7 +232,7 @@ final class ClassTableViewModel {
     private var onScreenPeriodIds: [String] { grid.activePeriods(withClubs: true).map(\.id) }
 
     var showsThisWeek: Bool {
-        grid.courseChanges.hasAnswered && currentSemester == SchoolTerms.current
+        grid.courseChanges.hasAnswered && currentSemester == SchoolTerms.ofClasses
     }
 
     func week(on day: Date, termWeek: (String, Date) -> Int? = SchoolCalendar.week) -> Int? {

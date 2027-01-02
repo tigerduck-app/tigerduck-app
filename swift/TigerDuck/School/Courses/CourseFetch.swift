@@ -14,7 +14,7 @@ enum CourseFetch {
 
     static func fetchCourses(
         authService: AuthService,
-        semester: String = CourseSelectionService.currentSemesterCode(),
+        semester: String = SchoolTerms.ofClasses,
         forceRefresh: Bool = false,
         resendingRoster: Bool = false,
         afterBackendPull: PullGate = { .completed },
@@ -30,6 +30,21 @@ enum CourseFetch {
             moodle: { await CourseSources.moodleCourses(for: signIn) },
             transcript: { await CourseSources.transcript(authService: authService, for: signIn) }
         )
+    }
+
+    static func fetchTermsInUse(
+        _ authService: AuthService, afterBackendPull: @escaping PullGate, for signIn: SignIn
+    ) async {
+        guard let studentId = authService.storedStudentId else { return }
+        let terms = SchoolTerms.inUse
+        if terms.contains(where: { CourseSelectionService.needsSchoolSession(studentId: studentId, semester: $0) }) {
+            guard await authService.ensureAuthenticated(for: signIn) else { return }
+        } else {
+            Task { await authService.ensureBackendSignedIn() }
+        }
+        for term in terms {
+            _ = await fetchCourses(authService: authService, semester: term, afterBackendPull: afterBackendPull, for: signIn)
+        }
     }
 
     static func handleLanguageChange() {

@@ -10,10 +10,6 @@ struct MacClassTableCourseCell: View {
 
     private var outlineRequiredCourses: Bool { ScheduleDisplay.shared.isOn(.outlineRequired) }
 
-    private var isViewingCurrentSemester: Bool {
-        viewModel.currentSemester == SchoolTerms.current
-    }
-
     private static let ignoredMarkSize: CGFloat = 11
 
     var body: some View {
@@ -73,10 +69,12 @@ struct MacClassTableCourseCell: View {
             editor.startDelete(course, shownIn: term)
         }
         guard !course.isWithdrawn else { return [ContextMenuSection(rows: [delete])] }
-        let recolor = ContextMenuRow(String(localized: "course_color_picker_title"), systemImage: "paintpalette") {
-            editor.startRecolor(course)
-        }
-        guard isViewingCurrentSemester else { return [ContextMenuSection(rows: [recolor])] }
+        var rows = [
+            ContextMenuRow(String(localized: "class_table_rename_title"), systemImage: "pencil") { editor.startRename(course) },
+            ContextMenuRow(String(localized: "course_color_picker_title"), systemImage: "paintpalette") {
+                editor.startRecolor(course)
+            },
+        ]
         let ignore = ignored
             ? ContextMenuRow(String(localized: "assignment_ignore_course_undo"), systemImage: "eye") {
                 editor.setIgnoresAssignments(false, for: course, shownIn: term)
@@ -84,14 +82,8 @@ struct MacClassTableCourseCell: View {
             : ContextMenuRow(String(localized: "assignment_ignore_course"), systemImage: "eye.slash") {
                 editor.setIgnoresAssignments(true, for: course, shownIn: term)
             }
-        return [
-            ContextMenuSection(rows: [
-                ContextMenuRow(String(localized: "class_table_rename_title"), systemImage: "pencil") { editor.startRename(course) },
-                recolor,
-                ignore,
-            ]),
-            ContextMenuSection(rows: [delete]),
-        ]
+        if editor.offersIgnoreAssignments { rows.append(ignore) }
+        return [ContextMenuSection(rows: rows), ContextMenuSection(rows: [delete])]
     }
 }
 #endif

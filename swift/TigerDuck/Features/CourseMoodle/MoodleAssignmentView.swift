@@ -172,7 +172,7 @@ struct MoodleAssignmentPage: Hashable {
            let entry = store.assignments.entry(for: assignment) {
             let course = assignment.courseNo.isEmpty ? nil : OpenedCourse(
                 assignment.courseNo, named: assignment.displayCourseName(matching: nil),
-                in: assignment.semester ?? SchoolTerms.current
+                in: assignment.semester ?? SchoolTerms.ofClasses
             )
             show(MoodleAssignmentPage(
                 entry: entry, store: store, courseName: assignment.displayCourseName(matching: course?.course), course: course,

@@ -265,11 +265,7 @@ enum CourseSelectionService {
         }
     }
 
-    nonisolated static func currentSemesterCode() -> String {
-        semesterCode(on: AppClock.now())
-    }
-
     nonisolated static func semesterCode(on day: Date, calendar: AcademicCalendar = .cached) -> String {
-        calendar.currentTerm(on: day)?.code ?? AcademicTerm.estimated(on: day).code
+        calendar.currentTerm(on: day)?.code ?? AcademicTerm.byDate(on: day).code
     }
 }

@@ -90,9 +90,9 @@ public struct AcademicTerm: Hashable, Comparable, Sendable {
         return (parts.month ?? 0) >= 8 ? year : year - 1
     }
 
-    /// The term the month suggests when no academic calendar says: February to July the second,
-    /// August to January the first.
-    public static func estimated(on date: Date) -> AcademicTerm {
+    /// The term the school's fixed dates give: the first from 1 August to 31 January, the second
+    /// from 1 February to 31 July, never a summer one.
+    public static func byDate(on date: Date) -> AcademicTerm {
         let month = TaipeiTime.calendar.component(.month, from: date)
         return AcademicTerm(year: academicYear(at: date), season: (2...7).contains(month) ? .second : .first)
     }

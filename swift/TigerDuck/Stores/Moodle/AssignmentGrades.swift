@@ -30,7 +30,7 @@ struct AssignmentGrades: Equatable {
 
 extension AssignmentGrades {
     static func kept(
-        in context: MoodleCacheContext, news: [InboxItem], semester: String = CourseSelectionService.currentSemesterCode()
+        in context: MoodleCacheContext, news: [InboxItem], semester: String = SchoolTerms.ofClasses
     ) -> AssignmentGrades {
         let courses = CourseLookup.moodleCourseIds(semester: semester, in: context.cache.loadMoodleCourseIdMap())
         var reports: [Int: (grades: MoodleCourseGrades, fetchedAt: Date)] = [:]

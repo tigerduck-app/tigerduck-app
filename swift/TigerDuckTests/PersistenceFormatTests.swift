@@ -49,7 +49,7 @@ struct PersistenceFormatTests {
         #expect(course.customName == "Intro to CS")
         let added = try #require(courses.loadUserAddedCourses().first)
         #expect(added.courseNo == "GE1" && added.moodleIdNumber == nil)
-        #expect(added.semester == CourseSelectionService.currentSemesterCode())
+        #expect(added.semester == SchoolTerms.ofClasses)
         #expect(courses.loadDeletedCourseNos() == ["1151:EE2"])
         #expect(courses.loadSelectionDroppedNos() == ["1151": ["MA3"]])
         #expect(courses.loadServerDroppedNos(semester: "1151") == ["PE4"])

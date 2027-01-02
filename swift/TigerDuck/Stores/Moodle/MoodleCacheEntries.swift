@@ -8,7 +8,7 @@ extension CacheListEntry {
         api: MoodleCourseAPI? = nil,
         downloads: MoodleFileDownloads = .shared,
         news: [InboxItem] = InboxStore.shared.document.items,
-        term: String = CourseSelectionService.currentSemesterCode()
+        term: String = SchoolTerms.ofClasses
     ) -> [CacheListEntry] {
         let enrolled = context.cache.loadEnrolledMoodleCourseIds()
         let current = CourseLookup.moodleCourseIds(semester: term, in: context.cache.loadMoodleCourseIdMap()).filter(enrolled.contains)

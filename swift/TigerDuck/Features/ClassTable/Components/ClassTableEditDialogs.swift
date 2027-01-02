@@ -12,7 +12,7 @@ struct ClassTableEditDialogs: ViewModifier {
             .queuedSheet(item: $viewModel.selection.course) { course in
                 CourseDetailSheet(
                     course: course,
-                    assignments: viewModel.assignmentsFor(courseNo: course.courseNo),
+                    assignments: viewModel.assignmentsFor(courseNo: course.courseNo, in: course.semester),
                     times: viewModel.selection.times,
                     weekday: viewModel.selection.weekday,
                     periods: viewModel.selection.coursePeriods,

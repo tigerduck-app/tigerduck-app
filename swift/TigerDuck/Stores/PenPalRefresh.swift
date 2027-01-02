@@ -38,7 +38,8 @@ final class PenPalRefresh: AccountScoped {
         client: PenPalClient = PenPalClient(),
         listRead: @escaping @MainActor ([ImportedPerson], [UUID]?, SignIn) async -> Void = PenPalRefresh.tell,
         now: @escaping () -> Date = { Date() },
-        currentTerm: @escaping () -> String = { SchoolTerms.current },
+        currentTerm: @escaping () -> String = { SchoolTerms.byDate },
+        classTerm: @escaping () -> String = { SchoolTerms.ofClasses },
         lookUpTerm: @escaping PenPalCourseLookups.TermLookup = PenPalCourseLookups.atSchool
     ) {
         self.list = list
@@ -47,7 +48,7 @@ final class PenPalRefresh: AccountScoped {
         self.listRead = listRead
         self.now = now
         self.currentTerm = currentTerm
-        courses = PenPalCourseLookups(list: list, currentTerm: currentTerm, lookUpTerm: lookUpTerm)
+        courses = PenPalCourseLookups(list: list, classTerm: classTerm, lookUpTerm: lookUpTerm)
     }
 
     func show(_ items: [PenPalAPI.Assignment], of id: UUID) {
@@ -95,7 +96,7 @@ final class PenPalRefresh: AccountScoped {
         for id in list.people.filter({ $0.penPal != nil }).map(\.id) {
             for shared in Shared.allCases { await read(shared, of: id, for: signIn) }
         }
-        courses.lookUpCurrentTerm(for: signIn) { [weak self] in self?.mayRead(for: signIn) == true }
+        courses.lookUpClassTerm(for: signIn) { [weak self] in self?.mayRead(for: signIn) == true }
     }
 
     private func take(_ answer: PenPalAPI.List, etag: String?, for signIn: SignIn) -> Bool {

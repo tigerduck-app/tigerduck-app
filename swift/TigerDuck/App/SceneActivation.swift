@@ -230,26 +230,13 @@ final class SceneActivation {
             authService: authService, recheckSubmissions: recheckSubmissions, afterBackendPull: afterBackendPull, for: signIn
         )
         async let schoolEvents = SchoolRefresh.schoolEvents(authService: authService, for: signIn)
-        async let courses: Void = fetchCurrentTerm(authService, afterBackendPull: afterBackendPull, for: signIn)
+        async let courses: Void = CourseFetch.fetchTermsInUse(authService, afterBackendPull: afterBackendPull, for: signIn)
         let (_, fetchedSchoolEvents, _) = await (assignments, schoolEvents, courses)
         guard !Task.isCancelled, let fetchedSchoolEvents else { return }
         var calendarCache = AssignmentStore.shared.loadCalendarEvents()
         calendarCache.removeAll { $0.source == .school }
         calendarCache.append(contentsOf: fetchedSchoolEvents)
         AssignmentStore.shared.saveCalendarEvents(calendarCache, for: signIn)
-    }
-
-    private static func fetchCurrentTerm(
-        _ authService: AuthService, afterBackendPull: @escaping PullGate, for signIn: SignIn
-    ) async {
-        guard let studentId = authService.storedStudentId else { return }
-        let semester = CourseSelectionService.currentSemesterCode()
-        if CourseSelectionService.needsSchoolSession(studentId: studentId, semester: semester) {
-            guard await authService.ensureAuthenticated(for: signIn) else { return }
-        } else {
-            Task { await authService.ensureBackendSignedIn() }
-        }
-        _ = await CourseFetch.fetchCourses(authService: authService, semester: semester, afterBackendPull: afterBackendPull, for: signIn)
     }
 }
 

@@ -59,7 +59,7 @@ struct CourseChangeScreensTests {
                 let store = CourseStore(folders: CacheFolders(root: root))
                 let people = ImportedClassTableStore(fileURL: root.appending(path: "imported.json"), signedInStudentId: { nil })
                 let model = ClassTableViewModel(courses: store, importedTables: people)
-                let term = SchoolTerms.current
+                let term = SchoolTerms.ofClasses
                 let now = AppClock.now()
                 @MainActor func day(_ weekday: Int) -> [String] { [TaipeiTime.dayKey(for: ClassTableViewModel.nextDate(onWeekday: weekday, from: now))] }
                 showedRooms.set(.room, true)

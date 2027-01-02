@@ -72,7 +72,7 @@ final class WidgetSnapshotWriter {
     static func quietDayKeys() -> Set<String> {
         let store = AcademicCalendarStore.shared
         return quietDayKeys(
-            calendar: store.calendar, semester: CourseSelectionService.currentSemesterCode(),
+            calendar: store.calendar, semester: SchoolTerms.ofClasses,
             optedIn: store.optedInHolidayIDs, now: AppClock.now()
         )
     }
@@ -90,7 +90,7 @@ final class WidgetSnapshotWriter {
         }
         let forceReload = forceReload || owesForcedReload
         owesForcedReload = false
-        let semester = CourseSelectionService.currentSemesterCode()
+        let semester = SchoolTerms.ofClasses
         let colorMap = CourseColorStore.shared.files.loadCourseColorMap()
         let now = AppClock.now()
         let (calendar, optedIn) = schoolCalendar()

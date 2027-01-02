@@ -26,7 +26,7 @@ nonisolated struct CourseChangeList: Equatable, Sendable {
     static func current(
         courses: CourseStore = .shared, imported: ImportedClassTableStore = .shared
     ) -> CourseChangeList {
-        let term = SchoolTerms.current
+        let term = SchoolTerms.ofClasses
         let own = CanonicalCourseProvider(courses: courses).currentCourses(semester: term)
         let classTables = ImportedPerson.Placement.allCases.flatMap { placement in
             imported.drawn.filter { $0.placement == placement }

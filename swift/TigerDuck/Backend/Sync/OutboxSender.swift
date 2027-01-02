@@ -105,7 +105,7 @@ final class OutboxSender {
     }
 
     func courseKey(semester: String, identity: String) -> (key: String, term: String, courseNo: String)? {
-        let terms = [semester] + SemesterCatalog.availableSemesters().filter { $0 != semester }
+        let terms = [semester] + (SchoolTerms.inUse + SemesterCatalog.availableSemesters()).filter { $0 != semester }
         for term in terms {
             if let course = held(in: term).first(where: { Self.identity(of: $0, semester: term) == identity }) {
                 return (CourseTombstone.serverKey(semester: term, courseNo: course.courseNo), term, course.courseNo)

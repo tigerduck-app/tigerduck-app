@@ -56,7 +56,7 @@ enum SemesterCatalog {
 
     nonisolated static func selectionSemesterCode() -> String {
         AppUserDefaults.standard.string(forKey: selectionKey)
-            ?? CourseSelectionService.currentSemesterCode()
+            ?? SchoolTerms.ofClasses
     }
 
     static func refreshIfStale() async {
@@ -83,12 +83,12 @@ enum SemesterCatalog {
     }
 
     nonisolated private static func heuristicSemesters() -> [String] {
-        var semesters: [String] = []
-        var code = CourseSelectionService.currentSemesterCode()
+        var semesters: Set = [SchoolTerms.ofClasses]
+        var code = SchoolTerms.byDate
         for _ in 0..<4 {
-            semesters.append(code)
+            semesters.insert(code)
             code = AcademicTerm.previousRegularCode(code)
         }
-        return semesters
+        return semesters.sorted { AcademicTerm.precedes($1, $0) }
     }
 }

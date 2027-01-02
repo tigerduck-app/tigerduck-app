@@ -43,7 +43,7 @@ final class AssignmentStore {
         return true
     }
 
-    func loadAssignments(semester: String = CourseSelectionService.currentSemesterCode()) -> [SDAssignment] {
+    func loadAssignments(semester: String = SchoolTerms.ofClasses) -> [SDAssignment] {
         observe()
         return files.loadAssignments(semester: semester)
     }

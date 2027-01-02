@@ -103,10 +103,11 @@ struct DemoAccount: AccountScoped {
 
     func write(_ fixture: DemoFixture, for signIn: SignIn) {
         let language = language()
-        let semester = CourseSelectionService.currentSemesterCode()
         let moodle = fixture.moodle?.courses(in: language) ?? DemoMoodleCourses(ownMemberId: 0, courses: [], files: [:])
-        writeCourses(fixture.courses ?? [], on: moodle, semester: semester, for: signIn)
-        writeEarlierCourses(of: fixture, semester: semester, for: signIn)
+        writeEarlierCourses(of: fixture, semester: SchoolTerms.byDate, for: signIn)
+        for term in SchoolTerms.inUse {
+            writeCourses(fixture.courses ?? [], on: moodle, semester: term, for: signIn)
+        }
         let assignments = (fixture.assignments ?? []).compactMap { $0.assignment(in: language, on: moodle) }
         let context = stores.moodle(fixture.normalizedStudentId, signIn)
         _ = AssignmentAnswers.persistRound(
@@ -133,7 +134,7 @@ struct DemoAccount: AccountScoped {
         let kept = context.assignments.loadCalendarEvents().filter { $0.source == .moodle }
         _ = context.assignments.saveCalendarEvents(kept + school, for: signIn)
         stores.keepBulletins((fixture.bulletins ?? []).enumerated().map { $1.detail(index: $0) }, signIn)
-        let changes = CourseChangesDTO(term: semester, changes: (fixture.courseChanges ?? []).map { $0.row(from: now()) })
+        let changes = CourseChangesDTO(term: SchoolTerms.ofClasses, changes: (fixture.courseChanges ?? []).map { $0.row(from: now()) })
         stores.keepCourseChanges((try? JSONEncoder().encode(changes)) ?? Data(), signIn)
         if let scores { stores.keepScores(scores, fixture.normalizedStudentId, signIn) }
         if let department = fixture.department { stores.keepDepartment(department, now(), signIn) }
@@ -142,8 +143,7 @@ struct DemoAccount: AccountScoped {
     }
 
     private func penPals(of fixture: DemoFixture) -> [ImportedPerson] {
-        let semester = CourseSelectionService.currentSemesterCode()
-        return (fixture.penPals ?? []).map { $0.person(in: language(), semester: semester, now: now()) }
+        (fixture.penPals ?? []).map { $0.person(in: language(), semesters: SchoolTerms.inUse, now: now()) }
     }
 
     /// Replaces what a stored pen pal shares, so that it matches the assignments shown with it, and
@@ -163,7 +163,7 @@ struct DemoAccount: AccountScoped {
 
     private func report(of fixture: DemoFixture) -> ScoreReport? {
         fixture.scores?.report(
-            in: language(), currentTerm: CourseSelectionService.currentSemesterCode(),
+            in: language(), currentTerm: SchoolTerms.byDate,
             enrolledCredits: (fixture.courses ?? []).compactMap(\.credits).reduce(0, +)
         )
     }
@@ -182,7 +182,7 @@ struct DemoAccount: AccountScoped {
         if let requests = fixture.penPalRequests { stores.showPenPalRequests(requests.requests(in: language), signIn) }
         for penPal in fixture.penPals ?? [] {
             let listed = stores.classmates.people.first { Self.isPenPal(penPal.studentId, $0) }
-            let semester = listed?.terms.first?.semester ?? CourseSelectionService.currentSemesterCode()
+            let semester = listed?.terms.first?.semester ?? SchoolTerms.byDate
             stores.showPenPalAssignments(penPal.shared(in: language, semester: semester), listed?.id ?? penPal.id)
         }
     }
@@ -222,15 +222,17 @@ struct DemoAccount: AccountScoped {
 
     private func importClassmates(of fixture: DemoFixture, for signIn: SignIn) {
         let language = language()
-        let semester = CourseSelectionService.currentSemesterCode()
+        let semesters = SchoolTerms.inUse
         let sharedAt = TaipeiTime.calendar.dateInterval(of: .minute, for: now())?.start
         for classmate in fixture.classmates ?? [] {
             let courses = classmate.courses ?? []
             let code = ClassTableShareCode(
                 format: .tigerDuck, studentId: classmate.studentId, sharedAt: sharedAt,
-                terms: [ClassTableShareCode.Term(semester: semester, courseNos: courses.map(\.courseNo))]
+                terms: semesters.map { ClassTableShareCode.Term(semester: $0, courseNos: courses.map(\.courseNo)) }
             )
-            let tables = [semester: courses.map { $0.course(in: language, semester: semester, onMoodle: false) }]
+            let tables = Dictionary(uniqueKeysWithValues: semesters.map { semester in
+                (semester, courses.map { $0.course(in: language, semester: semester, onMoodle: false) })
+            })
             stores.classmates.add(
                 code, nickname: classmate.nickname.text(in: language), courses: tables, importedAt: now(), for: signIn
             )

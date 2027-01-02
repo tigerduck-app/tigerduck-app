@@ -67,7 +67,7 @@ struct ClassTableSwitchingTests {
         }
         defaults.set(terms, forKey: catalogueKey)
         Defaults[.classTableSelectedSemester, for: testSignIn] = storedPick
-        try AcademicCalendar.$cachedForTesting.withValue(.inSession("1151"), operation: body)
+        try SchoolTerms.withTerms(byDate: "1151", operation: body)
     }
 
     private static func withCatalogue(_ terms: [String], storedPick: String?, _ body: () async throws -> Void) async rethrows {
@@ -80,7 +80,9 @@ struct ClassTableSwitchingTests {
         }
         defaults.set(terms, forKey: catalogueKey)
         Defaults[.classTableSelectedSemester, for: testSignIn] = storedPick
-        try await AcademicCalendar.$cachedForTesting.withValue(.inSession("1151"), operation: body)
+        try await SchoolTerms.$byDateForTesting.withValue("1151") {
+            try await AcademicCalendar.$cachedForTesting.withValue(.inSession("1151"), operation: body)
+        }
     }
 
     private static func show(_ id: UUID?, in people: People, on viewModel: ClassTableViewModel) {
@@ -134,7 +136,7 @@ struct ClassTableSwitchingTests {
             #expect(viewModel.hasAssignment(for: "CS1010001"))
             #expect(viewModel.hasAssignment(for: "MA1010001"))
             #expect(!viewModel.hasAssignment(for: "EE1010002"))
-            let listed = viewModel.assignmentsFor(courseNo: "CS1010001")
+            let listed = viewModel.assignmentsFor(courseNo: "CS1010001", in: "1151")
             #expect(listed.map(\.displayTitle) == ["Sooner & first", "Later", "No due"])
             #expect(listed.map(\.dueDate) == [soon, soon.addingTimeInterval(86_400), nil])
             let first = try #require(listed.first)
@@ -155,7 +157,7 @@ struct ClassTableSwitchingTests {
                 people[people.count - 1].penPal?.allowsMe.assignments = false
             }
             #expect(!viewModel.hasAssignment(for: "CS1010001"))
-            #expect(viewModel.assignmentsFor(courseNo: "CS1010001").isEmpty)
+            #expect(viewModel.assignmentsFor(courseNo: "CS1010001", in: "1151").isEmpty)
             #expect(viewModel.people.current(opened) == nil)
         }
     }
@@ -182,14 +184,14 @@ struct ClassTableSwitchingTests {
         }
     }
 
-    @Test("a pick of the term now in session is dropped while someone else's class table is shown")
+    @Test("a pick of the current term is dropped while someone else's class table is shown")
     func pickDroppedUnderAShownTable() throws {
         try Self.withCatalogue(["1152", "1151", "1142"], storedPick: "1152") {
             let people = try Self.people(Folder())
             let viewModel = ClassTableViewModel(importedTables: people.store)
             Self.show(people.ming.id, in: people, on: viewModel)
 
-            AcademicCalendar.$cachedForTesting.withValue(.inSession("1152")) {
+            SchoolTerms.$byDateForTesting.withValue("1152") {
                 viewModel.reloadFromCache()
             }
 
@@ -364,7 +366,7 @@ struct ClassTableSwitchingTests {
             let theirs = try #require(viewModel.courses.first)
 
             #expect(!viewModel.hasAssignment(for: "CS1010001"))
-            #expect(viewModel.assignmentsFor(courseNo: "CS1010001").isEmpty)
+            #expect(viewModel.assignmentsFor(courseNo: "CS1010001", in: "1151").isEmpty)
             #expect(!viewModel.editor.offersIgnoreAssignments)
             #expect(!viewModel.editor.ignoresAssignments(of: "CS1010001"))
             #expect(viewModel.todayCourses.isEmpty)

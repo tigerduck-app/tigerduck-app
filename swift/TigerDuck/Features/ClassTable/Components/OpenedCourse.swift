@@ -44,8 +44,7 @@ private struct OpenedCourseDetail: View {
         let signIn = app.authService.session.currentSignIn
         CourseDetailSheet(
             course: course,
-            assignments: course.semester == SchoolTerms.current
-                ? AssignmentStore.shared.loadAssignments().unfinished(for: course.courseNo) : []
+            assignments: AssignmentStore.shared.loadAssignments().unfinished(for: course.courseNo, in: course.semester)
         )
         .task {
             guard !isHeld, let listed = await SchoolRefresh.listedCourse(

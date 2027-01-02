@@ -125,7 +125,7 @@ final class InboxStore: AccountScoped {
     func keepChoices(for signIn: SignIn) {
         guard Self.canReadChoices else { return }
         keepChoices(
-            marks: AssignmentStore.shared.assignmentMarks(semester: SchoolTerms.current),
+            marks: AssignmentStore.shared.assignmentMarks(semester: SchoolTerms.ofClasses),
             customNames: CourseStore.shared.loadCourseCustomNamesFlat(), for: signIn
         )
     }

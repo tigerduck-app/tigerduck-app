@@ -19,14 +19,14 @@ final class PenPalCourseLookups {
     }
 
     private let list: ImportedClassTableStore
-    private let currentTerm: () -> String
+    private let classTerm: () -> String
     private let lookUpTerm: TermLookup
     private var claimed = Set<String>()
     private(set) var running: Task<Void, Never>?
 
-    init(list: ImportedClassTableStore, currentTerm: @escaping () -> String, lookUpTerm: @escaping TermLookup) {
+    init(list: ImportedClassTableStore, classTerm: @escaping () -> String, lookUpTerm: @escaping TermLookup) {
         self.list = list
-        self.currentTerm = currentTerm
+        self.classTerm = classTerm
         self.lookUpTerm = lookUpTerm
     }
 
@@ -38,11 +38,11 @@ final class PenPalCourseLookups {
         claimed = []
     }
 
-    /// The widgets draw the current term without the pen pal ever being shown. The lookups run on
-    /// their own, so a slow answer from the school holds up neither the next pen pal's reads nor
-    /// the next refresh.
-    func lookUpCurrentTerm(for signIn: SignIn, while mayRead: @escaping @MainActor () -> Bool) {
-        let semester = currentTerm()
+    /// The widgets draw the term of today's classes without the pen pal ever being shown. The
+    /// lookups run on their own, so a slow answer from the school holds up neither the next pen
+    /// pal's reads nor the next refresh.
+    func lookUpClassTerm(for signIn: SignIn, while mayRead: @escaping @MainActor () -> Bool) {
+        let semester = classTerm()
         running = Task { [weak self] in
             for id in self?.list.people.map(\.id) ?? [] where mayRead() {
                 await self?.lookUp(semester, of: id, for: signIn)

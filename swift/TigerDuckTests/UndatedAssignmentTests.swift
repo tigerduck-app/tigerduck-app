@@ -28,7 +28,7 @@ struct UndatedAssignmentTests {
         ]
 
         #expect(assignments.upcomingSorted().map(\.assignmentId) == ["past", "soon", "later", "2", "10"])
-        #expect(assignments.unfinished(for: "CS3105301").map(\.assignmentId) == ["past", "soon", "later", "2", "10"])
+        #expect(assignments.unfinished(for: "CS3105301", in: SchoolTerms.ofClasses).map(\.assignmentId) == ["past", "soon", "later", "2", "10"])
         #expect(assignments.partitionedByDueDate(now: Self.now).map(\.assignmentId) == ["soon", "later", "past", "2", "10"])
         #expect(assignments.sortedByDueDate(by: >).map(\.assignmentId) == ["later", "soon", "past", "2", "10"])
         assignments.forEach { $0.isArchived = true }

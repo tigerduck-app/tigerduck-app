@@ -40,7 +40,7 @@ struct HomeAssignmentList {
     }
 
     func unfinished(for courseNo: String) -> [AssignmentStore.Assignment] {
-        all.unfinished(for: courseNo)
+        all.unfinished(for: courseNo, in: SchoolTerms.ofClasses)
     }
 
     mutating func archive(_ assignment: AssignmentStore.Assignment) {

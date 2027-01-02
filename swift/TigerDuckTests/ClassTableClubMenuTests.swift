@@ -52,7 +52,7 @@ struct ClassTableClubMenuTests {
                 let model = ClassTableViewModel(
                     courses: folder.cache.courses, importedTables: folder.classmates, clubs: clubs.feed
                 )
-                let term = SchoolTerms.current
+                let term = SchoolTerms.byDate
                 SchoolAccountKeys.pickSemester(term, for: signIn)
                 model.pickSemester(term, for: signIn)
                 model.reloadFromCache()
@@ -74,7 +74,7 @@ struct ClassTableClubMenuTests {
         try await Self.withClubTable { model, _, club in
             let own = model.grid.clubs
             let store = model.people.store
-            let term = [ImportedPerson.Term(semester: SchoolTerms.current, courseNos: [], courses: [])]
+            let term = [ImportedPerson.Term(semester: SchoolTerms.byDate, courseNos: [], courses: [])]
             let allows = PenPalAPI.Allows(latestClassTable: true, clubs: true, assignments: false)
             var record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)
             record.clubs = [.init(id: club.clubID, color: "#123456")]

@@ -76,7 +76,7 @@ struct PenPalRefreshTests {
                 list: list, preferences: preferences,
                 client: PenPalClient(baseURL: { base }, session: URLSession(configuration: config), auth: .signedIn { "Bearer session" }),
                 listRead: { [told] people, requests, _ in told.reads.append((people.map(\.id), requests)) },
-                now: { [clock] in clock.now }, currentTerm: { "1151" },
+                now: { [clock] in clock.now }, currentTerm: { "1151" }, classTerm: { "1151" },
                 lookUpTerm: { [lookups] _, courseNos in
                     lookups.asked.append(courseNos)
                     return lookups.found

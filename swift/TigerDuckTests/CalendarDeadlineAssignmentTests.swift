@@ -11,7 +11,7 @@ struct CalendarDeadlineAssignmentTests {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("CalendarDeadlineAssignmentTests-\(UUID().uuidString)", isDirectory: true)
         lazy var cache = TestCache(folders: CacheFolders(root: root))
-        let semester = CourseSelectionService.currentSemesterCode()
+        let semester = SchoolTerms.ofClasses
 
         func timetable(_ courseNos: [String], hiding hidden: [String] = []) {
             cache.courses.saveCourses(

@@ -25,7 +25,7 @@ struct DemoFeatureDataTests {
         var account = DemoAccountTests.account(folder, calls: calls)
         account.now = { today }
         account.write(try #require(account.fixture), for: DemoAccountTests.demoSignIn())
-        let courses = folder.cache.courses.loadCourses(semester: CourseSelectionService.currentSemesterCode())
+        let courses = folder.cache.courses.loadCourses(semester: SchoolTerms.ofClasses)
         return (try CourseChanges(json: try #require(calls.courseChanges.last)), courses)
     }
 
@@ -61,7 +61,7 @@ struct DemoFeatureDataTests {
         let account = DemoAccountTests.account(folder)
         let fixture = try #require(account.fixture)
         let scores = try #require(fixture.scores)
-        let current = CourseSelectionService.currentSemesterCode()
+        let current = SchoolTerms.byDate
         let earlier = (1...4).reduce(into: [try #require(AcademicTerm(code: current))]) { terms, _ in
             terms.append(terms[terms.count - 1].previousRegular)
         }.dropFirst().map(\.code).reversed()

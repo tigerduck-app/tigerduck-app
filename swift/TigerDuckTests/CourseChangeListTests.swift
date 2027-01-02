@@ -40,7 +40,7 @@ struct CourseChangeListTests {
     func listsAnImportedClassTable() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: "CourseChangeListTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
-        let term = SchoolTerms.current
+        let term = SchoolTerms.ofClasses
         let courses = CourseStore(folders: CacheFolders(root: root.appending(path: "courses")))
         #expect(courses.saveCourses([SDCourse(courseNo: "CS3001301", courseName: "Compilers")], semester: term, for: testSignIn))
         courses.saveUserAddedCourses([SDCourse(courseNo: "MA1010001", courseName: "Calculus", semester: term)], for: testSignIn)

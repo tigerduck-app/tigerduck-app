@@ -52,6 +52,7 @@ struct MacClassTableView: View {
         .onChange(of: viewModel.shownTable) {
             viewModel.showShownTable()
         }
+        .onTaipeiDayChange { viewModel.showShownTable() }
         // Course detail uses a custom overlay (not `.sheet`) so the user can
         // dismiss by clicking the backdrop — macOS sheets are window-modal
         // and swallow all outside clicks, leaving ESC as the only escape.
