@@ -2070,6 +2070,7 @@
 					WidgetURLRouter.swift,
 					WithdrawnCourseFiles.swift,
 					WithdrawnCourseStore.swift,
+					ZoomButtons.swift,
 				);
 				INFOPLIST_FILE = TigerDuck/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
@@ -2817,6 +2818,7 @@
 					WidgetURLRouter.swift,
 					WithdrawnCourseFiles.swift,
 					WithdrawnCourseStore.swift,
+					ZoomButtons.swift,
 				);
 				INFOPLIST_FILE = TigerDuck/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;

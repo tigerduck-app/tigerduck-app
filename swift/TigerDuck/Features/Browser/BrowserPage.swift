@@ -154,12 +154,8 @@ final class BrowserPage {
         failure == nil && signIn == .idle && url != nil
     }
 
-    func zoomIn() { PageZoom.browser.larger(than: zoom).map(setZoom) }
-    func zoomOut() { PageZoom.browser.smaller(than: zoom).map(setZoom) }
-    func resetZoom() { setZoom(PageZoom.standard) }
-
     /// A page opened at risk keeps its host's saved zoom and desktop choice, which outlive its store.
-    private func setZoom(_ percent: Int) {
+    func setZoom(_ percent: Int) {
         guard !host.isEmpty, !isAtRisk, let webView else { return }
         BrowserSites.change(for: AccountSession.school.currentSignIn) { $0.setZoom(percent, for: host) }
         BrowserPageScripts.addScripts(to: webView.configuration.userContentController)

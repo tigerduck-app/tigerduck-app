@@ -1,106 +1,58 @@
 import SwiftUI
-#if os(iOS)
-import UIKit
-#endif
 
 struct FontSizeSettingsView: View {
     @Environment(AppEnvironment.self) private var app
-    #if os(iOS)
-    /// Matches the `TimeSliderViewModel` pattern — keep one generator
-    /// alive for the lifetime of the view so `prepare()` actually warms
-    /// the haptic engine; a fresh-per-call generator skips priming and
-    /// the first selection feels delayed.
-    @State private var hapticGenerator = UISelectionFeedbackGenerator()
-    #endif
-    @State private var lastHapticScale: Double?
+    @State private var viewModel = ClassTableViewModel(isClassDay: { SchoolCalendar.isClassDay($0) })
 
     var body: some View {
-        List {
-            let preview = String(localized: "settings_font_size_preview_section")
-            Section {
-                ClassCardPreview(scale: app.preferences.courseCardFontScale)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .settingsItem(preview)
-            } header: {
-                Text(preview)
-            } footer: {
-                Text(String(localized: "settings_font_size_preview_footer"))
-            }
-
-            let size = String(localized: "settings_font_size_picker_section")
-            let reset = String(localized: "settings_font_size_reset_button")
-            Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("A")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
-                        Slider(
-                            value: Binding(
-                                get: { app.preferences.courseCardFontScale },
-                                set: { ScheduleDisplay.shared.setCardTextScale($0, for: app.authService.session.currentSignIn) }
-                            ),
-                            in: CourseCardFontScale.minimum...CourseCardFontScale.maximum,
-                            step: CourseCardFontScale.step
-                        )
-                        Text("A")
-                            .font(.system(size: 24, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                    HStack {
-                        Spacer()
-                        Text(scaleLabel(app.preferences.courseCardFontScale))
-                            .font(.callout.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                    }
-                }
-                .padding(.vertical, 4)
-                #if os(iOS)
-                .onChange(of: app.preferences.courseCardFontScale) { _, newValue in
-                    let snapped = CourseCardFontScale.normalize(newValue)
-                    defer { lastHapticScale = snapped }
-                    guard let last = lastHapticScale, snapped != last else { return }
-                    hapticGenerator.selectionChanged()
-                    // Re-prime for the next tick so the kernel keeps the
-                    // engine warm — `selectionChanged()` invalidates the
-                    // primed state.
-                    hapticGenerator.prepare()
-                }
-                .onAppear {
-                    hapticGenerator.prepare()
-                    if lastHapticScale == nil {
-                        lastHapticScale = CourseCardFontScale.normalize(app.preferences.courseCardFontScale)
-                    }
-                }
-                #endif
-                .settingsItem(size)
-
-                Button {
-                    ScheduleDisplay.shared.setCardTextScale(CourseCardFontScale.default, for: app.authService.session.currentSignIn)
-                } label: {
-                    Text(reset)
-                        .foregroundStyle(.primary)
-                }
-                .disabled(
-                    CourseCardFontScale.normalize(app.preferences.courseCardFontScale)
-                        == CourseCardFontScale.default
-                )
-                .settingsItem(reset)
-            } header: {
-                Text(size)
-            }
+        FontSizePage(viewModel: viewModel, preferences: app.preferences) {
+            ScheduleDisplay.shared.setCardTextScale(Double($0) / 100, for: app.authService.session.currentSignIn)
         }
-        .navigationTitle(String(localized: "settings_font_size_title"))
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
+        .onAppear { Self.showOwnTable(in: viewModel) }
     }
 
-    private func scaleLabel(_ scale: Double) -> String {
-        let normalized = CourseCardFontScale.normalize(scale)
-        return normalized.formatted(.number.precision(.fractionLength(2))) + "×"
+    static func showOwnTable(in viewModel: ClassTableViewModel) {
+        viewModel.people.showNobody()
+        viewModel.reloadFromCache()
+    }
+}
+
+struct FontSizePage: View {
+    let viewModel: ClassTableViewModel
+    let preferences: AppPreferences
+    let setPercent: (Int) -> Void
+
+    var body: some View {
+        ScrollView {
+            Group {
+                if viewModel.hasGrid {
+                    TimetableGridView(viewModel: viewModel).environment(preferences)
+                } else {
+                    ClassCardPreview(scale: preferences.courseCardFontScale)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .padding(.vertical, TigerDuckTheme.Spacing.sm)
+        }
+        .background(Color.backgroundPrimary)
+        .overlay {
+            let size = String(localized: "settings_font_size_picker_section")
+            let percent = preferences.courseNamePercent
+            ZoomButtons(
+                percent: percent, zoom: .textSize, smaller: "text_size_smaller", larger: "text_size_larger",
+                reset: "settings_font_size_reset_button", change: setPercent
+            )
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .padding(TigerDuckTheme.Spacing.xs)
+            .floatingGlass(in: Capsule())
+            .sensoryFeedback(.selection, trigger: percent)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(size)
+            .settingsItem(size, tile: true)
+        }
+        .navigationTitle(String(localized: "settings_font_size_title"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

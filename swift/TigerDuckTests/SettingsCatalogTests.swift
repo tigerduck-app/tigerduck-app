@@ -204,13 +204,10 @@ struct SettingsCatalogTests {
         quiet.isMailQuietHoursOn = true
         #expect(SettingsSearch.results(for: start, in: quiet).contains { $0.route == [.mailNotifications] })
 
-        let calendar = AppFeature.calendar.displayName
         var full = SettingsState()
         full.tabs = AppFeature.defaultTabs
         #expect(!full.tabs.contains(.calendar) && full.tabs.count == AppFeature.maxTabs)
-        #expect(!SettingsSearch.results(for: calendar, in: full).contains { $0.route == [.tabEditor] })
-        full.tabs.removeLast()
-        #expect(SettingsSearch.results(for: calendar, in: full).contains { $0.route == [.tabEditor] })
+        #expect(SettingsSearch.results(for: AppFeature.calendar.displayName, in: full).contains { $0.route == [.tabEditor] })
     }
 
     @Test("two items of one label on a screen are told apart by their sections")

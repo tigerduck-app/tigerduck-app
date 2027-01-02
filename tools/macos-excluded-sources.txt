@@ -346,6 +346,7 @@ ReorderLift.swift
 ReorderMove.swift
 SectionHeader.swift
 ShareSheet.swift
+TwoColumns.swift
 View+Alerts.swift
 WidgetContainer.swift
 

@@ -49,6 +49,12 @@ nonisolated struct ReorderLift: Equatable {
         }
     }
 
+    mutating func land(by distance: CGSize) {
+        isLanding = true
+        offset.width += distance.width
+        offset.height += distance.height
+    }
+
     func shift(of neighbour: String) -> CGSize {
         guard let place = ids.firstIndex(of: neighbour), place != index else { return .zero }
         let isPassed = place > index ? place <= targetIndex : place >= targetIndex

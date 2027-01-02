@@ -25,8 +25,7 @@ extension SettingsDestination {
                 }
                 + [SettingsItem(titleKey: "tab_editor_reset_default")]
         case .courseNameSize:
-            [SettingsItem(titleKey: "settings_font_size_preview_section"), SettingsItem(titleKey: "settings_font_size_picker_section"),
-             SettingsItem(titleKey: "settings_font_size_reset_button")]
+            [SettingsItem(titleKey: "settings_font_size_picker_section")]
         }
     }
 

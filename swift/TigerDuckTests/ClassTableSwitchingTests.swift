@@ -88,6 +88,21 @@ struct ClassTableSwitchingTests {
         viewModel.showShownTable()
     }
 
+    @Test("the page that sizes course names draws the student's own class table while the class table page shows someone else's")
+    func theSizePageShowsOnesOwn() throws {
+        try Self.withCatalogue(["1151", "1142"], storedPick: nil) {
+            let people = try Self.people(Folder())
+            people.store.show(people.ming.id)
+            let viewModel = ClassTableViewModel(courses: CourseStore(folders: CacheFolders(root: Folder().url)), importedTables: people.store)
+            viewModel.courseStore.apply(.addByHand(Self.course("PH1010001", "Physics", semester: "1151"), semester: "1151"), for: testSignIn)
+
+            FontSizeSettingsView.showOwnTable(in: viewModel)
+
+            #expect(viewModel.courses.map(\.courseNo) == ["PH1010001"])
+            #expect(people.store.shownPerson?.id == people.ming.id)
+        }
+    }
+
     @Test("a shown pen pal's class table marks and lists their assignments that are not done while they allow them, opens one by its description, and has their clubs in their colours")
     func aPenPalsAssignmentsAndClubs() throws {
         try Self.withCatalogue(["1152", "1151", "1142", "1141"], storedPick: nil) {

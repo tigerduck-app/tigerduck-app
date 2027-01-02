@@ -76,6 +76,8 @@ env:
     TigerDuckTests/ContextMenuScreenTests
     TigerDuckTests/CopyToastScreenTests
     TigerDuckTests/ExpandableCardScreenTests
+    TigerDuckTests/FontSizePageTests
+    TigerDuckTests/TabEditorScreenTests
     TigerDuckTests/CourseChangeScreensTests
     TigerDuckTests/ScoreCourseSheetScreenTests
     TigerDuckTests/SheetFlickTests

@@ -81,7 +81,7 @@ final class ColorState: @unchecked Sendable {
         }
     }
 
-    func ensureAssignments(courseNos: [String], moodleColors: [String: UInt32] = [:], palette: [UInt32]) {
+    func ensureAssignments(courseNos: [String], moodleColors: [String: UInt32] = [:]) {
         let didMutate: Bool = lock.withLock {
             guard var map = loadedMap() else { return false }
             var mutated = false
@@ -92,12 +92,8 @@ final class ColorState: @unchecked Sendable {
                 map.removeValue(forKey: courseNo)
                 mutated = true
             }
-            var used = Set(map.values)
-            for courseNo in courseNos.sorted() where map[courseNo] == nil {
-                let assigned = moodleColors[courseNo]
-                    ?? Self.pickUnusedHex(seed: courseNo, used: used, beside: courseNos.compactMap { map[$0] }, palette: palette)
-                map[courseNo] = assigned
-                used.insert(assigned)
+            for courseNo in courseNos where map[courseNo] == nil {
+                map[courseNo] = moodleColors[courseNo] ?? TigerDuckTheme.moodleCourseColor(forCourseNo: courseNo)
                 mutated = true
             }
             self.map = map
@@ -178,17 +174,11 @@ final class ColorState: @unchecked Sendable {
     }
 
     @discardableResult
-    func reassignAll(courseNos: [String], moodleColors: [String: UInt32] = [:], palette: [UInt32]) -> Bool {
+    func reassignAll(courseNos: [String], moodleColors: [String: UInt32] = [:]) -> Bool {
         let reassigned: Bool = lock.withLock {
-            guard let current = loadedMap() else { return false }
-            let shuffled = palette.shuffled()
-            var fresh = current.filter { !courseNos.contains($0.key) }
-            var used = Set(fresh.values)
-            for courseNo in courseNos.sorted() {
-                let assigned = moodleColors[courseNo]
-                    ?? Self.pickUnusedHex(seed: courseNo, used: used, beside: courseNos.compactMap { fresh[$0] }, palette: shuffled)
-                fresh[courseNo] = assigned
-                used.insert(assigned)
+            guard var fresh = loadedMap() else { return false }
+            for courseNo in courseNos {
+                fresh[courseNo] = moodleColors[courseNo] ?? TigerDuckTheme.moodleCourseColor(forCourseNo: courseNo)
             }
             map = fresh
             return true
