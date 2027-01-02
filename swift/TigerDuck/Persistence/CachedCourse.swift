@@ -66,7 +66,7 @@ struct CachedCourse: Codable {
             maxCount: maxCount,
             schedule: schedule,
             moodleIdNumber: moodleIdNumber,
-            semester: semester ?? CourseSelectionService.currentSemesterCode(),
+            semester: semester ?? SchoolTerms.ofClasses,
             classroomMap: classroomMap,
             dimension: dimension ?? "",
             allYear: allYear ?? "",

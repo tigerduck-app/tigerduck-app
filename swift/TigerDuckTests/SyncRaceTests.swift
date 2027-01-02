@@ -318,6 +318,24 @@ struct SyncRaceTests {
         #expect(await !coordinator.holdsUnsentEdits())
     }
 
+    @Test("An edit of a course of a term in use is sent under it while the stored catalogue does not list the term yet")
+    func anEditOfATermTheCatalogueLacks() async {
+        let cache = Self.cache()
+        let sender = Self.sender(
+            SettingsAPIStub.uniqueBaseURL(), cache: cache, colors: CourseColorStore(files: cache.colors), switchedOn: []
+        )
+        let key = await withExclusiveRealDefaults { () -> String? in
+            let catalogue = "semesterCatalog.semesters"
+            let saved = UserDefaults.standard.stringArray(forKey: catalogue)
+            defer { UserDefaults.standard.set(saved, forKey: catalogue) }
+            UserDefaults.standard.set(["1151", "1142"], forKey: catalogue)
+            return SchoolTerms.withTerms(byDate: "1152", ofClasses: "1151") {
+                sender.courseKey(semester: "1151", identity: "1152CS1")?.key
+            }
+        }
+        #expect(key == "client:1152:CS1")
+    }
+
     private nonisolated static let ignoreEdit = SyncOp.courseIgnore(
         semester: "1151", courseNo: "CS1", moodleId: "1151CS1", moodleCourseId: 4242, ignore: true,
         stamp: Date(timeIntervalSince1970: 1_790_000_000)

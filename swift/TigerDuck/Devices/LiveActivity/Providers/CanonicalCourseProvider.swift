@@ -7,7 +7,7 @@ struct CanonicalCourseProvider {
         cache = courses
     }
 
-    func currentCourses(semester: String = CourseSelectionService.currentSemesterCode()) -> [SDCourse] {
+    func currentCourses(semester: String = SchoolTerms.ofClasses) -> [SDCourse] {
         Self.merge(
             primary: cache.loadCourses(semester: semester),
             userAdded: cache.loadUserAddedCourses(semester: semester),

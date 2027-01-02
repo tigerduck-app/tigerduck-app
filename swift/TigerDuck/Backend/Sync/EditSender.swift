@@ -72,7 +72,7 @@ final class EditSender {
         for signIn: SignIn
     ) -> [Task<Void, Never>?] {
         guard Defaults[.cloudSyncEnabled] else { return [] }
-        let semester = CourseSelectionService.currentSemesterCode()
+        let semester = SchoolTerms.ofClasses
         let queued = [
             colorHex.flatMap {
                 coordinator.enqueueCourseColorOverride(moodleId: moodleCourseId, semester: semester, colorHex: $0, for: signIn)
@@ -144,12 +144,13 @@ final class EditSender {
     }
 
     func reassignAllCourseColors(for signIn: SignIn) {
-        let semester = CourseSelectionService.currentSemesterCode()
-        let courses = CanonicalCourseProvider().currentCourses(semester: semester)
-        TigerDuckTheme.reassignAll(courses: courses, for: signIn)
+        let terms = SchoolTerms.inUse.map { ($0, CanonicalCourseProvider().currentCourses(semester: $0)) }
+        TigerDuckTheme.reassignAll(courses: terms.flatMap(\.1), for: signIn)
         guard Defaults[.cloudSyncEnabled] else { return }
-        for override in Self.resetColorOverrides(courses, colors: TigerDuckTheme.snapshot(), semester: semester) {
-            syncCourseOverride(moodleCourseId: override.moodleId, colorHex: override.colorHex, for: signIn)
+        for (semester, courses) in terms {
+            for override in Self.resetColorOverrides(courses, colors: TigerDuckTheme.snapshot(), semester: semester) {
+                syncCourseOverride(moodleCourseId: override.moodleId, colorHex: override.colorHex, for: signIn)
+            }
         }
     }
 
@@ -202,7 +203,7 @@ final class EditSender {
 
     static func colorIdentity(of course: SDCourse, semester: String) -> String {
         OutboxSender.identity(
-            semester: semester.isEmpty ? CourseSelectionService.currentSemesterCode() : semester,
+            semester: semester.isEmpty ? SchoolTerms.ofClasses : semester,
             courseNo: course.courseNo, moodleIdNumber: course.moodleIdNumber
         )
     }

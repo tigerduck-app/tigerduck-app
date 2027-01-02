@@ -15,7 +15,7 @@ struct WidgetClassTableChoiceTests {
     }
 
     private static func person(_ nickname: String, courses: [SDCourse]) -> ImportedPerson {
-        let semester = CourseSelectionService.currentSemesterCode()
+        let semester = SchoolTerms.ofClasses
         return ImportedPerson(
             id: UUID(), studentId: nil, nickname: nickname, importedAt: Date(), sharedAt: nil,
             terms: [.init(semester: semester, courseNos: courses.map(\.courseNo), courses: courses)]
@@ -145,7 +145,7 @@ struct WidgetClassTableChoiceTests {
         }
         let calendar = try AcademicCalendar(
             revision: 1,
-            terms: [SemesterTerm(code: CourseSelectionService.currentSemesterCode(), start: day(-30), end: day(60))],
+            terms: [SemesterTerm(code: SchoolTerms.ofClasses, start: day(-30), end: day(60))],
             holidays: [Holiday(id: 1, nameZh: "測試假日", nameEn: "Test Holiday", start: day(7), end: day(7))]
         )
         let holiday = try WidgetTimelineDerivation.dateKey(for: day(7))

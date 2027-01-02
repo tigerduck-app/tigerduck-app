@@ -58,7 +58,7 @@ final class PushScheduleSync {
                     showInClass: false,
                     showAssignmentScenario: false,
                     liveActivityAvailable: false,
-                    term: CourseSelectionService.currentSemesterCode()
+                    term: SchoolTerms.ofClasses
                 )
             }
             return self.pushScheduleInputs()
@@ -89,7 +89,7 @@ final class PushScheduleSync {
             showInClass: false,
             showAssignmentScenario: false,
             liveActivityAvailable: false,
-            term: CourseSelectionService.currentSemesterCode()
+            term: SchoolTerms.ofClasses
         )
         #endif
     }

@@ -27,7 +27,7 @@ struct PenPalsOwnSyncOffTests {
             fileURL: root.appending(path: "imported.json"), signedInStudentId: { "B11300000" }, ownSync: CloudSyncPreference(key: key)
         )
         func term(_ courseNo: String) -> [ImportedPerson.Term] {
-            [ImportedPerson.Term(semester: SchoolTerms.current, courseNos: [courseNo], courses: [])]
+            [ImportedPerson.Term(semester: SchoolTerms.ofClasses, courseNos: [courseNo], courses: [])]
         }
         let allows = PenPalAPI.Allows(latestClassTable: true, clubs: true, assignments: true)
         let record = ImportedPerson.PenPal(name: nil, pairedAt: Date(), allowsMe: allows, iAllow: allows)

@@ -3,7 +3,7 @@ import Foundation
 nonisolated struct MoodleTermForums: Codable, Sendable, Equatable {
     static let cacheName = "forums"
 
-    static func cacheName(term: String?, current: String = CourseSelectionService.currentSemesterCode()) -> String {
+    static func cacheName(term: String?, current: String = SchoolTerms.ofClasses) -> String {
         guard let term, term != current else { return cacheName }
         return "\(cacheName)-\(term)"
     }

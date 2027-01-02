@@ -1,13 +1,13 @@
 import Foundation
 
 extension Array where Element == SDAssignment {
-    func unfinished(for courseNo: String) -> [SDAssignment] {
-        filter { $0.courseNo == courseNo && !$0.isCompleted && !$0.isArchived }
+    func unfinished(for courseNo: String, in term: String) -> [SDAssignment] {
+        filter { $0.isUnfinished(for: courseNo, in: term) }
             .sortedByDueDate()
     }
 
-    func hasUnfinished(for courseNo: String) -> Bool {
-        contains { $0.courseNo == courseNo && !$0.isCompleted && !$0.isArchived }
+    func hasUnfinished(for courseNo: String, in term: String) -> Bool {
+        contains { $0.isUnfinished(for: courseNo, in: term) }
     }
 
     func upcomingSorted() -> [SDAssignment] {
@@ -66,5 +66,11 @@ extension Sequence {
             guard lhsToCome == (rhs >= now) else { return lhsToCome }
             return lhsToCome ? lhs < rhs : lhs > rhs
         }
+    }
+}
+
+private extension SDAssignment {
+    func isUnfinished(for courseNo: String, in term: String) -> Bool {
+        self.courseNo == courseNo && (semester ?? SchoolTerms.ofClasses) == term && !isCompleted && !isArchived
     }
 }

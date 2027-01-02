@@ -8,7 +8,7 @@ struct PenPalClass {
     let progress: Double?
 
     init?(of person: ImportedPerson, at now: Date) {
-        let term = SchoolTerms.current
+        let term = SchoolTerms.ofClasses
         guard let quietDays = SchoolCalendar.term(term, ownTable: false)?.quietDays else { return nil }
         self.init(courses: person.courses(in: term), at: now, isClassDay: quietDays.isClassDay)
     }

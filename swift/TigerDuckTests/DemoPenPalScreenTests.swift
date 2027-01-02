@@ -39,7 +39,7 @@ struct DemoPenPalScreenTests {
                 account.enter(for: account.startSignIn(in: AccountSession(signIns: SignInSeries())))
 
                 let model = ClassTableViewModel(courses: folder.cache.courses, importedTables: folder.classmates, clubs: clubs.feed)
-                let term = SchoolTerms.current
+                let term = SchoolTerms.byDate
                 saved.1.set(.room, true)
                 SchoolAccountKeys.pickSemester(term, for: signIn)
                 model.pickSemester(term, for: signIn)
@@ -68,7 +68,7 @@ struct DemoPenPalScreenTests {
                 drawn.saveSnapshot(as: Self.name("class-table", look))
                 drawn.isHidden = true
 
-                let listed = try #require(model.assignmentsFor(courseNo: due[0].courseNo).first)
+                let listed = try #require(model.assignmentsFor(courseNo: due[0].courseNo, in: term).first)
                 let assignment = try #require(model.people.sharedAssignment(listed))
                 let page = try ClubScreensTests.show(NavigationStack { SharedAssignmentView(opened: assignment) }, look: look)
                 try await waitUntil { ClubScreensTests.shows(assignment.title, in: page) }

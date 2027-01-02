@@ -32,7 +32,7 @@ struct ClassTableMenuScreenTests {
                 let store = CourseStore(folders: CacheFolders(root: root))
                 let people = ImportedClassTableStore(fileURL: root.appending(path: "imported.json"), signedInStudentId: { nil })
                 let model = ClassTableViewModel(courses: store, importedTables: people)
-                let term = SchoolTerms.current
+                let term = SchoolTerms.ofClasses
                 let courses = [
                     course("TEST0600", "Calculus", monday: ["1"], term: term),
                     course("TEST0601", "Algebra", monday: ["3", "4"], term: term),

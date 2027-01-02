@@ -95,16 +95,7 @@ struct ClassTableView: View {
                 await refresh?.value
             }
             .background(Color.backgroundPrimary)
-            .background {
-                TimelineView(.everyMinute) { _ in
-                    let _ = AppClockState.shared.version
-                    let now = AppClock.now()
-                    Color.clear.onChange(of: TaipeiTime.dayKey(for: now)) {
-                        viewModel.followSelectedSemester()
-                        viewModel.refreshClubs(now: now)
-                    }
-                }
-            }
+            .onTaipeiDayChange { viewModel.showShownTable() }
             .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
             .pageHeading(String(localized: "feature_class_table"))
             .toolbar { toolbar }
@@ -169,7 +160,7 @@ struct ClassTableView: View {
             SectionHeader(title: String(localized: "home_section_today_courses"))
             TodayCourseCarousel(
                 courses: viewModel.todayCourses,
-                hasAssignment: viewModel.hasAssignment,
+                hasAssignment: { viewModel.assignments.hasUnfinished(for: $0, in: SchoolTerms.ofClasses) },
                 ongoing: viewModel.ongoingCourses,
                 changes: viewModel.grid.courseChanges,
                 onSelect: { viewModel.selection.select(today: $0, now: AppClock.now()) },

@@ -23,7 +23,7 @@ final class AssignmentFiles: AccountScoped {
         cache.save(assignments.map { CachedAssignment(from: $0) }, to: "assignments.json")
     }
 
-    func loadAssignments(semester: String = CourseSelectionService.currentSemesterCode()) -> [SDAssignment] {
+    func loadAssignments(semester: String = SchoolTerms.ofClasses) -> [SDAssignment] {
         let dtos: [CachedAssignment] = cache.load("assignments.json") ?? []
         let marks = assignmentMarks(semester: semester)
         return dtos.map { marks.apply(to: $0.toSDAssignment()) }

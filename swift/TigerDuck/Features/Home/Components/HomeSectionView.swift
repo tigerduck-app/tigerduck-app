@@ -66,7 +66,7 @@ struct HomeSectionView: View {
                 guard signIn.isCurrent else { return }
                 viewModel.setIgnoresCourse(ignore, courseNo: assignment.courseNo, for: signIn)
                 app.edits.syncCourseIgnore(
-                    semester: SchoolTerms.current, courseNo: assignment.courseNo,
+                    semester: SchoolTerms.ofClasses, courseNo: assignment.courseNo,
                     moodleIdNumber: viewModel.allCourses.first { $0.courseNo == assignment.courseNo }?.moodleIdNumber,
                     ignore: ignore, for: signIn
                 )

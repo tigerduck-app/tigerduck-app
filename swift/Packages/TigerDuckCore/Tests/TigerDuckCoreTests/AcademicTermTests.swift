@@ -82,11 +82,11 @@ struct AcademicTermTests {
     }
 
     @Test func theMonthEstimatesTheTerm() {
-        #expect(AcademicTerm.estimated(on: taipei(2026, 1, 31)).code == "1141")
-        #expect(AcademicTerm.estimated(on: taipei(2026, 2, 1)).code == "1142")
-        #expect(AcademicTerm.estimated(on: taipei(2026, 7, 31, 23)).code == "1142")
-        #expect(AcademicTerm.estimated(on: taipei(2026, 8, 1, 0)).code == "1151")
-        #expect(AcademicTerm.estimated(on: taipei(2026, 12, 31)).code == "1151")
+        #expect(AcademicTerm.byDate(on: taipei(2026, 1, 31)).code == "1141")
+        #expect(AcademicTerm.byDate(on: taipei(2026, 2, 1)).code == "1142")
+        #expect(AcademicTerm.byDate(on: taipei(2026, 7, 31, 23)).code == "1142")
+        #expect(AcademicTerm.byDate(on: taipei(2026, 8, 1, 0)).code == "1151")
+        #expect(AcademicTerm.byDate(on: taipei(2026, 12, 31)).code == "1151")
     }
 
     @Test func aMoodleIdsTermPrefixIsUpperCased() {

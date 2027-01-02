@@ -42,7 +42,7 @@ private extension UUID {
 extension DemoFixture.PenPal {
     var id: UUID { UUID(demo: "DE300000", studentId: studentId) }
 
-    func person(in language: DemoLanguage, semester: String, now: Date) -> ImportedPerson {
+    func person(in language: DemoLanguage, semesters: [String], now: Date) -> ImportedPerson {
         let shared = courses ?? []
         let all = PenPalAPI.Allows(latestClassTable: true, pastClassTables: true, clubs: true, assignments: true)
         var record = ImportedPerson.PenPal(
@@ -53,13 +53,16 @@ extension DemoFixture.PenPal {
         record.pausedBy = pausedBy
         record.listed = PenPalAPI.Versions(classTable: "demo", clubs: "demo", assignments: "demo")
         record.clubs = (clubs ?? []).map { PenPalAPI.Clubs.Club(id: $0.id, color: $0.colorHex) }
-        record.colors = [semester: Dictionary(shared.compactMap { course in course.colorHex.map { (course.courseNo, $0) } }) { first, _ in first }]
+        let colors = Dictionary(shared.compactMap { course in course.colorHex.map { (course.courseNo, $0) } }) { first, _ in first }
+        record.colors = Dictionary(uniqueKeysWithValues: semesters.map { ($0, colors) })
         var person = ImportedPerson(
             id: id, studentId: studentId, nickname: "", importedAt: now, sharedAt: nil,
-            terms: courses == nil ? [] : [ImportedPerson.Term(
-                semester: semester, courseNos: shared.map(\.courseNo),
-                courses: shared.map { $0.course(in: language, semester: semester, onMoodle: false) }
-            )],
+            terms: courses == nil ? [] : semesters.map { semester in
+                ImportedPerson.Term(
+                    semester: semester, courseNos: shared.map(\.courseNo),
+                    courses: shared.map { $0.course(in: language, semester: semester, onMoodle: false) }
+                )
+            },
             placement: placement.flatMap(ImportedPerson.Placement.init) ?? .rotation, penPal: record
         )
         person.nickname = nickname?.text(in: language) ?? person.defaultNickname

@@ -40,7 +40,7 @@ struct WidgetSnapshotWriterTests {
         let suite = "WidgetSnapshotWriterTests.\(UUID().uuidString)"
         defer { UserDefaults().removePersistentDomain(forName: suite) }
         let store = WidgetSnapshotStore(appGroupIdentifier: suite)
-        let term = CourseSelectionService.currentSemesterCode()
+        let term = SchoolTerms.ofClasses
         let allows = PenPalAPI.Allows(latestClassTable: true, clubs: false, assignments: false)
         var record = ImportedPerson.PenPal(name: "王小明", pairedAt: Date(), allowsMe: allows, iAllow: allows)
         record.colors = [term: ["CS1010001": "#D35400"]]

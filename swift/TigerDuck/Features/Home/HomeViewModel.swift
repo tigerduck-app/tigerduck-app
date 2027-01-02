@@ -96,7 +96,7 @@ final class HomeViewModel {
     }
 
     func setIgnoresCourse(_ ignore: Bool, courseNo: String, for signIn: SignIn) {
-        AssignmentStore.shared.apply(.ignoreCourse(courseNo: courseNo, semester: SchoolTerms.current, ignored: ignore), for: signIn)
+        AssignmentStore.shared.apply(.ignoreCourse(courseNo: courseNo, semester: SchoolTerms.ofClasses, ignored: ignore), for: signIn)
         withAnimation(markAnimation) { reloadFromCache() }
     }
 

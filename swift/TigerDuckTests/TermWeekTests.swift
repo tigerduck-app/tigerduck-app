@@ -85,7 +85,7 @@ struct ClassTableWeekShownTests {
             defer { try? FileManager.default.removeItem(at: root) }
             let people = ImportedClassTableStore(fileURL: root.appending(path: "imported.json"), signedInStudentId: { "B11300000" })
             let viewModel = ClassTableViewModel(courses: CourseStore(folders: CacheFolders(root: root)), importedTables: people)
-            let current = SchoolTerms.current
+            let current = SchoolTerms.ofClasses
             var asked: [String] = []
             let termWeek: (String, Date) -> Int? = { term, _ in
                 asked.append(term)

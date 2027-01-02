@@ -18,7 +18,7 @@ struct ClassTableSemesterTests {
         }
         defaults.set(terms, forKey: catalogueKey)
         Defaults[.classTableSelectedSemester, for: testSignIn] = storedPick
-        AcademicCalendar.$cachedForTesting.withValue(.inSession("1151"), operation: body)
+        SchoolTerms.withTerms(byDate: "1151", operation: body)
     }
 
     private static func publish(_ terms: [String]) {
@@ -44,7 +44,7 @@ struct ClassTableSemesterTests {
             let viewModel = ClassTableViewModel()
             #expect(viewModel.currentSemester == "1151")
 
-            AcademicCalendar.$cachedForTesting.withValue(.inSession("1152")) {
+            SchoolTerms.$byDateForTesting.withValue("1152") {
                 viewModel.reloadFromCache()
             }
 
@@ -52,18 +52,18 @@ struct ClassTableSemesterTests {
         }
     }
 
-    @Test func aPickedTermIsDroppedOnceItIsInSession() {
+    @Test func aPickedTermIsDroppedOnceItIsTheCurrentOne() {
         Self.withCatalogue(["1152", "1151", "1142"], storedPick: "1152") {
             let viewModel = ClassTableViewModel()
             #expect(viewModel.currentSemester == "1152")
 
-            AcademicCalendar.$cachedForTesting.withValue(.inSession("1152")) {
+            SchoolTerms.$byDateForTesting.withValue("1152") {
                 viewModel.reloadFromCache()
             }
             #expect(Defaults[.classTableSelectedSemester] == nil)
 
             Self.publish(["1161", "1152", "1151"])
-            AcademicCalendar.$cachedForTesting.withValue(.inSession("1161")) {
+            SchoolTerms.$byDateForTesting.withValue("1161") {
                 viewModel.reloadFromCache()
             }
             #expect(viewModel.currentSemester == "1161")
@@ -76,36 +76,44 @@ struct ClassTableSemesterTests {
         }
     }
 
-    @Test func aPickIsKeptWhileOnlyTheMonthEstimateNamesTheTerm() {
+    @Test("before its classes begin, the new term's class table opens, with today's classes and homework still the last term's")
+    func theTableMovesOnBeforeTheClasses() {
         Self.withCatalogue(["1152", "1151", "1142"], storedPick: nil) {
-            AcademicCalendar.$cachedForTesting.withValue(.empty) {
-                let estimated = SchoolTerms.current
+            SchoolTerms.withTerms(byDate: "1152", ofClasses: "1151") {
                 let viewModel = ClassTableViewModel()
-                #expect(viewModel.currentSemester == estimated)
+                viewModel.assignments = ["1151", "1152", nil].enumerated().map { index, term in
+                    SDAssignment(
+                        assignmentId: "\(index)", courseNo: "CS1", courseName: "", title: "\(index)", dueDate: nil, semester: term
+                    )
+                }
+                let listed = { viewModel.assignmentsFor(courseNo: "CS1", in: $0).map(\.assignmentId) }
 
-                viewModel.pickSemester(estimated, for: testSignIn)
-                #expect(Defaults[.classTableSelectedSemester] == estimated)
+                #expect(viewModel.currentSemester == "1152")
+                #expect(viewModel.showsClubs)
+                #expect(!viewModel.showsThisWeek && !viewModel.editor.offersIgnoreAssignments)
+                #expect(listed("1152") == ["1"])
+                #expect(listed("1151") == ["0", "2"])
+                viewModel.assignments.remove(at: 1)
+                #expect(!viewModel.hasAssignment(for: "CS1"))
 
-                viewModel.reloadFromCache()
-                #expect(Defaults[.classTableSelectedSemester] == estimated)
+                viewModel.pickSemester("1151", for: testSignIn)
+                #expect(viewModel.editor.offersIgnoreAssignments && !viewModel.showsClubs)
+                viewModel.assignments = [SDAssignment(assignmentId: "0", courseNo: "CS1", courseName: "", title: "", dueDate: nil)]
+                #expect(viewModel.hasAssignment(for: "CS1"))
+                #expect(Defaults[.classTableSelectedSemester] == "1151")
             }
         }
     }
 
-    @Test func aPickIsKeptWhileNoTermInTheCalendarHasBegun() {
-        let start = Date().addingTimeInterval(7 * 86_400)
-        let upcoming = AcademicCalendar(revision: 0, terms: [
-            SemesterTerm(code: "1152", start: start, end: start.addingTimeInterval(120 * 86_400)),
-        ], holidays: [])
-        Self.withCatalogue(["1152", "1151", "1142"], storedPick: nil) {
-            AcademicCalendar.$cachedForTesting.withValue(upcoming) {
-                let viewModel = ClassTableViewModel()
-
-                viewModel.pickSemester("1152", for: testSignIn)
-                #expect(Defaults[.classTableSelectedSemester] == "1152")
-
-                viewModel.reloadFromCache()
-                #expect(Defaults[.classTableSelectedSemester] == "1152")
+    @Test("without a catalogue the picker lists the summer term whose classes run beside the regular ones", arguments: [
+        ("1142", "114H", ["114H", "1142", "1141", "1132", "1131"]),
+        ("1151", "114H", ["1151", "114H", "1142", "1141", "1132"]),
+        ("1152", "1151", ["1152", "1151", "1142", "1141"]),
+    ])
+    func thePickerWithoutACatalogue(byDate: String, ofClasses: String, listed: [String]) {
+        Self.withCatalogue([], storedPick: nil) {
+            SchoolTerms.withTerms(byDate: byDate, ofClasses: ofClasses) {
+                #expect(SchoolTerms.available() == listed)
             }
         }
     }
@@ -144,6 +152,16 @@ struct ClassTableSemesterTests {
             viewModel.reloadFromCache()
 
             #expect(viewModel.currentSemester == "1151")
+        }
+    }
+}
+
+extension SchoolTerms {
+    static func withTerms<Result>(
+        byDate: String, ofClasses: String? = nil, operation: () throws -> Result
+    ) rethrows -> Result {
+        try $byDateForTesting.withValue(byDate) {
+            try AcademicCalendar.$cachedForTesting.withValue(.inSession(ofClasses ?? byDate), operation: operation)
         }
     }
 }

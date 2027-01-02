@@ -123,7 +123,7 @@ enum AssignmentFetch {
         }
 
         do {
-            let currentSemester = CourseSelectionService.currentSemesterCode()
+            let currentSemester = SchoolTerms.ofClasses
             let currentCourses = CourseStore.shared.loadCourses(semester: currentSemester)
 
             // Most rounds find the courses of the last one, so their assignments are asked for meanwhile.

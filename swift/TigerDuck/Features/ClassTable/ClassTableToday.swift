@@ -47,7 +47,7 @@ final class ClassTableToday {
     /// choice on their table, none on someone else's.
     func holidayWeekdays(_ weekdays: [Int], now: Date, ownTable: Bool) -> Set<Int> {
         _ = classDayRevision
-        return Self.holidayWeekdays(weekdays, today: now, term: SchoolCalendar.term(SchoolTerms.current, ownTable: ownTable))
+        return Self.holidayWeekdays(weekdays, today: now, term: SchoolCalendar.term(SchoolTerms.ofClasses, ownTable: ownTable))
     }
 
     static func holidayWeekdays(_ weekdays: [Int], today: Date, term: SchoolCalendar.Term?) -> Set<Int> {

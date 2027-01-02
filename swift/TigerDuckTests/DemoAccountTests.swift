@@ -81,7 +81,7 @@ struct DemoAccountTests {
         let folder = Folder()
         let demo = Self.account(folder)
         let courses = try #require(demo.fixture?.scores?.terms?.first { $0.termsAgo == 0 }?.courses)
-        let term = CourseSelectionService.currentSemesterCode()
+        let term = SchoolTerms.byDate
         let picks = Dictionary(uniqueKeysWithValues: courses.compactMap { course in
             course.manualGrade.map { ("\(term)-\(course.code)", $0.rawValue) }
         })
@@ -304,12 +304,12 @@ struct DemoAccountTests {
         let account = Self.account(folder, statuses: statuses, calls: calls)
         let fixture = try #require(account.fixture)
         let signIn = account.startSignIn(in: AccountSession(signIns: SignInSeries()))
-        let semester = CourseSelectionService.currentSemesterCode()
+        let semester = "1151"
 
         await withExclusiveRealDefaults {
             let saved = Defaults[.ssoLoginTimestamp]
             defer { Defaults[.ssoLoginTimestamp, for: testSignIn] = saved }
-            account.enter(for: signIn)
+            SchoolTerms.withTerms(byDate: semester) { account.enter(for: signIn) }
         }
 
         let cache = folder.cache
@@ -391,7 +391,7 @@ struct DemoAccountTests {
                 people[index].penPal?.clubs = []
             }
         }
-        account.write(fixture, for: signIn)
+        SchoolTerms.withTerms(byDate: semester) { account.write(fixture, for: signIn) }
         #expect(calls.penPalRequests == fixture.penPalRequests?.requests(in: .en))
         #expect(calls.penPalRequests?.waiting.isEmpty == false)
         let terms = Set(calls.penPalAssignments.values.joined().map(\.semester))
@@ -452,7 +452,7 @@ struct DemoAccountTests {
         let folder = Folder()
         let session = AccountSession(signIns: SignInSeries())
         let signIn = session.startDemoSignIn()
-        let semester = CourseSelectionService.currentSemesterCode()
+        let semester = SchoolTerms.ofClasses
         let demo = Self.account(folder)
         demo.write(try #require(demo.fixture), for: signIn)
         #expect(!folder.cache.courses.loadCourses(semester: semester).isEmpty)
@@ -529,7 +529,7 @@ struct DemoAccountTests {
 
         #expect(locked.signIns.currentSignIn.isDemo)
         #expect(unlocked.signIns.currentSignIn.isDemo)
-        #expect(folder.cache.courses.loadCourses(semester: CourseSelectionService.currentSemesterCode()).count == demo.fixture?.courses?.count)
+        #expect(folder.cache.courses.loadCourses(semester: SchoolTerms.ofClasses).count == demo.fixture?.courses?.count)
         #expect(!folder.classmates.people.contains { $0.id == classmate.id })
         #expect(folder.classmates.people.filter { $0.penPal != nil }.map(\.studentId) == demo.fixture?.penPals?.map(\.studentId))
         let penPal = try #require(folder.classmates.people.first { $0.id == penPalId })
@@ -555,7 +555,7 @@ struct DemoAccountTests {
         SecureStore.$sharedForTesting.withValue(keychain) { demo.resume(in: launch) }
         #expect(launch.signIns.currentSignIn.isDemo)
         #expect(Defaults[folder.demoSignedIn])
-        #expect(folder.cache.courses.loadCourses(semester: CourseSelectionService.currentSemesterCode()).count == demo.fixture?.courses?.count)
+        #expect(folder.cache.courses.loadCourses(semester: SchoolTerms.ofClasses).count == demo.fixture?.courses?.count)
     }
 
     @Test("the key kept without demo credentials ends the demo and all it kept once the Keychain reads back")
@@ -674,11 +674,39 @@ struct DemoAccountTests {
         #expect(calls.storedClubsShown == 3)
     }
 
+    @Test("between two terms the demo's classes are in both, and its course changes in the one whose classes run", arguments: [
+        ("1152", "1151", "1142"), ("1142", "114H", "1141"),
+    ])
+    func bothTermsHoldTheClasses(byDate: String, ofClasses: String, earlier: String) async throws {
+        let folder = Folder()
+        let calls = Calls()
+        let demo = Self.account(folder, calls: calls)
+        let fixture = try #require(demo.fixture)
+        let signIn = demo.startSignIn(in: AccountSession(signIns: SignInSeries()))
+
+        await withExclusiveRealDefaults {
+            let saved = Defaults[.ssoLoginTimestamp]
+            defer { Defaults[.ssoLoginTimestamp, for: testSignIn] = saved }
+            SchoolTerms.withTerms(byDate: byDate, ofClasses: ofClasses) { demo.enter(for: signIn) }
+        }
+
+        let stored = { folder.cache.courses.loadCourses(semester: $0).map(\.courseNo) }
+        let listed = try #require(fixture.courses).map(\.courseNo)
+        #expect(stored(byDate) == listed)
+        #expect(stored(ofClasses) == listed)
+        #expect(!stored(earlier).isEmpty && stored(earlier) != listed)
+        let people = folder.classmates.people.filter { !$0.terms.isEmpty }
+        #expect(people.contains { $0.penPal == nil } && people.contains { $0.penPal != nil })
+        #expect(people.allSatisfy { $0.terms.map(\.semester).sorted() == [byDate, ofClasses].sorted() })
+        let changes = try JSONDecoder().decode(CourseChangesDTO.self, from: try #require(calls.courseChanges.last))
+        #expect(changes.term == ofClasses)
+    }
+
     @Test("the demo timetable is there in either course language, each in its own")
     func theTimetableIsThereInEitherLanguage() throws {
         let folder = Folder()
         let demo = Self.account(folder)
-        let semester = CourseSelectionService.currentSemesterCode()
+        let semester = SchoolTerms.ofClasses
         demo.write(try #require(demo.fixture), for: Self.demoSignIn())
 
         let files = CourseFiles(folders: folder.cache.folders)

@@ -73,7 +73,7 @@ struct DemoScreensTests {
                 let model = ClassTableViewModel(
                     courses: folder.cache.courses, importedTables: folder.classmates, clubs: clubs.feed
                 )
-                let term = SchoolTerms.current
+                let term = SchoolTerms.ofClasses
                 saved.2.set(.room, true)
                 SchoolAccountKeys.pickSemester(term, for: signIn)
                 model.pickSemester(term, for: signIn)

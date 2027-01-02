@@ -38,7 +38,7 @@ struct SemesterCatalogTests {
 
     @Test("A stored pick wins over the current term")
     func storedPickWins() {
-        AcademicCalendar.$cachedForTesting.withValue(.inSession("1151")) {
+        SchoolTerms.withTerms(byDate: "1151") {
             for offered in SchoolTerms.available() { #expect(SchoolTerms.selected(storedPick: offered) == offered) }
             #expect(SchoolTerms.selected(storedPick: nil) == "1151")
         }

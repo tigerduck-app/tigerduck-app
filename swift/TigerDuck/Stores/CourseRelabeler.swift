@@ -21,26 +21,27 @@ final class CourseRelabeler {
                 ) && !Task.isCancelled
             }
 
-            var code = CourseSelectionService.currentSemesterCode()
+            let relabelTerm: @MainActor @Sendable (String) -> Bool = { semesterCode in
+                let withdrawn = WithdrawnCourseStore.shared.load(semester: semesterCode)
+                if relabel(withdrawn) {
+                    WithdrawnCourseStore.shared.saveLookedUp(
+                        withdrawn, semester: semesterCode, display: CourseStore.shared.currentDisplay(),
+                        since: CourseStore.shared.editToken, for: signIn
+                    )
+                }
+                let courses = CourseStore.shared.loadCourses(semester: semesterCode)
+                if relabel(courses) {
+                    CourseStore.shared.saveCourses(courses, semester: semesterCode, for: signIn)
+                }
+                return courses.isEmpty
+            }
+
+            for term in SchoolTerms.inUse.dropFirst() { _ = await relabelTerm(term) }
+            var code = SchoolTerms.byDate
             var consecutiveEmpty = 0
             for _ in 0..<AppConstants.cachedSemesterRelabelDepth {
                 if Task.isCancelled { return }
-                let semesterCode = code
-                let wasEmpty = await MainActor.run { () -> Bool in
-                    let withdrawn = WithdrawnCourseStore.shared.load(semester: semesterCode)
-                    if relabel(withdrawn) {
-                        WithdrawnCourseStore.shared.saveLookedUp(
-                            withdrawn, semester: semesterCode, display: CourseStore.shared.currentDisplay(),
-                            since: CourseStore.shared.editToken, for: signIn
-                        )
-                    }
-                    let courses = CourseStore.shared.loadCourses(semester: semesterCode)
-                    if relabel(courses) {
-                        CourseStore.shared.saveCourses(courses, semester: semesterCode, for: signIn)
-                    }
-                    return courses.isEmpty
-                }
-                if wasEmpty {
+                if await relabelTerm(code) {
                     consecutiveEmpty += 1
                     if consecutiveEmpty >= 2 { break }
                 } else {

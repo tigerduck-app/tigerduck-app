@@ -106,9 +106,9 @@ struct CourseIgnoredAssignmentsTests {
 
         #expect(Self.ids(loaded.upcomingSorted()) == ["b1"])
         #expect(Self.ids(loaded.ignoredSorted()) == ["a1", "a2"])
-        #expect(!loaded.hasUnfinished(for: "CS1"))
-        #expect(loaded.unfinished(for: "CS1").isEmpty)
-        #expect(loaded.hasUnfinished(for: "EE2"))
+        #expect(!loaded.hasUnfinished(for: "CS1", in: SchoolTerms.ofClasses))
+        #expect(loaded.unfinished(for: "CS1", in: SchoolTerms.ofClasses).isEmpty)
+        #expect(loaded.hasUnfinished(for: "EE2", in: SchoolTerms.ofClasses))
     }
 
     @Test("The Live Activity neither starts for an ignored course's assignment nor keeps one running")
@@ -220,7 +220,7 @@ struct ClassTableIgnoredCourseTests {
         defer { Defaults[.classTableSelectedSemester, for: testSignIn] = storedPick }
         let viewModel = ClassTableViewModel()
 
-        viewModel.pickSemester(CourseSelectionService.currentSemesterCode(), for: AccountSession.school.currentSignIn)
+        viewModel.pickSemester(SchoolTerms.ofClasses, for: AccountSession.school.currentSignIn)
         #expect(viewModel.editor.offersIgnoreAssignments)
 
         viewModel.pickSemester("1001", for: AccountSession.school.currentSignIn)

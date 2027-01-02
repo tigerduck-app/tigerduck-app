@@ -248,7 +248,7 @@ final class ClassTableEditor {
 
     var offersIgnoreAssignments: Bool {
         guard let table = owner else { return false }
-        return table.shownPerson == nil && table.currentSemester == SchoolTerms.current
+        return table.shownPerson == nil && table.currentSemester == SchoolTerms.ofClasses
     }
 
     /// `term` is the one the caller's menu showed, as in `deleteCourse`.

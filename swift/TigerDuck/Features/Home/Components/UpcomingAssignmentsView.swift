@@ -108,7 +108,7 @@ struct UpcomingAssignmentsView: View {
                 Task { await openURL(assignment) }
             })
         }
-        guard let onIgnoreCourse, (assignment.semester ?? SchoolTerms.current) == SchoolTerms.current else {
+        guard let onIgnoreCourse, (assignment.semester ?? SchoolTerms.ofClasses) == SchoolTerms.ofClasses else {
             return [ContextMenuSection(rows: rows)]
         }
         let course = assignment.isIgnoredByCourse

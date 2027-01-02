@@ -20,7 +20,7 @@ enum SchoolAccountKeys: AccountScoped {
 
     /// A pick of the current term is not kept, so the class table moves on with the current term.
     static func pickSemester(_ semester: String, for signIn: SignIn) {
-        Defaults[.classTableSelectedSemester, for: signIn] = semester == SchoolTerms.confirmedCurrent ? nil : semester
+        Defaults[.classTableSelectedSemester, for: signIn] = semester == SchoolTerms.byDate ? nil : semester
     }
 
     static func pickGrade(_ grade: ManualGrade?, for course: CourseGrade, signIn: SignIn) {

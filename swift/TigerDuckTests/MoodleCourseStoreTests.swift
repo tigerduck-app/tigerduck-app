@@ -172,7 +172,7 @@ struct MoodleCourseStoreTests {
     @Test("a course of an earlier term leaves the current term's forums in the cache")
     func forumsPerTerm() async {
         let folder = Folder()
-        let current = CourseSelectionService.currentSemesterCode()
+        let current = SchoolTerms.ofClasses
         await Self.store(folder, site: Site(), term: current).refreshForums()
         let earlier = Self.store(folder, site: Site(), term: "1001")
         #expect(earlier.forums.value == nil)

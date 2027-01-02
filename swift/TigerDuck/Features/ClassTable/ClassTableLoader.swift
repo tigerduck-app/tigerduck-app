@@ -62,7 +62,7 @@ final class ClassTableLoader {
         if table.shownPerson == nil, Self.showsChange(merged, over: table.courses) {
             table.courses = merged
         }
-        if target == SchoolTerms.current {
+        if target == SchoolTerms.ofClasses {
             table.today.courses = merged
             table.refreshCourseColors()
         }
@@ -127,9 +127,11 @@ final class ClassTableLoader {
                 return
             }
             await self.fetchData(table, authService: authService, semester: semester, for: signIn)
-            let latestSemester = SchoolTerms.current
-            if latestSemester != table.currentSemester {
-                await SchoolRefresh.courses(latestSemester, authService: authService, for: signIn)
+            let others = SchoolTerms.inUse.filter { $0 != table.currentSemester }
+            for term in others {
+                await SchoolRefresh.courses(term, authService: authService, for: signIn)
+            }
+            if !others.isEmpty {
                 table.today.reload()
                 table.refreshCourseColors()
             }

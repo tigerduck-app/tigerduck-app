@@ -29,7 +29,7 @@ struct MacHomeWidgetsRow: View {
     private func isClassDay(_ day: Date) -> Bool {
         let store = AcademicCalendarStore.shared
         return store.calendar.quietDays(
-            optedIn: store.optedInHolidayIDs, semester: CourseSelectionService.currentSemesterCode()
+            optedIn: store.optedInHolidayIDs, semester: SchoolTerms.ofClasses
         ).isClassDay(day)
     }
 
