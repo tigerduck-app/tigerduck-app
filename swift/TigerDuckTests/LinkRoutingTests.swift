@@ -52,6 +52,14 @@ struct LinkRoutingTests {
         #expect(LinkRouting.destination(for: link, moodleAppInstalled: false, moodleOpenTarget: .browser) == inBrowser)
     }
 
+    @Test func theDemoAccountsSamplesStayOutOfTheMoodleApp() {
+        let signIns = SignInSeries()
+        #expect(LinkRouting.opensMoodleApp(isInstalled: true, for: signIns.currentSignIn))
+        #expect(!LinkRouting.opensMoodleApp(isInstalled: false, for: signIns.currentSignIn))
+        signIns.startDemo()
+        #expect(!LinkRouting.opensMoodleApp(isInstalled: true, for: signIns.currentSignIn))
+    }
+
     @Test(arguments: [
         "moodlemobile://https://moodle2.ntust.edu.tw",
         "moodlemobile://https://moodle2.ntust.edu.tw?redirect=//evil.example/",
