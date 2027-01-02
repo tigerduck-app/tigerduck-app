@@ -30,5 +30,22 @@ struct PenPalReportViewTests {
             try await waitUntil { !Self.writes(in: window) }
         }
     }
+
+    @Test("Cancel asks once any choice was changed, without a word typed", arguments: ["pen_pal_report_impersonation", "pen_pal_report_block"])
+    func cancelAsks(choice: String.LocalizationValue) async throws {
+        try await withAccessibilityAutomation {
+            let report = PenPalReportView(studentId: "B11300009", name: "Ming", signIn: testSignIn)
+            let window = try ClubScreensTests.show(report, look: ClubScreensTests.looks[0])
+            defer { window.isHidden = true }
+            let label = String(localized: choice)
+            try await waitUntil { accessibilityElement(labeled: label, in: window) != nil }
+            try await Task.sleep(for: .milliseconds(600))
+            #expect(try #require(accessibilityElement(labeled: label, in: window)).accessibilityActivate())
+            let discard = String(localized: "action_discard_changes")
+            try await TouchAreaScreenTests.tap(String(localized: "action_cancel"), offBy: .zero, in: window) {
+                accessibilityElement(labeled: discard, in: window) != nil
+            }
+        }
+    }
 }
 #endif
