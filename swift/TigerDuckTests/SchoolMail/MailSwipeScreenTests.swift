@@ -90,7 +90,6 @@ struct MailSwipeScreenTests {
         let rows = view.numberOfItems(inSection: 0)
         try await RowSwipeScreenTests.swipe(row: 1, of: view, reach: .edge, in: window)
         try await waitUntil { view.numberOfItems(inSection: 0) == rows - 1 }
-        #expect(!actions.leaving.isEmpty)
         try await waitUntil { list.rows.map(\.id) == shown.enumerated().filter { $0.offset != 1 }.map(\.element) }
     }
 

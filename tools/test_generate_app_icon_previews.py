@@ -39,6 +39,9 @@ class CheckTests(unittest.TestCase):
     def problems(self):
         return previews.problems(self.icons, self.digests)
 
+    def contents(self):
+        return {path: path.read_bytes() for path in self.icons.rglob("*") if path.is_file()}
+
     def test_current_previews_pass(self):
         self.assertEqual(self.problems(), [])
 
@@ -118,12 +121,12 @@ class CheckTests(unittest.TestCase):
         self.assertEqual([picture.getpixel(place) for place in places], [(0, 255, 0), (0, 255, 0), (255, 0, 0), (255, 0, 0)])
 
     def test_a_render_that_fails_leaves_the_pictures_alone(self):
-        before = sorted(path for path in self.icons.rglob("*"))
+        before = self.contents()
         with mock.patch.multiple(previews, resvg_py=object(), ictool=lambda: "ictool"):
             with mock.patch.object(previews, "render", side_effect=subprocess.CalledProcessError(1, "ictool")):
                 with self.assertRaises(subprocess.CalledProcessError):
                     previews.generate(self.icons, self.digests)
-        self.assertEqual(sorted(path for path in self.icons.rglob("*")), before)
+        self.assertEqual(self.contents(), before)
         self.assertEqual(self.problems(), [])
 
     def test_the_committed_previews_are_current(self):
