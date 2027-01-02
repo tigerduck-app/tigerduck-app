@@ -27,6 +27,7 @@ struct TabEditorView: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(String(localized: "tab_editor_apply_action")) {
                             finishDrags()
+                            guard !tabs.isEmpty else { return }
                             app.preferences.setConfiguredTabs(tabs, for: app.authService.session.currentSignIn)
                             dismiss()
                         }
