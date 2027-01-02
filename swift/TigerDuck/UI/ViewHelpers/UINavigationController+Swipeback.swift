@@ -8,8 +8,7 @@ import UIKit
 /// That would leave `Features/Bulletins/Components/BulletinDetailView.swift` and every feature
 /// page `MoreFeatureDestination` pushes (`Features/More/MoreView.swift`) with no way back. The
 /// gesture is allowed whenever the stack has something to pop. Every `UINavigationController`
-/// inherits this, so a flow that must not be swiped away, like a mid-submission form, must
-/// re-tighten it with a per-VC subclass or a stored property `gestureRecognizerShouldBegin` reads.
+/// inherits this, so a page that must not be swiped away takes `blocksSwipeBack(_:)`.
 extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
     override open func viewDidLoad() {
         super.viewDidLoad()
@@ -33,28 +32,54 @@ extension View {
     /// theirs: UIKit then takes a short swipe for a tap on the row, or a fast one for the way back.
     /// The swipe back from the left edge stays.
     func rowsSwipeRight() -> some View {
-        background { ContentSwipeBlocker().frame(width: 0, height: 0) }
+        background {
+            SwipeBlocker(blocks: true) {
+                if #available(iOS 26, *) { $0.interactiveContentPopGestureRecognizer } else { nil }
+            }
+            .frame(width: 0, height: 0)
+        }
+    }
+
+    /// For a page that hides its back button and holds changes only its own buttons may end.
+    func blocksSwipeBack(_ blocks: Bool) -> some View {
+        background {
+            SwipeBlocker(blocks: blocks) { $0.interactivePopGestureRecognizer }.frame(width: 0, height: 0)
+        }
     }
 }
 
-private struct ContentSwipeBlocker: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> Blocker { Blocker() }
-    func updateUIViewController(_ uiViewController: Blocker, context: Context) {}
+private struct SwipeBlocker: UIViewControllerRepresentable {
+    let blocks: Bool
+    let swipe: (UINavigationController) -> UIGestureRecognizer?
+
+    func makeUIViewController(context: Context) -> Blocker { Blocker(blocks: blocks, swipe: swipe) }
+    func updateUIViewController(_ blocker: Blocker, context: Context) { blocker.blocks = blocks }
 
     /// Appears only once a swipe back to its page has ended, so it never cuts that swipe short.
     final class Blocker: UIViewController {
+        var blocks: Bool { didSet { blocked?.isEnabled = !blocks } }
+        private let swipe: (UINavigationController) -> UIGestureRecognizer?
         private weak var blocked: UIGestureRecognizer?
+
+        init(blocks: Bool, swipe: @escaping (UINavigationController) -> UIGestureRecognizer?) {
+            self.blocks = blocks
+            self.swipe = swipe
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { nil }
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            guard #available(iOS 26, *) else { return }
-            blocked = navigationController?.interactiveContentPopGestureRecognizer
-            blocked?.isEnabled = false
+            blocked = navigationController.flatMap(swipe)
+            blocked?.isEnabled = !blocks
         }
 
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
             blocked?.isEnabled = true
+            blocked = nil
         }
     }
 }

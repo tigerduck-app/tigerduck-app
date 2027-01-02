@@ -117,16 +117,17 @@ struct SubscriptionRuleEditorView: View {
             : String(localized: "bulletin_rule_edit_title"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
+        .blocksSwipeBack(hasChanges)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(String(localized: "action_cancel")) { dismiss() }
+                EditorCancelButton(hasChanges: hasChanges) { dismiss() }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button(String(localized: "action_done")) {
                     commit()
                     dismiss()
                 }
-                .disabled(original.id != nil && !isChanged)
+                .disabled(original.id != nil && !hasChanges)
             }
         }
     }
@@ -153,7 +154,7 @@ struct SubscriptionRuleEditorView: View {
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private var isChanged: Bool {
+    private var hasChanges: Bool {
         trimmedName != original.name ?? "" || orgs != Set(original.orgs) || tags != Set(original.tags)
             || mode != original.mode || enabled != original.enabled
     }

@@ -6,6 +6,7 @@ nonisolated struct PageZoom: Sendable {
     /// Safari's page zoom steps, for the TigerDuck browser.
     static let browser = PageZoom(steps: [50, 75, 85, 100, 115, 125, 150, 175, 200])
     static let textSize = PageZoom(steps: Array(stride(from: 50, through: 200, by: 10)))
+    static let courseName = PageZoom(steps: Array(stride(from: 50, through: 200, by: 5)))
 
     let steps: [Int]
 

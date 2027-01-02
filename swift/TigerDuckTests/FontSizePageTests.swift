@@ -38,7 +38,7 @@ struct FontSizePageTests {
             }
             try await waitUntil { asked.percents.count == labels.count }
             let now = AppPreferences().courseNamePercent
-            #expect(asked.percents == [PageZoom.textSize.smaller(than: now), PageZoom.textSize.larger(than: now), 100])
+            #expect(asked.percents == [PageZoom.courseName.smaller(than: now), PageZoom.courseName.larger(than: now), 100])
         }
     }
 }

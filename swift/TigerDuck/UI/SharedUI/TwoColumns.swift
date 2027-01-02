@@ -22,7 +22,9 @@ struct TwoColumns: Layout {
         }
     }
 
-    private func cellWidth(_ width: CGFloat) -> CGFloat { max((width - spacing) / 2, 0) }
+    static func cellWidth(_ width: CGFloat, spacing: CGFloat) -> CGFloat { max((width - spacing) / 2, 0) }
+
+    private func cellWidth(_ width: CGFloat) -> CGFloat { Self.cellWidth(width, spacing: spacing) }
 
     private func rowHeights(_ subviews: Subviews, width: CGFloat) -> [CGFloat] {
         let cell = ProposedViewSize(width: cellWidth(width), height: nil)

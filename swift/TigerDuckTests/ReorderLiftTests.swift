@@ -75,6 +75,22 @@ struct ReorderLiftTests {
         #expect(lift.offset == CGSize(width: 110, height: 60))
     }
 
+    @Test("an item on its way out closes its gap, and opens one again when it comes back")
+    func leaves() throws {
+        let frames = Dictionary(uniqueKeysWithValues: Self.ids.enumerated().map {
+            ($1, CGRect(x: CGFloat($0) * 70, y: 0, width: 60, height: 40))
+        })
+        var lift = try #require(ReorderLift(Self.ids[0], among: Self.ids, frames: frames, layout: .grid))
+        let others = Self.ids.dropFirst()
+        lift.move(by: CGSize(width: 0, height: 200), isLeaving: true)
+        #expect(others.allSatisfy { lift.shift(of: $0) == CGSize(width: -70, height: 0) })
+        lift.move(by: .zero)
+        #expect(!lift.isLeaving && others.allSatisfy { lift.shift(of: $0) == .zero })
+        lift.move(by: CGSize(width: 0, height: 200), isLeaving: true)
+        lift.goBack()
+        #expect(!lift.isLeaving && lift.target == Self.ids[0])
+    }
+
     @Test("an item put back lands in its own place, and one without a frame for every neighbour is not lifted")
     func putBack() throws {
         var lift = try Self.lift("c", .row)

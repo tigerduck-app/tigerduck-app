@@ -40,7 +40,7 @@ struct FontSizePage: View {
             let size = String(localized: "settings_font_size_picker_section")
             let percent = preferences.courseNamePercent
             ZoomButtons(
-                percent: percent, zoom: .textSize, smaller: "text_size_smaller", larger: "text_size_larger",
+                percent: percent, zoom: .courseName, smaller: "text_size_smaller", larger: "text_size_larger",
                 reset: "settings_font_size_reset_button", change: setPercent
             )
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

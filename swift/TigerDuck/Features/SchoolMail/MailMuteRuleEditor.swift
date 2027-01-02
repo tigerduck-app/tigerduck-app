@@ -75,6 +75,8 @@ struct MailMuteRuleSheet: View {
         return edited
     }
 
+    private var hasChanges: Bool { edited != opened }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -104,17 +106,18 @@ struct MailMuteRuleSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "action_cancel")) { dismiss() }
+                    EditorCancelButton(hasChanges: hasChanges) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isNew ? String(localized: "action_add") : String(localized: "action_done")) {
                         onSave(edited)
                         dismiss()
                     }
-                    .disabled(!Self.canSave(rule) || !isNew && edited == opened)
+                    .disabled(!Self.canSave(rule) || !isNew && !hasChanges)
                 }
             }
         }
+        .interactiveDismissDisabled(hasChanges)
     }
 }
 

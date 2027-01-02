@@ -11,6 +11,13 @@ struct PageZoomTests {
         #expect(PageZoom.textSize.steps.count == 16)
     }
 
+    @Test func courseNamesStep5PercentFrom50To200() {
+        #expect(PageZoom.courseName.larger(than: 100) == 105)
+        #expect(PageZoom.courseName.smaller(than: 100) == 95)
+        #expect(PageZoom.courseName.larger(than: 200) == nil)
+        #expect(PageZoom.courseName.smaller(than: 50) == nil)
+    }
+
     @Test func aStoredTextSizeOffTheStepsIsHeldToTheEndsAndMovesToTheNextStep() {
         #expect(PageZoom.textSize.clamped(900) == 200)
         #expect(PageZoom.textSize.clamped(-5) == 50)

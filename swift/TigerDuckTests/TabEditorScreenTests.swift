@@ -10,7 +10,7 @@ struct TabEditorScreenTests {
     @Observable
     final class Model {
         var tabs: [AppFeature]
-        let drag = ReorderDrag(.row)
+        let drag = ReorderDrag(.grid)
         let adding = ReorderDrag(.column)
 
         init(_ tabs: [AppFeature]) { self.tabs = tabs }
@@ -47,7 +47,12 @@ struct TabEditorScreenTests {
     private static func drag(
         _ feature: AppFeature, to end: CGPoint, of model: Model, in window: UIWindow, holding: () async throws -> Void = {}
     ) async throws {
-        let start = try centre(feature, in: model.adding)
+        try await drag(from: centre(feature, in: model.adding), to: end, in: window, holding: holding)
+    }
+
+    private static func drag(
+        from start: CGPoint, to end: CGPoint, in window: UIWindow, holding: () async throws -> Void = {}
+    ) async throws {
         let finger = try Finger(in: window)
         try finger.down(at: start)
         try await Task.sleep(for: .milliseconds(450))
@@ -87,6 +92,81 @@ struct TabEditorScreenTests {
             var expected = three
             expected.insert(Self.added, at: index)
             #expect(model.tabs == expected)
+        }
+    }
+
+    @Test("a tab dragged below the bar leaves it, as its remove button would", arguments: 0...3)
+    func draggedOut(index: Int) async throws {
+        try await onScreen(Self.four) { model, window in
+            let tab = Self.four[index]
+            let start = try Self.centre(tab, in: model.drag)
+            try await Self.drag(from: start, to: CGPoint(x: 200, y: 520), in: window) {
+                window.saveSnapshot(as: "tab-editor-out-\(index)")
+                #expect(model.tabs == Self.four && model.drag.isLeaving)
+            }
+            try await waitUntil { model.drag.lift == nil }
+            #expect(model.tabs == Self.four.filter { $0 != tab })
+            try await waitUntil { accessibilityElement(labeled: tab.displayName, in: window) != nil }
+            window.saveSnapshot(as: "tab-editor-left-\(index)")
+        }
+    }
+
+    @Test("a tab follows the finger off its row, and one brought back or let go above the bar stays")
+    func draggedAround() async throws {
+        try await onScreen(Self.four) { model, window in
+            let start = try Self.centre(Self.four[0], in: model.drag)
+            let second = try Self.centre(Self.four[1], in: model.drag)
+            try await Self.drag(from: start, to: CGPoint(x: second.x, y: start.y - 60), in: window) {
+                let offset = try #require(model.drag.lift?.offset)
+                #expect(abs(offset.width - (second.x - start.x)) < 1 && abs(offset.height + 60) < 1, "\(offset)")
+                #expect(!model.drag.isLeaving)
+            }
+            let swapped = [Self.four[1], Self.four[0]] + Self.four.dropFirst(2)
+            try await waitUntil { model.tabs == swapped }
+
+            try await waitUntil { model.drag.lift == nil }
+            let finger = try Finger(in: window)
+            try finger.down(at: start)
+            try await Task.sleep(for: .milliseconds(450))
+            let below = CGPoint(x: start.x, y: 520)
+            try await finger.slide(from: start, to: below, steps: 16)
+            try await waitUntil { model.drag.isLeaving }
+            try await finger.slide(from: below, to: start, steps: 16)
+            try await waitUntil { !model.drag.isLeaving }
+            try finger.up(at: start)
+            try await waitUntil { model.drag.lift == nil }
+            #expect(model.tabs == swapped)
+        }
+    }
+
+    @Test("a tab out of the bar stays when the finger lifts back inside without another move")
+    func liftedInside() async throws {
+        try await onScreen(Self.four) { model, window in
+            let start = try Self.centre(Self.four[0], in: model.drag)
+            let finger = try Finger(in: window)
+            try finger.down(at: start)
+            try await Task.sleep(for: .milliseconds(450))
+            try await finger.slide(from: start, to: CGPoint(x: start.x, y: 520), steps: 16)
+            try await waitUntil { model.drag.isLeaving }
+            try finger.up(at: start)
+            try await waitUntil { model.drag.lift == nil }
+            #expect(model.tabs == Self.four)
+        }
+    }
+
+    @Test("a tab held at the edge of a bar wider than the page scrolls the bar")
+    func edgeScroll() async throws {
+        try await onScreen(Self.four) { model, window in
+            let bar = try #require(window.descendants(ofType: UIScrollView.self).first { $0.contentSize.width > $0.bounds.width + 1 })
+            let end = bar.contentSize.width - bar.bounds.width
+            let unscrolled = try Self.centre(Self.four[3], in: model.drag).x
+            bar.contentOffset.x = end
+            try await waitUntil { (model.drag.frames[Self.four[3].rawValue]?.midX ?? unscrolled) < unscrolled - 1 }
+            let start = try Self.centre(Self.four[3], in: model.drag)
+            try await Self.drag(from: start, to: CGPoint(x: bar.convert(bar.bounds, to: window).minX + 4, y: start.y), in: window) {
+                try await waitUntil(timeout: .seconds(10)) { bar.contentOffset.x <= 0 }
+            }
+            try await waitUntil { model.tabs == [Self.four[3]] + Self.four.dropLast() }
         }
     }
 
