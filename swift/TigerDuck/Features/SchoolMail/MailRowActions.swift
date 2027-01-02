@@ -1,6 +1,6 @@
 #if os(iOS)
 import Foundation
-import Observation
+import SwiftUI
 
 nonisolated enum MailRowAction: Hashable {
     case compose(MailComposeMode), toggleRead, toggleFlag, move, trash, more
@@ -56,7 +56,8 @@ final class MailRowActions {
     var sheet = SignInBound<Sheet?>(empty: nil)
     var composing: MailComposeMode?
     var moving: MailMessageViewModel?
-    var deletingForever: MailMessageViewModel?
+    private(set) var deletingForever: MailMessageViewModel?
+    private(set) var leaving: Set<MailListRow.ID> = []
     @ObservationIgnored var afterSheet: (() -> Void)?
     @ObservationIgnored private var busy: Set<Work> = []
     @ObservationIgnored private var newestReply = 0
@@ -74,7 +75,9 @@ final class MailRowActions {
         switch action {
         case .toggleRead: Task { await toggle(.seen, row, in: list, for: signIn) }
         case .toggleFlag: Task { await toggle(.flagged, row, in: list, for: signIn) }
-        case .trash: Task { await trash(row, in: list, for: signIn) }
+        case .trash:
+            leaving.insert(row.id)
+            Task { await trash(row, in: list, for: signIn) }
         case .move: moving = message(row, in: list, for: signIn)
         case .more: sheet.set(Sheet(row: row, signIn: signIn), for: signIn)
         case .compose: break
@@ -107,13 +110,32 @@ final class MailRowActions {
         await once(model, in: list) {
             guard let kind = await model.prepareDelete() else { return false }
             guard kind == .permanent else { return await model.delete() }
+            cancelDeletingForever()
             deletingForever = model
             return true
         }
+        if deletingForever !== model { putBack(model) }
+    }
+
+    func cancelDeletingForever() {
+        guard let model = deletingForever else { return }
+        deletingForever = nil
+        putBack(model)
+    }
+
+    func confirmDeletingForever(_ model: MailMessageViewModel, in list: MailListViewModel) {
+        deletingForever = nil
+        leaving.insert(model.route.rowID)
+        Task { await deleteForever(model, in: list) }
     }
 
     func deleteForever(_ model: MailMessageViewModel, in list: MailListViewModel) async {
         await once(model, in: list) { await model.delete() }
+        putBack(model)
+    }
+
+    private func putBack(_ model: MailMessageViewModel) {
+        withAnimation { _ = leaving.remove(model.route.rowID) }
     }
 
     func move(_ model: MailMessageViewModel, to folder: String, in list: MailListViewModel) async {
@@ -147,7 +169,7 @@ final class MailRowActions {
     func dropPendingReply() { newestReply += 1 }
 
     private func once(_ model: MailMessageViewModel, in list: MailListViewModel, _ work: () async -> Bool) async {
-        let key = Work(row: MailListRow.ID(folder: model.route.folder, uid: model.route.uid), flag: nil)
+        let key = Work(row: model.route.rowID, flag: nil)
         guard busy.insert(key).inserted else { return }
         defer { busy.remove(key) }
         let done = await work()
@@ -163,5 +185,9 @@ final class MailRowActions {
         let row: MailListRow.ID
         let flag: MailFlag?
     }
+}
+
+private extension MailMessageRoute {
+    var rowID: MailListRow.ID { MailListRow.ID(folder: folder, uid: uid) }
 }
 #endif

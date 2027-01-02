@@ -37,8 +37,8 @@ struct BulletinRulesSections: View {
                         ruleRow(rule)
                     }
                     .foregroundStyle(.primary)
+                    .swipeActions { RowSwipeButton.delete(String(localized: "bulletin_rule_delete_action")) { delete(rule) } }
                 }
-                .onDelete(perform: deleteRules)
 
                 Button {
                     let draft = store.makeNewRule()
@@ -89,11 +89,8 @@ struct BulletinRulesSections: View {
         .contentShape(Rectangle())
     }
 
-    private func deleteRules(at offsets: IndexSet) {
-        for index in offsets {
-            let rule = store.pending[index]
-            store.removeRule(clientId: rule.clientId)
-        }
+    private func delete(_ rule: BulletinAPI.SubscriptionRule) {
+        store.removeRule(clientId: rule.clientId)
         Task { await store.save() }
     }
 

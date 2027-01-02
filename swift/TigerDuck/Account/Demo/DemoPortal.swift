@@ -12,11 +12,16 @@ nonisolated enum DemoPortal {
         language: PortalLanguage = PortalLanguage(appLanguage: Defaults[.appLanguage]),
         fixture: DemoFixture? = .bundled
     ) -> String? {
-        links(in: language, fixture: fixture).first { $0.url == url }.map(page)
+        if MoodleAutologinService.isMoodlePage(url) { return page(titled: "Moodle") }
+        return links(in: language, fixture: fixture).first { $0.url == url }.map(page)
     }
 
     static func page(_ link: PortalLink) -> String {
-        let name = escaped(link.name)
+        page(titled: link.name, above: String(localized: link.category.titleKey))
+    }
+
+    private static func page(titled title: String, above category: String = "") -> String {
+        let name = escaped(title)
         return """
         <!doctype html>
         <html><head><meta charset="utf-8">
@@ -25,7 +30,7 @@ nonisolated enum DemoPortal {
         <title>\(name)</title>
         <style>body { font: -apple-system-body; margin: 24px; } p { color: GrayText; }</style>
         </head><body>
-        <p>\(escaped(String(localized: link.category.titleKey)))</p>
+        <p>\(escaped(category))</p>
         <h1>\(name)</h1>
         </body></html>
         """

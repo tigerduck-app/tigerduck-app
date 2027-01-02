@@ -13,6 +13,7 @@ struct PenPalsView: View {
     @State private var code: PenPalLinkModel?
     @State private var asksForStudentId = false
     @State private var linkToReset: PenPalLinkModel?
+    @State private var leaving: Set<UUID> = []
     @State private var width: CGFloat = 402
 
     private let store = ImportedClassTableStore.shared
@@ -20,6 +21,7 @@ struct PenPalsView: View {
 
     private var signIn: SignIn { app.authService.session.currentSignIn }
     private var isSignedIn: Bool { app.authService.hasStoredCredentials }
+    private var isEnding: Bool { dialogs.penPal.asksToEnd || dialogs.penPal.isBusy }
 
     var body: some View {
         if embedded { content } else { NavigationStack { content } }
@@ -56,6 +58,7 @@ struct PenPalsView: View {
         .modifier(PenPalLinkReset(model: $linkToReset))
         .modifier(PenPalByStudentId(isPresented: $asksForStudentId, signIn: signIn) { page = .requests })
         .modifier(ClassTablePersonDialogs(people: dialogs))
+        .onChange(of: isEnding) { if !isEnding { withAnimation { leaving = [] } } }
         .task(id: signIn) { await pictures.connect(app.authService, for: signIn) }
         .task(id: signIn) { await PenPalRefresh.shared.refresh(for: signIn) }
         .onChange(of: scenePhase) { _, phase in
@@ -79,7 +82,7 @@ struct PenPalsView: View {
     private var list: some View {
         let penPals = order.penPals(in: store.people)
         return List {
-            ForEach(penPals) { person in
+            ForEach(penPals.filter { !leaving.contains($0.id) }) { person in
                 if let penPal = person.penPal { row(person, penPal) }
             }
             .onMove { order.move(fromOffsets: $0, toOffset: $1, in: store.people, for: signIn) }
@@ -99,17 +102,17 @@ struct PenPalsView: View {
             policy: app.preferences.visualStylePolicy, open: { page = .penPal(person.id) },
             remove: { dialogs.startEndingPenPal(person) }
         )
+        .moveDisabled(!leaving.isEmpty)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(
             top: 5, leading: TigerDuckTheme.Spacing.lg, bottom: 5, trailing: TigerDuckTheme.Spacing.lg
         ))
         .swipeActions {
-            Button { dialogs.startEndingPenPal(person) } label: {
-                Label { Text("pen_pal_end") } icon: { Image(systemName: "minus.circle").environment(\.symbolVariants, .none) }
-                    .labelStyle(.iconOnly)
+            RowSwipeButton.delete(String(localized: "pen_pal_end")) {
+                dialogs.startEndingPenPal(person)
+                if dialogs.penPal.asksToEnd { leaving.insert(person.id) }
             }
-            .tint(.red)
         }
     }
 

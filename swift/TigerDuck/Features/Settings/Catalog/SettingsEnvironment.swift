@@ -20,7 +20,7 @@ extension SettingsState {
         hasFlipToLibrary = LibrarySettingsView.isAvailable
         hasSchoolMail = SchoolMailAvailability.isEnabled
         hasWhatsNew = app.updateNotifyCoordinator.whatsNewHistory() != nil
-        hasMoodleApp = LinkRouting.isMoodleAppInstalled
+        hasMoodleApp = LinkRouting.opensMoodleApp
         isCheckingForUpdate = app.updateNotifyCoordinator.isCheckingForUpdate
         hasImportedClassTables = ImportedClassTableStore.shared.hasImportedClassTables
         tabs = app.preferences.configuredTabs

@@ -95,6 +95,10 @@ final class SDAssignment {
         return AppConstants.moodleDeepLink(redirectingTo: redirectTarget)
     }
 
+    static func moodleUrl(cmId: Int) -> String {
+        "\(AppConstants.moodleBaseURL.absoluteString)/mod/assign/view.php?id=\(cmId)"
+    }
+
     var moodleCmId: Int? {
         let items = moodleUrl.flatMap { URLComponents(string: $0) }?.queryItems
         return items?.first { $0.name == "id" }?.value.flatMap(Int.init)

@@ -115,7 +115,7 @@ struct BrowserDownloadsView: View {
             ]
         }
         .swipeActions {
-            Button(String(localized: "action_delete"), systemImage: "trash", role: .destructive, action: remove)
+            RowSwipeButton.delete(String(localized: "action_delete"), action: remove)
         }
     }
 

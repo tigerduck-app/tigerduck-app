@@ -49,7 +49,7 @@ struct RoomDaySheet: View {
                     .font(.subheadline)
                     .foregroundStyle(policy.secondaryTextColor)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             SheetCloseButton()
         }
     }

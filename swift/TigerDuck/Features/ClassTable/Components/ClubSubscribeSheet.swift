@@ -91,13 +91,9 @@ struct ClubSubscribeSheet: View {
                             .accessibilityHidden(true)
                     }
                     .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) {
+                        RowSwipeButton.delete(String(localized: "class_table_club_unsubscribe_action"), isHardToUndo: false) {
                             subscriptions.unsubscribe(club.id, for: signIn)
-                        } label: {
-                            Label(String(localized: "class_table_club_unsubscribe_action"), systemImage: "minus.circle")
-                                .labelStyle(.iconOnly)
                         }
-                        .tint(.red)
                     }
                     .accessibilityActions {
                         Button(String(localized: "class_table_club_unsubscribe_action")) {

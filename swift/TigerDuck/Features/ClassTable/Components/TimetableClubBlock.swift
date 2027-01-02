@@ -102,7 +102,7 @@ struct TimetableClubBlock: View {
             ]),
             ContextMenuSection(rows: [
                 ContextMenuRow(
-                    String(localized: "class_table_club_unsubscribe_action"), systemImage: "minus.circle", isDestructive: true
+                    String(localized: "class_table_club_unsubscribe_action"), systemImage: "trash", isDestructive: true
                 ) {
                     feed.subscriptions.unsubscribe(club.clubID, for: signIn)
                 },

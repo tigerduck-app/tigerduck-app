@@ -29,8 +29,16 @@ nonisolated enum LinkRouting {
         return URL(string: path, relativeTo: AppConstants.moodleBaseURL)?.absoluteURL
     }
 
+    @MainActor static var opensMoodleApp: Bool {
+        opensMoodleApp(isInstalled: isMoodleAppInstalled, for: AccountSession.school.currentSignIn)
+    }
+
+    static func opensMoodleApp(isInstalled: Bool, for signIn: SignIn) -> Bool {
+        isInstalled && !signIn.isDemo
+    }
+
     // canOpenURL answers for moodlemobile because Info.plist lists it in LSApplicationQueriesSchemes.
-    @MainActor static var isMoodleAppInstalled: Bool {
+    @MainActor private static var isMoodleAppInstalled: Bool {
         UIApplication.shared.canOpenURL(URL.knownGood("moodlemobile://"))
     }
 }
@@ -69,7 +77,7 @@ private struct LinkRoutingHost: ViewModifier {
     }
 
     private func route(_ url: URL, in target: MoodleOpenTarget) -> OpenURLAction.Result {
-        let installed = url.scheme?.lowercased() == "moodlemobile" && LinkRouting.isMoodleAppInstalled
+        let installed = url.scheme?.lowercased() == "moodlemobile" && LinkRouting.opensMoodleApp
         switch LinkRouting.destination(for: url, moodleAppInstalled: installed, moodleOpenTarget: target) {
         case .browser(let url): page = BrowserLink(url: url)
         case .system(let url):

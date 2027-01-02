@@ -292,6 +292,48 @@ struct MailRowActionsTests {
         #expect(h.list.status.actionError == nil)
     }
 
+    @Test(arguments: [false, true])
+    func aDeletedMailLeavesTheListAtOnceAndComesBackOnlyWhenTheServerRefuses(refused: Bool) async throws {
+        let h = await Self.harness()
+        let row = try h.row(3)
+        if refused { await h.fake.update { $0.copyError = .unreachable } }
+        await h.fake.holdNext("copy")
+        h.actions.perform(.trash, on: row, in: h.list)
+        #expect(h.actions.leaving == [row.id])
+        await h.fake.waitForArrival("copy")
+        #expect(h.actions.leaving == [row.id] && h.list.rows.contains { $0.id == row.id })
+        await h.fake.release("copy")
+        try await waitUntil { h.actions.leaving.isEmpty }
+        #expect(h.list.rows.contains { $0.id == row.id } == refused)
+    }
+
+    @Test(arguments: [false, true])
+    func aMailInTrashStaysOutOfTheListUntilTheQuestionIsAnswered(confirmed: Bool) async throws {
+        let h = await Self.harness()
+        await h.list.select(.real(Self.trash))
+        let row = try h.row(1)
+        h.actions.perform(.trash, on: row, in: h.list)
+        try await waitUntil { h.actions.deletingForever != nil }
+        #expect(h.actions.leaving == [row.id])
+        if confirmed {
+            h.actions.confirmDeletingForever(try #require(h.actions.deletingForever), in: h.list)
+            h.actions.cancelDeletingForever()
+            #expect(h.actions.leaving == [row.id])
+        } else {
+            h.actions.cancelDeletingForever()
+        }
+        try await waitUntil { h.actions.leaving.isEmpty }
+        #expect(h.list.rows.contains { $0.id == row.id } != confirmed)
+    }
+
+    @Test func aSecondQuestionPutsTheFirstMailBack() async throws {
+        let h = await Self.harness(withTrash: false)
+        h.actions.perform(.trash, on: try h.row(3), in: h.list)
+        h.actions.perform(.trash, on: try h.row(2), in: h.list)
+        try await waitUntil { h.actions.leaving.count == 1 }
+        #expect(h.actions.leaving.map(\.uid) == [h.actions.deletingForever?.route.uid])
+    }
+
     @Test func aFullSwipeInsideTrashAsksBeforeDeletingForever() async throws {
         let h = await Self.harness()
         await h.list.select(.real(Self.trash))
@@ -300,7 +342,7 @@ struct MailRowActionsTests {
         #expect(!(await h.fake.calls).contains { $0.hasPrefix("setFlag") || $0.hasPrefix("copy") })
         #expect(h.list.rows.contains { $0.uid == 1 })
 
-        h.actions.deletingForever = nil
+        h.actions.cancelDeletingForever()
         await h.actions.deleteForever(model, in: h.list)
         #expect(h.list.rows.isEmpty)
         #expect(await h.fake.folders[Self.trash]?.isEmpty == true)

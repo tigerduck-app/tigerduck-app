@@ -52,7 +52,7 @@ enum AssignmentRecords {
                 title: record.name,
                 dueDate: record.dueDate,
                 isCompleted: status?.isDone ?? (confirmedAt != nil),
-                moodleUrl: "\(AppConstants.moodleBaseURL.absoluteString)/mod/assign/view.php?id=\(record.cmId)",
+                moodleUrl: SDAssignment.moodleUrl(cmId: record.cmId),
                 cutoffDate: record.noSubmissions ? nil : record.cutoffDate,
                 submittedAt: status?.doneAt ?? confirmedAt,
                 extensionDueDate: extensionDate,

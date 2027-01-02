@@ -223,7 +223,7 @@ private struct MoodleOpenButton: View {
     var body: some View {
         Group {
             #if os(iOS)
-            if let openIn, LinkRouting.isMoodleAppInstalled, let link = page.links.open {
+            if let openIn, LinkRouting.opensMoodleApp, let link = page.links.open {
                 Menu {
                     ForEach(Self.choices, id: \.target) { choice in
                         Toggle(isOn: Binding(get: { choice.target == target }, set: { _ in

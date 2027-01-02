@@ -59,7 +59,7 @@ struct SyncStatusDot: View {
     /// redraw, which is the opposite of what `isMinimal` is for.
     @AccountDefault(.cloudSyncEnabled) private var cloudSyncEnabled
     @AccountDefault(.schoolDataSyncedAt) private var schoolDataSyncedAt
-    @State private var showDetails = false
+    @State private var detailsCard = CompactPopoverState()
 
     private let tracker = ServerStatusTracker.shared
     private let session = NTUSTSessionManager.shared
@@ -146,10 +146,10 @@ struct SyncStatusDot: View {
     var body: some View {
         FadingStatusDot(
             isShown: Self.isShown(
-                summary: summary, isLoading: isLoading, showsDetails: showDetails, isPulled: pullProgress > 0,
+                summary: summary, isLoading: isLoading, showsDetails: detailsCard.isShown, isPulled: pullProgress > 0,
                 isHeldBack: heldBackUntil != nil
             ),
-            isLoading: isLoading, hasFailed: summary == .failed, isInUse: showDetails || pullProgress > 0 || heldBackUntil != nil
+            isLoading: isLoading, hasFailed: summary == .failed, isInUse: detailsCard.isShown || pullProgress > 0 || heldBackUntil != nil
         ) { dot }
             .task(id: heldBackUntil) {
                 guard let heldBackUntil else { return }
@@ -160,7 +160,7 @@ struct SyncStatusDot: View {
 
     private var dot: some View {
         Button {
-            if summary == .failed { showDetails = true }
+            if summary == .failed { detailsCard.open() }
         } label: {
             SyncStatusMark(status: summary, isLoading: isLoading, pullProgress: pullProgress, heldBackUntil: heldBackUntil)
         }
@@ -168,9 +168,9 @@ struct SyncStatusDot: View {
         .allowsHitTesting(summary == .failed)
         .accessibilityRemoveTraits(summary == .failed ? [] : .isButton)
         .accessibilityLabel(Text(accessibilityStatusText))
-        .compactPopover(isPresented: $showDetails) { details }
+        .compactPopover($detailsCard) { details }
         .onChange(of: summary) { _, summary in
-            if summary != .failed { showDetails = false }
+            if summary != .failed { detailsCard.close() }
         }
     }
 
