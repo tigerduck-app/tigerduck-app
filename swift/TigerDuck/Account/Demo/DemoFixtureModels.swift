@@ -20,11 +20,15 @@ extension DemoFixture.Course {
 }
 
 extension DemoFixture.Assignment {
-    func assignment(in language: DemoLanguage) -> SDAssignment? {
+    func assignment(in language: DemoLanguage, on moodle: DemoMoodleCourses? = nil) -> SDAssignment? {
         guard let dueDate = DemoTime.date(due) else { return nil }
+        let isCompleted = completed ?? false
+        let onMoodle = Int(id).flatMap { moodle?.assignment($0) }
         return SDAssignment(
             assignmentId: id, courseNo: courseNo, courseName: courseName?.text(in: language) ?? "",
-            title: title.text(in: language), dueDate: dueDate, isCompleted: completed ?? false
+            title: title.text(in: language), dueDate: dueDate, isCompleted: isCompleted,
+            moodleUrl: onMoodle.map { SDAssignment.moodleUrl(cmId: $0.cmid) },
+            submittedAt: isCompleted ? onMoodle?.submission?.modified : nil
         )
     }
 }

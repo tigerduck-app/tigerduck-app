@@ -14,7 +14,7 @@ struct BrowserFindBar: View {
                     .frame(width: Self.height, height: Self.height)
             }
             .foregroundStyle(.primary)
-            .browserGlass(in: Circle())
+            .floatingGlass(in: Circle())
             .accessibilityLabel(String(localized: "browser_find_done"))
 
             HStack(spacing: 4) {
@@ -35,7 +35,7 @@ struct BrowserFindBar: View {
             .padding(.leading, 4)
             .padding(.trailing, 14)
             .frame(height: Self.height)
-            .browserGlass(in: Capsule())
+            .floatingGlass(in: Capsule())
 
             HStack(spacing: 0) {
                 step("chevron.up", String(localized: "browser_find_previous")) { await find.previous() }
@@ -43,7 +43,7 @@ struct BrowserFindBar: View {
                 step("chevron.down", String(localized: "browser_find_next")) { await find.next() }
             }
             .frame(height: Self.height)
-            .browserGlass(in: Capsule())
+            .floatingGlass(in: Capsule())
         }
         .padding(.horizontal, TigerDuckTheme.Spacing.lg)
         .padding(.bottom, focused ? TigerDuckTheme.Spacing.md : 0)

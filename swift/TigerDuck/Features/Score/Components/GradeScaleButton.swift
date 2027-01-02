@@ -5,26 +5,26 @@ struct GradeScaleButton: View {
 
     var placement = Placement.header
 
-    @State private var isShown = false
+    @State private var scale = CompactPopoverState()
 
     var body: some View {
         Group {
             switch placement {
             case .header:
-                Button(action: show) { glyph.headerControlLabel() }
+                Button { scale.open() } label: { glyph.headerControlLabel() }
                     .buttonStyle(.borderless)
-                    .headerCircle()
+                    // UIKit clips the button to its square until the popover has closed, and a
+                    // pressed glass circle grows past that.
+                    .headerCircle(isInteractive: !scale.isShown)
             case .toolbar:
-                Button(action: show) { glyph }
+                Button { scale.open() } label: { glyph }
             }
         }
         .accessibilityLabel(String(localized: "score_grade_scale"))
-        .compactPopover(isPresented: $isShown) { GradeScaleTable() }
+        .compactPopover($scale) { GradeScaleTable() }
     }
 
     private var glyph: some View { GradeScaleGlyph().dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
-
-    private func show() { isShown = true }
 }
 
 private struct GradeScaleGlyph: View {

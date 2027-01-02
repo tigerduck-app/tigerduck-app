@@ -70,6 +70,29 @@ struct MailSwipeScreenTests {
         }
     }
 
+    @Test("a swipe half way across a mail keeps it, and one to the edge deletes it")
+    func deletingBySwipe() async throws {
+        let (list, actions) = await Self.list()
+        let page = List {
+            MailListRowsSection(viewModel: list, actions: actions, accentColor: .blue,
+                                policy: VisualStylePolicy(preset: .default), onOpen: { _ in }, onCompose: { _ in })
+        }
+        .listStyle(.plain)
+        let window = try ClubScreensTests.show(page, look: ClubScreensTests.looks[0])
+        defer { window.isHidden = true }
+        let view = try await RowSwipeScreenTests.list(in: window)
+        let shown = list.rows.map(\.id)
+
+        try await RowSwipeScreenTests.swipe(row: 1, of: view, reach: .half, in: window)
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(list.rows.map(\.id) == shown)
+
+        let rows = view.numberOfItems(inSection: 0)
+        try await RowSwipeScreenTests.swipe(row: 1, of: view, reach: .edge, in: window)
+        try await waitUntil { view.numberOfItems(inSection: 0) == rows - 1 }
+        try await waitUntil { list.rows.map(\.id) == shown.enumerated().filter { $0.offset != 1 }.map(\.element) }
+    }
+
     @Test("the More sheet offers the three replies and delete, then flag and read, then move and mute, as drawn",
           arguments: ClubScreensTests.looks)
     func moreSheet(look: ClubScreensTests.Look) async throws {

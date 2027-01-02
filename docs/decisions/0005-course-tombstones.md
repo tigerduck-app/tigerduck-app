@@ -46,7 +46,10 @@ with no rows for the term and a tombstone for every course it held.
   it from here may be on its way (`TermRead.hiddenByNothing`). Every pass sends the shown ones the
   server has no row for (`TermRead.neverReachedServer`), so an upload that fails goes again. The
   first sync of the class table sends such hides instead, since only the student can have made
-  them (`TermRead.hidesNeverSent`).
+  them (`TermRead.hidesNeverSent`). An account whose course rows an earlier pass noted, even one
+  that ended before it was recorded (`SyncProgress.hasReadCourses`), is past its first sync: app
+  4.3.0 hid what the backend did not list in such a pass. A pass that leaves the assignment marks
+  alone notes no rows, so a hide from one that ended there still goes.
 - A term with no server rows (a first sync, or another device mid-reset) is uploaded from what
   the tombstones leave visible, instead of being read as deleted elsewhere. Once the backend has
   reset the term (`term_resets` or `courses_reset_hlc`), a course added here that it does not

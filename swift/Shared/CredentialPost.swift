@@ -46,7 +46,11 @@ nonisolated enum CredentialPost {
 
     /// The server may count a POST that arrived, even one that failed here.
     static func mayHaveArrived(_ error: URLError) -> Bool {
-        [.timedOut, .networkConnectionLost, .badServerResponse, .cannotParseResponse].contains(error.code)
+        let codes: [URLError.Code] = [
+            .timedOut, .networkConnectionLost, .badServerResponse, .cannotParseResponse, .cannotDecodeRawData,
+            .cannotDecodeContentData,
+        ]
+        return codes.contains(error.code)
     }
 }
 

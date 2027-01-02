@@ -87,14 +87,10 @@ struct InboxView: View {
             bottom: TigerDuckTheme.Spacing.xs, trailing: TigerDuckTheme.Spacing.lg
         ))
         .swipeActions(edge: .leading) {
-            Button { setRead(!item.isRead, item) } label: {
-                Label(
-                    item.isRead ? String(localized: "inbox_mark_as_unread_action") : String(localized: "inbox_mark_as_read_action"),
-                    systemImage: item.isRead ? "envelope.badge" : "envelope.open"
-                )
-                .labelStyle(.iconOnly)
-            }
-            .tint(app.preferences.accentColor)
+            RowSwipeButton(
+                title: item.isRead ? String(localized: "inbox_mark_as_unread_action") : String(localized: "inbox_mark_as_read_action"),
+                systemImage: item.isRead ? "envelope.badge" : "envelope.open", tint: app.preferences.accentColor
+            ) { setRead(!item.isRead, item) }
         }
     }
 

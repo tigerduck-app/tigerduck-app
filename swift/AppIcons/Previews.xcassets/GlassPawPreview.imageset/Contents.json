@@ -1,0 +1,24 @@
+{
+  "images" : [
+    {
+      "filename" : "GlassPaw.png",
+      "idiom" : "universal",
+      "platform" : "ios"
+    },
+    {
+      "appearances" : [
+        {
+          "appearance" : "luminosity",
+          "value" : "dark"
+        }
+      ],
+      "filename" : "GlassPaw-dark.png",
+      "idiom" : "universal",
+      "platform" : "ios"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

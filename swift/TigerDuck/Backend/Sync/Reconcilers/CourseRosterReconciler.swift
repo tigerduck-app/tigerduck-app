@@ -21,14 +21,14 @@ struct CourseRosterReconciler: CategoryReconciler {
         return reconcileCourses(
             serverRows: pass.coursesArray, tombstones: pass.json["course_tombstones"] as? [[String: Any]] ?? [],
             deleting: pass.courseDeletes, adding: pass.courseAdds, fetchedAt: pass.fetchedAt, snapshot: pass.json,
-            for: pass.signIn
+            hadReadCourses: pass.hadReadCourses, for: pass.signIn
         )
     }
 
     @discardableResult
     private func reconcileCourses(
         serverRows: [[String: Any]], tombstones: [[String: Any]], deleting queuedDeletes: Set<String>,
-        adding: Set<String>, fetchedAt: Date, snapshot json: [String: Any], for signIn: SignIn
+        adding: Set<String>, fetchedAt: Date, snapshot json: [String: Any], hadReadCourses: Bool, for signIn: SignIn
     ) -> Bool {
         let rowsBySemester = Dictionary(grouping: serverRows) { ($0["semester"] as? String) ?? "" }
             .filter { !$0.key.isEmpty }
@@ -84,7 +84,7 @@ struct CourseRosterReconciler: CategoryReconciler {
             func isHidden(_ courseNo: String) -> Bool {
                 CourseTombstone.isHidden(courseNo, semester: semester, in: deletedNos)
             }
-            let neverSent = term.hidesNeverSent(syncedBefore: SyncConflicts.hasSynced(.courses), deleting: deleting)
+            let neverSent = term.hidesNeverSent(hadReadCourses: hadReadCourses, deleting: deleting)
             for courseNo in neverSent { app.edits.deleteBackendCourse(courseNo: courseNo, semester: semester, for: signIn) }
             let shownAgain = Self.settleHides(
                 of: term, semester: semester,
@@ -163,8 +163,8 @@ struct CourseRosterReconciler: CategoryReconciler {
             }
         }
 
-        func hidesNeverSent(syncedBefore: Bool, deleting: Set<String>) -> Set<String> {
-            guard !syncedBefore else { return [] }
+        func hidesNeverSent(hadReadCourses: Bool, deleting: Set<String>) -> Set<String> {
+            guard !hadReadCourses else { return [] }
             return hiddenByNothing.subtracting(serverNos).filter { !CourseTombstone.isHidden($0, semester: semester, in: deleting) }
         }
     }

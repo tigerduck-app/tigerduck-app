@@ -33,8 +33,8 @@ struct WhatsNewPenPalPairingDemo: View {
         ZStack {
             if isPaired {
                 VStack(spacing: TigerDuckTheme.Spacing.md) {
-                    WhatsNewClassTableOwner(showsFriend: true)
-                    WhatsNewClassTableGrid(showsFriend: true)
+                    WhatsNewClassTableOwner()
+                    WhatsNewClassTableGrid()
                 }
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
             } else {

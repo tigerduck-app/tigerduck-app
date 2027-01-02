@@ -174,7 +174,7 @@ struct MailRecipientTokenField<Focus: Hashable>: View {
                 Button { edit(at: index) } label: { Label(String(localized: "school_mail_edit_recipient"), systemImage: "pencil") }
                     .tint(Color.textPrimary)
                 Button(role: .destructive) { remove(at: index) } label: {
-                    Label(String(localized: "action_remove"), systemImage: "minus.circle")
+                    Label(String(localized: "action_remove"), systemImage: "trash")
                 }
                 .tint(.red)
             }

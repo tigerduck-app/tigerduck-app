@@ -19,10 +19,10 @@ Watch app shows the day's classes too.
 ## Decision
 
 - Only the iOS and iPadOS class table (`TimetableGridView`) and home-screen widgets (Next Class,
-  Today, Week) apply the scale, and only the iOS app has the slider (`FontSizeSettingsView`).
+  Today, Week) apply the scale, and only the iOS app has the page that sets it (`FontSizeSettingsView`).
 - macOS: the Mac class table keeps a fixed `.callout.weight(.semibold)` course-name font
   (`MacClassTableView.courseCell` in `swift/TigerDuck/Platform/Mac/MacClassTableView+Grid.swift`)
-  and `MacSettingsScene` has no slider. The Mac widgets share the widget views and read the
+  and `MacSettingsScene` has no such page. The Mac widgets share the widget views and read the
   store, but nothing on the Mac moves it off the default, a value synced from a phone included, so
   they render at the baseline. Mac
   surfaces are sized for a desktop window.

@@ -29,17 +29,14 @@ struct ClassTablePageSettingsView: View {
                 }
             }
             Section {
-                ClassTableDisplayToggles()
+                ClassTableDisplayToggles(preferences: preferences)
             }
             Section {
                 NavigationLink {
                     SettingsDestination.courseNameSize.view
                 } label: {
                     LabeledContent(SettingsRow.courseNameSize.label) {
-                        // Locale-aware decimal separator: en "1.20×", de "1,20×".
-                        Text(CourseCardFontScale
-                            .normalize(preferences.courseCardFontScale)
-                            .formatted(.number.precision(.fractionLength(2))) + "×")
+                        Text(PageZoom.text(preferences.courseNamePercent))
                             .monospacedDigit()
                             .lineLimit(1)
                     }

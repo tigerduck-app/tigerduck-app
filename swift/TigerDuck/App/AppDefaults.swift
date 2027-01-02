@@ -81,6 +81,7 @@ nonisolated extension Defaults.Keys {
         default: false
     )
     static let showsAssignmentScores = Key<Bool>(AppConstants.UserDefaultsKeys.showsAssignmentScores, default: false)
+    static let marksNowOnClassTable = Key<Bool>(AppConstants.UserDefaultsKeys.marksNowOnClassTable, default: true)
     static let flipToLibraryEnabled = Key<Bool>(
         AppConstants.UserDefaultsKeys.flipToLibraryEnabled,
         default: false

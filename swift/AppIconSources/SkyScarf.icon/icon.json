@@ -1,0 +1,67 @@
+{
+  "fill": {
+    "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "05_scarf.svg",
+          "name": "05_scarf"
+        },
+        {
+          "glass": true,
+          "image-name": "04_muzzle.svg",
+          "name": "04_muzzle"
+        },
+        {
+          "glass": false,
+          "image-name": "03_features.svg",
+          "name": "03_features"
+        },
+        {
+          "glass": true,
+          "image-name": "02_rim.svg",
+          "name": "02_rim"
+        },
+        {
+          "glass": false,
+          "image-name": "01_face.svg",
+          "name": "01_face"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "00_hood.svg",
+          "name": "00_hood"
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}

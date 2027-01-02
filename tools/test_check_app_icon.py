@@ -16,6 +16,11 @@ def pbxproj(*names):
 
 
 class CheckTests(unittest.TestCase):
+    def test_glass_and_flat_icons_are_shipped_and_previews_are_not(self):
+        shipped = icon.shipped_icons()
+        self.assertLessEqual({"TigerDuckChristmas", "Naihu"}, shipped)
+        self.assertFalse({name for name in shipped if name.endswith("Preview")})
+
     def test_primary_matching_the_first_shipped_icon_passes(self):
         project = pbxproj("TigerDuckChristmas", "TigerDuckChristmas", "AppIcon")
         self.assertEqual(icon.check(project, SHIPPED, ["Retired", "TigerDuckChristmas", "Naihu"]), [])
@@ -26,6 +31,12 @@ class CheckTests(unittest.TestCase):
         self.assertIn("Naihu", problems[0])
         self.assertIn("makes TigerDuckChristmas Default", problems[0])
         self.assertIn("--write", problems[0])
+
+    def test_a_flat_default_is_refused_since_a_mac_build_cannot_have_it(self):
+        with self.assertRaises(SystemExit) as raised:
+            icon.check(pbxproj("TigerDuck"), SHIPPED, ["Naihu", "TigerDuck"], flat={"Naihu"})
+        self.assertIn("Naihu.icon", str(raised.exception.code))
+        self.assertEqual(icon.check(pbxproj("TigerDuck"), SHIPPED, ["TigerDuck", "Naihu"], flat={"Naihu"}), [])
 
     def test_write_names_the_default_on_every_shipped_primary_only(self):
         project = pbxproj("Naihu", '"Naihu"', "AppIcon")

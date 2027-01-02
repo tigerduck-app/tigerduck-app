@@ -48,8 +48,8 @@ account in simulators (about 45 minutes). It runs only on a developer Mac: GitHu
 finished it.
 
 Run a script in `tools/` with `tools/run_python.sh`, which uses uv where it is installed and `python3`
-otherwise. `tools/screen_check.py` and `tools/reduce_icon_layers.py` need packages: run them with
-`uv run`.
+otherwise. `tools/screen_check.py`, `tools/reduce_icon_layers.py` and, except for `--check`,
+`tools/generate_app_icon_previews.py` need packages: run them with `uv run`.
 
 Without `OS=`, xcodebuild picks the newest installed runtime, which may not have that device
 (`xcrun simctl list devices available`). Run one `xcodebuild` at a time; two at once compete for
@@ -79,13 +79,20 @@ the same build folder.
 - The app and Watch app targets, unlike the others, default to `@MainActor`
   (`SWIFT_DEFAULT_ACTOR_ISOLATION`). Mark a type used off the main actor there `nonisolated`, or
   its synthesized conformances are main-actor isolated.
-- App icons are Icon Composer documents in `swift/AppIcons/`, a synchronized folder: the build
-  ships `ASSETCATALOG_COMPILER_APPICON_NAME`'s as the primary and every other one as an
-  alternate. A document's PascalCase name is its asset name and the alternate icon name devices
-  store, so a released one is never renamed; its layer images are snake_case with a two-digit
-  back-to-front index (`00_background.png`). A new one also takes an `AppIcon` case, an
-  `app_icon_name_*` key, `uv run tools/reduce_icon_layers.py` and then
-  `tools/run_python.sh tools/generate_app_icon_previews.py`.
+- App icons are Icon Composer documents. One in `swift/AppIcons/`, a synchronized folder, ships as
+  it is, in glass, and adds 1 to 5 MB to the app; one in `swift/AppIconSources/` ships as a flat
+  picture of its layers, `swift/AppIcons/Flat.xcassets/<name>.appiconset`, at about 0.1 MB. New
+  icons are flat unless the owner wants the glass. The build ships
+  `ASSETCATALOG_COMPILER_APPICON_NAME`'s as the primary and every other one as an alternate.
+- An icon's PascalCase name is its asset name and the alternate icon name devices store, so a
+  released one is never renamed; its layer images are snake_case with a two-digit back-to-front
+  index (`00_tiger_suit.svg`). Layers are SVG without filters, text as outlines; in a glass icon,
+  one SVG cannot draw is a PNG, reduced with `uv run tools/reduce_icon_layers.py`. Art that reaches
+  the edge goes on past the 1024-point canvas, as the Watch's circle shows more: a flat icon's
+  layers all have the view box `-80 -80 1184 1184`. A new icon also takes an `AppIcon` case, an
+  `app_icon_name_*` key and then `uv run tools/generate_app_icon_previews.py`. Then tell the
+  backend: `scripts/render_app_icons.py` there draws it for the portal and websites, and register
+  takes at most 128 names.
 - The primary icon, the one the App Store shows, is the icon the portal's iOS icon order makes
   Default: its first one the build ships. A release bump runs
   `tools/run_python.sh tools/check_app_icon.py --write`, which sets

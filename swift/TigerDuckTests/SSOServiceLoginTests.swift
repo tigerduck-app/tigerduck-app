@@ -1228,7 +1228,8 @@ struct SSOServiceLoginTests {
     }
 
     enum LostAnswer: String, CaseIterable, CustomTestStringConvertible {
-        case busy = "429", forbidden = "403", down = "503", busyForm = "429 with the form", timedOut, connectionLost, pausedAfterARedirect
+        case busy = "429", forbidden = "403", down = "503", busyForm = "429 with the form", timedOut, connectionLost, undecodable,
+             undecodableContent, pausedAfterARedirect
 
         var testDescription: String { rawValue }
 
@@ -1240,6 +1241,8 @@ struct SSOServiceLoginTests {
             case .down: .page(Pages.maintenance, status: 503)
             case .timedOut: .failure(.timedOut)
             case .connectionLost: .failure(.networkConnectionLost)
+            case .undecodable: .failure(.cannotDecodeRawData)
+            case .undecodableContent: .failure(.cannotDecodeContentData)
             case .pausedAfterARedirect: .follow(to: Self.redirectedURL)
             }
         }

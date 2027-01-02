@@ -152,9 +152,10 @@ struct MailNotificationSettingsView: View {
         let add = String(localized: "school_mail_filter_add")
         return Section(custom) {
             ForEach(account.muteSettings.rules) { rule in
+                let delete = { Self.muteBinding(for: account).wrappedValue.rules.removeAll { $0.id == rule.id } }
                 Button { editingRule = rule } label: { MailMuteRuleRow(rule: rule) }
+                    .swipeActions { RowSwipeButton.delete(String(localized: "action_delete"), action: delete) }
             }
-            .onDelete { Self.muteBinding(for: account).wrappedValue.rules.remove(atOffsets: $0) }
             Button(add) {
                 editingRule = MailMuteRule(field: .from, op: .contains, value: "")
             }

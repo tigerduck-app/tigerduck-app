@@ -35,3 +35,15 @@ extension View {
         shadow(color: .black.opacity(0.15), radius: 4, x: 0, y: 2)
     }
 }
+
+extension View {
+    @ViewBuilder
+    func floatingGlass<S: Shape>(in shape: S) -> some View {
+        if #available(iOS 26, macOS 26, *) {
+            glassEffect(.regular.interactive(), in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+                .shadow(color: .black.opacity(0.14), radius: 11, y: 6)
+        }
+    }
+}

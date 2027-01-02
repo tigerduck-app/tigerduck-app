@@ -20,7 +20,7 @@ final class HomeScrollAnchor {
 
     /// Remembers the section shown for the page about to open; the closing page's rows go.
     func keepPlace(in order: [String]) {
-        target = section(in: order)
+        target = section(in: order).flatMap { $0 == order.first ? nil : $0 }
         rowTops = [:]
     }
 

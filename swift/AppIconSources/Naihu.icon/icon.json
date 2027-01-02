@@ -1,0 +1,53 @@
+{
+  "fill" : "system-dark",
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "glass" : true,
+          "image-name" : "05_tiger_muzzle.svg",
+          "name" : "05_tiger_muzzle"
+        },
+        {
+          "glass" : true,
+          "image-name" : "04_hood_rim.svg",
+          "name" : "04_hood_rim"
+        },
+        {
+          "glass" : false,
+          "image-name" : "03_smile.svg",
+          "name" : "03_smile"
+        },
+        {
+          "glass" : false,
+          "image-name" : "02_eyes.svg",
+          "name" : "02_eyes"
+        },
+        {
+          "glass" : false,
+          "image-name" : "01_yellow_face.svg",
+          "name" : "01_yellow_face"
+        },
+        {
+          "glass" : true,
+          "image-name" : "00_tiger_hood.svg",
+          "name" : "00_tiger_hood"
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}

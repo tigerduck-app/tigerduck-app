@@ -107,13 +107,19 @@ struct DemoAccount: AccountScoped {
         let moodle = fixture.moodle?.courses(in: language) ?? DemoMoodleCourses(ownMemberId: 0, courses: [], files: [:])
         writeCourses(fixture.courses ?? [], on: moodle, semester: semester, for: signIn)
         writeEarlierCourses(of: fixture, semester: semester, for: signIn)
-        let assignments = (fixture.assignments ?? []).compactMap { $0.assignment(in: language) }
+        let assignments = (fixture.assignments ?? []).compactMap { $0.assignment(in: language, on: moodle) }
         let context = stores.moodle(fixture.normalizedStudentId, signIn)
         _ = AssignmentAnswers.persistRound(
             assignments, records: moodle.records(listed: assignments), closed: [:], answered: [:],
             account: context.account, fetchedAt: now(), assignments: context.assignments, moodle: context.cache,
             rounds: stores.rounds, for: signIn
         )
+        for course in moodle.courses {
+            context.cache.saveMoodleData(
+                MoodleCourseGrades(items: course.grades), fetchedAt: now(),
+                name: MoodleCourseGrades.cacheName(courseId: course.moodleId), account: context.account, for: signIn
+            )
+        }
         let courseNames = Dictionary(
             (fixture.courses ?? []).map { ($0.courseNo, $0.name.text(in: language)) }, uniquingKeysWith: { first, _ in first }
         )

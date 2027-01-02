@@ -15,6 +15,12 @@ struct WatchLibraryCodeTests {
         )
     }
 
+    private static func waitForAnswer(_ model: LibraryQRViewModel) async throws {
+        for _ in 0..<600 where model.qrImage == nil && model.error == nil {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
     /// The test host's phone is never reachable and its library requests fail at `SchoolNetworkGuard`,
     /// so a code shown with no error came from the store.
     @Test("a credential sent with a code shows that code without asking the phone or the library")
@@ -36,9 +42,7 @@ struct WatchLibraryCodeTests {
         let model = LibraryQRViewModel(store: store)
         model.onAppear()
         defer { model.onDisappear() }
-        for _ in 0..<600 where model.qrImage == nil && model.error == nil {
-            try await Task.sleep(for: .milliseconds(100))
-        }
+        try await Self.waitForAnswer(model)
 
         #expect(model.error == nil)
         #expect(model.qrImage != nil)
@@ -46,7 +50,7 @@ struct WatchLibraryCodeTests {
     }
 
     @Test("a sign-in with no token back keeps the next one back for five minutes, and a new password does not wait",
-          arguments: [URLError.Code.timedOut, .notConnectedToInternet])
+          arguments: [URLError.Code.timedOut, .cannotDecodeRawData, .cannotDecodeContentData, .notConnectedToInternet])
     func aFailedSignInKeepsTheNextBack(code: URLError.Code) async throws {
         let store = WatchLibraryCredentialsStore.shared
         store._resetForTests()
@@ -63,7 +67,7 @@ struct WatchLibraryCodeTests {
         for _ in 0..<2 {
             await #expect(throws: URLError.self) { try await WatchLibraryService.ensureToken(send: send) }
         }
-        let wasSent = code == .timedOut
+        let wasSent = code != .notConnectedToInternet
         #expect(posts == (wasSent ? 1 : 2))
         guard wasSent else { return }
 
@@ -168,11 +172,13 @@ struct WatchLibraryCodeTests {
             store._resetForTests()
             LibraryQRCache.shared.clear()
         }
-        #expect(store.apply(Self.credential(epoch: 1, code: nil)) == .applied)
+        #expect(store.apply(Self.credential(epoch: 1, code: Self.code)) == .applied)
         let model = LibraryQRViewModel(store: store)
-        LibraryQRCache.shared.store(Self.code, remaining: 30)
-        #expect(store.apply(Self.credential(epoch: 2, username: "B11000001", code: nil)) == .applied)
+        model.onAppear()
         defer { model.onDisappear() }
+        try await Self.waitForAnswer(model)
+        try #require(model.qrImage != nil)
+        #expect(store.apply(Self.credential(epoch: 2, username: "B11000001", code: nil)) == .applied)
         for _ in 0..<100 where model.username != "B11000001" { try await Task.sleep(for: .milliseconds(100)) }
         #expect(model.username == "B11000001")
         #expect(model.qrImage == nil)

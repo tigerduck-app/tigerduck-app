@@ -46,6 +46,7 @@ env:
     TigerDuckTests/ArchiveScreensTests
     TigerDuckTests/GradeScaleScreenTests
     TigerDuckTests/RetryButtonScreenTests
+    TigerDuckTests/RowSwipeScreenTests
     TigerDuckTests/AssignmentRibbonScreenTests
     TigerDuckTests/MailSendHoldScreenTests
     TigerDuckTests/BrowserAddressSheetTests
@@ -58,6 +59,7 @@ env:
     TigerDuckTests/BrowserFindPageTests
     TigerDuckTests/BrowserPageScriptsTests
     TigerDuckTests/BrowserPageUITests
+    TigerDuckTests/BrowserSchoolSitesTests/theAppsLanguage(_:kept:)
     TigerDuckTests/BrowserSignInReturnTests
     TigerDuckTests/BrowserSiteSignInPageTests
     TigerDuckTests/BulletinScreensTests
@@ -73,7 +75,10 @@ env:
     TigerDuckTests/ClubScreensTests
     TigerDuckTests/ContextMenuScreenTests
     TigerDuckTests/CopyToastScreenTests
+    TigerDuckTests/EditorCancelButtonTests
     TigerDuckTests/ExpandableCardScreenTests
+    TigerDuckTests/FontSizePageTests
+    TigerDuckTests/TabEditorScreenTests
     TigerDuckTests/CourseChangeScreensTests
     TigerDuckTests/ScoreCourseSheetScreenTests
     TigerDuckTests/SheetFlickTests

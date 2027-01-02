@@ -68,7 +68,7 @@ nonisolated extension SettingsRow {
         case .schoolAccount, .libraryAccount, .mailAccount, .accentColor, .accentGradientOnWidgets,
              .accentGradientOnWatch, .accentGradientOnLiveActivities, .visualPreset, .colorTheme, .bulletinPush,
              .moodleNotifications, .inboxNotifications, .penPalNotifications, .invertSlider, .showAssignmentScores, .classTableList, .classTableExport,
-             .pinTodayCourses,
+             .pinTodayCourses, .markNow,
              .showClassroom, .outlineRequiredCourses, .showAllPeriods, .showWithdrawnCourses, .englishCourseNames,
              .englishClassroomNames, .mandarinClassroomNames, .reassignCourseColors, .mailDisplayName, .flipToLibrary,
              .language, .addressBar, .moodleOpenIn, .pinMyself, .guessDepartments, .version, .checkForUpdates, .whatsNew,

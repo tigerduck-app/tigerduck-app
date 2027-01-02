@@ -44,7 +44,7 @@ struct MacGeneralSettingsView: View {
             }
 
             Section(String(localized: PageSettings.classTable.titleKey)) {
-                ClassTableDisplayToggles()
+                ClassTableDisplayToggles(preferences: preferences)
             }
 
             CourseAbbreviationSection(preferences: preferences)

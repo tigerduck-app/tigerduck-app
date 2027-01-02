@@ -187,7 +187,7 @@ struct BrowserAtRiskTests {
         _ = BrowserNavigator(page: page, auth: nil).makeView(opening: start)
         page.signIn.load = { _ in }
         #expect(page.host == host)
-        page.zoomIn()
+        page.setZoom(200)
         page.setDesktopSite(true)
         #expect(BrowserSites.stored.zoom(for: host) == PageZoom.standard)
         #expect(!BrowserSites.stored.isDesktop(host))
@@ -195,8 +195,8 @@ struct BrowserAtRiskTests {
         let own = BrowserPage()
         _ = BrowserNavigator(page: own, auth: nil).makeView(opening: start)
         own.signIn.load = { _ in }
-        own.zoomIn()
-        #expect(BrowserSites.stored.zoom(for: host) != PageZoom.standard)
+        own.setZoom(200)
+        #expect(BrowserSites.stored.zoom(for: host) == 200)
     }
 
     @Test("no cookie a page opened at risk sets reaches the browser's store, the app's jar or a sign-in")

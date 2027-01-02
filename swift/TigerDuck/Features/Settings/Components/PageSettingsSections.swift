@@ -14,10 +14,14 @@ struct HomeDisplayToggles: View {
 }
 
 struct ClassTableDisplayToggles: View {
+    @Bindable var preferences: AppPreferences
+
     var body: some View {
         #if os(iOS)
         Toggle(SettingsRow.pinTodayCourses.label, isOn: binding(.pinToday))
             .settingsRow(.pinTodayCourses)
+        Toggle(SettingsRow.markNow.label, isOn: $preferences.marksNowOnClassTable)
+            .settingsRow(.markNow)
         #endif
         Toggle(SettingsRow.showClassroom.label, isOn: binding(.room))
             .settingsRow(.showClassroom)

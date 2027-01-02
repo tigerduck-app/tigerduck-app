@@ -287,10 +287,13 @@ struct ClassTableListTests {
         let delete = try #require(swipe.actions.first)
         #expect(swipe.actions.count == 1)
         #expect(delete.backgroundColor == .systemRed)
+        #expect(delete.style == .destructive)
         #expect(delete.accessibilityLabel == String(localized: "class_table_remove"))
         let dialogs = try #require(shown.rows.parent?.dialogs)
-        delete.handler(delete, shown.list) { _ in }
+        var leaves = true
+        delete.handler(delete, shown.list) { leaves = $0 }
 
+        #expect(!leaves, "the row stays until the question is answered")
         #expect(dialogs.isDeletingPerson)
         #expect(dialogs.personInAlert?.id == people.hua)
         #expect(people.store.people.count == 3)

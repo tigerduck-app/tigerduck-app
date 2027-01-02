@@ -173,6 +173,28 @@ struct MailRowActionsTests {
         #expect(reopened.detail?.summary.isFlagged == true, "the stored mail has the list's flag, not its own older one")
     }
 
+    @Test func aFlagSetElsewhereReachesTheListWithTheOpenedMailAndOutlastsReopeningOffline() async throws {
+        let h = await Self.harness()
+        func flagElsewhere(_ isFlagged: Bool) async {
+            await h.fake.update { client in
+                guard let index = client.folders["INBOX"]?.firstIndex(where: { $0.summary.uid == 3 }) else { return }
+                client.folders["INBOX"]?[index].summary.flagged = isFlagged
+            }
+        }
+        let mail = h.actions.message(try h.row(3), in: h.list)
+        for isFlagged in [true, false, true] {
+            await flagElsewhere(isFlagged)
+            await mail.load()
+            #expect(try h.row(3).summary.isFlagged == isFlagged)
+        }
+
+        await h.list.waitForCacheWrites()
+        await h.fake.update { $0.detailError = .unreachable }
+        let reopened = h.actions.message(try h.row(3), in: h.list)
+        await reopened.load()
+        #expect(reopened.detail?.summary.isFlagged == true)
+    }
+
     @Test func aRefusedFlagGoesBackInTheOpenedMailAndSaysWhyThere() async throws {
         let h = await Self.harness()
         let mail = h.actions.message(try h.row(3), in: h.list)
@@ -185,9 +207,11 @@ struct MailRowActionsTests {
         #expect(mail.actionError == MailAccountManager.LoginError(MailClientError.protocolError("NO")).message)
     }
 
-    @Test func aFlagSetWhileTheOpenedMailLoadsOutlastsTheAnswer() async throws {
+    @Test(arguments: [false, true])
+    func aFlagSetWhileTheOpenedMailLoadsOutlastsTheAnswer(loadedBefore: Bool) async throws {
         let h = await Self.harness()
         let mail = h.actions.message(try h.row(3), in: h.list)
+        if loadedBefore { await mail.load() }
         await h.fake.holdNext("detail")
         let loading = Task { await mail.load() }
         await h.fake.waitForArrival("detail")
@@ -197,6 +221,7 @@ struct MailRowActionsTests {
         await loading.value
         _ = await flagging.result
         #expect(mail.detail?.summary.isFlagged == true)
+        #expect(try h.row(3).summary.isFlagged)
     }
 
     @Test func aSecondToggleWhileTheFirstIsInFlightIsIgnored() async throws {
@@ -267,6 +292,48 @@ struct MailRowActionsTests {
         #expect(h.list.status.actionError == nil)
     }
 
+    @Test(arguments: [false, true])
+    func aDeletedMailLeavesTheListAtOnceAndComesBackOnlyWhenTheServerRefuses(refused: Bool) async throws {
+        let h = await Self.harness()
+        let row = try h.row(3)
+        if refused { await h.fake.update { $0.copyError = .unreachable } }
+        await h.fake.holdNext("copy")
+        h.actions.perform(.trash, on: row, in: h.list)
+        #expect(h.actions.leaving == [row.id])
+        await h.fake.waitForArrival("copy")
+        #expect(h.actions.leaving == [row.id] && h.list.rows.contains { $0.id == row.id })
+        await h.fake.release("copy")
+        try await waitUntil { h.actions.leaving.isEmpty }
+        #expect(h.list.rows.contains { $0.id == row.id } == refused)
+    }
+
+    @Test(arguments: [false, true])
+    func aMailInTrashStaysOutOfTheListUntilTheQuestionIsAnswered(confirmed: Bool) async throws {
+        let h = await Self.harness()
+        await h.list.select(.real(Self.trash))
+        let row = try h.row(1)
+        h.actions.perform(.trash, on: row, in: h.list)
+        try await waitUntil { h.actions.deletingForever != nil }
+        #expect(h.actions.leaving == [row.id])
+        if confirmed {
+            h.actions.confirmDeletingForever(try #require(h.actions.deletingForever), in: h.list)
+            h.actions.cancelDeletingForever()
+            #expect(h.actions.leaving == [row.id])
+        } else {
+            h.actions.cancelDeletingForever()
+        }
+        try await waitUntil { h.actions.leaving.isEmpty }
+        #expect(h.list.rows.contains { $0.id == row.id } != confirmed)
+    }
+
+    @Test func aSecondQuestionPutsTheFirstMailBack() async throws {
+        let h = await Self.harness(withTrash: false)
+        h.actions.perform(.trash, on: try h.row(3), in: h.list)
+        h.actions.perform(.trash, on: try h.row(2), in: h.list)
+        try await waitUntil { h.actions.leaving.count == 1 }
+        #expect(h.actions.leaving.map(\.uid) == [h.actions.deletingForever?.route.uid])
+    }
+
     @Test func aFullSwipeInsideTrashAsksBeforeDeletingForever() async throws {
         let h = await Self.harness()
         await h.list.select(.real(Self.trash))
@@ -275,7 +342,7 @@ struct MailRowActionsTests {
         #expect(!(await h.fake.calls).contains { $0.hasPrefix("setFlag") || $0.hasPrefix("copy") })
         #expect(h.list.rows.contains { $0.uid == 1 })
 
-        h.actions.deletingForever = nil
+        h.actions.cancelDeletingForever()
         await h.actions.deleteForever(model, in: h.list)
         #expect(h.list.rows.isEmpty)
         #expect(await h.fake.folders[Self.trash]?.isEmpty == true)

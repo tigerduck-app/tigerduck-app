@@ -160,7 +160,7 @@ struct TigerDuckBrowserView: View {
             .padding(.leading, TigerDuckTheme.Spacing.lg)
             .padding(.trailing, TigerDuckTheme.Spacing.sm)
             .frame(minHeight: 48)
-            .browserGlass(in: Capsule())
+            .floatingGlass(in: Capsule())
             .accessibilityElement(children: .combine)
             .transition(.opacity.combined(with: .move(edge: .top)))
     }

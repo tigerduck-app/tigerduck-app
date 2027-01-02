@@ -72,6 +72,10 @@ final class AppPreferences {
         get { toggles.showsAssignmentScores }
         set { toggles.showsAssignmentScores = newValue }
     }
+    var marksNowOnClassTable: Bool {
+        get { toggles.marksNowOnClassTable }
+        set { toggles.marksNowOnClassTable = newValue }
+    }
     var showClassroomInClassTable: Bool { ScheduleDisplay.shared.isOn(.room) }
     var flipToLibraryEnabled: Bool {
         get { toggles.flipToLibraryEnabled }
@@ -93,6 +97,7 @@ final class AppPreferences {
     ]
 
     var courseCardFontScale: Double { ScheduleDisplay.shared.cardTextScale }
+    var courseNamePercent: Int { Int((courseCardFontScale * 100).rounded()) }
 
     var appLanguage: String = Defaults[.appLanguage] {
         didSet {

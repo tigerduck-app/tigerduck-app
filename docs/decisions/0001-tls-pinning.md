@@ -25,7 +25,8 @@ The Android app pins the same hosts in `app/src/main/res/xml/network_security_co
   a renewal through either TWCA intermediate keeps working. The `api.lib.ntust.edu.tw` set also
   holds Sectigo Public Server Authentication Root E46 and Root R46: every renewal of that host
   since 2022 changed both its key and its issuer, and Sectigo issues new certificates only under
-  these two roots (https://github.com/tigerduck-app/tigerduck-app/issues/537).
+  these two roots (https://github.com/tigerduck-app/tigerduck-app/issues/537). In December 2026
+  the host moved to SSL.com, so the set also holds SSL.com TLS Issuing ECC CA R2 and its root.
 - Each pin set has its own expiration date, six months after the leaf it pins expires. The
   intermediate pins carry the set through that leaf's renewal, and a build that is never
   updated stops pinning within months if the chain moves to an intermediate it does not pin.

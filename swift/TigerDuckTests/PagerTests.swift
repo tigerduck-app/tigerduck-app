@@ -212,8 +212,7 @@ struct PagerTests {
     @Test func onlyACustomPageWithoutNextLocksTheForwardSwipe() {
         #expect(WhatsNewPage.custom(id: "no-next", showsNextButton: false) { _ in EmptyView() }.locksForwardSwipe)
         #expect(!WhatsNewPage.custom(id: "next") { _ in EmptyView() }.locksForwardSwipe)
-        #expect(!WhatsNewPage.schoolMail.locksForwardSwipe)
-        #expect(!WhatsNewPage.mailInBottomBar.locksForwardSwipe)
+        #expect(!WhatsNewPage.penPals.locksForwardSwipe)
     }
 
     private func swipeAndPress() async throws {
