@@ -1368,5 +1368,23 @@
         { "symbol": "building.columns.fill", "title": "Information system", "body": "Can open in English on its own" }
       ]
     }
+  },
+  "4.3.2": {
+    "zh-TW": {
+      "title": "4.3.2 更新內容",
+      "items": [
+        { "symbol": "calendar", "title": "課表", "body": "可關閉「標記現在時刻」" },
+        { "symbol": "paintbrush", "title": "介面", "body": "改善操作與修正已知問題" },
+        { "symbol": "square.grid.2x2", "title": "程式圖標", "body": "新增 65 款" }
+      ]
+    },
+    "en": {
+      "title": "What's new in 4.3.2",
+      "items": [
+        { "symbol": "calendar", "title": "Class table", "body": "Turn off \"Mark current time\" in Settings" },
+        { "symbol": "paintbrush", "title": "Interface", "body": "Smoother controls and fixes for known issues" },
+        { "symbol": "square.grid.2x2", "title": "App icon", "body": "65 new icons" }
+      ]
+    }
   }
 }
